@@ -81,14 +81,14 @@ function open(k){
  function fill(){let set=matches();let tries=0;while(set.size&&tries++<20){set.forEach(i=>g[i]=icons[Math.floor(Math.random()*icons.length)]);set=matches()}}
  fill();
  function candy(){ $("event-content").innerHTML='<div class="goal-card"><b>连接同类零件，完成三消</b><p>相邻交换，消除至少 3 个相同组件。目标 '+goal+' 个；剩余 '+Math.max(0,limit-turns)+' 步。</p></div><div class="match-grid">'+g.map((v,i)=>'<button class="match-cell '+(first===i?"is-selected":"")+'" data-match="'+i+'">'+v+'</button>').join("")+'</div><p id="match-status">已消除 '+cleared+'/'+goal+'</p>';
- $("event-content").querySelectorAll("[data-match]").forEach(btn=>btn.onclick=()=>{const i=Number(btn.dataset.match);if(first===null){first=i;btn.classList.add("is-selected");return}if(Math.abs(first-i)!==1&&Math.abs(first-i)!==size){first=i;candy();return}const temp=g[first];g[first]=g[i];g[i]=temp;first=null;turns++;const set=matches();if(!set.size){const t=g[i];g[i]=g[i===first?i:first??i]; /* swap back below via saved pair */}if(!set.size){/* invalid swap feedback; next action remains */$("match-status").textContent="没有连成三个，再试试";}else{cleared+=set.size;set.forEach(k=>g[k]=icons[Math.floor(Math.random()*icons.length)]);fill();if(cleared>=goal){win(3+Math.floor(level/2));return}}if(turns>=limit&&cleared<goal)$("match-status").textContent="步数用完，可重玩或用星兑换";candy()});
+ $("event-content").querySelectorAll("[data-match]").forEach(btn=>btn.onclick=()=>{const i=Number(btn.dataset.match);if(first===null){first=i;btn.classList.add("is-selected");return}if(Math.abs(first-i)!==1&&Math.abs(first-i)!==size){first=i;candy();return}const a=first,b=i,temp=g[a];g[a]=g[b];g[b]=temp;first=null;turns++;const set=matches();if(!set.size){const t=g[a];g[a]=g[b];g[b]=t;$("match-status").textContent="没有连成三个，交换已还原，再试试";}else{cleared+=set.size;set.forEach(k=>g[k]=icons[Math.floor(Math.random()*icons.length)]);fill();if(cleared>=goal){win(3+Math.floor(level/2));return}}if(turns>=limit&&cleared<goal)$("match-status").textContent="步数用完，可重玩或用星兑换";candy()});
  } candy();
  }
  $("event-content").insertAdjacentHTML("beforeend",oldLevels());
  $("event-content").querySelectorAll("[data-level]").forEach(btn=>btn.onclick=()=>{level=Number(btn.dataset.level);$("event-title").textContent=title+" · Lv."+level;completed=false;startGame()});
  }
  startGame();
- const skip=document.createElement("button");skip.className="item-choice challenge-skip";skip.textContent="用 3 颗星兑换过关";c.appendChild(skip);
+ const skip=document.createElement("button");skip.className="item-choice challenge-skip";skip.textContent="用 3 颗星兑换过关";$("event-card").appendChild(skip);
  skip.onclick=()=>{if(completed)return;if(stars<3){$("event-description").textContent="星星不足：兑换挑战需要 3 颗星。";return}stars-=3;$("star-count").textContent=stars;win(0)};
  } else if(k==="奇遇格"){
  const event=Math.floor(Math.random()*3);
