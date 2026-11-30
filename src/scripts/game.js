@@ -5,10 +5,11 @@ const icons={"物品关":"🧩","奇遇格":"🎁","工坊关":"🛠️","挑战
 let pos=0,stars=0,bag=[],selected=null,challengeCount=0,discoveries=new Set(),nextRollPenalty=0,lap=1,visitedZones=new Set();
 const zoneNames=["森林","森林","森林","森林","海岸","海岸","海岸","海岸","遗迹","遗迹","遗迹","遗迹"];
 const materials={木料:0,导线:0,齿轮:0};
+const tools={magnifier:0,repairKit:0};
 const shipModules=[{id:"hull-basic",slot:"船体",name:"木甲船壳",emoji:"🛡️",hp:26,armor:2,cost:null},{id:"hull-reinforced",slot:"船体",name:"齿轮强化船壳",emoji:"🧱",hp:34,armor:4,cost:{木料:2,齿轮:1}},{id:"engine-basic",slot:"引擎",name:"旧式推进器",emoji:"🚀",speed:2,cost:null},{id:"engine-turbo",slot:"引擎",name:"导线涡轮引擎",emoji:"⚡",speed:4,cost:{导线:2,齿轮:1}},{id:"weapon-basic",slot:"武器",name:"脉冲发射器",emoji:"🔫",damage:10,cost:null},{id:"weapon-arc",slot:"武器",name:"电弧炮",emoji:"💥",damage:14,cost:{导线:2,齿轮:1}}];
 const shipUnlocked=new Set(["hull-basic","engine-basic","weapon-basic"]);let shipLoadout={船体:"hull-basic",引擎:"engine-basic",武器:"weapon-basic"},battleCount=0;
 function zoneAt(i){return zoneNames[i]}
-function renderInventory(){const el=$("inventory");if(el)el.innerHTML=Object.entries(materials).map(([n,v])=>'<span class="material-chip">'+n+' × '+v+'</span>').join("")+'<div class="inventory-parts">零件：'+(bag.map(p=>p.emoji+p.name).join("、")||"尚未收集")+'</div>'}
+function renderInventory(){const el=$("inventory");if(el)el.innerHTML=Object.entries(materials).map(([n,v])=>'<span class="material-chip">'+n+' × '+v+'</span>').join("")+'<div class="tool-inventory">🔍 放大镜 ×'+tools.magnifier+'　🧰 维修包 ×'+tools.repairKit+'</div><div class="inventory-parts">零件：'+(bag.map(p=>p.emoji+p.name).join("、")||"尚未收集")+'</div>'}
 function board(){
  const map=$("board");
  const points=[[50,8],[69,12],[84,25],[91,43],[88,63],[77,81],[59,91],[40,91],[22,82],[10,65],[9,44],[20,23]];
@@ -56,10 +57,13 @@ function open(k){
  {id:"signal-beacon",name:"信号灯塔",emoji:"🗼",parts:["lamp-base","lamp-core","radio-antenna"],desc:"把信号送得更远"},
  {id:"portable-radio",name:"便携收音机",emoji:"📻",parts:["radio-base","radio-body","radio-core"],desc:"轻巧的随身声音盒"}
  ];
+ const toolRecipes=[{id:"magnifier",name:"放大镜",emoji:"🔍",cost:{导线:1,齿轮:1},description:"找不同关中揭示一处差异"},{id:"repairKit",name:"维修包",emoji:"🧰",cost:{木料:1,齿轮:1},description:"故障格中快速修复并获得 +1 星"}];
+ function toolBench(){return '<div class="goal-card"><b>🧰 制作实用工具</b><p>选好要制作的工具；制作时扣除材料，工具留在背包，遇到对应关卡再决定是否使用。</p><small>森林首次到达得木料，海岸得导线，遗迹得齿轮；每圈每区限一次。</small></div>'+toolRecipes.map(t=>'<div class="tool-recipe"><div><b>'+t.emoji+' '+t.name+'　库存 ×'+tools[t.id]+'</b><small>'+t.description+' · 配方：'+Object.entries(t.cost).map(([n,v])=>n+' ×'+v).join(' + ')+'</small></div><button class="item-choice" data-tool-craft="'+t.id+'">制作</button></div>').join('')+'<p id="tool-craft-status" class="tool-status">材料足够时即可制作；也可以保留材料。</p>'}
  function renderWorkshop(){
- $("event-content").innerHTML='<div class="goal-card"><b>零件背包</b><p>'+ (bag.map(p=>p.emoji+" "+p.name).join("　")||"暂时没有零件，先去物品关收集。")+'</p><small>配方材料消耗规则：发现作品会记录配方；材料暂不消耗，可继续尝试其他组合。</small></div>'+
+ $("event-content").innerHTML=toolBench()+'<div class="goal-card"><b>零件背包</b><p>'+ (bag.map(p=>p.emoji+" "+p.name).join("　")||"暂时没有零件，先去物品关收集。")+'</p><small>配方材料消耗规则：发现作品会记录配方；材料暂不消耗，可继续尝试其他组合。</small></div>'+
  recipes.map(r=>{const missing=r.parts.filter(id=>!bag.some(p=>p.id===id));const names=r.parts.map(id=>{const p=D.items.flatMap(x=>x.parts).find(q=>q.id===id);return p?p.emoji+p.name:id}).join(" + ");const done=discoveries.has(r.id);return '<div class="recipe-card"><b>'+r.emoji+' '+r.name+(done?" · 已发现":"")+'</b><p>'+r.desc+'</p><small>配方：'+names+'</small><p class="recipe-status">'+(done?"已收入图鉴":missing.length?"还缺：":"材料齐全，可以制作")+(missing.length?missing.map(id=>{const p=D.items.flatMap(x=>x.parts).find(q=>q.id===id);return p?p.name+"（到"+(p.id.startsWith("radio")?"收音机":"台灯")+"物品关拆解）":id}).join("、"):"")+'</p><button class="item-choice" data-craft="'+r.id+'" '+(missing.length||done?"disabled":"")+'>制作配方</button></div>'}).join("");
  $("event-content").querySelectorAll("[data-craft]").forEach(btn=>btn.onclick=()=>{const recipe=recipes.find(r=>r.id===btn.dataset.craft);if(discoveries.has(recipe.id))return;discoveries.add(recipe.id);stars+=3;$("star-count").textContent=stars;$("discovery-count").textContent="已发现 "+discoveries.size+" 种作品配方";$("event-content").querySelectorAll(".recipe-card").forEach(card=>{if(card.innerHTML.includes(recipe.name)){card.querySelector(".recipe-status").textContent="制作成功！作品已加入图鉴，奖励 +3 星。";card.querySelector("button").disabled=true;card.querySelector("button").textContent="已发现"}})});
+ $("event-content").querySelectorAll("[data-tool-craft]").forEach(btn=>btn.onclick=()=>{const t=toolRecipes.find(x=>x.id===btn.dataset.toolCraft),missing=Object.entries(t.cost).filter(([n,v])=>materials[n]<v);if(missing.length){$("tool-craft-status").textContent="材料不足："+missing.map(([n,v])=>n+" 还差 "+(v-materials[n])).join("、")+"；请继续探索森林、海岸或遗迹。";return}Object.entries(t.cost).forEach(([n,v])=>materials[n]-=v);tools[t.id]++;renderInventory();renderWorkshop();$("tool-craft-status").textContent=t.name+" 制作完成，已经放入库存。"});
  }
  renderWorkshop();c.insertAdjacentHTML("afterbegin",'<button id="scrap-search" class="item-choice">翻找废料：找一个尚未收集的零件</button>');
  $("scrap-search").onclick=()=>{const all=D.items.flatMap(x=>x.parts),missing=all.filter(p=>!bag.some(q=>q.id===p.id));if(!missing.length){$("scrap-search").textContent="基础零件已收集齐，可继续尝试配方";$("scrap-search").disabled=true;return}const p=missing[Math.floor(Math.random()*missing.length)];bag.push(p);$("scrap-search").textContent="找到："+p.emoji+" "+p.name+"！重新查看配方";$("scrap-search").disabled=true;renderWorkshop();finish()};
@@ -107,8 +111,9 @@ function open(k){
  const alts=["🧩","🎈","🔩","🧲","🪛"];
  [...targets].forEach((idx,j)=>right[idx]=alts[j%alts.length]);
  let found=new Set(),tries=0,limit=n+level;
- $("event-content").innerHTML='<div class="goal-card"><b>找出两排零件中的不同处</b><p>找出 '+diffs+' 处不同；点第二排对应零件。最多点 '+limit+' 次。</p></div><div class="diff-row">'+left.map((x,i)=>'<span class="diff-tile">'+x+'</span>').join("")+'</div><div class="diff-row">'+right.map((x,i)=>'<button class="diff-tile" data-diff="'+i+'">'+x+'</button>').join("")+'</div><p id="diff-status">已找到 0/'+diffs+'</p>';
+ $("event-content").innerHTML='<div class="goal-card"><b>找出两排零件中的不同处</b><p>找出 '+diffs+' 处不同；点第二排对应零件。最多点 '+limit+' 次。</p></div><button id="use-magnifier" class="item-choice" '+(tools.magnifier?"":"disabled")+'>🔍 使用放大镜（剩余 '+tools.magnifier+'）</button><div class="diff-row">'+left.map((x,i)=>'<span class="diff-tile">'+x+'</span>').join("")+'</div><div class="diff-row">'+right.map((x,i)=>'<button class="diff-tile" data-diff="'+i+'">'+x+'</button>').join("")+'</div><p id="diff-status">已找到 0/'+diffs+'</p>';
  $("event-content").querySelectorAll("[data-diff]").forEach(btn=>btn.onclick=()=>{if(found.has(Number(btn.dataset.diff)))return;tries++;const idx=Number(btn.dataset.diff);if(targets.has(idx)){found.add(idx);btn.disabled=true;btn.classList.add("found");$("diff-status").textContent="找到了 "+found.size+"/"+diffs} else $("diff-status").textContent="这处相同，再仔细看看（"+tries+"/"+limit+"）";if(found.size===diffs)win(2+Math.floor(level/2));else if(tries>=limit){$("diff-status").textContent="次数用完，可以重玩这个等级或用星兑换";}});
+ $("use-magnifier").onclick=()=>{if(!tools.magnifier)return;const idx=[...targets].find(x=>!found.has(x));if(idx===undefined)return;tools.magnifier--;renderInventory();found.add(idx);const target=$("event-content").querySelector('[data-diff="'+idx+'"]');target.disabled=true;target.classList.add("found");$("diff-status").textContent="放大镜指出了第 "+(idx+1)+" 个零件的差异（"+found.size+"/"+diffs+"）";$("use-magnifier").textContent="🔍 使用放大镜（剩余 "+tools.magnifier+"）";$("use-magnifier").disabled=tools.magnifier===0;if(found.size===diffs)win(2+Math.floor(level/2))};
  } else if(mode===1){
  const size=level===1?3:level===2?4:5,blocked=level===1?[4]:level===2?[0,3,12,15]:[12],total=size*size-blocked.length,pieces=total/2;
  let used=new Set(blocked),orient="h",placed=0,moveCount=0,anchor=null;
@@ -142,9 +147,10 @@ function open(k){
  } else if(k==="故障格"){
  $("event-title").textContent="零件卡住了";
  $("event-description").textContent="可按顺序修理获得 +1 星，或绕过故障拿零件但下次掷骰少走一步。";
- c.innerHTML='<div class="goal-card"><b>维修顺序：电源 → 接口 → 灯泡</b><p>按顺序点选三个部位。</p></div><div id="repair-buttons"></div><p id="fixmsg"></p><button id="bypass" class="item-choice">绕过：拿零件，下次少走一步</button>';
+ c.innerHTML='<div class="goal-card"><b>维修顺序：电源 → 接口 → 灯泡</b><p>按顺序点选三个部位；也可以使用库存中的维修包快速修复。</p></div><div id="repair-buttons"></div><p id="fixmsg"></p><button id="use-repair-kit" class="item-choice" '+(tools.repairKit?"":"disabled")+'>🧰 使用维修包（剩余 '+tools.repairKit+'）</button><button id="bypass" class="item-choice">绕过：拿零件，下次少走一步</button>';
  const order=["电源","接口","灯泡"];let step=0,resolved=false;
  $("repair-buttons").innerHTML=order.map(x=>'<button class="item-choice" data-repair="'+x+'">'+x+'</button>').join("");
+ $("use-repair-kit").onclick=()=>{if(resolved||!tools.repairKit)return;resolved=true;tools.repairKit--;renderInventory();stars++;$("star-count").textContent=stars;$("fixmsg").textContent="维修包快速修复完成，获得 +1 星。";c.querySelectorAll("button").forEach(x=>x.disabled=true);finish()};
  c.querySelectorAll("[data-repair]").forEach(btn=>btn.onclick=()=>{if(resolved)return;if(btn.dataset.repair!==order[step]){step=0;$("fixmsg").textContent="顺序错误，从电源重新检查。";return}step++;$("fixmsg").textContent="维修进度 "+step+"/3";if(step===3){resolved=true;stars++;$("star-count").textContent=stars;$("fixmsg").textContent="修好了！获得 +1 星。";c.querySelectorAll("button").forEach(x=>x.disabled=true);finish()}});
  $("bypass").onclick=()=>{if(resolved)return;resolved=true;const all=D.items.flatMap(x=>x.parts),p=all[Math.floor(Math.random()*all.length)];if(!bag.some(x=>x.id===p.id))bag.push(p);nextRollPenalty=1;$("fixmsg").textContent="故障已绕过，获得 "+p.name+"；下次掷骰少走一步。";c.querySelectorAll("button").forEach(x=>x.disabled=true);finish()};
  } else if(k==="飞船工坊"){
