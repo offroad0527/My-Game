@@ -75,29 +75,18 @@ function open(k){
  }
  } else if(k==="奇遇格"){
  const event=Math.floor(Math.random()*3);
- if(event===0){
- const all=D.items.flatMap(x=>x.parts),p=all[Math.floor(Math.random()*all.length)];
- if(!bag.some(x=>x.id===p.id))bag.push(p);
- $("event-title").textContent="旅行者的零件箱";
- $("event-description").textContent="路过的旅行者送你一个组件："+p.emoji+" "+p.name+"。已加入背包，可用于工坊配方。";
- } else if(event===1){
- stars+=2;$("star-count").textContent=stars;
- $("event-title").textContent="幸运发现";
- $("event-description").textContent="你在路边捡到两颗星星！奖励 +2 星。";
- } else {
- $("event-title").textContent="配方线索";
- $("event-description").textContent="旅行者告诉你：试着把灯具零件和收音机核心组合，可能会做出能播放声音的灯。线索已记录，可去工坊尝试。";
- $("discovery-count").textContent="线索：灯具组件 + 收音机核心";
- }
+ if(event===0){const all=D.items.flatMap(x=>x.parts),p=all[Math.floor(Math.random()*all.length)];if(!bag.some(x=>x.id===p.id))bag.push(p);$("event-title").textContent="旅行者的零件箱";$("event-description").textContent="旅行者送来组件："+p.emoji+" "+p.name+"，已加入背包。"}
+ else if(event===1){stars+=2;$("star-count").textContent=stars;$("event-title").textContent="幸运发现";$("event-description").textContent="你捡到两颗星星，奖励 +2 星。"}
+ else{$("event-title").textContent="配方线索";$("event-description").textContent="线索：试着把灯具组件和收音机核心组合，或许能做出会播放声音的灯。";$("discovery-count").textContent="线索：灯具组件 + 收音机核心"}
  finish();
  } else if(k==="故障格"){
  $("event-title").textContent="零件卡住了";
- $("event-description").textContent="选择处理故障：修好它可得星星；绕过故障能拿到一个组件，但下一次掷骰少走 1 格。";
- c.innerHTML='<div class="goal-card"><b>维修顺序</b><p>依次检查：电源 → 接口 → 灯泡</p><small>按正确顺序点选三个部位即可修复。</small></div><div id="repair-buttons"></div><p id="fixmsg"></p><button id="bypass" class="item-choice">绕过故障：获得零件，下一掷少走一步</button>';
- const sequence=["电源","接口","灯泡"];let step=0;
- $("repair-buttons").innerHTML=sequence.map(x=>'<button class="item-choice" data-repair="'+x+'">'+x+'</button>').join("");
- c.querySelectorAll("[data-repair]").forEach(btn=>btn.onclick=()=>{const expected=sequence[step];if(btn.dataset.repair!==expected){step=0;$("fixmsg").textContent="顺序不对，重新从电源检查。";return}step++;$("fixmsg").textContent="维修进度 "+step+"/3";if(step===3){stars++;$("star-count").textContent=stars;$("fixmsg").textContent="修好了！获得 +1 星。";c.querySelectorAll("[data-repair]").forEach(x=>x.disabled=true);$("bypass").disabled=true;finish()}});
- $("bypass").onclick=()=>{const all=D.items.flatMap(x=>x.parts),p=all[Math.floor(Math.random()*all.length)];if(!bag.some(x=>x.id===p.id))bag.push(p);nextRollPenalty=1;$("fixmsg").textContent="故障已绕过，获得 "+p.name+"；下次掷骰少走一步。";c.querySelectorAll("[data-repair]").forEach(x=>x.disabled=true);$("bypass").disabled=true;finish()};
+ $("event-description").textContent="可按顺序修理获得 +1 星，或绕过故障拿零件但下次掷骰少走一步。";
+ c.innerHTML='<div class="goal-card"><b>维修顺序：电源 → 接口 → 灯泡</b><p>按顺序点选三个部位。</p></div><div id="repair-buttons"></div><p id="fixmsg"></p><button id="bypass" class="item-choice">绕过：拿零件，下次少走一步</button>';
+ const order=["电源","接口","灯泡"];let step=0,resolved=false;
+ $("repair-buttons").innerHTML=order.map(x=>'<button class="item-choice" data-repair="'+x+'">'+x+'</button>').join("");
+ c.querySelectorAll("[data-repair]").forEach(btn=>btn.onclick=()=>{if(resolved)return;if(btn.dataset.repair!==order[step]){step=0;$("fixmsg").textContent="顺序错误，从电源重新检查。";return}step++;$("fixmsg").textContent="维修进度 "+step+"/3";if(step===3){resolved=true;stars++;$("star-count").textContent=stars;$("fixmsg").textContent="修好了！获得 +1 星。";c.querySelectorAll("button").forEach(x=>x.disabled=true);finish()}});
+ $("bypass").onclick=()=>{if(resolved)return;resolved=true;const all=D.items.flatMap(x=>x.parts),p=all[Math.floor(Math.random()*all.length)];if(!bag.some(x=>x.id===p.id))bag.push(p);nextRollPenalty=1;$("fixmsg").textContent="故障已绕过，获得 "+p.name+"；下次掷骰少走一步。";c.querySelectorAll("button").forEach(x=>x.disabled=true);finish()};
  }else{$("event-description").textContent="完成一圈！可以继续探索和收集配方。";finish()}
 }
 $("roll-button").onclick=()=>{if(!$("event-card").hidden)return;let d=1+Math.floor(Math.random()*6);if(nextRollPenalty){d=Math.max(1,d-nextRollPenalty);nextRollPenalty=0}pos=(pos+d)%kinds.length;board();$("board-message").textContent="掷出 "+d+" 点，前进到第 "+(pos+1)+" 格";open(kinds[pos])};
