@@ -116,7 +116,7 @@ function open(k){
  $("bypass").onclick=()=>{if(resolved)return;resolved=true;const all=D.items.flatMap(x=>x.parts),p=all[Math.floor(Math.random()*all.length)];if(!bag.some(x=>x.id===p.id))bag.push(p);nextRollPenalty=1;$("fixmsg").textContent="故障已绕过，获得 "+p.name+"；下次掷骰少走一步。";c.querySelectorAll("button").forEach(x=>x.disabled=true);finish()};
  }else{$("event-description").textContent="完成一圈！可以继续探索和收集配方。";finish()}
 }
-$("roll-button").onclick=()=>{if(!$("event-card").hidden)return;let oldPos=pos;let d=1+Math.floor(Math.random()*6);if(nextRollPenalty){d=Math.max(1,d-nextRollPenalty);nextRollPenalty=0}pos=(pos+d)%kinds.length;if(pos<oldPos)lap++;board();$("board-message").textContent="掷出 "+d+" 点，前进到第 "+(pos+1)+" 格 · 第 "+lap+" 圈";open(kinds[pos])};
+$("roll-button").onclick=async()=>{if(!$("event-card").hidden)return;const btn=$("roll-button");btn.disabled=true;let d=1+Math.floor(Math.random()*6);if(nextRollPenalty){d=Math.max(1,d-nextRollPenalty);nextRollPenalty=0}for(let n=0;n<d;n++){pos=(pos+1)%kinds.length;if(pos===0)lap++;board();await new Promise(resolve=>setTimeout(resolve,180))}$("board-message").textContent="掷出 "+d+" 点，停在第 "+(pos+1)+" 格 · 第 "+lap+" 圈";btn.disabled=false;open(kinds[pos])};
 $("finish-event").onclick=()=>{$("event-card").hidden=true;$("board-message").textContent="事件完成，继续掷骰";selected=null};
 board();
 })();
