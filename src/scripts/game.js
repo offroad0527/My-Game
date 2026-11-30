@@ -84,8 +84,8 @@ function open(k){
  $("event-content").querySelectorAll("[data-match]").forEach(btn=>btn.onclick=()=>{const i=Number(btn.dataset.match);if(first===null){first=i;btn.classList.add("is-selected");return}if(Math.abs(first-i)!==1&&Math.abs(first-i)!==size){first=i;candy();return}const a=first,b=i,temp=g[a];g[a]=g[b];g[b]=temp;first=null;turns++;const set=matches();if(!set.size){const t=g[a];g[a]=g[b];g[b]=t;$("match-status").textContent="没有连成三个，交换已还原，再试试";}else{cleared+=set.size;set.forEach(k=>g[k]=icons[Math.floor(Math.random()*icons.length)]);fill();if(cleared>=goal){win(3+Math.floor(level/2));return}}if(turns>=limit&&cleared<goal)$("match-status").textContent="步数用完，可重玩或用星兑换";candy()});
  } candy();
  }
- $("event-content").insertAdjacentHTML("beforeend",oldLevels());
- $("event-content").querySelectorAll("[data-level]").forEach(btn=>btn.onclick=()=>{level=Number(btn.dataset.level);$("event-title").textContent=title+" · Lv."+level;completed=false;startGame()});
+ $("event-card").insertAdjacentHTML("beforeend",oldLevels());
+ $("event-card").querySelectorAll("[data-level]").forEach(btn=>btn.onclick=()=>{level=Number(btn.dataset.level);$("event-title").textContent=title+" · Lv."+level;completed=false;startGame()});
  }
  startGame();
  const skip=document.createElement("button");skip.className="item-choice challenge-skip";skip.textContent="用 3 颗星兑换过关";$("event-card").appendChild(skip);
@@ -106,7 +106,7 @@ function open(k){
  $("bypass").onclick=()=>{if(resolved)return;resolved=true;const all=D.items.flatMap(x=>x.parts),p=all[Math.floor(Math.random()*all.length)];if(!bag.some(x=>x.id===p.id))bag.push(p);nextRollPenalty=1;$("fixmsg").textContent="故障已绕过，获得 "+p.name+"；下次掷骰少走一步。";c.querySelectorAll("button").forEach(x=>x.disabled=true);finish()};
  }else{$("event-description").textContent="完成一圈！可以继续探索和收集配方。";finish()}
 }
-$("roll-button").onclick=()=>{if(!$("event-card").hidden)return;let oldPos=pos;let d=1+Math.floor(Math.random()*6);if(nextRollPenalty){d=Math.max(1,d-nextRollPenalty);nextRollPenalty=0}pos=(pos+d)%kinds.length;if(pos<oldPos)lap++;board();$("board-message").textContent="掷出 "+d+" 点，前进到第 "+(pos+1)+" 格";open(kinds[pos])};
+$("roll-button").onclick=()=>{if(!$("event-card").hidden)return;let oldPos=pos;let d=1+Math.floor(Math.random()*6);if(nextRollPenalty){d=Math.max(1,d-nextRollPenalty);nextRollPenalty=0}pos=(pos+d)%kinds.length;if(pos<oldPos)lap++;board();$("board-message").textContent="掷出 "+d+" 点，前进到第 "+(pos+1)+" 格 · 第 "+lap+" 圈";open(kinds[pos])};
 $("finish-event").onclick=()=>{$("event-card").hidden=true;$("board-message").textContent="事件完成，继续掷骰";selected=null};
 board();
 })();
