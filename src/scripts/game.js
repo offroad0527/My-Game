@@ -2,12 +2,16 @@
 const D=window.GAME_DATA,$=x=>document.getElementById(x);
 const kinds=["物品关","奇遇格","工坊关","挑战关","故障格","物品关","工坊关","奇遇格","挑战关","故障格","物品关","终点"];
 const icons={"物品关":"🧩","奇遇格":"🎁","工坊关":"🛠️","挑战关":"⏱️","故障格":"⚠️","终点":"🏁"};
-let pos=0,stars=0,bag=[],selected=null,challengeCount=0,discoveries=new Set(),nextRollPenalty=0,lap=1;
+let pos=0,stars=0,bag=[],selected=null,challengeCount=0,discoveries=new Set(),nextRollPenalty=0,lap=1,visitedZones=new Set();
+const zoneNames=["森林","森林","森林","森林","海岸","海岸","海岸","海岸","遗迹","遗迹","遗迹","遗迹"];
+const materials={木料:0,导线:0,齿轮:0};
+function zoneAt(i){return zoneNames[i]}
+function renderInventory(){const el=$("inventory");if(el)el.innerHTML=Object.entries(materials).map(([n,v])=>'<span class="material-chip">'+n+' × '+v+'</span>').join("")+'<div class="inventory-parts">零件：'+(bag.map(p=>p.emoji+p.name).join("、")||"尚未收集")+'</div>'}
 function board(){
  const map=$("board");
  const points=[[50,8],[69,12],[84,25],[91,43],[88,63],[77,81],[59,91],[40,91],[22,82],[10,65],[9,44],[20,23]];
  if(!map.dataset.ready){
- map.innerHTML='<div class="island-center"><strong>漂流工坊岛</strong><span>中央工坊</span></div><div class="island-zone zone-forest">🌲 森林</div><div class="island-zone zone-coast">🌊 海岸</div><div class="island-zone zone-ruins">🪨 遗迹</div><div class="route-dashes"></div>'+kinds.map((k,i)=>'<div class="board-tile" id="map-tile-'+i+'" style="left:'+points[i][0]+'%;top:'+points[i][1]+'%"><b>'+String(i+1).padStart(2,"0")+'</b><span>'+icons[k]+'</span><small>'+k+'</small></div>').join("")+'<div id="player-piece" class="player-piece" aria-label="玩家棋子">🧑‍🔧</div>';
+ map.innerHTML='<div class="island-center"><strong>漂流工坊岛</strong><span>中央工坊</span></div><div class="island-zone zone-forest">🌲 森林</div><div class="island-zone zone-coast">🌊 海岸</div><div class="island-zone zone-ruins">🪨 遗迹</div><div class="route-dashes"></div>'+kinds.map((k,i)=>'<div class="board-tile" id="map-tile-'+i+'" style="left:'+points[i][0]+'%;top:'+points[i][1]+'%"><b>'+String(i+1).padStart(2,"0")+'</b><span>'+icons[k]+'</span><small>'+k+'</small><em>'+zoneAt(i)+'</em></div>').join("")+'<div id="player-piece" class="player-piece" aria-label="玩家棋子">🧑‍🔧</div>';
  map.dataset.ready="1";
  }
  kinds.forEach((k,i)=>$("map-tile-"+i).classList.toggle("current",i===pos));
@@ -17,6 +21,7 @@ function finish(){ $("finish-event").hidden=false; }
 function open(k){
  $("event-card").hidden=false;$("event-type").textContent=k;$("event-title").textContent=k;$("finish-event").hidden=true;
  document.querySelectorAll(".replay-levels,.challenge-skip").forEach(x=>x.remove());
+ const zone=zoneAt(pos);let zoneReward="";if(!visitedZones.has(zone)){visitedZones.add(zone);const item=zone==="森林"?"木料":zone==="海岸"?"导线":"齿轮";materials[item]++;zoneReward="首次探索获得 "+item+" ×1";renderInventory()}
  const c=$("event-content");
  if(k==="物品关"){
  $("event-description").textContent="目标作品：深夜电台灯。按步骤拆开旧物，逐件收集组件，再组装出支撑、连接、照明和播放声音四种功能。";
@@ -115,8 +120,9 @@ function open(k){
  c.querySelectorAll("[data-repair]").forEach(btn=>btn.onclick=()=>{if(resolved)return;if(btn.dataset.repair!==order[step]){step=0;$("fixmsg").textContent="顺序错误，从电源重新检查。";return}step++;$("fixmsg").textContent="维修进度 "+step+"/3";if(step===3){resolved=true;stars++;$("star-count").textContent=stars;$("fixmsg").textContent="修好了！获得 +1 星。";c.querySelectorAll("button").forEach(x=>x.disabled=true);finish()}});
  $("bypass").onclick=()=>{if(resolved)return;resolved=true;const all=D.items.flatMap(x=>x.parts),p=all[Math.floor(Math.random()*all.length)];if(!bag.some(x=>x.id===p.id))bag.push(p);nextRollPenalty=1;$("fixmsg").textContent="故障已绕过，获得 "+p.name+"；下次掷骰少走一步。";c.querySelectorAll("button").forEach(x=>x.disabled=true);finish()};
  }else{$("event-description").textContent="完成一圈！可以继续探索和收集配方。";finish()}
+ $("event-description").textContent+=" 区域："+zone+"。"+(zoneReward||"本圈已探索过该区域")+"。";
 }
-$("roll-button").onclick=async()=>{if(!$("event-card").hidden)return;const btn=$("roll-button");btn.disabled=true;let d=1+Math.floor(Math.random()*6);if(nextRollPenalty){d=Math.max(1,d-nextRollPenalty);nextRollPenalty=0}for(let n=0;n<d;n++){pos=(pos+1)%kinds.length;if(pos===0)lap++;board();await new Promise(resolve=>setTimeout(resolve,180))}$("board-message").textContent="掷出 "+d+" 点，停在第 "+(pos+1)+" 格 · 第 "+lap+" 圈";btn.disabled=false;open(kinds[pos])};
+$("roll-button").onclick=async()=>{if(!$("event-card").hidden)return;const btn=$("roll-button");btn.disabled=true;let d=1+Math.floor(Math.random()*6);if(nextRollPenalty){d=Math.max(1,d-nextRollPenalty);nextRollPenalty=0}for(let n=0;n<d;n++){pos=(pos+1)%kinds.length;if(pos===0){lap++;visitedZones.clear()}board();await new Promise(resolve=>setTimeout(resolve,180))}$("board-message").textContent="掷出 "+d+" 点，停在第 "+(pos+1)+" 格 · 第 "+lap+" 圈";btn.disabled=false;open(kinds[pos])};
 $("finish-event").onclick=()=>{$("event-card").hidden=true;$("board-message").textContent="事件完成，继续掷骰";selected=null};
-board();
+renderInventory();board();
 })();
