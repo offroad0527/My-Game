@@ -7,6 +7,7 @@ function board(){$("board").innerHTML=kinds.map((k,i)=>'<div class="board-tile '
 function finish(){ $("finish-event").hidden=false; }
 function open(k){
  $("event-card").hidden=false;$("event-type").textContent=k;$("event-title").textContent=k;$("finish-event").hidden=true;
+ document.querySelectorAll(".replay-levels,.challenge-skip").forEach(x=>x.remove());
  const c=$("event-content");
  if(k==="物品关"){
  $("event-description").textContent="目标作品：深夜电台灯。按步骤拆开旧物，逐件收集组件，再组装出支撑、连接、照明和播放声音四种功能。";
@@ -67,7 +68,7 @@ function open(k){
  $("event-content").innerHTML='<div class="goal-card"><b>找出两排零件中的不同处</b><p>找出 '+diffs+' 处不同；点第二排对应零件。最多点 '+limit+' 次。</p></div><div class="diff-row">'+left.map((x,i)=>'<span class="diff-tile">'+x+'</span>').join("")+'</div><div class="diff-row">'+right.map((x,i)=>'<button class="diff-tile" data-diff="'+i+'">'+x+'</button>').join("")+'</div><p id="diff-status">已找到 0/'+diffs+'</p>';
  $("event-content").querySelectorAll("[data-diff]").forEach(btn=>btn.onclick=()=>{if(found.has(Number(btn.dataset.diff)))return;tries++;const idx=Number(btn.dataset.diff);if(targets.has(idx)){found.add(idx);btn.disabled=true;btn.classList.add("found");$("diff-status").textContent="找到了 "+found.size+"/"+diffs} else $("diff-status").textContent="这处相同，再仔细看看（"+tries+"/"+limit+"）";if(found.size===diffs)win(2+Math.floor(level/2));else if(tries>=limit){$("diff-status").textContent="次数用完，可以重玩这个等级或用星兑换";}});
  } else if(mode===1){
- const size=level===1?3:4,blocked=level===1?[4]:[0,3,12,15],total=size*size-blocked.length,pieces=total/2;
+ const size=level===1?3:level===2?4:5,blocked=level===1?[4]:level===2?[0,3,12,15]:[12],total=size*size-blocked.length,pieces=total/2;
  let used=new Set(blocked),orient="h",placed=0,moveCount=0,anchor=null;
  function pack(){
  $("event-content").innerHTML='<div class="goal-card"><b>把零件整齐放进工具箱</b><p>选择一个零件，再点空格；方向可切换。工具箱 '+size+'×'+size+'，需放好 '+pieces+' 个长零件。</p><button id="orient" class="item-choice">方向：'+(orient==="h"?"横向":"纵向")+'（切换）</button></div><div class="pack-grid" style="grid-template-columns:repeat('+size+',1fr)">'+Array.from({length:size*size},(_,i)=>blocked.includes(i)?'<span class="pack-cell blocked">×</span>':'<button class="pack-cell '+(used.has(i)?"packed":"")+'" data-cell="'+i+'">'+(used.has(i)?"🧩":"")+'</button>').join("")+'</div><div class="part-tray">'+Array.from({length:pieces-placed},(_,i)=>'<button class="tray-part '+(anchor===i?"is-selected":"")+'" data-piece="'+i+'">🧩 零件 '+(i+1)+'</button>').join("")+'</div><p id="pack-status">已放好 '+placed+'/'+pieces+' · 操作 '+moveCount+'</p>';
