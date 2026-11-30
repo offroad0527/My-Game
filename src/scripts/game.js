@@ -2,7 +2,7 @@
 const D=window.GAME_DATA,$=x=>document.getElementById(x);
 const kinds=["物品关","奇遇格","工坊关","挑战关","故障格","物品关","工坊关","奇遇格","挑战关","故障格","物品关","终点"];
 const icons={"物品关":"🧩","奇遇格":"🎁","工坊关":"🛠️","挑战关":"⏱️","故障格":"⚠️","终点":"🏁"};
-let pos=0,stars=0,bag=[],selected=null;
+let pos=0,stars=0,bag=[],selected=null,challengeCount=0;
 function board(){$("board").innerHTML=kinds.map((k,i)=>'<div class="board-tile '+(i===pos?"current":"")+'"><b>'+(i+1)+'</b><span>'+icons[k]+'</span><small>'+k+'</small></div>').join("")}
 function finish(){ $("finish-event").hidden=false; }
 function open(k){
@@ -37,8 +37,33 @@ function open(k){
  c.innerHTML='<p>背包：'+(bag.map(p=>p.name).join("、")||"空")+'</p><button id="recipe" class="item-choice">尝试深夜电台灯配方</button><p id="recipe-result"></p>';
  $("recipe").onclick=()=>{let ok=["lamp-base","lamp-shade","radio-core"].every(id=>bag.some(p=>p.id===id));$("recipe-result").textContent=ok?"隐藏配方发现！奖励 +3 星":"还缺零件，去物品关收集";if(ok){stars+=3;$("star-count").textContent=stars;$("discovery-count").textContent="已发现：深夜电台灯"}finish()};
  } else if(k==="挑战关"){
- $("event-description").textContent="限 3 次操作，组装出带照明功能的作品，成功获得额外奖励。";
- c.innerHTML='<p>挑战：点击按钮完成 3 次装配操作</p><button id="step" class="item-choice">进行一次操作</button><p id="steps">剩余 3 次</p>';let n=0;$("step").onclick=()=>{n++;$("steps").textContent=n<3?"操作 "+n+"/3":"挑战完成，奖励 +2 星";if(n===3){stars+=2;$("star-count").textContent=stars;finish()}};
+ const mode=challengeCount++%3;
+ if(mode===0){
+ $("event-title").textContent="零件归位";
+ $("event-description").textContent="快速判断组件功能，把它放进对应类别。连续答对 3 个即可通关。";
+ const qs=[["💡 暖光灯芯","照明"],["🔋 调频核心","声音"],["🪵 木底座","支撑"]];
+ let i=0,correct=0;
+ function qdraw(){if(i>=qs.length){$("event-content").innerHTML='<p>挑战完成！答对 '+correct+'/3，奖励 +2 星。</p>';stars+=2;$("star-count").textContent=stars;finish();return}
+ $("event-content").innerHTML='<div class="goal-card"><b>'+qs[i][0]+'</b><p>它主要提供什么功能？</p></div>'+["照明","声音","支撑"].map(v=>'<button class="item-choice" data-answer="'+v+'">'+v+'</button>').join("")+'<p id="quiz-status">第 '+(i+1)+'/3 题</p>';
+ $("event-content").querySelectorAll("[data-answer]").forEach(btn=>btn.onclick=()=>{if(btn.dataset.answer===qs[i][1]){correct++;$("quiz-status").textContent="答对了！"}else $("quiz-status").textContent="不太对，正确功能是「"+qs[i][1]+"」";i++;setTimeout(qdraw,450)});
+ } qdraw();
+ } else if(mode===1){
+ $("event-title").textContent="线路接通";
+ $("event-description").textContent="按顺序接通电池到灯泡。点线路块旋转方向，三段全部朝右即通电。";
+ let rot=[0,1,2],moves=0;const target=[1,1,1],arrows=["↑","→","↓","←"];
+ function circuit(){ $("event-content").innerHTML='<div class="goal-card"><b>🔋 电池　'+rot.map((v,i)=>'<button class="item-choice" data-wire="'+i+'">'+arrows[v]+'</button>').join('　')+'　💡 灯泡</b><p>目标：电池 → 线路 → 灯泡</p><small>点线路块旋转；当前操作 '+moves+'/6</small></div>';
+ $("event-content").querySelectorAll("[data-wire]").forEach(btn=>btn.onclick=()=>{const i=Number(btn.dataset.wire);rot[i]=(rot[i]+1)%4;moves++;if(rot.every((v,n)=>v===target[n])){ $("event-content").innerHTML='<p>线路接通！灯亮起来了，奖励 +2 星。</p>';stars+=2;$("star-count").textContent=stars;finish()}else if(moves>=6){$("event-content").innerHTML='<p>这次没接通。线路方向已重置，你可以再试一次。</p><button id="retry-wire" class="item-choice">重试</button>';document.getElementById("retry-wire").onclick=()=>{rot=[0,1,2];moves=0;circuit()}}else circuit()});
+ } circuit();
+ } else {
+ $("event-title").textContent="限步组装";
+ $("event-description").textContent="用 3 次放置操作，让作品同时具备照明和播放声音功能。";
+ const pcs=[{id:"lamp-core",name:"暖光灯芯",emoji:"✨",type:"light"},{id:"radio-core",name:"调频核心",emoji:"🔋",type:"sound"},{id:"radio-antenna",name:"天线",emoji:"📡",type:"other"}];
+ let chosen=null,placed={},moves=0;
+ function build(){ $("event-content").innerHTML='<div class="part-tray">'+pcs.map(p=>'<button class="tray-part '+(chosen===p.id?"is-selected":"")+'" data-p="'+p.id+'">'+p.emoji+' '+p.name+'</button>').join("")+'</div><div class="assembly-stage">'+["light","sound"].map(k=>'<button class="assembly-slot can-place" data-slot="'+k+'"><span class="slot-label">'+(k==="light"?"照明":"声音")+'</span><span class="slot-content">'+(placed[k]?pcs.find(p=>p.id===placed[k]).name:"放入组件")+'</span></button>').join("")+'</div><p id="limit-status">操作 '+moves+'/3</p>';
+ $("event-content").querySelectorAll("[data-p]").forEach(btn=>btn.onclick=()=>{chosen=btn.dataset.p;build()});
+ $("event-content").querySelectorAll("[data-slot]").forEach(btn=>btn.onclick=()=>{if(!chosen){$("limit-status").textContent="先选一个组件";return}const p=pcs.find(x=>x.id===chosen);moves++;if(p.type===btn.dataset.slot)placed[btn.dataset.slot]=p.id;chosen=null;if(placed.light&&placed.sound){$("event-content").innerHTML='<p>限步组装成功！奖励 +3 星。</p>';stars+=3;$("star-count").textContent=stars;finish()}else if(moves>=3){$("event-content").innerHTML='<p>操作次数用完，挑战未完成。</p>';finish()}else build()});
+ } build();
+ }
  } else if(k==="奇遇格"){
  let p=D.items[0].parts[Math.floor(Math.random()*D.items[0].parts.length)];if(!bag.some(x=>x.id===p.id))bag.push(p);
  $("event-description").textContent="遇见旅行者，获得零件："+p.emoji+" "+p.name+"。零件可用于工坊配方。";finish();
