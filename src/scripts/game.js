@@ -1,7 +1,7 @@
 (() => {
 const D=window.GAME_DATA,$=x=>document.getElementById(x);
-const kinds=["物品关","奇遇格","工坊关","挑战关","故障格","物品关","工坊关","奇遇格","挑战关","故障格","物品关","终点"];
-const icons={"物品关":"🧩","奇遇格":"🎁","工坊关":"🛠️","挑战关":"⏱️","故障格":"⚠️","终点":"🏁"};
+const kinds=["物品关","奇遇格","工坊关","挑战关","故障格","物品关","工坊关","解答关","挑战关","故障格","物品关","终点"];
+const icons={"物品关":"🧩","奇遇格":"🎁","工坊关":"🛠️","挑战关":"⏱️","解答关":"📚","故障格":"⚠️","终点":"🏁"};
 let pos=0,stars=0,bag=[],selected=null,challengeCount=0,discoveries=new Set(),nextRollPenalty=0,lap=1,visitedZones=new Set();
 const zoneNames=["森林","森林","森林","森林","海岸","海岸","海岸","海岸","遗迹","遗迹","遗迹","遗迹"];
 const materials={木料:0,导线:0,齿轮:0};
@@ -62,6 +62,32 @@ function open(k){
  renderWorkshop();c.insertAdjacentHTML("afterbegin",'<button id="scrap-search" class="item-choice">翻找废料：找一个尚未收集的零件</button>');
  $("scrap-search").onclick=()=>{const all=D.items.flatMap(x=>x.parts),missing=all.filter(p=>!bag.some(q=>q.id===p.id));if(!missing.length){$("scrap-search").textContent="基础零件已收集齐，可继续尝试配方";$("scrap-search").disabled=true;return}const p=missing[Math.floor(Math.random()*missing.length)];bag.push(p);$("scrap-search").textContent="找到："+p.emoji+" "+p.name+"！重新查看配方";$("scrap-search").disabled=true;renderWorkshop();finish()};
  finish();
+ } else if(k==="解答关"){
+ $("event-title").textContent="知识小挑战";
+ $("event-description").textContent="古诗、成语接龙、猜谜和科普题轮换出现。答错可以再试；本圈越往后，连续题数越多。可花 3 星跳过。";
+ const bank=[
+ {type:"古诗",q:"床前明月光，疑是地上霜。下一句是？",opts:["举头望明月","低头思故乡","春风花草香"],ans:1},
+ {type:"古诗",q:"白日依山尽，黄河入海流。下一句是？",opts:["欲穷千里目","更上一层楼","会当凌绝顶"],ans:0},
+ {type:"成语接龙",q:"“画蛇添足”的“足”接哪个成语？",opts:["足智多谋","画龙点睛","自相矛盾"],ans:0},
+ {type:"成语接龙",q:"“一心一意”的“意”接哪个成语？",opts:["意味深长","意气风发","意想不到"],ans:0},
+ {type:"猜谜",q:"有面没有口，有脚没有手，虽有四只脚，自己不会走。猜一物？",opts:["桌子","风筝","钟表"],ans:0},
+ {type:"猜谜",q:"什么东西越洗越脏？",opts:["水","毛巾","肥皂"],ans:0},
+ {type:"科普",q:"植物进行光合作用时，主要吸收哪种气体？",opts:["氧气","二氧化碳","氮气"],ans:1},
+ {type:"科普",q:"地球绕太阳一周大约需要多久？",opts:["一天","一个月","一年"],ans:2}
+ ];
+ const total=Math.min(1+Math.floor((lap-1)/2),4);
+ let qindex=0,score=0,question=0,finished=false;
+ const order=[];while(order.length<total){const idx=(challengeCount*3+order.length*2+lap)%bank.length;if(!order.includes(idx))order.push(idx)}
+ function showQuestion(){
+ if(qindex>=total){finished=true;const reward=score+1;stars+=reward;$("star-count").textContent=stars;$("event-content").innerHTML='<div class="goal-card"><b>问答完成</b><p>答对 '+score+'/'+total+' 题，获得 '+reward+' 星。</p></div>';finish();return}
+ const item=bank[order[qindex]];
+ $("event-content").innerHTML='<div class="goal-card"><small>'+item.type+' · 第 '+(qindex+1)+'/'+total+' 题</small><p><b>'+item.q+'</b></p></div>'+item.opts.map((v,i)=>'<button class="item-choice" data-answer="'+i+'">'+v+'</button>').join("")+'<p id="quiz-feedback">选一个答案</p>';
+ $("event-content").querySelectorAll("[data-answer]").forEach(btn=>btn.onclick=()=>{if(Number(btn.dataset.answer)===item.ans){score++;qindex++;showQuestion()}else{$("quiz-feedback").textContent="再想想，可以重选；需要时可用星星跳过。"}});
+ }
+ showQuestion();
+ const skip=document.createElement("button");skip.className="item-choice challenge-skip";skip.textContent="用 3 颗星兑换通过";
+ $("event-card").appendChild(skip);
+ skip.onclick=()=>{if(finished)return;if(stars<3){$("event-description").textContent="星星不足：跳过需要 3 颗星。";return}stars-=3;$("star-count").textContent=stars;finished=true;$("event-content").insertAdjacentHTML("beforeend",'<p class="progress-copy">已花费 3 星跳过本关，不领取答题奖励。</p>');finish();skip.disabled=true};
  } else if(k==="挑战关"){
  const mode=challengeCount++%3;
  let level=lap;
