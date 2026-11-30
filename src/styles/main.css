@@ -43,3 +43,6 @@ body:has(.event-panel:not([hidden])){overflow:hidden}
 
 /* Craftable tools */
 .tool-inventory{margin:5px 0 8px;padding:7px 9px;border-radius:9px;background:#fff3df;color:#76613b;font-size:11px;font-weight:700}.tool-recipe{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0;padding:11px 12px;border:1px solid #e7e3d8;border-radius:11px;background:#fffefa}.tool-recipe>div{display:flex;flex-direction:column;gap:5px}.tool-recipe b{font-size:12px;color:#315e49}.tool-recipe small{font-size:10px;line-height:1.5;color:#7b8176}.tool-status{font-size:11px!important;color:#687768!important}.tool-recipe .item-choice{flex-shrink:0}
+
+/* Local save controls */
+.collection-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.collection-heading .text-button{margin:0;color:#9a7665}.collection-heading .text-button:hover{color:#a64d32}
