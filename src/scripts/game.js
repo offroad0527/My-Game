@@ -23,7 +23,7 @@ function finish(){ $("finish-event").hidden=false; }
 function open(k){
  $("event-card").hidden=false;$("event-type").textContent=k;$("event-title").textContent=k;$("finish-event").hidden=true;
  document.querySelectorAll(".replay-levels,.challenge-skip").forEach(x=>x.remove());
- const zone=zoneAt(pos);let zoneReward="";if(!visitedZones.has(zone)){visitedZones.add(zone);const item=zone==="森林"?"木料":zone==="海岸"?"导线":"齿轮";materials[item]++;zoneReward="首次探索获得 "+item+" ×1";renderInventory()}
+ const zone=zoneAt(pos);let zoneReward="";if(k!=="飞船工坊"&&!visitedZones.has(zone)){visitedZones.add(zone);const item=zone==="森林"?"木料":zone==="海岸"?"导线":"齿轮";materials[item]++;zoneReward="首次探索获得 "+item+" ×1";renderInventory()}
  const c=$("event-content");
  if(k==="物品关"){
  $("event-description").textContent="目标作品：深夜电台灯。按步骤拆开旧物，逐件收集组件，再组装出支撑、连接、照明和播放声音四种功能。";
