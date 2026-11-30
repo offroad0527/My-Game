@@ -2,7 +2,7 @@
 const D=window.GAME_DATA,$=x=>document.getElementById(x);
 const kinds=["物品关","奇遇格","工坊关","挑战关","故障格","物品关","工坊关","奇遇格","挑战关","故障格","物品关","终点"];
 const icons={"物品关":"🧩","奇遇格":"🎁","工坊关":"🛠️","挑战关":"⏱️","故障格":"⚠️","终点":"🏁"};
-let pos=0,stars=0,bag=[],selected=null,challengeCount=0,discoveries=new Set();
+let pos=0,stars=0,bag=[],selected=null,challengeCount=0,discoveries=new Set(),nextRollPenalty=0;
 function board(){$("board").innerHTML=kinds.map((k,i)=>'<div class="board-tile '+(i===pos?"current":"")+'"><b>'+(i+1)+'</b><span>'+icons[k]+'</span><small>'+k+'</small></div>').join("")}
 function finish(){ $("finish-event").hidden=false; }
 function open(k){
@@ -74,14 +74,33 @@ function open(k){
  } build();
  }
  } else if(k==="奇遇格"){
- let p=D.items[0].parts[Math.floor(Math.random()*D.items[0].parts.length)];if(!bag.some(x=>x.id===p.id))bag.push(p);
- $("event-description").textContent="遇见旅行者，获得零件："+p.emoji+" "+p.name+"。零件可用于工坊配方。";finish();
+ const event=Math.floor(Math.random()*3);
+ if(event===0){
+ const all=D.items.flatMap(x=>x.parts),p=all[Math.floor(Math.random()*all.length)];
+ if(!bag.some(x=>x.id===p.id))bag.push(p);
+ $("event-title").textContent="旅行者的零件箱";
+ $("event-description").textContent="路过的旅行者送你一个组件："+p.emoji+" "+p.name+"。已加入背包，可用于工坊配方。";
+ } else if(event===1){
+ stars+=2;$("star-count").textContent=stars;
+ $("event-title").textContent="幸运发现";
+ $("event-description").textContent="你在路边捡到两颗星星！奖励 +2 星。";
+ } else {
+ $("event-title").textContent="配方线索";
+ $("event-description").textContent="旅行者告诉你：试着把灯具零件和收音机核心组合，可能会做出能播放声音的灯。线索已记录，可去工坊尝试。";
+ $("discovery-count").textContent="线索：灯具组件 + 收音机核心";
+ }
+ finish();
  } else if(k==="故障格"){
- $("event-description").textContent="小故障：可以点击 3 次快速修理，或领取 +1 星补偿并让下次骰子少走 1 格。";
- c.innerHTML='<button id="fix" class="item-choice">快速修理</button><button id="comp" class="item-choice">接受限制并领补偿</button><p id="fixmsg"></p>';let n=0;$("fix").onclick=()=>{n++;$("fixmsg").textContent=n<3?"修理 "+n+"/3":"修好了";if(n>=3)finish()};$("comp").onclick=()=>{stars++;$("star-count").textContent=stars;$("fixmsg").textContent="补偿已领取；下一次掷骰少走一步";finish()};
+ $("event-title").textContent="零件卡住了";
+ $("event-description").textContent="选择处理故障：修好它可得星星；绕过故障能拿到一个组件，但下一次掷骰少走 1 格。";
+ c.innerHTML='<div class="goal-card"><b>维修顺序</b><p>依次检查：电源 → 接口 → 灯泡</p><small>按正确顺序点选三个部位即可修复。</small></div><div id="repair-buttons"></div><p id="fixmsg"></p><button id="bypass" class="item-choice">绕过故障：获得零件，下一掷少走一步</button>';
+ const sequence=["电源","接口","灯泡"];let step=0;
+ $("repair-buttons").innerHTML=sequence.map(x=>'<button class="item-choice" data-repair="'+x+'">'+x+'</button>').join("");
+ c.querySelectorAll("[data-repair]").forEach(btn=>btn.onclick=()=>{const expected=sequence[step];if(btn.dataset.repair!==expected){step=0;$("fixmsg").textContent="顺序不对，重新从电源检查。";return}step++;$("fixmsg").textContent="维修进度 "+step+"/3";if(step===3){stars++;$("star-count").textContent=stars;$("fixmsg").textContent="修好了！获得 +1 星。";c.querySelectorAll("[data-repair]").forEach(x=>x.disabled=true);$("bypass").disabled=true;finish()}});
+ $("bypass").onclick=()=>{const all=D.items.flatMap(x=>x.parts),p=all[Math.floor(Math.random()*all.length)];if(!bag.some(x=>x.id===p.id))bag.push(p);nextRollPenalty=1;$("fixmsg").textContent="故障已绕过，获得 "+p.name+"；下次掷骰少走一步。";c.querySelectorAll("[data-repair]").forEach(x=>x.disabled=true);$("bypass").disabled=true;finish()};
  }else{$("event-description").textContent="完成一圈！可以继续探索和收集配方。";finish()}
 }
-$("roll-button").onclick=()=>{if(!$("event-card").hidden)return;let d=1+Math.floor(Math.random()*6);pos=(pos+d)%kinds.length;board();$("board-message").textContent="掷出 "+d+" 点，前进到第 "+(pos+1)+" 格";open(kinds[pos])};
+$("roll-button").onclick=()=>{if(!$("event-card").hidden)return;let d=1+Math.floor(Math.random()*6);if(nextRollPenalty){d=Math.max(1,d-nextRollPenalty);nextRollPenalty=0}pos=(pos+d)%kinds.length;board();$("board-message").textContent="掷出 "+d+" 点，前进到第 "+(pos+1)+" 格";open(kinds[pos])};
 $("finish-event").onclick=()=>{$("event-card").hidden=true;$("board-message").textContent="事件完成，继续掷骰";selected=null};
 board();
 })();
