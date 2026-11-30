@@ -2,7 +2,7 @@
 const D=window.GAME_DATA,$=x=>document.getElementById(x);
 const kinds=["物品关","奇遇格","工坊关","挑战关","故障格","物品关","工坊关","奇遇格","挑战关","故障格","物品关","终点"];
 const icons={"物品关":"🧩","奇遇格":"🎁","工坊关":"🛠️","挑战关":"⏱️","故障格":"⚠️","终点":"🏁"};
-let pos=0,stars=0,bag=[],selected=null,challengeCount=0;
+let pos=0,stars=0,bag=[],selected=null,challengeCount=0,discoveries=new Set();
 function board(){$("board").innerHTML=kinds.map((k,i)=>'<div class="board-tile '+(i===pos?"current":"")+'"><b>'+(i+1)+'</b><span>'+icons[k]+'</span><small>'+k+'</small></div>').join("")}
 function finish(){ $("finish-event").hidden=false; }
 function open(k){
@@ -33,9 +33,18 @@ function open(k){
  }
  draw();
  } else if(k==="工坊关"){
- $("event-description").textContent="使用旅途中已有零件试配方；集齐灯座、灯罩与调频核心可发现深夜电台灯。";
- c.innerHTML='<p>背包：'+(bag.map(p=>p.name).join("、")||"空")+'</p><button id="recipe" class="item-choice">尝试深夜电台灯配方</button><p id="recipe-result"></p>';
- $("recipe").onclick=()=>{let ok=["lamp-base","lamp-shade","radio-core"].every(id=>bag.some(p=>p.id===id));$("recipe-result").textContent=ok?"隐藏配方发现！奖励 +3 星":"还缺零件，去物品关收集";if(ok){stars+=3;$("star-count").textContent=stars;$("discovery-count").textContent="已发现：深夜电台灯"}finish()};
+ $("event-description").textContent="从旅途背包选择配方，检查材料是否齐全。缺少组件时会告诉你名称和获取方式；新作品每种只发一次发现奖励。";
+ const recipes=[
+ {id:"radio-lamp",name:"深夜电台灯",emoji:"📻💡",parts:["lamp-base","lamp-shade","radio-core"],desc:"能照明，也能播放电台"},
+ {id:"signal-beacon",name:"信号灯塔",emoji:"🗼",parts:["lamp-base","lamp-core","radio-antenna"],desc:"把信号送得更远"},
+ {id:"portable-radio",name:"便携收音机",emoji:"📻",parts:["radio-base","radio-body","radio-core"],desc:"轻巧的随身声音盒"}
+ ];
+ function renderWorkshop(){
+ $("event-content").innerHTML='<div class="goal-card"><b>零件背包</b><p>'+ (bag.map(p=>p.emoji+" "+p.name).join("　")||"暂时没有零件，先去物品关收集。")+'</p><small>配方材料消耗规则：发现作品会记录配方；材料暂不消耗，可继续尝试其他组合。</small></div>'+
+ recipes.map(r=>{const missing=r.parts.filter(id=>!bag.some(p=>p.id===id));const names=r.parts.map(id=>{const p=D.items.flatMap(x=>x.parts).find(q=>q.id===id);return p?p.emoji+p.name:id}).join(" + ");const done=discoveries.has(r.id);return '<div class="recipe-card"><b>'+r.emoji+' '+r.name+(done?" · 已发现":"")+'</b><p>'+r.desc+'</p><small>配方：'+names+'</small><p class="recipe-status">'+(done?"已收入图鉴":missing.length?"还缺：":"材料齐全，可以制作")+(missing.length?missing.map(id=>{const p=D.items.flatMap(x=>x.parts).find(q=>q.id===id);return p?p.name+"（到"+(p.id.startsWith("radio")?"收音机":"台灯")+"物品关拆解）":id}).join("、"):"")+'</p><button class="item-choice" data-craft="'+r.id+'" '+(missing.length||done?"disabled":"")+'>制作配方</button></div>'}).join("");
+ $("event-content").querySelectorAll("[data-craft]").forEach(btn=>btn.onclick=()=>{const recipe=recipes.find(r=>r.id===btn.dataset.craft);if(discoveries.has(recipe.id))return;discoveries.add(recipe.id);stars+=3;$("star-count").textContent=stars;$("discovery-count").textContent="已发现 "+discoveries.size+" 种作品配方";$("event-content").querySelectorAll(".recipe-card").forEach(card=>{if(card.innerHTML.includes(recipe.name)){card.querySelector(".recipe-status").textContent="制作成功！作品已加入图鉴，奖励 +3 星。";card.querySelector("button").disabled=true;card.querySelector("button").textContent="已发现"}})});
+ }
+ renderWorkshop();finish();
  } else if(k==="挑战关"){
  const mode=challengeCount++%3;
  if(mode===0){
