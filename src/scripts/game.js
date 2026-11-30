@@ -59,9 +59,9 @@ function open(k){
  } else if(mode===1){
  $("event-title").textContent="线路接通";
  $("event-description").textContent="按顺序接通电池到灯泡。点线路块旋转方向，三段全部朝右即通电。";
- let rot=[0,1,2],moves=0;const target=[1,1,1],arrows=["↑","→","↓","←"];
+ let rot=[0,3,2,0],moves=0;const target=[1,1,1,1],arrows=["↑","→","↓","←"];
  function circuit(){ $("event-content").innerHTML='<div class="goal-card"><b>🔋 电池　'+rot.map((v,i)=>'<button class="item-choice" data-wire="'+i+'">'+arrows[v]+'</button>').join('　')+'　💡 灯泡</b><p>目标：电池 → 线路 → 灯泡</p><small>点线路块旋转；当前操作 '+moves+'/6</small></div>';
- $("event-content").querySelectorAll("[data-wire]").forEach(btn=>btn.onclick=()=>{const i=Number(btn.dataset.wire);rot[i]=(rot[i]+1)%4;moves++;if(rot.every((v,n)=>v===target[n])){ $("event-content").innerHTML='<p>线路接通！灯亮起来了，奖励 +2 星。</p>';stars+=2;$("star-count").textContent=stars;finish()}else if(moves>=6){$("event-content").innerHTML='<p>这次没接通。线路方向已重置，你可以再试一次。</p><button id="retry-wire" class="item-choice">重试</button>';document.getElementById("retry-wire").onclick=()=>{rot=[0,1,2];moves=0;circuit()}}else circuit()});
+ $("event-content").querySelectorAll("[data-wire]").forEach(btn=>btn.onclick=()=>{const i=Number(btn.dataset.wire);rot[i]=(rot[i]+1)%4;moves++;if(rot.every((v,n)=>v===target[n])){ $("event-content").innerHTML='<p>线路接通！灯亮起来了，奖励 +2 星。</p>';stars+=2;$("star-count").textContent=stars;finish()}else if(moves>=9){$("event-content").innerHTML='<p>这次没接通。线路方向已重置，你可以再试一次。</p><button id="retry-wire" class="item-choice">重试</button>';document.getElementById("retry-wire").onclick=()=>{rot=[0,3,2,0];moves=0;circuit()}}else circuit()});
  } circuit();
  } else {
  $("event-title").textContent="限步组装";
@@ -73,6 +73,8 @@ function open(k){
  $("event-content").querySelectorAll("[data-slot]").forEach(btn=>btn.onclick=()=>{if(!chosen){$("limit-status").textContent="先选一个组件";return}const p=pcs.find(x=>x.id===chosen);moves++;if(p.type===btn.dataset.slot)placed[btn.dataset.slot]=p.id;chosen=null;if(placed.light&&placed.sound){$("event-content").innerHTML='<p>限步组装成功！奖励 +3 星。</p>';stars+=3;$("star-count").textContent=stars;finish()}else if(moves>=3){$("event-content").innerHTML='<p>操作次数用完，挑战未完成。</p>';finish()}else build()});
  } build();
  }
+ c.insertAdjacentHTML("beforeend",'<button id="skip-challenge" class="item-choice">用 3 颗星兑换过关</button>');
+ const skip=$("skip-challenge");skip.onclick=()=>{if(!$("finish-event").hidden)return;if(stars<3){c.insertAdjacentHTML("beforeend",'<p class="progress-copy">星星不足，兑换需要 3 颗。</p>');skip.disabled=true;return}stars-=3;$("star-count").textContent=stars;c.insertAdjacentHTML("beforeend",'<p class="progress-copy">已使用 3 颗星兑换过关。</p>');skip.disabled=true;finish()};
  } else if(k==="奇遇格"){
  const event=Math.floor(Math.random()*3);
  if(event===0){const all=D.items.flatMap(x=>x.parts),p=all[Math.floor(Math.random()*all.length)];if(!bag.some(x=>x.id===p.id))bag.push(p);$("event-title").textContent="旅行者的零件箱";$("event-description").textContent="旅行者送来组件："+p.emoji+" "+p.name+"，已加入背包。"}
