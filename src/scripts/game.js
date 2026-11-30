@@ -9,12 +9,22 @@ function open(k){
  $("event-card").hidden=false;$("event-type").textContent=k;$("event-title").textContent=k;$("finish-event").hidden=true;
  const c=$("event-content");
  if(k==="物品关"){
- $("event-description").textContent="目标：用拆出的零件做一盏会播放电台节目的夜灯。先点物品拆解，再选零件放入同类型接口。";
- const parts=D.items.flatMap(x=>x.parts);let removed=new Set(),slots={},moves=0;
- const draw=()=>{c.innerHTML='<div class="item-picker">'+D.items.map(x=>'<button class="item-choice" data-dis="'+x.id+'">'+x.emoji+' 拆解 '+x.name+'</button>').join("")+'</div><p>拆下的零件（点选）</p><div class="part-tray">'+parts.filter(p=>removed.has(p.id)).map(p=>'<button class="tray-part '+(selected===p.id?"is-selected":"")+'" data-p="'+p.id+'">'+p.emoji+' '+p.name+'</button>').join("")+'</div><div class="assembly-stage">'+["base","body","top","core"].map((t,i)=>'<button class="assembly-slot can-place" data-s="'+t+'"><span class="slot-art">'+(slots[t]?parts.find(p=>p.id===slots[t]).emoji:"🔧")+'</span><span class="slot-label">'+["底座","主体","顶部","核心"][i]+'</span><span class="slot-content">'+(slots[t]?parts.find(p=>p.id===slots[t]).name:"点此放入")+'</span></button>').join("")+'</div><p id="feedback">目标功能：照明 + 播放声音 · 操作 '+moves+'</p>';
- c.querySelectorAll("[data-dis]").forEach(b=>b.onclick=()=>{D.items.find(x=>x.id===b.dataset.dis).parts.forEach(p=>{removed.add(p.id);if(!bag.some(q=>q.id===p.id))bag.push(p)});draw()});
+ $("event-description").textContent="目标作品：深夜电台灯。先拆解收音机和台灯获取组件，再按功能目标组装：底座支撑、灯臂连接、灯罩照明、调频核心播放声音。";
+ const parts=D.items.flatMap(x=>x.parts), removed=new Set(), slots={}, goal={base:"lamp-base",body:"lamp-body",top:"lamp-shade",core:"radio-core"};
+ let moves=0,completed=false;
+ function draw(){
+ const names={base:"支撑底座",body:"连接结构",top:"照明部件",core:"声音核心"};
+ c.innerHTML='<div class="goal-card"><b>本关目标：深夜电台灯</b><p>需要功能：支撑 + 连接 + 照明 + 播放声音</p><small>放错零件会提示功能差异，可以取下重试。</small></div>'+
+ '<p><b>① 拆解旧物</b> · 点物品逐个取下组件</p><div class="item-picker">'+D.items.map(x=>'<button class="item-choice" data-dis="'+x.id+'">'+x.emoji+' 拆解 '+x.name+'</button>').join("")+'</div>'+
+ '<p><b>② 零件箱</b> · 点选组件，再点对应功能槽位（'+removed.size+'/'+parts.filter(p=>removed.has(p.id)).length+'）</p><div class="part-tray">'+parts.filter(p=>removed.has(p.id)).map(p=>'<button class="tray-part '+(selected===p.id?"is-selected":"")+'" data-p="'+p.id+'">'+p.emoji+' '+p.name+'</button>').join("")+'</div>'+
+ '<p><b>③ 组装新作品</b></p><div class="assembly-stage">'+Object.keys(goal).map(k=>'<button class="assembly-slot '+(slots[k]?"has-part":"can-place")+'" data-s="'+k+'"><span class="slot-art">'+(slots[k]?parts.find(p=>p.id===slots[k]).emoji:"🔧")+'</span><span class="slot-label">'+names[k]+'</span><span class="slot-content">'+(slots[k]?parts.find(p=>p.id===slots[k]).name:"选择组件放入")+'</span></button>').join("")+'</div><p id="feedback">进度：'+Object.keys(slots).length+'/4 · 操作 '+moves+'</p>'+
+ '<button id="check-goal" class="item-choice">检查作品功能</button> <button id="clear-build" class="item-choice">清空重组</button>';
+ c.querySelectorAll("[data-dis]").forEach(b=>b.onclick=()=>{const it=D.items.find(x=>x.id===b.dataset.dis);it.parts.forEach(p=>removed.add(p.id));draw()});
  c.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{selected=b.dataset.p;draw()});
- c.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{if(!selected){$("feedback").textContent="先选一个零件";return}let p=parts.find(x=>x.id===selected);if(p.type!==b.dataset.s){$("feedback").textContent="接口不匹配，选对应类型的槽位";return}slots[b.dataset.s]=selected;selected=null;moves++;draw();if(["base","body","top","core"].every(t=>slots[t])){let secret=slots.base==="lamp-base"&&slots.body==="lamp-body"&&slots.top==="lamp-shade"&&slots.core==="radio-core";$("feedback").textContent=secret?"彩蛋：深夜电台灯！":"功能目标完成：作品启动！";stars+=secret?3:1;$("star-count").textContent=stars;finish()}})};
+ c.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{const key=b.dataset.s;if(!selected){$("feedback").textContent="先从零件箱选一个组件";return}slots[key]=selected;selected=null;moves++;draw()});
+ $("clear-build").onclick=()=>{Object.keys(slots).forEach(k=>delete slots[k]);selected=null;draw()};
+ $("check-goal").onclick=()=>{const missing=Object.keys(goal).filter(k=>slots[k]!==goal[k]);if(missing.length){const map={base:"支撑底座",body:"连接结构",top:"照明部件",core:"声音核心"};$("feedback").textContent="功能还不符合：检查「"+map[missing[0]]+"」槽位，试试其他组件。";return}if(completed){$("feedback").textContent="本关奖励已领取，可继续尝试其他组合。";return}completed=true;stars+=1;$("star-count").textContent=stars;$("discovery-count").textContent="已发现：深夜电台灯";$("feedback").textContent="功能达成！支撑、连接、照明和声音全部就位。发现隐藏作品「深夜电台灯」！ +1 星";finish()};
+ }
  draw();
  } else if(k==="工坊关"){
  $("event-description").textContent="使用旅途中已有零件试配方；集齐灯座、灯罩与调频核心可发现深夜电台灯。";
