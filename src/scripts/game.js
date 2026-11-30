@@ -72,7 +72,7 @@ function open(k){
  let used=new Set(blocked),orient="h",placed=0,moveCount=0,anchor=null;
  function pack(){
  $("event-content").innerHTML='<div class="goal-card"><b>把零件整齐放进工具箱</b><p>选择一个零件，再点空格；方向可切换。工具箱 '+size+'×'+size+'，需放好 '+pieces+' 个长零件。</p><button id="orient" class="item-choice">方向：'+(orient==="h"?"横向":"纵向")+'（切换）</button></div><div class="pack-grid" style="grid-template-columns:repeat('+size+',1fr)">'+Array.from({length:size*size},(_,i)=>blocked.includes(i)?'<span class="pack-cell blocked">×</span>':'<button class="pack-cell '+(used.has(i)?"packed":"")+'" data-cell="'+i+'">'+(used.has(i)?"🧩":"")+'</button>').join("")+'</div><div class="part-tray">'+Array.from({length:pieces-placed},(_,i)=>'<button class="tray-part '+(anchor===i?"is-selected":"")+'" data-piece="'+i+'">🧩 零件 '+(i+1)+'</button>').join("")+'</div><p id="pack-status">已放好 '+placed+'/'+pieces+' · 操作 '+moveCount+'</p>';
- $("orient").onclick=()=>{orient=orient==="h"?"v":"h";pack()};
+ $("orient").onpointerup=(event)=>{event.preventDefault();orient=orient==="h"?"v":"h";pack()};
  $("event-content").querySelectorAll("[data-piece]").forEach(btn=>btn.onclick=()=>{anchor=Number(btn.dataset.piece);pack()});
  $("event-content").querySelectorAll("[data-cell]").forEach(btn=>btn.onclick=()=>{if(anchor===null){$("pack-status").textContent="先选一个零件";return}const i=Number(btn.dataset.cell),j=orient==="h"?(i%size<size-1?i+1:-1):(i+size<size*size?i+size:-1);if(j<0||blocked.includes(j)||used.has(i)||used.has(j)){$("pack-status").textContent="这里放不下，请换位置或旋转方向";return}used.add(i);used.add(j);placed++;moveCount++;anchor=null;if(placed===pieces)win(2+Math.floor(level/2));else pack()});
  } pack();
