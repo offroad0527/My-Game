@@ -90,7 +90,7 @@ function open(k){
  }
  startGame();
  const skip=document.createElement("button");skip.className="item-choice challenge-skip";skip.textContent="用 3 颗星兑换过关";$("event-card").appendChild(skip);
- skip.onclick=()=>{if(completed)return;if(stars<3){$("event-description").textContent="星星不足：兑换挑战需要 3 颗星。";return}stars-=3;$("star-count").textContent=stars;win(0)};
+ skip.onclick=()=>{if(completed)return;if(stars<3){$("event-description").textContent="星星不足：兑换挑战需要 3 颗星。";return}stars-=3;$("star-count").textContent=stars;completed=true;finish()};
  } else if(k==="奇遇格"){
  const event=Math.floor(Math.random()*3);
  if(event===0){const all=D.items.flatMap(x=>x.parts),p=all[Math.floor(Math.random()*all.length)];if(!bag.some(x=>x.id===p.id))bag.push(p);$("event-title").textContent="旅行者的零件箱";$("event-description").textContent="旅行者送来组件："+p.emoji+" "+p.name+"，已加入背包。"}
