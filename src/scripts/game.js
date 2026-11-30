@@ -49,8 +49,9 @@
         <span class="slot-art">${part ? part.emoji : slot.emoji}</span><span class="slot-label">${slot.label}</span><span class="slot-content">${part ? part.name : "点击放入零件"}</span>
       </button>`;
     }).join("");
-    $("assembly-stage").querySelectorAll("[data-slot]").forEach((button) => button.addEventListener("click", () => {
-      if (!state.selectedPart) return;
+    $("assembly-stage").querySelectorAll("[data-slot]").forEach((button) => button.addEventListener("pointerup", (event) => {
+      event.preventDefault();
+      if (!state.selectedPart) { $("assembly-progress").textContent = "先从上方零件区选一个零件，再点绿色接口"; return; }
       const slot = item().slots.find((entry) => entry.id === button.dataset.slot);
       if (partById(state.selectedPart).type !== slot.type) { $("assembly-progress").textContent = `「${partById(state.selectedPart).name}」需要放到「${data.partTypes[partById(state.selectedPart).type]}」接口`; return; }
       const placedPart = partById(state.selectedPart); state.slots[slot.id] = state.selectedPart; state.selectedPart = null;
