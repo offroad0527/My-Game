@@ -5,6 +5,8 @@ const icons={"物品关":"🧩","奇遇格":"🎁","工坊关":"🛠️","挑战
 let pos=0,stars=0,bag=[],selected=null,challengeCount=0,discoveries=new Set(),nextRollPenalty=0,lap=1,visitedZones=new Set();
 const zoneNames=["森林","森林","森林","森林","海岸","海岸","海岸","海岸","遗迹","遗迹","遗迹","遗迹"];
 const materials={木料:0,导线:0,齿轮:0};
+const shipModules=[{id:"hull-basic",slot:"船体",name:"木甲船壳",emoji:"🛡️",hp:26,armor:2,cost:null},{id:"hull-reinforced",slot:"船体",name:"齿轮强化船壳",emoji:"🧱",hp:34,armor:4,cost:{木料:2,齿轮:1}},{id:"engine-basic",slot:"引擎",name:"旧式推进器",emoji:"🚀",speed:2,cost:null},{id:"engine-turbo",slot:"引擎",name:"导线涡轮引擎",emoji:"⚡",speed:4,cost:{导线:2,齿轮:1}},{id:"weapon-basic",slot:"武器",name:"脉冲发射器",emoji:"🔫",damage:10,cost:null},{id:"weapon-arc",slot:"武器",name:"电弧炮",emoji:"💥",damage:14,cost:{导线:2,齿轮:1}}];
+const shipUnlocked=new Set(["hull-basic","engine-basic","weapon-basic"]);let shipLoadout={船体:"hull-basic",引擎:"engine-basic",武器:"weapon-basic"},battleCount=0;
 function zoneAt(i){return zoneNames[i]}
 function renderInventory(){const el=$("inventory");if(el)el.innerHTML=Object.entries(materials).map(([n,v])=>'<span class="material-chip">'+n+' × '+v+'</span>').join("")+'<div class="inventory-parts">零件：'+(bag.map(p=>p.emoji+p.name).join("、")||"尚未收集")+'</div>'}
 function board(){
@@ -145,9 +147,38 @@ function open(k){
  $("repair-buttons").innerHTML=order.map(x=>'<button class="item-choice" data-repair="'+x+'">'+x+'</button>').join("");
  c.querySelectorAll("[data-repair]").forEach(btn=>btn.onclick=()=>{if(resolved)return;if(btn.dataset.repair!==order[step]){step=0;$("fixmsg").textContent="顺序错误，从电源重新检查。";return}step++;$("fixmsg").textContent="维修进度 "+step+"/3";if(step===3){resolved=true;stars++;$("star-count").textContent=stars;$("fixmsg").textContent="修好了！获得 +1 星。";c.querySelectorAll("button").forEach(x=>x.disabled=true);finish()}});
  $("bypass").onclick=()=>{if(resolved)return;resolved=true;const all=D.items.flatMap(x=>x.parts),p=all[Math.floor(Math.random()*all.length)];if(!bag.some(x=>x.id===p.id))bag.push(p);nextRollPenalty=1;$("fixmsg").textContent="故障已绕过，获得 "+p.name+"；下次掷骰少走一步。";c.querySelectorAll("button").forEach(x=>x.disabled=true);finish()};
+ } else if(k==="飞船工坊"){
+ $("event-title").textContent="飞船工坊";
+ $("event-description").textContent="用三个模块位配置飞船：船体决定耐久与护甲，引擎提高机动，武器决定火力。装好后可随时迎战外星侦察机。";
+ const c=$("event-content");
+ function drawShip(){
+  const slotNames=["船体","引擎","武器"];
+  const cards=slotNames.map(slot=>'<section class="ship-slot"><h3>'+({船体:"🛡️ 船体",引擎:"🚀 引擎",武器:"🔫 武器"}[slot])+'</h3>'+shipModules.filter(m=>m.slot===slot).map(m=>{
+   const unlocked=shipUnlocked.has(m.id),active=shipLoadout[slot]===m.id;
+   const stat=m.hp?"耐久 "+m.hp+" · 护甲 "+m.armor:m.speed?"机动 "+m.speed:"火力 "+m.damage;
+   const cost=m.cost?Object.entries(m.cost).map(([n,v])=>n+" ×"+v).join(" + "):"基础模块";
+   return '<div class="ship-module '+(active?"is-equipped":"")+'"><div><b>'+m.emoji+' '+m.name+'</b><small>'+stat+' · '+cost+'</small></div>'+(unlocked?'<button class="item-choice" data-equip="'+m.id+'" '+(active?"disabled":"")+'>'+(active?"已装配":"装配")+'</button>':'<button class="item-choice" data-build="'+m.id+'">制作</button>')+'</div>'
+  }).join("")+'</section>').join("");
+  c.innerHTML='<div class="goal-card"><b>🛸 侦察机正在靠近</b><p>基础模块已免费备好。试着用岛上材料制作强化模块，再挑战一次自动战斗。</p><small>胜利奖励 +2 星、齿轮 ×1；战斗可重复，失败也能继续改装。</small></div><div class="ship-layout">'+cards+'</div><div class="goal-card"><b>当前配置</b><p>'+slotNames.map(slot=>{const m=shipModules.find(x=>x.id===shipLoadout[slot]);return m.emoji+" "+slot+"："+m.name}).join("<br>")+'</p></div><div id="battle-result"></div><button id="start-battle" class="primary-button">⚔️ 出击迎战</button>';
+  c.querySelectorAll("[data-equip]").forEach(btn=>btn.onclick=()=>{const m=shipModules.find(x=>x.id===btn.dataset.equip);shipLoadout[m.slot]=m.id;drawShip()});
+  c.querySelectorAll("[data-build]").forEach(btn=>btn.onclick=()=>{const m=shipModules.find(x=>x.id===btn.dataset.build);if(!m||shipUnlocked.has(m.id))return;const enough=Object.entries(m.cost).every(([n,v])=>materials[n]>=v);if(!enough){$("event-description").textContent="材料不足："+Object.entries(m.cost).filter(([n,v])=>materials[n]<v).map(([n,v])=>n+" 还差 "+(v-materials[n])).join("、")+"。在地图首次探索森林、海岸和遗迹可各获得一种材料。";return}Object.entries(m.cost).forEach(([n,v])=>materials[n]-=v);shipUnlocked.add(m.id);shipLoadout[m.slot]=m.id;renderInventory();drawShip()});
+  $("start-battle").onclick=()=>fight();
+ }
+ function fight(){
+  const hull=shipModules.find(m=>m.id===shipLoadout.船体),engine=shipModules.find(m=>m.id===shipLoadout.引擎),weapon=shipModules.find(m=>m.id===shipLoadout.武器);
+  let playerHp=hull.hp,alienHp=28,round=0,won=false;const log=[];
+  while(playerHp>0&&alienHp>0&&round<8){round++;const hit=weapon.damage+(engine.speed>=4?2:0);alienHp=Math.max(0,alienHp-hit);log.push("第"+round+"回合：我方造成 "+hit+" 点伤害，侦察机剩余耐久 "+alienHp+"。");if(alienHp<=0){won=true;break}const incoming=Math.max(3,9-hull.armor);playerHp=Math.max(0,playerHp-incoming);log.push("侦察机反击 "+incoming+" 点，我方耐久 "+playerHp+"。")}
+  battleCount++;if(won){stars+=2;materials.齿轮++;$("star-count").textContent=stars;renderInventory()}
+  const outcome=won?"击退侦察机！获得 +2 星和齿轮 ×1。":"飞船受损，侦察机撤离了。调整模块后可以再战。";
+  $("battle-result").innerHTML='<div class="goal-card battle-log"><b>'+(won?"🏆 战斗胜利":"🩹 战斗失利")+' · 第 '+battleCount+' 次出击</b><p>'+outcome+'</p><small>'+log.join("<br>")+'</small></div>';
+  $("start-battle").textContent="⚔️ 再战一次";
+  finish();
+ }
+ drawShip();finish();$("finish-event").textContent="返回棋盘";
  }else{$("event-description").textContent="完成一圈！可以继续探索和收集配方。";finish()}
  $("event-description").textContent+=" 区域："+zone+"。"+(zoneReward||"本圈已探索过该区域")+"。";
 }
+$("ship-button").onclick=()=>{if(!$("event-card").hidden)return;open("飞船工坊")};
 $("roll-button").onclick=async()=>{if(!$("event-card").hidden)return;const btn=$("roll-button");btn.disabled=true;let d=1+Math.floor(Math.random()*6);if(nextRollPenalty){d=Math.max(1,d-nextRollPenalty);nextRollPenalty=0}for(let n=0;n<d;n++){pos=(pos+1)%kinds.length;if(pos===0){lap++;visitedZones.clear()}board();await new Promise(resolve=>setTimeout(resolve,180))}$("board-message").textContent="掷出 "+d+" 点，停在第 "+(pos+1)+" 格 · 第 "+lap+" 圈";btn.disabled=false;open(kinds[pos])};
 $("finish-event").onclick=()=>{$("event-card").hidden=true;$("board-message").textContent="事件完成，继续掷骰";selected=null};
 renderInventory();board();
