@@ -3,7 +3,16 @@ const D=window.GAME_DATA,$=x=>document.getElementById(x);
 const kinds=["物品关","奇遇格","工坊关","挑战关","故障格","物品关","工坊关","奇遇格","挑战关","故障格","物品关","终点"];
 const icons={"物品关":"🧩","奇遇格":"🎁","工坊关":"🛠️","挑战关":"⏱️","故障格":"⚠️","终点":"🏁"};
 let pos=0,stars=0,bag=[],selected=null,challengeCount=0,discoveries=new Set(),nextRollPenalty=0,lap=1;
-function board(){$("board").innerHTML=kinds.map((k,i)=>'<div class="board-tile '+(i===pos?"current":"")+'"><b>'+(i+1)+'</b><span>'+icons[k]+'</span><small>'+k+'</small></div>').join("")}
+function board(){
+ const map=$("board");
+ const points=[[50,8],[69,12],[84,25],[91,43],[88,63],[77,81],[59,91],[40,91],[22,82],[10,65],[9,44],[20,23]];
+ if(!map.dataset.ready){
+ map.innerHTML='<div class="island-center"><strong>漂流工坊岛</strong><span>中央工坊</span></div><div class="island-zone zone-forest">🌲 森林</div><div class="island-zone zone-coast">🌊 海岸</div><div class="island-zone zone-ruins">🪨 遗迹</div><div class="route-dashes"></div>'+kinds.map((k,i)=>'<div class="board-tile" id="map-tile-'+i+'" style="left:'+points[i][0]+'%;top:'+points[i][1]+'%"><b>'+String(i+1).padStart(2,"0")+'</b><span>'+icons[k]+'</span><small>'+k+'</small></div>').join("")+'<div id="player-piece" class="player-piece" aria-label="玩家棋子">🧑‍🔧</div>';
+ map.dataset.ready="1";
+ }
+ kinds.forEach((k,i)=>$("map-tile-"+i).classList.toggle("current",i===pos));
+ const piece=$("player-piece");piece.style.left=points[pos][0]+"%";piece.style.top=points[pos][1]+"%";
+}
 function finish(){ $("finish-event").hidden=false; }
 function open(k){
  $("event-card").hidden=false;$("event-type").textContent=k;$("event-title").textContent=k;$("finish-event").hidden=true;
