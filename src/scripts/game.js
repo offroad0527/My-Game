@@ -16,7 +16,7 @@
     ).join("");
     $("item-picker").querySelectorAll("[data-item]").forEach((button) => button.addEventListener("click", () => {
       state.itemId = button.dataset.item; state.disassembled.clear(); state.slots = {}; state.selectedPart = null;
-      $("result-card").hidden = true; render(); $("assembly-progress").textContent = `已将「${placedPart.name}」装入「${slot.label}」`;
+      $("result-card").hidden = true; render();
     }));
   }
   function renderItem() {
@@ -54,7 +54,7 @@
       const slot = item().slots.find((entry) => entry.id === button.dataset.slot);
       if (partById(state.selectedPart).type !== slot.type) { $("assembly-progress").textContent = `「${partById(state.selectedPart).name}」需要放到「${data.partTypes[partById(state.selectedPart).type]}」接口`; return; }
       const placedPart = partById(state.selectedPart); state.slots[slot.id] = state.selectedPart; state.selectedPart = null;
-      $("result-card").hidden = true; render();
+      $("result-card").hidden = true; render(); $("assembly-progress").textContent = `已将「${placedPart.name}」装入「${slot.label}」`;
     }));
   }
   function updateProgress() {
