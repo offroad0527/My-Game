@@ -16,7 +16,7 @@
     ).join("");
     $("item-picker").querySelectorAll("[data-item]").forEach((button) => button.addEventListener("click", () => {
       state.itemId = button.dataset.item; state.disassembled.clear(); state.slots = {}; state.selectedPart = null;
-      $("result-card").hidden = true; render();
+      $("result-card").hidden = true; render(); $("assembly-progress").textContent = `已将「${placedPart.name}」装入「${slot.label}」`;
     }));
   }
   function renderItem() {
@@ -40,7 +40,7 @@
       return `<button type="button" class="tray-part ${placed ? "is-placed" : ""} ${state.selectedPart === part.id ? "is-selected" : ""}" data-select-part="${part.id}" ${placed ? "disabled" : ""}><span>${part.emoji}</span><b>${part.name}</b><small>${data.partTypes[part.type]}</small></button>`;
     }).join("") : '<div class="empty-tray">拆下的零件会收纳在这里</div>';
     $("part-count").textContent = `${state.disassembled.size} / ${item().parts.length}`;
-    $("part-tray").querySelectorAll("[data-select-part]").forEach((button) => button.addEventListener("click", () => { state.selectedPart = button.dataset.selectPart; renderTray(); }));
+    $("part-tray").querySelectorAll("[data-select-part]").forEach((button) => button.addEventListener("click", () => { state.selectedPart = button.dataset.selectPart; renderTray(); renderAssembly(); const part = partById(state.selectedPart); $("assembly-progress").textContent = `已选中「${part.name}」，请点亮绿色接口放入`; $("assembly-stage").scrollIntoView({ behavior: "smooth", block: "center" }); }));
   }
   function renderAssembly() {
     $("assembly-stage").innerHTML = item().slots.map((slot) => {
@@ -52,8 +52,8 @@
     $("assembly-stage").querySelectorAll("[data-slot]").forEach((button) => button.addEventListener("click", () => {
       if (!state.selectedPart) return;
       const slot = item().slots.find((entry) => entry.id === button.dataset.slot);
-      if (partById(state.selectedPart).type !== slot.type) return;
-      state.slots[slot.id] = state.selectedPart; state.selectedPart = null;
+      if (partById(state.selectedPart).type !== slot.type) { $("assembly-progress").textContent = `「${partById(state.selectedPart).name}」需要放到「${data.partTypes[partById(state.selectedPart).type]}」接口`; return; }
+      const placedPart = partById(state.selectedPart); state.slots[slot.id] = state.selectedPart; state.selectedPart = null;
       $("result-card").hidden = true; render();
     }));
   }
