@@ -470,3 +470,30 @@ body:has(.event-panel:not([hidden])){overflow:hidden}
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Keep the diorama nearly square and separate every mobile route platform. */
+.map-panel .board {
+  width: 100%;
+  max-width: 620px;
+  height: 640px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+@media (max-width: 650px) {
+  .map-panel .board {
+    height: min(560px, 146vw);
+    min-height: 500px;
+  }
+
+  .map-panel .board-tile {
+    width: 54px;
+    min-height: 55px;
+    padding: 4px 2px;
+  }
+
+  .map-panel .board-tile.current {
+    transform: translate(-50%, calc(-50% - var(--tile-rise, 0px))) rotateX(8deg) scale(1.04);
+  }
+}
