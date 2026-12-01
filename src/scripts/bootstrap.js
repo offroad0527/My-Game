@@ -16,6 +16,8 @@ try {
       container.classList.add("scene-fallback");
       container.innerHTML = "3D 场景暂时无法加载，请检查网络后刷新页面。";
     },
+    toggleRotate() { return false; },
+    resetCamera() {},
   };
 }
 
