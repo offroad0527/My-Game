@@ -6,9 +6,9 @@
  */
 (() => {
   const ROUTE_POINTS = [
-    [50, 34], [68, 32], [81, 40], [84, 52],
-    [78, 64], [65, 70], [50, 73], [35, 70],
-    [22, 64], [16, 52], [20, 40], [35, 33],
+    [18, 28], [39, 26], [61, 25], [82, 28],
+    [84, 42], [84, 57], [82, 72], [61, 75],
+    [39, 75], [18, 72], [16, 56], [16, 41],
   ];
   const TILE_ELEVATIONS = [22, 50, 18, 42, 12, 56, 26, 46, 16, 54, 24, 38];
 
@@ -39,8 +39,12 @@
     '</svg>',
   ].join("");
 
-  function buildRoutePath() {
-    const points = ROUTE_POINTS.map(([x, y]) => (x * 10) + "," + (y * 10));
+  function buildRoutePath(container) {
+    const scale = 1000 / container.clientHeight;
+    const points = ROUTE_POINTS.map(([x, y], index) => {
+      const raisedY = y * 10 - (TILE_ELEVATIONS[index] * scale);
+      return (x * 10) + "," + raisedY;
+    });
     return "M " + points.join(" L ") + " Z";
   }
 
@@ -67,7 +71,7 @@
           '</div>';
       }).join("");
 
-      const routePath = buildRoutePath();
+      const routePath = buildRoutePath(container);
       container.innerHTML = ISLAND_ART +
         '<svg class="island-route-art" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">' +
           '<path class="island-route-shadow" d="' + routePath + '"/>' +
