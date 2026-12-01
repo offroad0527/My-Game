@@ -34,7 +34,6 @@ let controls;
 let mapHost;
 let tileNodes = [];
 let player;
-let playerName;
 let targetPlayer = new THREE.Vector3();
 let playerStart = new THREE.Vector3();
 let playerTween = 1;
@@ -483,14 +482,14 @@ function initialize(container, kinds, icons, zoneAt) {
   resize();
   animate();
 
-  return platforms;
+  return true;
 }
 
 /**
  * Create the scene lazily on the first game render call.
  * This keeps the module load independent from the page's game data boot order.
  */
-function render(container, { kinds, icons, position, animate: shouldAnimate = false }) {
+function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false }) {
   if (!renderer) {
     const ready = initialize(container, kinds, icons, zoneAt);
     if (ready === false) return;
