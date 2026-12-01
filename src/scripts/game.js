@@ -174,24 +174,18 @@ function open(k){
   c.querySelectorAll("[data-build]").forEach(btn=>btn.onclick=()=>{const m=shipModules.find(x=>x.id===btn.dataset.build);if(!m||shipUnlocked.has(m.id))return;const enough=Object.entries(m.cost).every(([n,v])=>materials[n]>=v);if(!enough){$("event-description").textContent="材料不足："+Object.entries(m.cost).filter(([n,v])=>materials[n]<v).map(([n,v])=>n+" 还差 "+(v-materials[n])).join("、")+"。在地图首次探索森林、海岸和遗迹可各获得一种材料。";return}Object.entries(m.cost).forEach(([n,v])=>materials[n]-=v);shipUnlocked.add(m.id);shipLoadout[m.slot]=m.id;renderInventory();drawShip()});
   $("start-battle").onclick=()=>fight();
  }
+ // Battle scene owns its own interface and turn-by-turn actions.
  function fight(){
-  const hull=shipModules.find(m=>m.id===shipLoadout.船体),engine=shipModules.find(m=>m.id===shipLoadout.引擎),weapon=shipModules.find(m=>m.id===shipLoadout.武器);
-  const enemy={name:"外星侦察机",emoji:"🛸",hp:30,attack:9,weakness:"电弧武器"};
-  let tactic="balanced";
   $("finish-event").hidden=true;
-  c.innerHTML='<div class="battle-screen"><button id="back-to-ship" class="item-choice">← 返回飞船配置</button><div class="battle-arena"><div class="battle-side"><small>敌方目标</small><span>'+enemy.emoji+'</span><b>'+enemy.name+'</b><em>耐久 '+enemy.hp+'</em></div><div class="battle-vs">VS</div><div class="battle-side"><small>你的飞船</small><span>🚀</span><b>'+hull.name+'</b><em>武器：'+weapon.name+'</em></div></div><div class="goal-card"><b>侦察报告</b><p>目标弱点：'+enemy.weakness+'。电弧炮命中时伤害提高 50%；脉冲发射器伤害正常。</p><small>你的引擎机动 '+engine.speed+'，船体护甲 '+hull.armor+'。选好武器和战术再开火。</small></div><h3 class="battle-title">选择武器</h3><div class="battle-weapons">'+shipModules.filter(m=>m.slot==="武器"&&shipUnlocked.has(m.id)).map(m=>'<button class="tactic-card '+(m.id===weapon.id?"is-selected":"")+'" data-battle-weapon="'+m.id+'"><b>'+m.emoji+' '+m.name+'</b><small>火力 '+m.damage+(m.type==="electric"?" · 克制目标弱点":" · 常规伤害")+'</small></button>').join("")+'</div><h3 class="battle-title">选择战术</h3><div class="tactic-list"><button class="tactic-card is-selected" data-tactic="balanced"><b>⚖️ 稳扎稳打</b><small>标准伤害与防御</small></button><button class="tactic-card" data-tactic="overload"><b>⚡ 全功率齐射</b><small>每回合 +4 伤害，受到攻击 +2</small></button><button class="tactic-card" data-tactic="evade"><b>🌀 机动规避</b><small>利用引擎，每回合少受 '+Math.min(3,engine.speed)+' 点伤害</small></button></div><p id="tactic-hint" class="progress-copy">当前武器：'+weapon.name+(weapon.type==="electric"?" · 克制目标弱点":" · 未克制目标弱点")+'</p><button id="launch-battle" class="primary-button">🚀 开始交战</button></div>';
-  $("back-to-ship").onclick=()=>{drawShip();finish()};
-  c.querySelectorAll("[data-battle-weapon]").forEach(btn=>btn.onclick=()=>{shipLoadout.武器=btn.dataset.battleWeapon;saveGame();fight()});
-  c.querySelectorAll("[data-tactic]").forEach(btn=>btn.onclick=()=>{tactic=btn.dataset.tactic;c.querySelectorAll("[data-tactic]").forEach(x=>x.classList.toggle("is-selected",x===btn))});
-  $("launch-battle").onclick=()=>{
-   let playerHp=hull.hp,enemyHp=enemy.hp,round=0,won=false;const log=[];
-   while(playerHp>0&&enemyHp>0&&round<8){round++;let hit=weapon.damage+(engine.speed>=4?2:0)+(tactic==="overload"?4:0);if(weapon.type==="electric")hit=Math.round(hit*1.5);enemyHp=Math.max(0,enemyHp-hit);log.push("第 "+round+" 回合：我方用"+weapon.name+"造成 "+hit+" 点伤害，敌方剩余耐久 "+enemyHp+"。");if(enemyHp<=0){won=true;break}let incoming=Math.max(2,enemy.attack-hull.armor+(tactic==="overload"?2:0)-(tactic==="evade"?Math.min(3,engine.speed):0));playerHp=Math.max(0,playerHp-incoming);log.push("侦察机反击 "+incoming+" 点，我方剩余耐久 "+playerHp+"。")}
-   battleCount++;renderGuide();if(won){stars+=2;materials.齿轮++;$("star-count").textContent=stars;renderInventory()}
-   const outcome=won?"击退侦察机！获得 +2 星和齿轮 ×1。":"飞船受损，侦察机撤离了。调整武器或战术后可以再战。";
-   c.innerHTML='<div class="battle-screen"><div class="battle-arena"><div class="battle-side"><small>外星目标</small><span>'+(won?"💥":"🛸")+'</span><b>'+(won?"侦察机已撤退":"侦察机撤离")+'</b><em>剩余耐久 '+enemyHp+'</em></div><div class="battle-vs">结果</div><div class="battle-side"><small>你的飞船</small><span>'+(won?"🚀":"🩹")+'</span><b>'+hull.name+'</b><em>剩余耐久 '+playerHp+'</em></div></div><div class="goal-card battle-log"><b>'+(won?"🏆 战斗胜利":"🩹 战斗失利")+' · 第 '+battleCount+' 次出击</b><p>'+outcome+'</p><small>'+log.join("<br>")+'</small></div><button id="battle-again" class="primary-button">返回飞船配置</button></div>';
-   $("battle-again").onclick=()=>{drawShip();finish()};
-   saveGame();
-  };
+  window.BATTLE_SCENE.mount({
+   container:c,
+   modules:shipModules,
+   loadout:shipLoadout,
+   unlocked:[...shipUnlocked],
+   battleNumber:battleCount+1,
+   onExit:()=>{drawShip();finish()},
+   onResult:(result)=>{battleCount++;renderGuide();if(result.won){stars+=2;materials.齿轮++;$("star-count").textContent=stars;renderInventory()}saveGame()}
+  });
  }
  drawShip();finish();$("finish-event").textContent="返回棋盘";
  }else{$("event-description").textContent="完成一圈！可以继续探索和收集配方。";finish()}
