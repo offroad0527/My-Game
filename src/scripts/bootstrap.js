@@ -20,3 +20,20 @@ try {
 }
 
 await import("./scripts/game.js");
+
+const rotateButton = document.getElementById("rotate-toggle");
+const cameraButton = document.getElementById("camera-reset");
+const sideDetails = [...document.querySelectorAll(".hud-settings, .hud-guide, .hud-inventory")];
+
+if (window.matchMedia("(min-width: 761px)").matches) {
+  sideDetails.forEach((details) => { details.open = true; });
+}
+
+rotateButton?.addEventListener("click", () => {
+  const rotating = window.ISLAND_MAP.toggleRotate();
+  rotateButton.textContent = rotating ? "⏸️ 停止岛屿旋转" : "▶️ 开始岛屿旋转";
+});
+
+cameraButton?.addEventListener("click", () => {
+  window.ISLAND_MAP.resetCamera();
+});
