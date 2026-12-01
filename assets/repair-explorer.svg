@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 92" role="img" aria-labelledby="title desc">
+  <title id="title">小修，维修探险员</title>
+  <desc id="desc">戴圆形头盔、背工具包的可爱小维修员。</desc>
+  <ellipse cx="36" cy="86" rx="21" ry="5" fill="#182442" opacity=".25"/>
+  <path d="M19 50 9 57l6 15 12-4M53 50l10 7-5 15-12-4" fill="#4e7891" stroke="#29475d" stroke-width="3" stroke-linejoin="round"/>
+  <path d="m19 53-7 5 5 10 8-3m28-12 7 5-5 10-8-3" fill="#f4b65f" stroke="#8f663d" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M23 46c-5 5-7 14-6 25l5 8h28l5-8c1-11-1-20-6-25z" fill="#70c8bd" stroke="#285b69" stroke-width="3"/>
+  <path d="M28 53h16l5 18H23z" fill="#d8f0df" stroke="#3e776f" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M25 76h11v8H19c0-4 2-7 6-8zm11 0h11c4 1 6 4 6 8H36z" fill="#f5f2df" stroke="#46546b" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M22 22c1-12 9-18 20-16 9 2 14 9 14 20v9H20v-7z" fill="#d7f5ed" stroke="#34475f" stroke-width="3"/>
+  <path d="M22 25h31c3 0 5 2 5 5v6H19v-6c0-3 1-5 3-5z" fill="#82d7dc" stroke="#34475f" stroke-width="3"/>
+  <path d="M28 31c2-3 5-4 8-4s7 1 9 4" fill="none" stroke="#effff2" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="32" cy="34" r="1.7" fill="#263b53"/>
+  <circle cx="42" cy="34" r="1.7" fill="#263b53"/>
+  <path d="M34 39c2 2 5 2 7 0" fill="none" stroke="#b56f62" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M20 61h-6m43 0h5" stroke="#f4d786" stroke-width="3" stroke-linecap="round"/>
+  <path d="M57 56v-9m-4 0h8m-4-4v8" fill="none" stroke="#e8a451" stroke-width="3" stroke-linecap="round"/>
+  <path d="M31 11h10" stroke="#fff" stroke-width="2" opacity=".8" stroke-linecap="round"/>
+</svg>
