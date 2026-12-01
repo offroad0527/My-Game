@@ -39,6 +39,7 @@ let playerStart = new THREE.Vector3();
 let playerTween = 1;
 let rafId = 0;
 let resizeObserver;
+let mobileCameraMode = null;
 
 function material(color, roughness = 0.88) {
   return new THREE.MeshStandardMaterial({ color, roughness, flatShading: true });
@@ -408,11 +409,29 @@ function animate() {
   renderer.render(scene, camera);
 }
 
+function setCameraPreset(isMobile) {
+  if (!camera || !controls) return;
+  mobileCameraMode = isMobile;
+  camera.fov = isMobile ? 49 : 34;
+  camera.position.set(
+    isMobile ? 11.5 : 10.8,
+    isMobile ? 12.2 : 10.2,
+    isMobile ? 17.5 : 15.5,
+  );
+  controls.target.set(0, 0.65, 0);
+  controls.minDistance = isMobile ? 18 : 13;
+  controls.maxDistance = isMobile ? 29 : 22;
+  camera.updateProjectionMatrix();
+  controls.update();
+}
+
 function resize() {
   if (!mapHost || !renderer || !camera) return;
   const width = Math.max(1, mapHost.clientWidth);
   const height = Math.max(1, mapHost.clientHeight);
+  const isMobile = width < 600;
   camera.aspect = width / height;
+  if (mobileCameraMode !== isMobile) setCameraPreset(isMobile);
   camera.updateProjectionMatrix();
   renderer.setSize(width, height, false);
 }
@@ -471,11 +490,9 @@ function initialize(container, kinds, icons, zoneAt) {
   controls.enablePan = false;
   controls.autoRotate = true;
   controls.autoRotateSpeed = 0.32;
-  controls.minDistance = 13;
-  controls.maxDistance = 22;
   controls.minPolarAngle = 0.54;
   controls.maxPolarAngle = 1.45;
-  controls.update();
+  setCameraPreset(mapHost.clientWidth < 600);
 
   resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(container);
@@ -507,9 +524,7 @@ window.ISLAND_MAP = Object.freeze({
   stepDuration: 360,
   resetCamera() {
     if (!controls || !camera) return;
-    camera.position.set(10.8, 10.2, 15.5);
-    controls.target.set(0, 0.65, 0);
-    controls.update();
+    setCameraPreset(mapHost.clientWidth < 600);
   },
   toggleRotate() {
     if (!controls) return false;
