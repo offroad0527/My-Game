@@ -75,3 +75,13 @@ body:has(.event-panel:not([hidden])){overflow:hidden}
 .energy-skill.magnetic{border-left:3px solid #5a90c4}
 .energy-skill.cryo{border-left:3px solid #58b8ce}
 @media(min-width:900px){.combat-actions{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+
+/* Clear weapon selection feedback and static quiz source links */
+.combat-weapon{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.combat-weapon:active{transform:scale(.98)}
+.combat-weapon em{font-style:normal;font-size:9px;line-height:1.4;color:#54735d}
+.weapon-selection-note{flex:0 0 100%;padding:2px 3px;color:#68796e;font-size:9px}
+.combat-weapon-list{flex-wrap:wrap}
+.quiz-source{display:inline-block;margin-top:7px;color:#426a58;font-size:10px;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.quiz-answer{margin:3px 5px 3px 0}
