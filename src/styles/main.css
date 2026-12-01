@@ -275,3 +275,198 @@ body:has(.event-panel:not([hidden])){overflow:hidden}
   .player-piece { width: 42px; height: 58px; }
   .player-piece img { width: 40px; height: 51px; }
 }
+
+
+/* Floating island map: sculpted island art, sails, wings, and stacked route tiles. */
+.map-panel .board {
+  position: relative;
+  display: block;
+  height: 650px;
+  overflow: hidden;
+  isolation: isolate;
+  perspective: 900px;
+  border: 1px solid #9dc0d7;
+  border-radius: 26px;
+  background: #89b7dc;
+  box-shadow: 0 18px 35px #324c7650, inset 0 0 30px #fff8;
+}
+
+.island-scene-art,
+.island-route-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.island-scene-art {
+  z-index: 1;
+}
+
+.island-route-art {
+  z-index: 5;
+  overflow: visible;
+}
+
+.island-route-shadow,
+.island-route-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.island-route-shadow {
+  stroke: #385171a8;
+  stroke-width: 17;
+}
+
+.island-route-line {
+  stroke: #fff4b9;
+  stroke-width: 9;
+  stroke-dasharray: 2 19;
+  filter: drop-shadow(0 2px 2px #344666aa);
+}
+
+.map-panel .island-center {
+  z-index: 16;
+  left: 50%;
+  top: 54%;
+  width: 31%;
+  height: auto;
+  min-height: 64px;
+  padding: 9px 6px;
+  border: 1px solid #f1f3d7c9;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #e8f0c9e8, #a4c88ddf);
+  box-shadow: 0 5px 0 #587c70, 0 9px 14px #29455b66, inset 0 1px 4px #fff;
+  color: #365d56;
+  text-align: center;
+  gap: 4px;
+}
+
+.map-panel .island-center strong {
+  font-size: clamp(12px, 2.2vw, 19px);
+}
+
+.map-panel .island-center span {
+  padding: 3px 8px;
+  background: #fff9;
+  font-size: 9px;
+}
+
+.map-panel .island-zone {
+  z-index: 17;
+  padding: 5px 8px;
+  border: 1px solid #f9f6e6b3;
+  background: #f6f4e4e8;
+  color: #466375;
+  font-size: 9px;
+  box-shadow: 0 3px 0 #59718875;
+}
+
+.map-panel .zone-forest { left: 25%; top: 48%; }
+.map-panel .zone-coast { right: 22%; top: 56%; }
+.map-panel .zone-ruins { left: 43%; bottom: 22%; }
+
+.map-panel .board-tile {
+  z-index: var(--tile-layer, 20);
+  width: 78px;
+  min-height: 70px;
+  padding: 7px 5px;
+  border: 1px solid #fff5d7;
+  border-radius: 15px;
+  background: linear-gradient(155deg, #fffef4 0%, #f7f1d9 100%);
+  box-shadow:
+    0 3px 0 #c7b575,
+    0 8px 0 #8d7a91,
+    0 13px 16px #26385b82;
+  transform: translate(-50%, calc(-50% - var(--tile-rise, 0px))) rotateX(8deg);
+  transition:
+    left 300ms ease,
+    top 300ms ease,
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+}
+
+.map-panel .board-tile::after {
+  position: absolute;
+  right: 6px;
+  bottom: -7px;
+  left: 6px;
+  height: 7px;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(90deg, #8f7c8d, #b6a06c);
+  content: "";
+}
+
+.map-panel .board-tile b {
+  top: 4px;
+  left: 6px;
+  color: #81909a;
+  font-size: 8px;
+}
+
+.map-panel .board-tile span { font-size: 22px; }
+.map-panel .board-tile small { color: #465c5a; font-size: 9px; }
+.map-panel .board-tile em {
+  margin-top: 2px;
+  padding: 1px 5px;
+  border-radius: 9px;
+  background: #e5efd5;
+  color: #64806c;
+  font-size: 7px;
+  font-style: normal;
+}
+
+.map-panel .board-tile.current {
+  border: 2px solid #f28c55;
+  background: linear-gradient(150deg, #fffdf1, #ffe9c6);
+  box-shadow:
+    0 0 0 4px #ffe0a477,
+    0 4px 0 #d69a64,
+    0 9px 0 #806e89,
+    0 16px 18px #26385b88;
+  transform: translate(-50%, calc(-50% - var(--tile-rise, 0px))) rotateX(8deg) scale(1.08);
+}
+
+.player-piece {
+  z-index: 60;
+  transform: translate(-50%, calc(-100% - var(--tile-rise, 0px) - 8px));
+  transition: left 360ms cubic-bezier(.2, .75, .25, 1), top 360ms cubic-bezier(.2, .75, .25, 1);
+}
+
+@media (max-width: 650px) {
+  .map-panel .board {
+    height: min(560px, 132vw);
+    min-height: 465px;
+    border-radius: 21px;
+  }
+
+  .map-panel .board-tile {
+    width: 61px;
+    min-height: 59px;
+    padding: 5px 3px;
+    border-radius: 12px;
+    box-shadow:
+      0 3px 0 #c7b575,
+      0 7px 0 #8d7a91,
+      0 11px 13px #26385b82;
+  }
+
+  .map-panel .board-tile span { font-size: 18px; }
+  .map-panel .board-tile small { font-size: 8px; }
+  .map-panel .island-center { width: 36%; }
+  .map-panel .island-zone { padding: 4px 6px; font-size: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-piece,
+  .player-piece img,
+  .map-panel .board-tile {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
