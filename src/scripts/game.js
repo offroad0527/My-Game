@@ -143,10 +143,61 @@ function open(k){
  const size=level===1?3:level===2?4:5,blocked=level===1?[4]:level===2?[0,3,12,15]:[12],total=size*size-blocked.length,pieces=total/2;
  let used=new Set(blocked),orient="h",placed=0,moveCount=0,anchor=null;
  function pack(){
- $("event-content").innerHTML='<div class="goal-card"><b>把零件整齐放进工具箱</b><p>选择一个零件，再点空格；方向可切换。工具箱 '+size+'×'+size+'，需放好 '+pieces+' 个长零件。</p><button id="orient" class="item-choice">方向：'+(orient==="h"?"横向":"纵向")+'（切换）</button></div><div class="pack-grid" style="grid-template-columns:repeat('+size+',1fr)">'+Array.from({length:size*size},(_,i)=>blocked.includes(i)?'<span class="pack-cell blocked">×</span>':'<button class="pack-cell '+(used.has(i)?"packed":"")+'" data-cell="'+i+'">'+(used.has(i)?"🧩":"")+'</button>').join("")+'</div><div class="part-tray">'+Array.from({length:pieces-placed},(_,i)=>'<button class="tray-part '+(anchor===i?"is-selected":"")+'" data-piece="'+i+'">🧩 零件 '+(i+1)+'</button>').join("")+'</div><p id="pack-status">已放好 '+placed+'/'+pieces+' · 操作 '+moveCount+'</p>';
- $("orient").onpointerup=(event)=>{event.preventDefault();orient=orient==="h"?"v":"h";pack()};
- $("event-content").querySelectorAll("[data-piece]").forEach(btn=>btn.onclick=()=>{anchor=Number(btn.dataset.piece);pack()});
- $("event-content").querySelectorAll("[data-cell]").forEach(btn=>btn.onclick=()=>{if(anchor===null){$("pack-status").textContent="先选一个零件";return}const i=Number(btn.dataset.cell),j=orient==="h"?(i%size<size-1?i+1:-1):(i+size<size*size?i+size:-1);if(j<0||blocked.includes(j)||used.has(i)||used.has(j)){$("pack-status").textContent="这里放不下，请换位置或旋转方向";return}used.add(i);used.add(j);placed++;moveCount++;anchor=null;if(placed===pieces)win(2+Math.floor(level/2));else pack()});
+  const openCells=size*size-blocked.length;
+  const cellMarkup=Array.from({length:size*size},(_,i)=>{
+   if(blocked.includes(i))return '<span class="pack-cell blocked">×</span>';
+   return '<button class="pack-cell '+(used.has(i)?"packed":"")+'" data-cell="'+i+'">'+(used.has(i)?"🧩":"")+'</button>';
+  }).join("");
+  const pieceMarkup=Array.from({length:pieces-placed},(_,i)=>
+   '<button class="tray-part '+(anchor===i?"is-selected":"")+'" data-piece="'+i+'">🧩 零件 '+(i+1)+'</button>'
+  ).join("");
+  $("event-content").innerHTML=
+   '<div class="goal-card"><b>把零件整齐放进工具箱</b><p>选择一个零件，再点空格；方向可切换。工具箱 '+size+'×'+size+'，需放好 '+pieces+' 个长零件。</p><button id="orient" class="item-choice">方向：'+(orient==="h"?"横向":"纵向")+'（切换）</button></div>'+
+   '<div class="pack-grid" style="grid-template-columns:repeat('+size+',1fr)">'+cellMarkup+'</div>'+
+   '<div class="part-tray">'+pieceMarkup+'</div>'+
+   '<p id="pack-status">已放好 '+placed+'/'+pieces+' · 操作 '+moveCount+'</p>';
+
+  $("orient").onpointerup=(event)=>{
+   event.preventDefault();
+   orient=orient==="h"?"v":"h";
+   pack();
+  };
+  $("event-content").querySelectorAll("[data-piece]").forEach((button)=>{
+   button.onclick=()=>{
+    anchor=Number(button.dataset.piece);
+    pack();
+   };
+  });
+  $("event-content").querySelectorAll("[data-cell]").forEach((button)=>{
+   button.onclick=()=>{
+    if(completed)return;
+    if(anchor===null){
+     $("pack-status").textContent="先选一个零件";
+     return;
+    }
+    const index=Number(button.dataset.cell);
+    const next=orient==="h"?(index%size<size-1?index+1:-1):index+size;
+    if(next<0||next>=size*size||blocked.includes(next)||used.has(index)||used.has(next)){
+     $("pack-status").textContent="这里放不下，请换位置或旋转方向";
+     return;
+    }
+
+    // 一个长零件必须占两个有效格；只有全部有效格填满才结算奖励。
+    used.add(index);
+    used.add(next);
+    placed++;
+    moveCount++;
+    anchor=null;
+    pack();
+
+    const filledCellCount=[...used].filter((cell)=>!blocked.includes(cell)).length;
+    if(placed===pieces&&filledCellCount===openCells){
+     win(2+Math.floor(level/2));
+    }else if(placed>=pieces){
+     $("pack-status").textContent="还有空格没有放满，请继续调整";
+    }
+   };
+  });
  } pack();
  } else {
  const size=5,icons=["🔋","💡","📻","⚙️"],goal=3+Math.floor(level/2),limit=Math.max(5,8-level),g=Array.from({length:size*size},()=>icons[Math.floor(Math.random()*icons.length)]);let first=null,turns=0,cleared=0;
