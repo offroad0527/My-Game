@@ -16,15 +16,11 @@ function renderGuide(){const el=$("guide-progress");if(!el)return;const steps=[{
 function renderCodex(){const tabs=$("codex-tabs"),body=$("codex-content"),count=$("codex-count");if(!tabs||!body)return;const parts=D.items.flatMap(x=>x.parts),partCount=parts.filter(p=>bag.some(q=>q.id===p.id)).length;const title={works:"作品配方",parts:"零件收藏",modules:"飞船模块"};const counts={works:discoveries.size+"/"+recipeCatalog.length,parts:partCount+"/"+parts.length,modules:shipUnlocked.size+"/"+shipModules.length};if(count)count.textContent=Object.values(counts).join(" · ");tabs.innerHTML=Object.keys(title).map(k=>'<button class="codex-tab '+(codexTab===k?"is-active":"")+'" data-codex-tab="'+k+'">'+title[k]+' <small>'+counts[k]+'</small></button>').join("");tabs.querySelectorAll("[data-codex-tab]").forEach(btn=>btn.onclick=()=>{codexTab=btn.dataset.codexTab;renderCodex()});if(codexTab==="works")body.innerHTML=recipeCatalog.map(x=>{const yes=discoveries.has(x.id);return '<article class="codex-item '+(yes?"is-found":"")+'"><span class="codex-art">'+(yes?x.emoji:"🔒")+'</span><div><b>'+x.name+'</b><small>'+(yes?x.desc:"尚未发现 · 到工坊尝试零件配方")+'</small></div><em>'+(yes?"已发现":"未发现")+'</em></article>'}).join("");else if(codexTab==="parts")body.innerHTML=parts.map(p=>{const yes=bag.some(q=>q.id===p.id),source=p.id.startsWith("radio")?"收音机物品关":"台灯物品关";return '<article class="codex-item '+(yes?"is-found":"")+'"><span class="codex-art">'+(yes?p.emoji:"🔒")+'</span><div><b>'+(yes?p.name:"未收集零件")+'</b><small>'+(yes?"已收入零件背包":"获取线索："+source+" · 拆解收集")+'</small></div><em>'+(yes?"已收集":"未收集")+'</em></article>'}).join("");else body.innerHTML=shipModules.map(m=>{const yes=shipUnlocked.has(m.id),stat=m.hp?"耐久 "+m.hp+" · 护甲 "+m.armor:m.speed?"机动 "+m.speed:"火力 "+m.damage,cost=m.cost?Object.entries(m.cost).map(([n,v])=>n+" ×"+v).join(" + "):"初始模块";return '<article class="codex-item '+(yes?"is-found":"")+'"><span class="codex-art">'+(yes?m.emoji:"🔒")+'</span><div><b>'+m.name+'</b><small>'+stat+' · '+(yes?"已解锁":cost+" · 飞船工坊制作")+'</small></div><em>'+(yes?"已解锁":"未解锁")+'</em></article>'}).join("")}
 function zoneAt(i){return zoneNames[i]}
 function renderInventory(){const el=$("inventory");if(el)el.innerHTML=Object.entries(materials).map(([n,v])=>'<span class="material-chip">'+n+' × '+v+'</span>').join("")+'<div class="tool-inventory">🔍 放大镜 ×'+tools.magnifier+'　🧰 维修包 ×'+tools.repairKit+'</div><div class="inventory-parts">零件：'+(bag.map(p=>p.emoji+p.name).join("、")||"尚未收集")+'</div>';saveGame();renderCodex()}
+// The map scene and its movement animation live in the dedicated island-map module.
 function board(){
- const map=$("board");
- const points=[[50,8],[69,12],[84,25],[91,43],[88,63],[77,81],[59,91],[40,91],[22,82],[10,65],[9,44],[20,23]];
- if(!map.dataset.ready){
- map.innerHTML='<div class="island-center"><strong>漂流工坊岛</strong><span>中央工坊</span></div><div class="island-zone zone-forest">🌲 森林</div><div class="island-zone zone-coast">🌊 海岸</div><div class="island-zone zone-ruins">🪨 遗迹</div><div class="route-dashes"></div>'+kinds.map((k,i)=>'<div class="board-tile" id="map-tile-'+i+'" style="left:'+points[i][0]+'%;top:'+points[i][1]+'%"><b>'+String(i+1).padStart(2,"0")+'</b><span>'+icons[k]+'</span><small>'+k+'</small><em>'+zoneAt(i)+'</em></div>').join("")+'<div id="player-piece" class="player-piece" aria-label="玩家棋子">🧑‍🔧</div>';
- map.dataset.ready="1";
- }
- kinds.forEach((k,i)=>$("map-tile-"+i).classList.toggle("current",i===pos));
- const piece=$("player-piece");piece.style.left=points[pos][0]+"%";piece.style.top=points[pos][1]+"%";
+  const map=$("board");
+  const animate=map.dataset.ready==="1";
+  window.ISLAND_MAP.render(map,{kinds,icons,zoneAt,position:pos,animate});
 }
 function finish(){ $("finish-event").hidden=false;saveGame(); }
 function open(k){
@@ -263,7 +259,7 @@ function open(k){
  $("event-description").textContent+=" 区域："+zone+"。"+(zoneReward||"本圈已探索过该区域")+"。";renderGuide();saveGame();
 }
 $("ship-button").onclick=()=>{if(!$("event-card").hidden)return;open("飞船工坊")};
-$("roll-button").onclick=async()=>{if(!$("event-card").hidden)return;const btn=$("roll-button");btn.disabled=true;let d=1+Math.floor(Math.random()*6);if(nextRollPenalty){d=Math.max(1,d-nextRollPenalty);nextRollPenalty=0}for(let n=0;n<d;n++){pos=(pos+1)%kinds.length;if(pos===0){lap++;visitedZones.clear()}board();await new Promise(resolve=>setTimeout(resolve,180))}$("board-message").textContent="掷出 "+d+" 点，停在第 "+(pos+1)+" 格 · 第 "+lap+" 圈";btn.disabled=false;open(kinds[pos]);saveGame()};
+$("roll-button").onclick=async()=>{if(!$("event-card").hidden)return;const btn=$("roll-button");btn.disabled=true;let d=1+Math.floor(Math.random()*6);if(nextRollPenalty){d=Math.max(1,d-nextRollPenalty);nextRollPenalty=0}for(let n=0;n<d;n++){pos=(pos+1)%kinds.length;if(pos===0){lap++;visitedZones.clear()}board();await new Promise(resolve=>setTimeout(resolve,window.ISLAND_MAP.stepDuration))}$("board-message").textContent="掷出 "+d+" 点，停在第 "+(pos+1)+" 格 · 第 "+lap+" 圈";btn.disabled=false;open(kinds[pos]);saveGame()};
 $("finish-event").onclick=()=>{$("event-card").hidden=true;$("board-message").textContent="事件完成，继续掷骰";selected=null};
 loadGame();$("star-count").textContent=stars;renderInventory();board();renderGuide();$("discovery-count").textContent=discoveries.size?"已发现 "+discoveries.size+" 种作品配方":"尚未发现隐藏配方";$("reset-button").onclick=()=>{if(confirm("确定清空本机保存的游戏进度吗？此操作无法撤销。")){localStorage.removeItem(SAVE_KEY);location.reload()}};window.addEventListener("pagehide",saveGame);
 })();
