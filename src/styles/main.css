@@ -85,3 +85,193 @@ body:has(.event-panel:not([hidden])){overflow:hidden}
 .combat-weapon-list{flex-wrap:wrap}
 .quiz-source{display:inline-block;margin-top:7px;color:#426a58;font-size:10px;font-weight:700;text-decoration:underline;text-underline-offset:2px}
 .quiz-answer{margin:3px 5px 3px 0}
+
+
+/* Floating island map: bright nebula backdrop, raised route pads, and a repair explorer. */
+.map-panel .board {
+  position: relative;
+  display: block;
+  height: 560px;
+  overflow: hidden;
+  isolation: isolate;
+  perspective: 1100px;
+  border: 1px solid #91abc9;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 18% 18%, #b9a6e4 0, transparent 28%),
+    radial-gradient(ellipse at 84% 24%, #82c6e1 0, transparent 26%),
+    radial-gradient(ellipse at 72% 86%, #aaa2df 0, transparent 31%),
+    linear-gradient(145deg, #819bd0 0%, #6daed0 46%, #827fc2 100%);
+  box-shadow: inset 0 0 54px #eaf2ff55;
+}
+
+.map-island {
+  position: absolute;
+  z-index: 1;
+  inset: 12% 7% 11%;
+  border: 2px solid #d6e6b480;
+  border-radius: 46% 43% 47% 42% / 41% 45% 40% 44%;
+  background:
+    radial-gradient(ellipse at 30% 28%, #c4e6a1 0, transparent 35%),
+    radial-gradient(ellipse at 72% 69%, #7db788 0, transparent 40%),
+    linear-gradient(150deg, #9bcf8d 0%, #79b47d 55%, #69a29a 100%);
+  box-shadow:
+    0 13px 0 #6b658b,
+    0 23px 0 #5d547d,
+    0 34px 0 #493f69,
+    0 45px 36px #202b5266,
+    inset 0 8px 18px #efffd45c;
+  transform: rotateX(8deg) rotateZ(-1deg);
+}
+
+.map-island::before {
+  position: absolute;
+  right: 7%;
+  bottom: -23px;
+  left: 9%;
+  height: 34px;
+  border-radius: 0 0 50% 44%;
+  background: linear-gradient(180deg, #746c92 0%, #51446e 72%, #40385e 100%);
+  content: "";
+}
+
+.map-island::after {
+  position: absolute;
+  top: 12%;
+  left: 14%;
+  width: 22%;
+  height: 13%;
+  border-radius: 50%;
+  background: #f3f4b44d;
+  filter: blur(12px);
+  content: "";
+}
+
+.route-dashes {
+  z-index: 2;
+  border-color: #fff0bc;
+  filter: drop-shadow(0 2px 1px #46547a66);
+}
+
+.island-center {
+  z-index: 3;
+  width: 35%;
+  height: 33%;
+  border: 1px solid #eff5cf99;
+  background: linear-gradient(145deg, #bfe3a2 0%, #8bbf7d 70%, #78ad83 100%);
+  box-shadow: 0 12px 0 #659071, 0 20px 0 #516c72, inset 0 7px 14px #efffd65c;
+}
+
+.island-zone {
+  z-index: 4;
+  background: #f5f3e3d9;
+  color: #3c5870;
+  text-shadow: none;
+  box-shadow: 0 3px 0 #566d8060;
+}
+
+.map-panel .board-tile {
+  z-index: var(--tile-layer, 4);
+  width: 78px;
+  min-height: 68px;
+  padding: 7px 4px;
+  border: 1px solid #f6efcc;
+  border-radius: 15px;
+  background: linear-gradient(160deg, #fffef5 0%, #f8f4df 100%);
+  box-shadow:
+    0 var(--tile-depth, 8px) 0 #8e7890,
+    0 calc(var(--tile-depth, 8px) + 8px) 16px #26345955;
+  transform: translate(-50%, calc(-50% - var(--tile-rise, 0px)));
+  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.map-panel .board-tile.current {
+  border: 3px solid #f49a61;
+  box-shadow:
+    0 0 0 5px #ffe2a588,
+    0 var(--tile-depth, 8px) 0 #8e7890,
+    0 calc(var(--tile-depth, 8px) + 8px) 18px #26345966;
+  transform: translate(-50%, calc(-50% - var(--tile-rise, 0px))) scale(1.08);
+}
+
+.player-piece {
+  position: absolute;
+  z-index: 12;
+  display: flex;
+  width: 48px;
+  height: 65px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 3px #28375288);
+  transform: translate(-50%, calc(-100% - var(--tile-rise, 0px) - 4px));
+  transition: left 300ms cubic-bezier(.2, .75, .25, 1), top 300ms cubic-bezier(.2, .75, .25, 1);
+}
+
+.player-piece img {
+  display: block;
+  width: 46px;
+  height: 58px;
+  object-fit: contain;
+}
+
+.player-name {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  padding: 2px 7px;
+  border: 1px solid #e6e8d0;
+  border-radius: 9px;
+  background: #fffde9;
+  color: #3d5970;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.player-piece.is-moving img {
+  animation: explorer-hop 320ms ease-out;
+}
+
+@keyframes explorer-hop {
+  0% { transform: translateY(0) rotate(0); }
+  40% { transform: translateY(-13px) rotate(-4deg); }
+  75% { transform: translateY(1px) rotate(2deg); }
+  100% { transform: translateY(0) rotate(0); }
+}
+
+@media (max-width: 650px) {
+  .map-panel .board {
+    height: min(500px, 124vw);
+    min-height: 430px;
+    border-radius: 20px;
+  }
+
+  .map-island {
+    inset: 14% 4% 12%;
+    box-shadow:
+      0 11px 0 #6b658b,
+      0 20px 0 #5d547d,
+      0 29px 0 #493f69,
+      0 38px 28px #202b5266,
+      inset 0 8px 16px #efffd45c;
+  }
+
+  .island-center {
+    width: 39%;
+    height: 31%;
+  }
+
+  .map-panel .board-tile {
+    width: 64px;
+    min-height: 60px;
+    padding: 6px 3px;
+  }
+
+  .map-panel .board-tile span { font-size: 19px; }
+  .map-panel .board-tile small { font-size: 8px; }
+  .map-panel .board-tile em { font-size: 7px; }
+  .player-piece { width: 42px; height: 58px; }
+  .player-piece img { width: 40px; height: 51px; }
+}
