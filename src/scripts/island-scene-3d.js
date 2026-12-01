@@ -235,7 +235,7 @@ function addClouds() {
   });
 }
 
-function createPlatform(index, kind, icon) {
+function createPlatform(index, kind, icon, zoneAt) {
   const point = ROUTE[index];
   const group = new THREE.Group();
   group.position.set(point.x, point.y, point.z);
@@ -273,7 +273,8 @@ function createPlatform(index, kind, icon) {
   label.innerHTML =
     '<b>' + String(index + 1).padStart(2, "0") + '</b>' +
     '<span>' + icon + '</span>' +
-    '<small>' + kind + '</small>';
+    '<small>' + kind + '</small>' +
+    '<em>' + zoneAt(index) + '</em>';
   const labelObject = new CSS2DObject(label);
   labelObject.position.y = 0.55;
   group.add(labelObject);
@@ -318,9 +319,9 @@ function createExplorer() {
   return group;
 }
 
-function createRoute(kinds, icons) {
+function createRoute(kinds, icons, zoneAt) {
   tileLabels = [];
-  const platforms = kinds.map((kind, index) => createPlatform(index, kind, icons[kind]));
+  const platforms = kinds.map((kind, index) => createPlatform(index, kind, icons[kind], zoneAt));
   const curvePoints = ROUTE.map((point) => new THREE.Vector3(point.x, point.y + 0.12, point.z));
   curvePoints.push(curvePoints[0].clone());
   const route = new THREE.CatmullRomCurve3(curvePoints, true, "catmullrom", 0.18);
@@ -369,7 +370,7 @@ function resize() {
   labelRenderer.setSize(width, height);
 }
 
-function initialize(container, kinds, icons) {
+function initialize(container, kinds, icons, zoneAt) {
   mapHost = container;
   container.classList.add("island-3d-host");
   container.innerHTML = "";
@@ -382,11 +383,18 @@ function initialize(container, kinds, icons) {
   camera.position.set(10.8, 10.2, 15.5);
   camera.lookAt(0, 0.6, 0);
 
-  renderer = new THREE.WebGLRenderer({
-    alpha: false,
-    antialias: true,
-    powerPreference: "low-power",
-  });
+  try {
+    renderer = new THREE.WebGLRenderer({
+      alpha: false,
+      antialias: true,
+      powerPreference: "low-power",
+    });
+  } catch (error) {
+    console.error("WebGL is unavailable:", error);
+    container.classList.add("scene-fallback");
+    container.textContent = "当前浏览器未开启 WebGL，暂时无法显示 3D 飞行岛。";
+    return false;
+  }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -410,7 +418,7 @@ function initialize(container, kinds, icons) {
   addIsland();
   addWingsAndSails();
   addClouds();
-  const platforms = createRoute(kinds, icons);
+  const platforms = createRoute(kinds, icons, zoneAt);
   player = createExplorer();
 
   controls = new OrbitControls(camera, renderer.domElement);
@@ -439,7 +447,10 @@ function initialize(container, kinds, icons) {
  * This keeps the module load independent from the page's game data boot order.
  */
 function render(container, { kinds, icons, position, animate: shouldAnimate = false }) {
-  if (!scene) initialize(container, kinds, icons);
+  if (!renderer) {
+    const ready = initialize(container, kinds, icons, zoneAt);
+    if (ready === false) return;
+  }
   tileLabels.forEach((label, index) => {
     label.classList.toggle("current", index === position);
   });
