@@ -141,9 +141,9 @@ function open(k){
  $("use-magnifier").onclick=()=>{if(!tools.magnifier)return;const idx=[...targets].find(x=>!found.has(x));if(idx===undefined)return;tools.magnifier--;guideUsedTool=true;renderInventory();renderGuide();found.add(idx);const target=$("event-content").querySelector('[data-diff="'+idx+'"]');target.disabled=true;target.classList.add("found");$("diff-status").textContent="放大镜指出了第 "+(idx+1)+" 个零件的差异（"+found.size+"/"+diffs+"）";$("use-magnifier").textContent="🔍 使用放大镜（剩余 "+tools.magnifier+"）";$("use-magnifier").disabled=tools.magnifier===0;if(found.size===diffs)win(2+Math.floor(level/2))};
  } else if(mode===1){
  const size=level===1?3:level===2?4:5,blocked=level===1?[4]:level===2?[0,3,12,15]:[12],total=size*size-blocked.length,pieces=total/2;
+ const openCells=size*size-blocked.length;
  let used=new Set(blocked),orient="h",placed=0,moveCount=0,anchor=null;
  function pack(){
-  const openCells=size*size-blocked.length;
   const cellMarkup=Array.from({length:size*size},(_,i)=>{
    if(blocked.includes(i))return '<span class="pack-cell blocked">×</span>';
    return '<button class="pack-cell '+(used.has(i)?"packed":"")+'" data-cell="'+i+'">'+(used.has(i)?"🧩":"")+'</button>';
