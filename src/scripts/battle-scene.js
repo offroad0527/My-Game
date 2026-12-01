@@ -55,7 +55,7 @@
     function render(result) {
       const weaponButtons = modules
         .filter((module) => module.slot === "武器" && unlocked.includes(module.id))
-        .map((module) => '<button class="combat-weapon ' + (module.id === weapon.id ? "is-selected" : "") + '" data-weapon="' + module.id + '"><b>' + module.emoji + ' ' + module.name + '</b><small>火力 ' + module.damage + (module.type === "magnetic" ? " · 磁能" : " · 脉冲") + '</small></button>')
+        .map((module) => '<button type="button" aria-pressed="' + (module.id === weapon.id) + '" class="combat-weapon ' + (module.id === weapon.id ? "is-selected" : "") + '" data-weapon="' + module.id + '"><b>' + module.emoji + ' ' + module.name + '</b><small>火力 ' + module.damage + (module.type === "magnetic" ? " · 磁能" : " · 脉冲") + '</small><em>' + (module.id === weapon.id ? "已选中 · 用下方攻击按钮开火" : "点击切换为本回合武器") + '</em></button>')
         .join("");
       const skillButtons = energySkills.map((skill) => {
         const element = elements[skill.id];
@@ -73,7 +73,7 @@
         '<div class="combat-beam"></div><div class="combat-warning">' + (result ? (result.won ? "目标解除" : "战术撤离") : "⚠ 敌方正在充能") + '</div></div>' +
         '<div class="combat-hud"><section><b>我方状态</b>' + bar("船体", playerHp, hull.hp, "#56bfda") + bar("护盾", playerShield, Math.max(1, 8 + engine.speed), "#8e9cf0") + bar("能量", energy, 100, "#e7a64d") + '</section><section><b>敌方状态</b>' + bar("侦察机", enemyHp, enemy.hp, "#e38a78") + bar("护盾", enemyShield, enemy.shield, "#8e9cf0") + '<div class="enemy-element">' + elements[enemy.type].icon + ' 引力型 · 弱点：生物能</div></section></div>' +
         (result ? '<div class="goal-card combat-result"><b>' + (result.won ? "🏆 战斗胜利 · 获得 +2 星和齿轮 ×1" : "飞船受损 · 本次没有战利品") + '</b><p>' + (result.won ? "击退侦察机，战利品已带回工坊。" : "可以调整武器或战术，再次出击。") + '</p></div>' :
-        '<div class="combat-controls"><div class="combat-turn"><b>第 ' + round + ' 回合</b><small>' + (enemyFrozen ? "侦察机被冻结，趁机行动！" : "侦察机准备发射电磁弹。") + '　引擎机动 ' + engine.speed + '</small></div><div class="counter-wheel">五行相克：生物 ＞ 引力 ＞ 冷凝 ＞ 热能 ＞ 磁能 ＞ 生物</div><div class="combat-weapon-list">' + weaponButtons + '</div><div class="combat-actions"><button class="combat-action basic-attack" data-action="basic"><b>🔫 脉冲射击</b><small>造成武器伤害，回复 25 能量</small><em>无需能量</em></button><button class="combat-action evade-action" data-action="evade"><b>🌀 机动规避</b><small>不造成伤害，生成护盾并回复能量</small><em>回复 18 能量</em></button>' + skillButtons + '</div></div>') +
+        '<div class="combat-controls"><div class="combat-turn"><b>第 ' + round + ' 回合</b><small>' + (enemyFrozen ? "侦察机被冻结，趁机行动！" : "侦察机准备发射电磁弹。") + '　引擎机动 ' + engine.speed + '</small></div><div class="counter-wheel">五行相克：生物 ＞ 引力 ＞ 冷凝 ＞ 热能 ＞ 磁能 ＞ 生物</div><div class="combat-weapon-list"><div class="weapon-selection-note">先选武器，再点下方攻击按钮开火</div>' + weaponButtons + '</div><div class="combat-actions"><button class="combat-action basic-attack" data-action="basic"><b>' + weapon.emoji + ' ' + weapon.name + '攻击</b><small>造成 ' + weapon.damage + ' 点伤害；攻击后回复 25 能量</small><em>已装备武器 · 无需能量</em></button><button class="combat-action evade-action" data-action="evade"><b>🌀 机动规避</b><small>不造成伤害，生成护盾并回复能量</small><em>回复 18 能量</em></button>' + skillButtons + '</div></div>') +
         '<div class="combat-log"><b>交战记录</b>' + log.slice(-4).map((line) => '<p>' + line + '</p>').join("") + '</div>' +
         (result ? '<button class="primary-button" id="combat-finish">返回飞船配置</button>' : '') +
         '</div>';
@@ -87,6 +87,7 @@
         button.onclick = () => {
           weapon = modules.find((module) => module.id === button.dataset.weapon);
           loadout.武器 = weapon.id;
+          log.push("已选中" + weapon.name + "；点击下方“" + weapon.name + "攻击”按钮开火。");
           render();
         };
       });
