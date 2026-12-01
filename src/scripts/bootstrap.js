@@ -2,12 +2,12 @@
  * Loads data, battle and quiz features before launching the 3D map and game UI.
  * If WebGL or the Three.js CDN is unavailable, the map shows a clear fallback.
  */
-import "./data/game-data.js";
-import "./scripts/battle-scene.js";
-import "./data/quiz-bank.js";
+import "../data/game-data.js";
+import "./battle-scene.js";
+import "../data/quiz-bank.js";
 
 try {
-  await import("./scripts/island-scene-3d.js");
+  await import("./island-scene-3d.js");
 } catch (error) {
   console.error("3D island scene failed to load:", error);
   window.ISLAND_MAP = {
@@ -21,7 +21,7 @@ try {
   };
 }
 
-await import("./scripts/game.js");
+await import("./game.js");
 
 const rotateButton = document.getElementById("rotate-toggle");
 const cameraButton = document.getElementById("camera-reset");
