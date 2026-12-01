@@ -30,7 +30,8 @@ My-Game/
 └── src/
     ├── styles/main.css
     ├── data/game-data.js
-    └── scripts/game.js
+    ├── scripts/game.js
+    └── scripts/battle-scene.js    # 独立飞船战斗画面与回合操作
 ```
 
 ## 项目方向
