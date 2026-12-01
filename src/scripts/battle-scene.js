@@ -106,6 +106,7 @@
       else playerShip.classList.add("is-firing");
       await wait(360);
 
+      const frozenBeforeAction = enemyFrozen;
       let damage = 0;
       let attackType = weapon.type === "magnetic" ? "magnetic" : null;
       let energyGain = 0;
@@ -130,7 +131,8 @@
         heal = skill.heal || 0;
         shieldGain = skill.shield || 0;
         skipEnemyAttack = !!skill.freeze;
-        ignoreShield = skill.id === "magnetic";
+        // 磁暴先削盾，剩余护盾仍按常规规则吸收伤害。
+        ignoreShield = false;
         extraShieldBreak = skill.breakShield || 0;
         if (skill.id === "thermal" && enemyFrozen) {
           damage += 5;
@@ -175,9 +177,15 @@
 
       const enemyShip = container.querySelector(".combat-ship-enemy");
       if (skipEnemyAttack) {
+        // 冷凝技能立即打断本回合反击，并留下冻结状态供下一步战术利用。
         enemyFrozen = true;
-        log.push("侦察机被冻结，本回合无法反击。");
+        log.push("侦察机被冻结，本回合无法反击；冻结状态持续到下一次行动。");
+      } else if (frozenBeforeAction && skill?.id !== "thermal") {
+        // 若不使用热能引爆，冻结会继续阻止敌方反击一次后解除。
+        enemyFrozen = false;
+        log.push("侦察机仍处于冻结状态，无法反击；冻结效果解除。");
       } else {
+        enemyFrozen = false;
         enemyShip.classList.add("is-firing");
         await wait(320);
         const rawAttack = Math.max(2, enemy.attack - hull.armor);
