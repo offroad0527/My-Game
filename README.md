@@ -31,7 +31,8 @@ My-Game/
 │   └── flying-workshop-icon-clean.svg
 └── src/
     ├── styles/main.css
-    ├── data/game-data.js\n    ├── data/quiz-bank.js        # 离线问答题库与历史题来源
+    ├── data/game-data.js
+    ├── data/quiz-bank.js        # 离线问答题库与历史题来源
     ├── scripts/game.js
     └── scripts/battle-scene.js    # 独立战斗画面、五行能量技能与回合逻辑
 ```
