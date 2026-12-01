@@ -6,7 +6,6 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 
 const ROUTE = Array.from({ length: 12 }, (_, index) => {
   const angle = (-Math.PI / 2) + (index / 12) * Math.PI * 2;
@@ -31,13 +30,13 @@ const TILE_COLORS = {
 let scene;
 let camera;
 let renderer;
-let labelRenderer;
 let controls;
 let mapHost;
-let tileLabels = [];
+let tileNodes = [];
 let player;
 let playerName;
 let targetPlayer = new THREE.Vector3();
+let playerStart = new THREE.Vector3();
 let playerTween = 1;
 let rafId = 0;
 let resizeObserver;
@@ -235,11 +234,52 @@ function addClouds() {
   });
 }
 
+function makeTileLabel(index, kind, icon, zone) {
+  // Canvas sprites are rendered inside the 3D depth buffer, so rear tiles hide naturally.
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 288;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#f7f0d9";
+  context.strokeStyle = TILE_COLORS[kind] || "#8096a2";
+  context.lineWidth = 9;
+  context.beginPath();
+  context.roundRect(16, 14, 224, 260, 27);
+  context.fill();
+  context.stroke();
+  context.fillStyle = "#81908b";
+  context.font = "700 22px sans-serif";
+  context.textAlign = "left";
+  context.fillText(String(index + 1).padStart(2, "0"), 32, 44);
+  context.textAlign = "center";
+  context.font = "64px sans-serif";
+  context.fillText(icon, 128, 132);
+  context.fillStyle = "#3e5751";
+  context.font = "700 27px sans-serif";
+  context.fillText(kind, 128, 186);
+  context.fillStyle = "#738276";
+  context.font = "22px sans-serif";
+  context.fillText(zone, 128, 222);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+  }));
+  sprite.scale.set(1.08, 1.22, 1);
+  sprite.position.y = 0.98;
+  return sprite;
+}
+
 function createPlatform(index, kind, icon, zoneAt) {
   const point = ROUTE[index];
   const group = new THREE.Group();
   group.position.set(point.x, point.y, point.z);
   const accent = TILE_COLORS[kind] || "#7396b4";
+
   const base = new THREE.Mesh(
     new THREE.CylinderGeometry(0.76, 0.88, 0.28, 8),
     material("#665e7d"),
@@ -259,28 +299,18 @@ function createPlatform(index, kind, icon, zoneAt) {
   group.add(top);
 
   const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.62, 0.035, 5, 18),
+    new THREE.TorusGeometry(0.62, 0.055, 5, 18),
     new THREE.MeshStandardMaterial({ color: accent, roughness: 0.48 }),
   );
   rim.rotation.x = Math.PI / 2;
   rim.position.y = 0.22;
   group.add(rim);
+
+  const label = makeTileLabel(index, kind, icon, zoneAt(index));
+  group.add(label);
   scene.add(group);
 
-  const label = document.createElement("div");
-  label.className = "board-tile";
-  label.id = "map-tile-" + index;
-  label.innerHTML =
-    '<b>' + String(index + 1).padStart(2, "0") + '</b>' +
-    '<span>' + icon + '</span>' +
-    '<small>' + kind + '</small>' +
-    '<em>' + zoneAt(index) + '</em>';
-  const labelObject = new CSS2DObject(label);
-  labelObject.position.y = 0.55;
-  group.add(labelObject);
-  tileLabels.push(label);
-
-  return group;
+  return { group, rim, label, accent };
 }
 
 function createExplorer() {
@@ -298,7 +328,10 @@ function createExplorer() {
   head.castShadow = true;
   group.add(head);
 
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.235, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.58), material("#e6cc73"));
+  const helmet = new THREE.Mesh(
+    new THREE.SphereGeometry(0.235, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    material("#e6cc73"),
+  );
   helmet.position.set(0, 0.93, 0.01);
   helmet.castShadow = true;
   group.add(helmet);
@@ -308,20 +341,40 @@ function createExplorer() {
   pack.castShadow = true;
   group.add(pack);
 
-  const tag = document.createElement("div");
-  tag.className = "explorer-tag";
-  tag.textContent = "小修";
-  playerName = new CSS2DObject(tag);
-  playerName.position.y = 1.28;
-  group.add(playerName);
+  const tagCanvas = document.createElement("canvas");
+  tagCanvas.width = 180;
+  tagCanvas.height = 72;
+  const ctx = tagCanvas.getContext("2d");
+  ctx.fillStyle = "#fffde9";
+  ctx.strokeStyle = "#d4dfc4";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.roundRect(4, 4, 172, 64, 22);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#315e49";
+  ctx.font = "700 38px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("小修", 90, 37);
+  const tagTexture = new THREE.CanvasTexture(tagCanvas);
+  tagTexture.colorSpace = THREE.SRGBColorSpace;
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tagTexture,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+  }));
+  tag.scale.set(0.58, 0.24, 1);
+  tag.position.y = 1.38;
+  group.add(tag);
 
   scene.add(group);
   return group;
 }
 
 function createRoute(kinds, icons, zoneAt) {
-  tileLabels = [];
-  const platforms = kinds.map((kind, index) => createPlatform(index, kind, icons[kind], zoneAt));
+  tileNodes = kinds.map((kind, index) => createPlatform(index, kind, icons[kind], zoneAt));
   const curvePoints = ROUTE.map((point) => new THREE.Vector3(point.x, point.y + 0.12, point.z));
   curvePoints.push(curvePoints[0].clone());
   const route = new THREE.CatmullRomCurve3(curvePoints, true, "catmullrom", 0.18);
@@ -332,20 +385,16 @@ function createRoute(kinds, icons, zoneAt) {
   tube.castShadow = false;
   scene.add(tube);
 
-  return platforms;
+  return tileNodes;
 }
 
 function moveExplorer(position, animate) {
   const point = ROUTE[position];
   if (!point || !player) return;
+  playerStart.copy(player.position);
   targetPlayer.set(point.x, point.y + 0.32, point.z);
   playerTween = animate ? 0 : 1;
   if (!animate) player.position.copy(targetPlayer);
-}
-
-function updateLabels() {
-  if (!labelRenderer || !camera) return;
-  labelRenderer.render(scene, camera);
 }
 
 function animate() {
@@ -353,11 +402,11 @@ function animate() {
   controls.update();
   if (playerTween < 1) {
     playerTween = Math.min(1, playerTween + 0.075);
-    player.position.lerp(targetPlayer, 0.19);
-    player.position.y += Math.sin(playerTween * Math.PI) * 0.045;
+    const eased = playerTween * playerTween * (3 - (2 * playerTween));
+    player.position.lerpVectors(playerStart, targetPlayer, eased);
+    player.position.y += Math.sin(playerTween * Math.PI) * 0.1;
   }
   renderer.render(scene, camera);
-  updateLabels();
 }
 
 function resize() {
@@ -367,7 +416,6 @@ function resize() {
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
   renderer.setSize(width, height, false);
-  labelRenderer.setSize(width, height);
 }
 
 function initialize(container, kinds, icons, zoneAt) {
@@ -404,10 +452,6 @@ function initialize(container, kinds, icons, zoneAt) {
   renderer.domElement.className = "island-webgl";
   container.appendChild(renderer.domElement);
 
-  labelRenderer = new CSS2DRenderer();
-  labelRenderer.domElement.className = "island-label-layer";
-  container.appendChild(labelRenderer.domElement);
-
   scene.add(new THREE.HemisphereLight("#f8fbff", "#58746a", 2.15));
   const sun = new THREE.DirectionalLight("#fff2cf", 3.2);
   sun.position.set(-7, 13, 8);
@@ -418,7 +462,7 @@ function initialize(container, kinds, icons, zoneAt) {
   addIsland();
   addWingsAndSails();
   addClouds();
-  const platforms = createRoute(kinds, icons, zoneAt);
+  createRoute(kinds, icons, zoneAt);
   player = createExplorer();
 
   controls = new OrbitControls(camera, renderer.domElement);
@@ -451,10 +495,11 @@ function render(container, { kinds, icons, position, animate: shouldAnimate = fa
     const ready = initialize(container, kinds, icons, zoneAt);
     if (ready === false) return;
   }
-  tileLabels.forEach((label, index) => {
-    label.classList.toggle("current", index === position);
+  tileNodes.forEach((node, index) => {
+    node.rim.material.color.set(index === position ? "#f28c55" : node.accent);
   });
   moveExplorer(position, shouldAnimate);
+  container.dataset.ready = "1";
   container.dataset.position = String(position);
 }
 
