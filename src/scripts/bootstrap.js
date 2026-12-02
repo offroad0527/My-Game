@@ -3,7 +3,7 @@
  * If WebGL or the Three.js CDN is unavailable, the map shows a clear fallback.
  */
 import "../data/game-data.js";
-import "./battle-scene.js";
+import "./battle-scene.js?v=20261202";
 import "../data/quiz-bank.js";
 
 try {
@@ -21,11 +21,11 @@ try {
   };
 }
 
-await import("./game.js");
+await import("./game.js?v=20261202");
 
 const rotateButton = document.getElementById("rotate-toggle");
 const cameraButton = document.getElementById("camera-reset");
-const sideDetails = [...document.querySelectorAll(".hud-settings, .hud-guide, .hud-inventory")];
+const sideDetails = [...document.querySelectorAll(".hud-settings, .hud-guide, .hud-profile, .hud-inventory")];
 
 if (window.matchMedia("(min-width: 761px)").matches) {
   sideDetails.forEach((details) => { details.open = true; });

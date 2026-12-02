@@ -1,0 +1,12 @@
+{
+  "name": "flying-workshop",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node tests/regression.mjs",
+    "test:logic": "node tests/regression.mjs --logic-only"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

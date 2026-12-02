@@ -952,3 +952,113 @@ body:has(.event-panel:not([hidden])) { overflow: hidden; }
   .hud-card,
   .board-tile { transition: none !important; }
 }
+
+/* Compact side rails keep the 3D island visible on narrow screens. */
+.hud-profile > summary {
+  display: flex;
+  justify-content: flex-start;
+  gap: 9px;
+}
+
+.hud-profile > summary img {
+  width: 38px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.player-details {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0 12px 11px;
+}
+
+.hud-profile { display: block; }
+
+.player-details small { color: #7b8377; font-size: 9px; }
+.player-details b { color: #315e49; font-size: 12px; }
+.player-details span { color: #69756c; font-size: 9px; }
+
+@media (max-width: 760px) {
+  .side-hud {
+    width: auto;
+    overflow: visible;
+  }
+
+  .hud-card {
+    width: 44px;
+    overflow: hidden;
+    transition: width 160ms ease;
+  }
+
+  .hud-card > summary {
+    width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    gap: 0;
+    padding: 5px;
+    font-size: 10px;
+  }
+
+  .hud-card:not([open]) {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .hud-inventory > summary .hud-icon { font-size: 20px; }
+
+  .hud-icon { font-size: 20px; line-height: 1; }
+  .hud-label { display: none; }
+  .hud-stars { font-size: 8px !important; }
+
+  .hud-card[open] {
+    width: min(184px, 47vw);
+    max-height: min(65svh, 520px);
+    overflow-y: auto;
+  }
+
+  .hud-left .hud-card[open] { width: min(176px, 45vw); }
+  .hud-right .hud-card[open] { margin-left: auto; }
+
+  .hud-card[open] > summary {
+    width: 100%;
+    min-height: 38px;
+    justify-content: flex-start;
+    gap: 7px;
+    padding: 7px 9px;
+  }
+
+  .hud-card[open] > summary .hud-label { display: inline; }
+  .hud-card[open] > summary .hud-stars { margin-left: auto; }
+
+  .hud-profile > summary img {
+    width: 30px;
+    height: 34px;
+  }
+
+  .player-details { padding: 0 9px 9px; }
+  .hud-profile[open] > summary { justify-content: flex-start; }
+
+  .hud-ship-button,
+  .hud-reset {
+    width: 44px;
+    min-height: 44px;
+    align-self: auto;
+    padding: 5px;
+    text-align: center;
+    border: 1px solid #b9cbb8;
+    border-radius: 12px;
+    background: #eef3e5ed;
+    box-shadow: 0 5px 15px #0c1b2d47;
+    color: #315e49;
+  }
+
+  .hud-ship-button .hud-icon { font-size: 20px; }
+  .hud-reset .hud-icon { font-size: 23px; }
+  .hud-ship-button .hud-label,
+  .hud-reset .hud-label { display: none; }
+
+  .hud-card[open] .hud-copy { font-size: 9px; }
+  .hud-card[open] .guide-step b { font-size: 8px; }
+  .hud-card[open] .guide-step small { display: block; font-size: 8px; }
+}

@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#142239">
     <title>飞船工坊：拆装奇遇</title>
     <link rel="icon" type="image/svg+xml" href="assets/flying-workshop-icon-clean.svg">
-    <link rel="stylesheet" href="src/styles/main.css?v=3d-island-v3">
+    <link rel="stylesheet" href="src/styles/main.css?v=3d-island-v5">
     <script type="importmap">
       {
         "imports": {
@@ -15,7 +15,7 @@
         }
       }
     </script>
-    <script type="module" src="src/scripts/bootstrap.js?v=3d-island-v3"></script>
+    <script type="module" src="src/scripts/bootstrap.js?v=3d-island-v5"></script>
   </head>
   <body>
     <main class="app-shell">
@@ -27,14 +27,14 @@
       <section class="game-stage" aria-label="飞行岛探索主界面">
         <aside class="side-hud hud-left" aria-label="设置与玩法说明">
           <details class="hud-card hud-settings">
-            <summary>⚙️ 设置</summary>
+            <summary><span class="hud-icon">⚙️</span><span class="hud-label">设置</span></summary>
             <div class="hud-actions">
               <button id="rotate-toggle" class="hud-button">⏸️ 停止岛屿旋转</button>
               <button id="camera-reset" class="hud-button">◎ 重置视角</button>
             </div>
           </details>
           <details class="hud-card hud-guide">
-            <summary>🧭 玩法说明</summary>
+            <summary><span class="hud-icon">🧭</span><span class="hud-label">玩法说明</span></summary>
             <p class="hud-copy">掷骰沿浮岛路线前进，落到不同平台进入对应关卡。探索收集材料，在工坊制作工具与飞船模块；准备好后再选择迎战。</p>
             <div id="guide-progress" class="guide-progress"></div>
           </details>
@@ -49,13 +49,16 @@
         </section>
 
         <aside class="side-hud hud-right" aria-label="探险员信息与背包">
-          <section class="hud-card player-card">
-            <img src="assets/repair-explorer.svg" alt="维修探险员小修">
-            <div><small>岛屿探险员</small><b>小修 · Lv.1</b><span>飞船状态：待命</span></div>
-          </section>
+          <details class="hud-card player-card hud-profile">
+            <summary aria-label="探险员信息">
+              <img src="assets/repair-explorer.svg" alt="">
+              <span class="hud-label">探险员</span>
+            </summary>
+            <div class="player-details"><small>岛屿探险员</small><b>小修 · Lv.1</b><span>飞船状态：待命</span></div>
+          </details>
 
           <details class="hud-card hud-inventory">
-            <summary>🎒 背包 <span>✦ <b id="star-count">0</b></span></summary>
+            <summary><span class="hud-icon">🎒</span><span class="hud-label">背包</span><span class="hud-stars">✦ <b id="star-count">0</b></span></summary>
             <div id="inventory"></div>
             <p id="discovery-count">尚未发现隐藏配方</p>
             <details class="codex-panel">
@@ -65,8 +68,8 @@
             </details>
           </details>
 
-          <button id="ship-button" class="hud-ship-button">🚀 飞船工坊</button>
-          <button id="reset-button" class="hud-reset">重置本机进度</button>
+          <button id="ship-button" class="hud-ship-button"><span class="hud-icon">🚀</span><span class="hud-label">飞船工坊</span></button>
+          <button id="reset-button" class="hud-reset"><span class="hud-icon">↻</span><span class="hud-label">重置本机进度</span></button>
         </aside>
       </section>
 

@@ -39,6 +39,8 @@
     let round = 1;
     let locked = false;
     let ended = false;
+    let active = true;
+    const exit = () => { active = false; onExit(); };
     const log = ["侦察机进入射程，正在锁定你的飞船。"];
 
     function multiplierFor(type) {
@@ -78,9 +80,9 @@
         (result ? '<button class="primary-button" id="combat-finish">返回飞船配置</button>' : '') +
         '</div>';
 
-      container.querySelector("#combat-exit").onclick = onExit;
+      container.querySelector("#combat-exit").onclick = exit;
       if (result) {
-        container.querySelector("#combat-finish").onclick = onExit;
+        container.querySelector("#combat-finish").onclick = exit;
         return;
       }
       container.querySelectorAll("[data-weapon]").forEach((button) => {
@@ -97,15 +99,17 @@
     }
 
     async function takeTurn(action) {
-      if (locked || ended) return;
+      if (!active || locked || ended) return;
       const skill = energySkills.find((item) => item.id === action);
       if (skill && energy < skill.cost) return;
       locked = true;
+      container.querySelectorAll("[data-action], [data-weapon]").forEach((button) => { button.disabled = true; });
 
       const playerShip = container.querySelector(".combat-ship-player");
       if (action === "evade") playerShip.classList.add("is-evading");
       else playerShip.classList.add("is-firing");
       await wait(360);
+      if (!active) return;
 
       const frozenBeforeAction = enemyFrozen;
       let damage = 0;
@@ -189,6 +193,7 @@
         enemyFrozen = false;
         enemyShip.classList.add("is-firing");
         await wait(320);
+        if (!active) return;
         const rawAttack = Math.max(2, enemy.attack - hull.armor);
         const blocked = Math.min(playerShield, rawAttack);
         playerShield -= blocked;

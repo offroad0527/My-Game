@@ -413,14 +413,19 @@ function setCameraPreset(isMobile) {
   if (!camera || !controls) return;
   mobileCameraMode = isMobile;
   camera.fov = isMobile ? 49 : 34;
-  camera.position.set(
-    isMobile ? 11.5 : 10.8,
-    isMobile ? 12.2 : 10.2,
-    isMobile ? 17.5 : 15.5,
-  );
   controls.target.set(0, 0.65, 0);
-  controls.minDistance = isMobile ? 18 : 13;
-  controls.maxDistance = isMobile ? 29 : 22;
+  // Fit the island, route labels and sails in the narrower field of view.
+  // A tall phone viewport has a much smaller horizontal field of view.
+  const verticalFov = THREE.MathUtils.degToRad(camera.fov);
+  const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect);
+  const distance = 8.6 / Math.sin(Math.min(verticalFov, horizontalFov) / 2);
+  const direction = new THREE.Vector3(isMobile ? 11.5 : 10.8, isMobile ? 11.55 : 9.55, isMobile ? 17.5 : 15.5).normalize();
+  camera.position.copy(controls.target).addScaledVector(direction, distance);
+  controls.minDistance = distance * 0.75;
+  controls.maxDistance = distance * 1.35;
+  camera.far = Math.max(70, distance * 2);
+  scene.fog.near = distance + 8.6;
+  scene.fog.far = distance + 35;
   camera.updateProjectionMatrix();
   controls.update();
 }
@@ -430,8 +435,9 @@ function resize() {
   const width = Math.max(1, mapHost.clientWidth);
   const height = Math.max(1, mapHost.clientHeight);
   const isMobile = width < 600;
+  const aspectChanged = Math.abs(camera.aspect - width / height) > 0.01;
   camera.aspect = width / height;
-  if (mobileCameraMode !== isMobile) setCameraPreset(isMobile);
+  if (mobileCameraMode !== isMobile || aspectChanged) setCameraPreset(isMobile);
   camera.updateProjectionMatrix();
   renderer.setSize(width, height, false);
 }

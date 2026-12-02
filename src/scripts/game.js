@@ -9,7 +9,7 @@ const tools={magnifier:0,repairKit:0};
 const shipModules=[{id:"hull-basic",slot:"船体",name:"木甲船壳",emoji:"🛡️",hp:26,armor:2,cost:null},{id:"hull-reinforced",slot:"船体",name:"齿轮强化船壳",emoji:"🧱",hp:34,armor:4,cost:{木料:2,齿轮:1}},{id:"engine-basic",slot:"引擎",name:"旧式推进器",emoji:"🚀",speed:2,cost:null},{id:"engine-turbo",slot:"引擎",name:"导线涡轮引擎",emoji:"⚡",speed:4,cost:{导线:2,齿轮:1}},{id:"weapon-basic",slot:"武器",name:"脉冲发射器",emoji:"🔫",damage:10,type:"pulse",cost:null},{id:"weapon-arc",slot:"武器",name:"磁暴炮",emoji:"🧲",damage:14,type:"magnetic",cost:{导线:2,齿轮:1}}];
 const recipeCatalog=[{id:"radio-lamp",name:"深夜电台灯",emoji:"📻💡",parts:["lamp-base","lamp-shade","radio-core"],desc:"能照明，也能播放电台"},{id:"signal-beacon",name:"信号灯塔",emoji:"🗼",parts:["lamp-base","lamp-core","radio-antenna"],desc:"把信号送得更远"},{id:"portable-radio",name:"便携收音机",emoji:"📻",parts:["radio-base","radio-body","radio-core"],desc:"轻巧的随身声音盒"}];
 const shipUnlocked=new Set(["hull-basic","engine-basic","weapon-basic"]);let shipLoadout={船体:"hull-basic",引擎:"engine-basic",武器:"weapon-basic"},battleCount=0;
-const SAVE_KEY="拆拆奇遇存档-v1";let guideRegions=new Set(),guideCraftedTool=false,guideUsedTool=false;
+const SAVE_KEY="拆拆奇遇存档-v1";let guideRegions=new Set(),guideCraftedTool=false,guideUsedTool=false,isMoving=false;
 function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({pos,stars,bag:bag.map(p=>p.id),challengeCount,discoveries:[...discoveries],nextRollPenalty,lap,visitedZones:[...visitedZones],materials,tools,shipUnlocked:[...shipUnlocked],shipLoadout,battleCount,guide:{regions:[...guideRegions],craftedTool:guideCraftedTool,usedTool:guideUsedTool}}))}catch(e){}}
 function loadGame(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");if(!s)return;if(Number.isInteger(s.pos)&&s.pos>=0&&s.pos<kinds.length)pos=s.pos;if(Number.isFinite(s.stars))stars=Math.max(0,s.stars);if(Array.isArray(s.bag)){const all=D.items.flatMap(x=>x.parts);bag=s.bag.map(id=>all.find(p=>p.id===id)).filter(Boolean)}if(Number.isInteger(s.challengeCount))challengeCount=Math.max(0,s.challengeCount);if(Array.isArray(s.discoveries))discoveries=new Set(s.discoveries.filter(x=>typeof x==="string"));if(Number.isInteger(s.nextRollPenalty))nextRollPenalty=Math.max(0,s.nextRollPenalty);if(Number.isInteger(s.lap))lap=Math.max(1,s.lap);if(Array.isArray(s.visitedZones))visitedZones=new Set(s.visitedZones.filter(x=>zoneNames.includes(x)));for(const n of Object.keys(materials))if(Number.isFinite(s.materials?.[n]))materials[n]=Math.max(0,s.materials[n]);for(const n of Object.keys(tools))if(Number.isFinite(s.tools?.[n]))tools[n]=Math.max(0,s.tools[n]);if(Array.isArray(s.shipUnlocked))s.shipUnlocked.filter(id=>shipModules.some(m=>m.id===id)).forEach(id=>shipUnlocked.add(id));if(s.shipLoadout)for(const slot of Object.keys(shipLoadout)){const id=s.shipLoadout[slot];if(shipModules.some(m=>m.id===id&&m.slot===slot))shipLoadout[slot]=id}if(Number.isInteger(s.battleCount))battleCount=Math.max(0,s.battleCount);if(Array.isArray(s.guide?.regions))guideRegions=new Set(s.guide.regions.filter(x=>zoneNames.includes(x)));guideCraftedTool=!!s.guide?.craftedTool;guideUsedTool=!!s.guide?.usedTool}catch(e){}}
 function renderGuide(){const el=$("guide-progress");if(!el)return;const steps=[{done:guideRegions.size>=3,title:"探索森林、海岸和遗迹",detail:"首次到达每个区域可收集木料、导线或齿轮。"}, {done:guideCraftedTool,title:"在工坊制作工具",detail:"放大镜用于找不同；维修包用于故障格。材料够时再制作。"}, {done:guideUsedTool,title:"遇到合适关卡时试用工具",detail:"使用是可选的；也可以把工具留到之后。"}, {done:battleCount>0,title:"配置飞船并迎战",detail:"船体、引擎、武器影响战斗；可以直接出击，也可先收集材料改装。"}];el.innerHTML=steps.map((x,i)=>'<div class="guide-step '+(x.done?"is-done":"")+'"><span>'+(x.done?"✓":(i+1))+'</span><div><b>'+x.title+'</b><small>'+x.detail+'</small></div></div>').join("")}
@@ -50,7 +50,7 @@ function open(k){
  c.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{const key=b.dataset.s;if(slots[key]){const returned=slots[key];delete slots[key];selected=null;$("feedback").textContent="已取回「"+parts.find(p=>p.id===returned).name+"」，可重新选择组件";draw();return}if(!selected){$("feedback").textContent="先从零件箱选一个组件";return}const id=selected;slots[key]=id;selected=null;moves++;draw();if(id!==goal[key]){const target=parts.find(p=>p.id===goal[key]);$("feedback").textContent="功能还不匹配：「"+names[key]+"」需要"+feature[target.id]+"类型的组件"}});
  $("clear-build").onclick=()=>{Object.keys(slots).forEach(k=>delete slots[k]);selected=null;draw()};
  $("item-skip").onclick=()=>{if(completed)return;if(stars<3){$("feedback").textContent="星星不足：跳过物品关需要 3 颗星。";return}stars-=3;$("star-count").textContent=stars;completed=true;saveGame();$("feedback").textContent="已花费 3 颗星跳过本关，本关不领取通关奖励。";$("item-skip").disabled=true;finish()};
- $("check-goal").onclick=()=>{const notDismantled=Object.values(order).some((seq,i)=>{const id=Object.keys(order)[i];return !dismantled[id]});if(notDismantled){$("feedback").textContent="先把收音机和台灯都拆解完成，再检查作品";return}const missing=Object.keys(goal).filter(k=>slots[k]!==goal[k]);if(missing.length){const map={base:"支撑底座",body:"连接结构",top:"照明部件",core:"声音核心"};$("feedback").textContent="尚未达成「"+map[missing[0]]+"」功能，请调整对应槽位。";return}if(completed){$("feedback").textContent="本关奖励已领取。";return}completed=true;stars++;$("star-count").textContent=stars;saveGame();$("discovery-count").textContent="已发现：深夜电台灯";$("feedback").textContent="功能达成！新作品「深夜电台灯」启动，奖励 +1 星。";finish()};
+ $("check-goal").onclick=()=>{const notDismantled=Object.entries(order).some(([id,seq])=>(dismantled[id]||0)<seq.length);if(notDismantled){$("feedback").textContent="先把收音机和台灯都拆解完成，再检查作品";return}const missing=Object.keys(goal).filter(k=>slots[k]!==goal[k]);if(missing.length){const map={base:"支撑底座",body:"连接结构",top:"照明部件",core:"声音核心"};$("feedback").textContent="尚未达成「"+map[missing[0]]+"」功能，请调整对应槽位。";return}if(completed){$("feedback").textContent="本关奖励已领取。";return}completed=true;stars++;discoveries.add("radio-lamp");$("star-count").textContent=stars;renderCodex();saveGame();$("discovery-count").textContent="已发现 "+discoveries.size+" 种作品配方";$("feedback").textContent="功能达成！新作品「深夜电台灯」启动，奖励 +1 星。";finish()};
  }
  draw();
  } else if(k==="工坊关"){
@@ -94,6 +94,7 @@ function open(k){
   const source=item.sourceUrl?'<a class="quiz-source" href="'+item.sourceUrl+'" target="_blank" rel="noopener">📎 资料来源：'+item.source+' ↗</a>':"";
   $("event-content").innerHTML='<div class="goal-card"><small>'+item.type+' · 第 '+(qindex+1)+'/'+total+' 题</small><p><b>'+item.q+'</b></p>'+source+'</div>'+item.opts.map((v,i)=>'<button class="item-choice quiz-answer" data-answer="'+i+'">'+v+'</button>').join("")+'<p id="quiz-feedback">选一个答案</p>';
   $("event-content").querySelectorAll("[data-answer]").forEach(btn=>btn.onclick=()=>{
+   if(finished)return;
    if(Number(btn.dataset.answer)===item.ans){score++;qindex++;showQuestion()}
    else{$("quiz-feedback").textContent="再想想，可以重选；需要时可用星星跳过。"}
   });
@@ -109,6 +110,7 @@ function open(k){
   stars-=3;
   $("star-count").textContent=stars;
   finished=true;
+  $("event-content").querySelectorAll(".quiz-answer").forEach(button=>button.disabled=true);
   $("event-content").insertAdjacentHTML("beforeend",'<p class="progress-copy">已花费 3 星跳过本关，不领取答题奖励。</p>');
   finish();
   skip.disabled=true;
@@ -122,10 +124,13 @@ function open(k){
  $("event-description").textContent="挑战随圈数升级。已到达第 "+lap+" 圈；可以重玩旧等级，也可以花 3 星跳过且不领取通关奖励。";
  const skip=document.createElement("button");skip.className="item-choice challenge-skip";skip.textContent="用 3 颗星跳过（不领奖励）";$("event-card").insertBefore(skip,$("event-content"));
  let completed=false;
- function win(reward){if(completed)return;completed=true;stars+=reward;$("star-count").textContent=stars;skip.disabled=true;$("event-content").insertAdjacentHTML("beforeend",'<p class="progress-copy">挑战完成，获得 +'+reward+' 星！</p>');finish()}
- skip.onclick=()=>{if(completed)return;if(stars<3){$("event-description").textContent="星星不足：挑战关跳过需要 3 颗星。";return}stars-=3;$("star-count").textContent=stars;completed=true;skip.disabled=true;$("event-content").insertAdjacentHTML("afterbegin",'<p class="progress-copy">已花费 3 星跳过，本关不领取挑战奖励。</p>');saveGame();finish()};
- function oldLevels(){if(lap<=1)return "";let h='<div class="replay-levels"><b>重玩旧等级：</b>';for(let n=1;n<lap;n++)h+='<button class="item-choice" data-level="'+n+'">Lv.'+n+'</button>';return h+'</div>'}
+ function lockChallenge(){$("event-content").querySelectorAll("button").forEach(button=>button.disabled=true)}
+ function win(reward){if(completed)return;completed=true;stars+=reward;$("star-count").textContent=stars;skip.disabled=true;lockChallenge();$("event-content").insertAdjacentHTML("beforeend",'<p class="progress-copy">挑战完成，获得 +'+reward+' 星！</p>');finish()}
+ skip.onclick=()=>{if(completed)return;if(stars<3){$("event-description").textContent="星星不足：挑战关跳过需要 3 颗星。";return}stars-=3;$("star-count").textContent=stars;completed=true;skip.disabled=true;lockChallenge();$("event-content").insertAdjacentHTML("afterbegin",'<p class="progress-copy">已花费 3 星跳过，本关不领取挑战奖励。</p>');saveGame();finish()};
+ function oldLevels(){let h='<div class="replay-levels"><b>重玩等级：</b>';for(let n=1;n<=lap;n++)h+='<button class="item-choice" data-level="'+n+'">Lv.'+n+(n===level?"（重试）":"")+'</button>';return h+'</div>'}
  function startGame(){
+ completed=false;skip.disabled=false;$("finish-event").hidden=true;
+ $("event-card").querySelectorAll(".replay-levels").forEach(element=>element.remove());
  if(mode===0){
  const n=Math.min(4+level,9),base=["🔧","💡","📻","📡","🔋","⚙️","🪵","🦾","✨"],left=base.slice(0,n),right=left.slice(),diffs=Math.min(1+Math.floor((level-1)/2),n-1),targets=new Set();
  while(targets.size<diffs){const x=Math.floor(Math.random()*n);targets.add(x)}
@@ -133,8 +138,8 @@ function open(k){
  [...targets].forEach((idx,j)=>right[idx]=alts[j%alts.length]);
  let found=new Set(),tries=0,limit=n+level;
  $("event-content").innerHTML='<div class="goal-card"><b>找出两排零件中的不同处</b><p>找出 '+diffs+' 处不同；点第二排对应零件。最多点 '+limit+' 次。</p></div><button id="use-magnifier" class="item-choice" '+(tools.magnifier?"":"disabled")+'>🔍 使用放大镜（剩余 '+tools.magnifier+'）</button><div class="diff-row">'+left.map((x,i)=>'<span class="diff-tile">'+x+'</span>').join("")+'</div><div class="diff-row">'+right.map((x,i)=>'<button class="diff-tile" data-diff="'+i+'">'+x+'</button>').join("")+'</div><p id="diff-status">已找到 0/'+diffs+'</p>';
- $("event-content").querySelectorAll("[data-diff]").forEach(btn=>btn.onclick=()=>{if(found.has(Number(btn.dataset.diff)))return;tries++;const idx=Number(btn.dataset.diff);if(targets.has(idx)){found.add(idx);btn.disabled=true;btn.classList.add("found");$("diff-status").textContent="找到了 "+found.size+"/"+diffs} else $("diff-status").textContent="这处相同，再仔细看看（"+tries+"/"+limit+"）";if(found.size===diffs)win(2+Math.floor(level/2));else if(tries>=limit){$("diff-status").textContent="次数用完，可以重玩这个等级或用星兑换";}});
- $("use-magnifier").onclick=()=>{if(!tools.magnifier)return;const idx=[...targets].find(x=>!found.has(x));if(idx===undefined)return;tools.magnifier--;guideUsedTool=true;renderInventory();renderGuide();found.add(idx);const target=$("event-content").querySelector('[data-diff="'+idx+'"]');target.disabled=true;target.classList.add("found");$("diff-status").textContent="放大镜指出了第 "+(idx+1)+" 个零件的差异（"+found.size+"/"+diffs+"）";$("use-magnifier").textContent="🔍 使用放大镜（剩余 "+tools.magnifier+"）";$("use-magnifier").disabled=tools.magnifier===0;if(found.size===diffs)win(2+Math.floor(level/2))};
+ $("event-content").querySelectorAll("[data-diff]").forEach(btn=>btn.onclick=()=>{if(completed||tries>=limit||found.has(Number(btn.dataset.diff)))return;tries++;const idx=Number(btn.dataset.diff);if(targets.has(idx)){found.add(idx);btn.disabled=true;btn.classList.add("found");$("diff-status").textContent="找到了 "+found.size+"/"+diffs} else $("diff-status").textContent="这处相同，再仔细看看（"+tries+"/"+limit+"）";if(found.size===diffs)win(2+Math.floor(level/2));else if(tries>=limit){$("diff-status").textContent="次数用完，可以重玩这个等级或用星兑换";lockChallenge()}});
+ $("use-magnifier").onclick=()=>{if(completed||tries>=limit||!tools.magnifier)return;const idx=[...targets].find(x=>!found.has(x));if(idx===undefined)return;tools.magnifier--;guideUsedTool=true;renderInventory();renderGuide();found.add(idx);const target=$("event-content").querySelector('[data-diff="'+idx+'"]');target.disabled=true;target.classList.add("found");$("diff-status").textContent="放大镜指出了第 "+(idx+1)+" 个零件的差异（"+found.size+"/"+diffs+"）";$("use-magnifier").textContent="🔍 使用放大镜（剩余 "+tools.magnifier+"）";$("use-magnifier").disabled=tools.magnifier===0;if(found.size===diffs)win(2+Math.floor(level/2))};
  } else if(mode===1){
  const size=level===1?3:level===2?4:5,blocked=level===1?[4]:level===2?[0,3,12,15]:[12],total=size*size-blocked.length,pieces=total/2;
  const openCells=size*size-blocked.length;
@@ -196,12 +201,25 @@ function open(k){
   });
  } pack();
  } else {
- const size=5,icons=["🔋","💡","📻","⚙️"],goal=3+Math.floor(level/2),limit=Math.max(5,8-level),g=Array.from({length:size*size},()=>icons[Math.floor(Math.random()*icons.length)]);let first=null,turns=0,cleared=0;
+ const size=5,icons=["🔋","💡","📻","⚙️"],goal=3+Math.floor(level/2),limit=Math.max(5,8-level),g=Array.from({length:size*size},()=>icons[Math.floor(Math.random()*icons.length)]);let first=null,turns=0,cleared=0,matchMessage="";
  function matches(){const set=new Set();for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=y*size+x;if(x<size-2&&g[i]===g[i+1]&&g[i]===g[i+2]){set.add(i);set.add(i+1);set.add(i+2)}if(y<size-2&&g[i]===g[i+size]&&g[i]===g[i+2*size]){set.add(i);set.add(i+size);set.add(i+2*size)}}return set}
  function fill(){let set=matches();let tries=0;while(set.size&&tries++<20){set.forEach(i=>g[i]=icons[Math.floor(Math.random()*icons.length)]);set=matches()}}
  fill();
- function candy(){ $("event-content").innerHTML='<div class="goal-card"><b>连接同类零件，完成三消</b><p>相邻交换，消除至少 3 个相同组件。目标 '+goal+' 个；剩余 '+Math.max(0,limit-turns)+' 步。</p></div><div class="match-grid">'+g.map((v,i)=>'<button class="match-cell '+(first===i?"is-selected":"")+'" data-match="'+i+'">'+v+'</button>').join("")+'</div><p id="match-status">已消除 '+cleared+'/'+goal+'</p>';
- $("event-content").querySelectorAll("[data-match]").forEach(btn=>btn.onclick=()=>{const i=Number(btn.dataset.match);if(first===null){first=i;btn.classList.add("is-selected");return}if(Math.abs(first-i)!==1&&Math.abs(first-i)!==size){first=i;candy();return}const a=first,b=i,temp=g[a];g[a]=g[b];g[b]=temp;first=null;turns++;const set=matches();if(!set.size){const t=g[a];g[a]=g[b];g[b]=t;$("match-status").textContent="没有连成三个，交换已还原，再试试";}else{cleared+=set.size;set.forEach(k=>g[k]=icons[Math.floor(Math.random()*icons.length)]);fill();$("match-status").textContent="已消除 "+cleared+"/"+goal+" · 剩余 "+Math.max(0,limit-turns)+" 步";if(cleared>=goal){win(3+Math.floor(level/2));return}}if(turns>=limit&&cleared<goal)$("match-status").textContent="步数用完，可重玩或用星兑换";candy()});
+ function candy(){ $("event-content").innerHTML='<div class="goal-card"><b>连接同类零件，完成三消</b><p>相邻交换，消除至少 3 个相同组件。目标 '+goal+' 个；剩余 '+Math.max(0,limit-turns)+' 步。</p></div><div class="match-grid">'+g.map((v,i)=>'<button class="match-cell '+(first===i?"is-selected":"")+'" data-match="'+i+'" '+(turns>=limit?"disabled":"")+'>'+v+'</button>').join("")+'</div><p id="match-status">'+(matchMessage||"已消除 "+cleared+"/"+goal)+'</p>';
+ $("event-content").querySelectorAll("[data-match]").forEach(btn=>btn.onclick=()=>{
+  if(completed||turns>=limit)return;
+  const i=Number(btn.dataset.match);
+  if(first===null){first=i;btn.classList.add("is-selected");return}
+  const adjacent=Math.abs(first-i)===size||(Math.floor(first/size)===Math.floor(i/size)&&Math.abs(first-i)===1);
+  if(!adjacent){first=i;candy();return}
+  const a=first,b=i,temp=g[a];g[a]=g[b];g[b]=temp;first=null;turns++;
+  const set=matches();
+  if(!set.size){const t=g[a];g[a]=g[b];g[b]=t;matchMessage="没有连成三个，交换已还原，再试试"}
+  else{cleared+=set.size;set.forEach(k=>g[k]=icons[Math.floor(Math.random()*icons.length)]);fill();matchMessage="已消除 "+cleared+"/"+goal+" · 剩余 "+Math.max(0,limit-turns)+" 步"}
+  if(turns>=limit&&cleared<goal)matchMessage="步数用完，可重玩这个等级或用星兑换";
+  candy();
+  if(cleared>=goal)win(3+Math.floor(level/2));
+ });
  } candy();
  }
  $("event-card").insertAdjacentHTML("beforeend",oldLevels());
@@ -236,7 +254,7 @@ function open(k){
    const cost=m.cost?Object.entries(m.cost).map(([n,v])=>n+" ×"+v).join(" + "):"基础模块";
    return '<div class="ship-module '+(active?"is-equipped":"")+'"><div><b>'+m.emoji+' '+m.name+'</b><small>'+stat+' · '+cost+'</small></div>'+(unlocked?'<button class="item-choice" data-equip="'+m.id+'" '+(active?"disabled":"")+'>'+(active?"已装配":"装配")+'</button>':'<button class="item-choice" data-build="'+m.id+'">制作</button>')+'</div>'
   }).join("")+'</section>').join("");
-  c.innerHTML='<div class="goal-card"><b>🛸 侦察机正在靠近</b><p>基础模块已免费备好。试着用岛上材料制作强化模块，再挑战一次自动战斗。</p><small>胜利奖励 +2 星、齿轮 ×1；战斗可重复，失败也能继续改装。</small></div><div class="ship-layout">'+cards+'</div><div class="goal-card"><b>当前配置</b><p>'+slotNames.map(slot=>{const m=shipModules.find(x=>x.id===shipLoadout[slot]);return m.emoji+" "+slot+"："+m.name}).join("<br>")+'</p></div><div id="battle-result"></div><button id="start-battle" class="primary-button">⚔️ 出击迎战</button>';
+  c.innerHTML='<div class="goal-card"><b>🛸 侦察机正在靠近</b><p>基础模块已免费备好。试着用岛上材料制作强化模块，再挑战一次回合战斗。</p><small>胜利奖励 +2 星、齿轮 ×1；战斗可重复，失败也能继续改装。</small></div><div class="ship-layout">'+cards+'</div><div class="goal-card"><b>当前配置</b><p>'+slotNames.map(slot=>{const m=shipModules.find(x=>x.id===shipLoadout[slot]);return m.emoji+" "+slot+"："+m.name}).join("<br>")+'</p></div><div id="battle-result"></div><button id="start-battle" class="primary-button">⚔️ 出击迎战</button>';
   c.querySelectorAll("[data-equip]").forEach(btn=>btn.onclick=()=>{const m=shipModules.find(x=>x.id===btn.dataset.equip);shipLoadout[m.slot]=m.id;saveGame();drawShip()});
   c.querySelectorAll("[data-build]").forEach(btn=>btn.onclick=()=>{const m=shipModules.find(x=>x.id===btn.dataset.build);if(!m||shipUnlocked.has(m.id))return;const enough=Object.entries(m.cost).every(([n,v])=>materials[n]>=v);if(!enough){$("event-description").textContent="材料不足："+Object.entries(m.cost).filter(([n,v])=>materials[n]<v).map(([n,v])=>n+" 还差 "+(v-materials[n])).join("、")+"。在地图首次探索森林、海岸和遗迹可各获得一种材料。";return}Object.entries(m.cost).forEach(([n,v])=>materials[n]-=v);shipUnlocked.add(m.id);shipLoadout[m.slot]=m.id;renderInventory();drawShip()});
   $("start-battle").onclick=()=>fight();
@@ -258,8 +276,8 @@ function open(k){
  }else{$("event-description").textContent="完成一圈！可以继续探索和收集配方。";finish()}
  $("event-description").textContent+=" 区域："+zone+"。"+(zoneReward||"本圈已探索过该区域")+"。";renderGuide();saveGame();
 }
-$("ship-button").onclick=()=>{if(!$("event-card").hidden)return;open("飞船工坊")};
-$("roll-button").onclick=async()=>{if(!$("event-card").hidden)return;const btn=$("roll-button");btn.disabled=true;let d=1+Math.floor(Math.random()*6);if(nextRollPenalty){d=Math.max(1,d-nextRollPenalty);nextRollPenalty=0}for(let n=0;n<d;n++){pos=(pos+1)%kinds.length;if(pos===0){lap++;visitedZones.clear()}board();await new Promise(resolve=>setTimeout(resolve,window.ISLAND_MAP.stepDuration))}$("board-message").textContent="掷出 "+d+" 点，停在第 "+(pos+1)+" 格 · 第 "+lap+" 圈";btn.disabled=false;open(kinds[pos]);saveGame()};
+$("ship-button").onclick=()=>{if(isMoving||!$("event-card").hidden)return;open("飞船工坊")};
+$("roll-button").onclick=async()=>{if(isMoving||!$("event-card").hidden)return;const btn=$("roll-button");isMoving=true;btn.disabled=true;$("ship-button").disabled=true;try{let d=1+Math.floor(Math.random()*6);if(nextRollPenalty){d=Math.max(1,d-nextRollPenalty);nextRollPenalty=0}for(let n=0;n<d;n++){pos=(pos+1)%kinds.length;if(pos===0){lap++;visitedZones.clear()}board();await new Promise(resolve=>setTimeout(resolve,window.ISLAND_MAP.stepDuration))}$("board-message").textContent="掷出 "+d+" 点，停在第 "+(pos+1)+" 格 · 第 "+lap+" 圈";open(kinds[pos]);saveGame()}finally{isMoving=false;btn.disabled=false;$("ship-button").disabled=false}};
 $("finish-event").onclick=()=>{$("event-card").hidden=true;$("board-message").textContent="事件完成，继续掷骰";selected=null};
 loadGame();$("star-count").textContent=stars;renderInventory();board();renderGuide();$("discovery-count").textContent=discoveries.size?"已发现 "+discoveries.size+" 种作品配方":"尚未发现隐藏配方";$("reset-button").onclick=()=>{if(confirm("确定清空本机保存的游戏进度吗？此操作无法撤销。")){localStorage.removeItem(SAVE_KEY);location.reload()}};window.addEventListener("pagehide",saveGame);
 })();
