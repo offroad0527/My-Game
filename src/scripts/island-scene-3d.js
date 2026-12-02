@@ -44,11 +44,12 @@ let rafId = 0;
 let resizeObserver;
 let mobileCameraMode = null;
 let homeGroup;
-let renderedHomeLevel = -1;
+let renderedHomeState = '';
 
-function updateHome(level) {
-  if (renderedHomeLevel === level) return;
-  renderedHomeLevel = level;
+function updateHome(level, style = 'teal', furniture = []) {
+  const state = [level, style, [...furniture].sort().join(',')].join('|');
+  if (renderedHomeState === state) return;
+  renderedHomeState = state;
   if (homeGroup) {
     scene.remove(homeGroup);
     homeGroup.traverse(object => { if (object.isMesh) { object.geometry.dispose(); object.material.dispose(); } });
@@ -62,7 +63,7 @@ function updateHome(level) {
   part(new THREE.CylinderGeometry(0.85, 0.88, 0.08, 8), '#c4c793', 0, 0, 0);
   if (level > 0) {
     part(new THREE.BoxGeometry(1.05, 0.9, 0.85), ['','#f4dfb7','#d6e4bc','#d5c9eb'][level], 0, 0.48, 0);
-    part(new THREE.ConeGeometry(0.9, 0.52, 4), level === 3 ? '#796b9d' : '#619aa1', 0, 1.15, 0).rotation.y = Math.PI / 4;
+    part(new THREE.ConeGeometry(0.9, 0.52, 4), {teal:'#619aa1',rose:'#d68e81',violet:'#796b9d'}[style] || '#619aa1', 0, 1.15, 0).rotation.y = Math.PI / 4;
     part(new THREE.BoxGeometry(0.22, 0.48, 0.04), '#9d7858', 0, 0.28, 0.45);
     [-0.32,0.32].forEach(x => part(new THREE.BoxGeometry(0.2, 0.22, 0.04), '#ffe6a0', x, 0.6, 0.45));
     if (level >= 2) [-0.72,0.72].forEach(x => {
@@ -73,6 +74,14 @@ function updateHome(level) {
       const telescope = part(new THREE.CylinderGeometry(0.12, 0.09, 0.7, 8), '#e6c97f', 0, 1.6, 0);
       telescope.rotation.z = -0.9;
       part(new THREE.SphereGeometry(0.14, 8, 6), '#89c8de', 0.3, 1.83, 0);
+    }
+    if (furniture.includes('cat-bed')) {
+      part(new THREE.CylinderGeometry(0.22, 0.24, 0.08, 12), '#e5b894', -0.7, 0.11, 0.62);
+      part(new THREE.SphereGeometry(0.13, 8, 6), '#f7d8a6', -0.7, 0.2, 0.62);
+    }
+    if (furniture.includes('reading-chair')) {
+      part(new THREE.BoxGeometry(0.25, 0.08, 0.25), '#b88e67', 0.72, 0.2, 0.63);
+      part(new THREE.BoxGeometry(0.25, 0.26, 0.07), '#b88e67', 0.72, 0.35, 0.74);
     }
   }
   scene.add(homeGroup);
@@ -549,7 +558,7 @@ function initialize(container, kinds, icons, zoneAt) {
  * Create the scene lazily on the first game render call.
  * This keeps the module load independent from the page's game data boot order.
  */
-function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0 }) {
+function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [] }) {
   if (!renderer) {
     const ready = initialize(container, kinds, icons, zoneAt);
     if (ready === false) return;
@@ -558,7 +567,7 @@ function render(container, { kinds, icons, zoneAt, position, animate: shouldAnim
     node.rim.material.color.set(index === position ? "#f28c55" : node.accent);
   });
   moveExplorer(position, shouldAnimate);
-  updateHome(homeLevel);
+  updateHome(homeLevel, homeStyle, furniture);
   container.dataset.ready = "1";
   container.dataset.position = String(position);
   container.dataset.nodeCount = String(kinds.length);

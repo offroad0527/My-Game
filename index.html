@@ -7,7 +7,8 @@
     <title>飞船工坊：拆装奇遇</title>
     <link rel="icon" type="image/svg+xml" href="assets/flying-workshop-icon-clean.svg">
     <link rel="stylesheet" href="src/styles/main.css?v=journey-v1">
-    <link rel="stylesheet" href="src/styles/journey.css?v=journey-v1">
+    <link rel="stylesheet" href="src/styles/journey.css?v=journey-v2">
+    <link rel="stylesheet" href="src/styles/rest-scenes.css?v=journey-v2">
     <script type="importmap">
       {
         "imports": {
@@ -16,7 +17,7 @@
         }
       }
     </script>
-    <script type="module" src="src/scripts/bootstrap.js?v=journey-v1"></script>
+    <script type="module" src="src/scripts/bootstrap.js?v=journey-v2"></script>
   </head>
   <body>
     <main class="app-shell">
@@ -58,6 +59,7 @@
         </section>
 
         <aside class="side-hud hud-right" aria-label="探险员信息与背包">
+          <div class="hud-card goal-pin" aria-label="置顶短期目标"><label for="goal-select">🎯 当前目标</label><select id="goal-select" aria-label="选择短期目标"></select><div id="goal-progress"></div></div>
           <details class="hud-card player-card hud-profile">
             <summary aria-label="探险员信息">
               <img src="assets/repair-explorer.svg" alt="">

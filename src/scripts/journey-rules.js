@@ -30,8 +30,11 @@
   }
   const remaining = (state, now = Date.now()) => state.value >= CAP ? 0 : Math.max(0, RECOVERY_MS - (now - state.updatedAt));
   const landingWeight = kind => kind === '悠闲格' || kind === '回退格' ? 0.1 : 1;
-  function chooseDie(position, kinds, penalty = 0, random = Math.random) {
-    const weights = Array.from({length: 6}, (_, index) => landingWeight(kinds[(position + Math.max(1, index + 1 - penalty)) % kinds.length]));
+  function chooseDie(position, kinds, penalty = 0, random = Math.random, avoidRare = false) {
+    const weights = Array.from({length: 6}, (_, index) => {
+      const kind = kinds[(position + Math.max(1, index + 1 - penalty)) % kinds.length];
+      return avoidRare && (kind === '悠闲格' || kind === '回退格') ? 0 : landingWeight(kind);
+    });
     let draw = random() * weights.reduce((sum, weight) => sum + weight, 0);
     for (let index = 0; index < weights.length; index++) { draw -= weights[index]; if (draw < 0) return index + 1; }
     return 6;

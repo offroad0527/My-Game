@@ -11,12 +11,12 @@ const recipeCatalog=[{id:"radio-lamp",name:"深夜电台灯",emoji:"📻💡",pa
 const shipUnlocked=new Set(["hull-basic","engine-basic","weapon-basic"]);let shipLoadout={船体:"hull-basic",引擎:"engine-basic",武器:"weapon-basic"},battleCount=0;
 const SAVE_KEY="拆拆奇遇存档-v1";let guideRegions=new Set(),guideCraftedTool=false,guideUsedTool=false,isMoving=false;
 const J=window.JOURNEY_RULES;
-let journey={routeVersion:2,energy:J.normalizeEnergy(null),restUntil:0,homeLevel:0,lastDie:1,lastAdvance:0,pending:null};
+let journey={routeVersion:2,energy:J.normalizeEnergy(null),restUntil:0,homeLevel:0,homeStyle:'teal',furniture:[],goalId:'home',avoidRareNext:false,lastDie:1,lastAdvance:0,pending:null};
 function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({...progressSnapshot(),journey}))}catch(e){}}
 function loadGame(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");if(!s)return;if(Number.isInteger(s.pos)&&s.pos>=0&&s.pos<kinds.length)pos=s.pos;if(Number.isFinite(s.stars))stars=Math.max(0,s.stars);if(Array.isArray(s.bag)){const all=D.items.flatMap(x=>x.parts);bag=s.bag.map(id=>all.find(p=>p.id===id)).filter(Boolean)}if(Number.isInteger(s.challengeCount))challengeCount=Math.max(0,s.challengeCount);if(Array.isArray(s.discoveries))discoveries=new Set(s.discoveries.filter(x=>typeof x==="string"));if(Number.isInteger(s.nextRollPenalty))nextRollPenalty=Math.max(0,s.nextRollPenalty);if(Number.isInteger(s.lap))lap=Math.max(1,s.lap);if(Array.isArray(s.visitedZones))visitedZones=new Set(s.visitedZones.filter(x=>zoneNames.includes(x)));for(const n of Object.keys(materials))if(Number.isFinite(s.materials?.[n]))materials[n]=Math.max(0,s.materials[n]);for(const n of Object.keys(tools))if(Number.isFinite(s.tools?.[n]))tools[n]=Math.max(0,s.tools[n]);if(Array.isArray(s.shipUnlocked))s.shipUnlocked.filter(id=>shipModules.some(m=>m.id===id)).forEach(id=>shipUnlocked.add(id));if(s.shipLoadout)for(const slot of Object.keys(shipLoadout)){const id=s.shipLoadout[slot];if(shipModules.some(m=>m.id===id&&m.slot===slot))shipLoadout[slot]=id}if(Number.isInteger(s.battleCount))battleCount=Math.max(0,s.battleCount);if(Array.isArray(s.guide?.regions))guideRegions=new Set(s.guide.regions.filter(x=>zoneNames.includes(x)));guideCraftedTool=!!s.guide?.craftedTool;guideUsedTool=!!s.guide?.usedTool}catch(e){}}
 function renderGuide(){const el=$("guide-progress");if(!el)return;const steps=[{done:guideRegions.size>=3,title:"探索森林、海岸和遗迹",detail:"首次到达每个区域可收集木料、导线或齿轮。"}, {done:guideCraftedTool,title:"在工坊制作工具",detail:"放大镜用于找不同；维修包用于故障格。材料够时再制作。"}, {done:guideUsedTool,title:"遇到合适关卡时试用工具",detail:"使用是可选的；也可以把工具留到之后。"}, {done:battleCount>0,title:"配置飞船并迎战",detail:"船体、引擎、武器影响战斗；可以直接出击，也可先收集材料改装。"}];el.innerHTML=steps.map((x,i)=>'<div class="guide-step '+(x.done?"is-done":"")+'"><span>'+(x.done?"✓":(i+1))+'</span><div><b>'+x.title+'</b><small>'+x.detail+'</small></div></div>').join("")}
 function renderCodex(){const tabs=$("codex-tabs"),body=$("codex-content"),count=$("codex-count");if(!tabs||!body)return;const parts=D.items.flatMap(x=>x.parts),partCount=parts.filter(p=>bag.some(q=>q.id===p.id)).length;const title={works:"作品配方",parts:"零件收藏",modules:"飞船模块"};const counts={works:discoveries.size+"/"+recipeCatalog.length,parts:partCount+"/"+parts.length,modules:shipUnlocked.size+"/"+shipModules.length};if(count)count.textContent=Object.values(counts).join(" · ");tabs.innerHTML=Object.keys(title).map(k=>'<button class="codex-tab '+(codexTab===k?"is-active":"")+'" data-codex-tab="'+k+'">'+title[k]+' <small>'+counts[k]+'</small></button>').join("");tabs.querySelectorAll("[data-codex-tab]").forEach(btn=>btn.onclick=()=>{codexTab=btn.dataset.codexTab;renderCodex()});if(codexTab==="works")body.innerHTML=recipeCatalog.map(x=>{const yes=discoveries.has(x.id);return '<article class="codex-item '+(yes?"is-found":"")+'"><span class="codex-art">'+(yes?x.emoji:"🔒")+'</span><div><b>'+x.name+'</b><small>'+(yes?x.desc:"尚未发现 · 到工坊尝试零件配方")+'</small></div><em>'+(yes?"已发现":"未发现")+'</em></article>'}).join("");else if(codexTab==="parts")body.innerHTML=parts.map(p=>{const yes=bag.some(q=>q.id===p.id),source=p.id.startsWith("radio")?"收音机物品关":"台灯物品关";return '<article class="codex-item '+(yes?"is-found":"")+'"><span class="codex-art">'+(yes?p.emoji:"🔒")+'</span><div><b>'+(yes?p.name:"未收集零件")+'</b><small>'+(yes?"已收入零件背包":"获取线索："+source+" · 拆解收集")+'</small></div><em>'+(yes?"已收集":"未收集")+'</em></article>'}).join("");else body.innerHTML=shipModules.map(m=>{const yes=shipUnlocked.has(m.id),stat=m.hp?"耐久 "+m.hp+" · 护甲 "+m.armor:m.speed?"机动 "+m.speed:"火力 "+m.damage,cost=m.cost?Object.entries(m.cost).map(([n,v])=>n+" ×"+v).join(" + "):"初始模块";return '<article class="codex-item '+(yes?"is-found":"")+'"><span class="codex-art">'+(yes?m.emoji:"🔒")+'</span><div><b>'+m.name+'</b><small>'+stat+' · '+(yes?"已解锁":cost+" · 飞船工坊制作")+'</small></div><em>'+(yes?"已解锁":"未解锁")+'</em></article>'}).join("")}
-function progressSnapshot(){return {pos,stars,bag:bag.map(p=>p.id),challengeCount,discoveries:[...discoveries],nextRollPenalty,lap,visitedZones:[...visitedZones],materials:{...materials},tools:{...tools},shipUnlocked:[...shipUnlocked],shipLoadout:{...shipLoadout},battleCount,homeLevel:journey.homeLevel,guide:{regions:[...guideRegions],craftedTool:guideCraftedTool,usedTool:guideUsedTool}}}
+function progressSnapshot(){return {pos,stars,bag:bag.map(p=>p.id),challengeCount,discoveries:[...discoveries],nextRollPenalty,lap,visitedZones:[...visitedZones],materials:{...materials},tools:{...tools},shipUnlocked:[...shipUnlocked],shipLoadout:{...shipLoadout},battleCount,homeLevel:journey.homeLevel,homeStyle:journey.homeStyle,furniture:[...journey.furniture],guide:{regions:[...guideRegions],craftedTool:guideCraftedTool,usedTool:guideUsedTool}}}
 function restoreDeparture(snapshot){
  pos=snapshot.pos;lap=snapshot.lap;stars=snapshot.stars;
  bag=snapshot.bag.map(id=>D.items.flatMap(item=>item.parts).find(part=>part.id===id)).filter(Boolean);
@@ -24,6 +24,7 @@ function restoreDeparture(snapshot){
  Object.assign(materials,snapshot.materials);Object.assign(tools,snapshot.tools);
  shipUnlocked.clear();snapshot.shipUnlocked.forEach(id=>shipUnlocked.add(id));Object.assign(shipLoadout,snapshot.shipLoadout);
  challengeCount=snapshot.challengeCount;battleCount=snapshot.battleCount;nextRollPenalty=0;journey.homeLevel=snapshot.homeLevel;
+ journey.homeStyle=snapshot.homeStyle||'teal';journey.furniture=Array.isArray(snapshot.furniture)?[...snapshot.furniture]:[];
  guideRegions=new Set(snapshot.guide.regions);guideCraftedTool=snapshot.guide.craftedTool;guideUsedTool=snapshot.guide.usedTool;
 }
 function loadJourney(){
@@ -32,6 +33,10 @@ function loadJourney(){
   journey.energy=J.normalizeEnergy(data.energy);
   journey.restUntil=Number.isFinite(data.restUntil)?Math.min(data.restUntil,Date.now()+J.REST_MS):0;
   journey.homeLevel=Number.isInteger(data.homeLevel)?Math.max(0,Math.min(3,data.homeLevel)):0;
+  journey.homeStyle=['teal','rose','violet'].includes(data.homeStyle)?data.homeStyle:'teal';
+  journey.furniture=Array.isArray(data.furniture)?data.furniture.filter(id=>id==='cat-bed'||id==='reading-chair'):[];
+  journey.goalId=typeof data.goalId==='string'?data.goalId:'home';
+  journey.avoidRareNext=!!data.avoidRareNext;
   journey.lastDie=Number.isInteger(data.lastDie)&&data.lastDie>=1&&data.lastDie<=6?data.lastDie:1;
   journey.lastAdvance=Number.isInteger(data.lastAdvance)?Math.max(0,Math.min(6,data.lastAdvance)):0;
   if(data.pending&&Number.isInteger(data.pending.snapshot?.pos)&&data.pending.snapshot.pos>=0&&data.pending.snapshot.pos<kinds.length&&Number.isInteger(data.pending.face)&&data.pending.face>=1&&data.pending.face<=6&&Number.isInteger(data.pending.advance)&&data.pending.advance>=1&&data.pending.advance<=6)journey.pending=data.pending;
@@ -50,21 +55,36 @@ function setDie(face){const rotations={1:"rotateX(0deg) rotateY(0deg)",2:"rotate
 function showRest(){
  $("event-card").hidden=false;$("event-card").dataset.kind="悠闲格";$("event-type").textContent="悠闲格";$("event-title").textContent="被猫咪扣留的两分钟";
  $("event-description").textContent="小修被安排休息一下。等待结束前不能继续掷骰，倒计时在关闭页面后仍会继续。";
- $("event-content").innerHTML='<div class="rest-observatory" id="rest-scene"><div class="rest-stars"></div><div class="rest-planet"></div><div class="rest-cat"><i class="cat-ear left"></i><i class="cat-ear right"></i><div class="cat-face"><span>⌒</span><span>⌒</span><b>ω</b></div><i class="cat-tail"></i><div class="cat-paws">●　●</div></div><span class="cat-sleep">z z Z</span></div><div class="rest-tabs"><button class="item-choice" id="watch-cat">看小猫打盹</button><button class="item-choice" id="watch-space">看看太空</button></div><p class="rest-countdown" id="rest-countdown"></p>';
- $("watch-cat").onclick=()=>$("rest-scene").classList.remove("space-only");$("watch-space").onclick=()=>$("rest-scene").classList.add("space-only");
+ $("event-content").innerHTML='<div class="rest-observatory" id="rest-scene"><div class="rest-stars"></div><div class="cat-view"><div class="cat-window"></div><img class="sleepy-cat" src="assets/sleepy-cat.svg" alt="蜷在软垫上睡着的橘白色小猫"><span class="cat-sleep">Z z z</span></div><div class="solar-view"><div class="solar-frame"><div class="solar-stage" aria-label="拖动旋转太阳系，点击星球查看资料"></div></div></div></div><div class="rest-tabs"><button class="item-choice is-active" id="watch-cat">看小猫打盹</button><button class="item-choice" id="watch-space">旋转太阳系</button></div><div class="solar-info" aria-live="polite"></div><p class="solar-caption" hidden>公转速度按 NASA 行星周期同比例加速；轨道距离、大小和倾角仅作示意。<a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" target="_blank" rel="noopener noreferrer">数据来源</a></p><p class="rest-countdown" id="rest-countdown"></p>';
+ $("watch-cat").onclick=()=>{$("rest-scene").classList.remove("space-only");$("watch-cat").classList.add("is-active");$("watch-space").classList.remove("is-active");document.querySelector('.solar-caption').hidden=true};
+ $("watch-space").onclick=()=>{$("rest-scene").classList.add("space-only");$("watch-space").classList.add("is-active");$("watch-cat").classList.remove("is-active");document.querySelector('.solar-caption').hidden=false;window.SOLAR_SYSTEM.mount($("rest-scene"))};
  $("finish-event").hidden=false;$("finish-event").textContent="休息中…";tickJourney();saveGame();
 }
 const homes=[{name:"一块等着开工的空地",cost:null,stars:0},{name:"小修小屋",cost:{木料:2},stars:3},{name:"花园小屋",cost:{木料:4,导线:2},stars:5},{name:"观星阁",cost:{木料:5,导线:2,齿轮:3},stars:8}];
+const furnitureCatalog=[{id:'cat-bed',name:'小猫软窝',icon:'🐈',cost:{木料:1},stars:1},{id:'reading-chair',name:'观星椅',icon:'🪑',cost:{木料:1,导线:1},stars:2}];
+function renderGoal(){
+ const choices=[...(journey.homeLevel<3?[{id:'home',name:'升级家园：'+homes[journey.homeLevel+1].name,cost:homes[journey.homeLevel+1].cost,stars:homes[journey.homeLevel+1].stars,where:'建筑格'}]:[]),...shipModules.filter(m=>m.cost&&!shipUnlocked.has(m.id)).map(m=>({id:m.id,name:'制作'+m.name,cost:m.cost,stars:0,where:'飞船工坊'}))];
+ const box=$("goal-progress"),select=$("goal-select");if(!box||!select)return;
+ if(!choices.some(x=>x.id===journey.goalId))journey.goalId=choices[0]?.id||'';
+ const options=choices.map(x=>'<option value="'+x.id+'">'+x.name+'</option>').join('');if(select.innerHTML!==options){select.innerHTML=options;select.value=journey.goalId}
+ if(select.value!==journey.goalId)select.value=journey.goalId;
+ const goal=choices.find(x=>x.id===journey.goalId);
+ const markup=goal?'<b>'+goal.name+'</b><small>到'+goal.where+'完成</small><div class="goal-needs">'+Object.entries(goal.cost).map(([name,count])=>'<span class="'+(materials[name]>=count?'enough':'missing')+'">'+name+' '+materials[name]+'/'+count+'</span>').join('')+(goal.stars?'<span class="'+(stars>=goal.stars?'enough':'missing')+'">星币 '+stars+'/'+goal.stars+'</span>':'')+'</div>':'<p>家园和飞船模块目标都已完成。</p>';
+ if(box.innerHTML!==markup)box.innerHTML=markup;
+ select.disabled=!choices.length;
+}
 function showHome(canBuild){
  const level=journey.homeLevel,current=homes[level],next=homes[level+1];
  $("event-title").textContent="小修的家";$("event-description").textContent=canBuild?"建筑格到了。用沿途收集的材料，给小修留一个自己的角落。":"家园进度会自动保存。下次走到建筑格，就能继续建造。";
- $("event-content").innerHTML='<div class="home-preview level-'+level+'"><div class="home-moon">☾</div><div class="home-art">'+['🌱','🏠','🏡','🏰'][level]+'</div><div class="home-garden">'+(level>=2?'🌿 🌷 🌿':'')+'</div></div><div class="goal-card"><b>'+current.name+'</b><p>家园等级 '+level+'/3</p><small>建好的房屋也会出现在浮岛上。</small></div>'+(next?'<div class="recipe-card"><b>'+(level?'升级为':'建造')+next.name+'</b><p>'+Object.entries(next.cost).map(([name,count])=>name+' ×'+count).join(' + ')+' + 星币 ×'+next.stars+'</p><button id="build-home" class="item-choice" '+(!canBuild?'disabled':'')+'>'+(canBuild?'开始建造':'到建筑格后可建造')+'</button><p id="home-feedback"></p></div>':'<p class="home-complete">家园已建成，欢迎小修回家。</p>');
+ $("event-content").innerHTML='<div class="home-preview level-'+level+' style-'+journey.homeStyle+'"><div class="home-moon">☾</div><div class="home-art">'+['🌱','🏠','🏡','🏰'][level]+'</div><div class="home-furniture">'+furnitureCatalog.filter(item=>journey.furniture.includes(item.id)).map(item=>'<span title="'+item.name+'">'+item.icon+'</span>').join('')+'</div><div class="home-garden">'+(level>=2?'🌿 🌷 🌿':'')+'</div></div><div class="goal-card"><b>'+current.name+'</b><p>家园等级 '+level+'/3</p><small>建好的房屋也会出现在浮岛上。</small></div>'+(next?'<div class="recipe-card"><b>'+(level?'升级为':'建造')+next.name+'</b><p>'+Object.entries(next.cost).map(([name,count])=>name+' ×'+count).join(' + ')+' + 星币 ×'+next.stars+'</p><button id="build-home" class="item-choice" '+(!canBuild?'disabled':'')+'>'+(canBuild?'开始建造':'到建筑格后可建造')+'</button><p id="home-feedback"></p></div>':'<p class="home-complete">家园已建成，欢迎小修回家。</p>')+(level?'<div class="home-decor"><b>给家添点颜色</b><p>外观随时可换，家具建成后会留在家里。</p><div class="home-style-options">'+[['teal','湖蓝屋顶'],['rose','珊瑚屋顶'],['violet','星夜屋顶']].map(([id,name])=>'<button class="item-choice '+(journey.homeStyle===id?'is-active':'')+'" data-home-style="'+id+'">'+name+'</button>').join('')+'</div><div class="home-furniture-options">'+furnitureCatalog.map(item=>'<button class="item-choice" data-furniture="'+item.id+'" '+(journey.furniture.includes(item.id)?'disabled':'')+'>'+item.icon+' '+item.name+' · '+Object.entries(item.cost).map(([name,count])=>name+'×'+count).join(' + ')+' + 星币×'+item.stars+(journey.furniture.includes(item.id)?' · 已拥有':'')+'</button>').join('')+'</div><p id="decor-feedback"></p></div>':'');
  if(next)$("build-home").onclick=()=>{if(!canBuild||journey.homeLevel!==level)return;const missing=Object.entries(next.cost).filter(([name,count])=>materials[name]<count);if(missing.length||stars<next.stars){$("home-feedback").textContent="还缺："+missing.map(([name,count])=>name+' ×'+(count-materials[name])).concat(stars<next.stars?['星币 ×'+(next.stars-stars)]:[]).join('、');return}Object.entries(next.cost).forEach(([name,count])=>materials[name]-=count);stars-=next.stars;journey.homeLevel++;$("star-count").textContent=stars;renderInventory();board();showHome(canBuild);saveGame()};
+ $("event-content").querySelectorAll('[data-home-style]').forEach(button=>button.onclick=()=>{journey.homeStyle=button.dataset.homeStyle;board();showHome(canBuild);saveGame()});
+ $("event-content").querySelectorAll('[data-furniture]').forEach(button=>button.onclick=()=>{const item=furnitureCatalog.find(x=>x.id===button.dataset.furniture);if(!item||!journey.homeLevel||journey.furniture.includes(item.id))return;const missing=Object.entries(item.cost).filter(([name,count])=>materials[name]<count);if(missing.length||stars<item.stars){$("decor-feedback").textContent='还缺：'+missing.map(([name,count])=>name+' ×'+(count-materials[name])).concat(stars<item.stars?['星币 ×'+(item.stars-stars)]:[]).join('、');return}Object.entries(item.cost).forEach(([name,count])=>materials[name]-=count);stars-=item.stars;journey.furniture.push(item.id);$("star-count").textContent=stars;renderInventory();board();showHome(canBuild);saveGame()});
  finish();$("finish-event").textContent="返回浮岛";
 }
 function tickJourney(){
  const previous=journey.energy;journey.energy=J.normalizeEnergy(previous);if(previous.value!==journey.energy.value||previous.day!==journey.energy.day){saveGame();if($("energy-dialog").open)energyPanel()}
- $("energy-count").textContent=journey.energy.value;
+ $("energy-count").textContent=journey.energy.value;renderGoal();
  const rest=Math.max(0,journey.restUntil-Date.now());
  $("roll-button").disabled=isMoving||rest>0||journey.energy.value===0;
  $("roll-button").textContent=rest>0?'休息 '+timeLabel(rest):journey.energy.value===0?'体力不足':'掷骰 · ⚡1';
@@ -79,6 +99,7 @@ async function runJourney(pending){
   $("dice-cube").classList.add("is-rolling");$("dice-result").textContent="骰子翻滚中…";await pause(780);setDie(pending.face);$("dice-cube").classList.remove("is-rolling");
   $("dice-result").textContent='掷出 '+pending.face+' 点 · 前进 '+pending.advance+' 格';
   for(let count=0;count<pending.advance;count++){pos=(pos+1)%kinds.length;if(pos===0){lap++;visitedZones.clear()}board();await pause(window.ISLAND_MAP.stepDuration)}
+  journey.avoidRareNext=kinds[pos]==="悠闲格"||kinds[pos]==="回退格";
   if(kinds[pos]==="回退格"){
    document.querySelectorAll(".replay-levels,.challenge-skip").forEach(element=>element.remove());
    $("board-message").textContent="时空回退，返回本次出发点…";
@@ -95,7 +116,7 @@ function renderInventory(){const el=$("inventory");if(el)el.innerHTML=Object.ent
 function board(){
   const map=$("board");
   const animate=map.dataset.ready==="1";
-  window.ISLAND_MAP.render(map,{kinds,icons,zoneAt,position:pos,animate,homeLevel:journey.homeLevel});
+  window.ISLAND_MAP.render(map,{kinds,icons,zoneAt,position:pos,animate,homeLevel:journey.homeLevel,homeStyle:journey.homeStyle,furniture:journey.furniture});
 }
 function finish(){ $("finish-event").hidden=false;saveGame(); }
 function open(k){
@@ -358,10 +379,11 @@ $("roll-button").onclick=async()=>{
  if(isMoving||!$("event-card").hidden||journey.restUntil>Date.now())return;
  const spent=J.spendEnergy(journey.energy);journey.energy=spent.state;
  if(!spent.ok){energyPanel();$("energy-dialog").showModal();tickJourney();return}
- const snapshot=progressSnapshot(),face=J.chooseDie(pos,kinds,nextRollPenalty),advance=Math.max(1,face-nextRollPenalty);
+ const snapshot=progressSnapshot(),face=J.chooseDie(pos,kinds,nextRollPenalty,Math.random,journey.avoidRareNext),advance=Math.max(1,face-nextRollPenalty);
  journey.pending={snapshot,face,advance};saveGame();await runJourney(journey.pending);
 };
 $("home-button").onclick=()=>{if(isMoving||!$("event-card").hidden)return;open("家园")};
+$("goal-select").onchange=event=>{journey.goalId=event.target.value;renderGoal();saveGame()};
 $("energy-button").onclick=()=>{if(isMoving)return;energyPanel();$("energy-dialog").showModal();tickJourney()};
 $("close-energy").onclick=()=>$("energy-dialog").close();
 $("finish-event").onclick=()=>{if($("event-card").dataset.kind==="悠闲格"){if(journey.restUntil>Date.now())return;journey.restUntil=0}$("event-card").hidden=true;$("event-card").dataset.kind="";$("board-message").textContent="事件完成，继续掷骰";selected=null;saveGame();tickJourney()};

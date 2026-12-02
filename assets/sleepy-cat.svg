@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 250" role="img" aria-labelledby="title desc">
+  <title id="title">打盹的小猫</title><desc id="desc">橘白色小猫蜷在蓝色软垫上睡觉</desc>
+  <defs>
+    <linearGradient id="fur" x2=".8" y2="1"><stop stop-color="#f9d9a8"/><stop offset="1" stop-color="#e7aa78"/></linearGradient>
+    <linearGradient id="cushion" x2="0" y2="1"><stop stop-color="#a8b8c9"/><stop offset="1" stop-color="#718aa6"/></linearGradient>
+    <filter id="shadow"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+  <ellipse cx="181" cy="221" rx="141" ry="15" fill="#09162c" opacity=".3" filter="url(#shadow)"/>
+  <ellipse cx="180" cy="212" rx="148" ry="29" fill="url(#cushion)" stroke="#cbd8df" stroke-width="5"/>
+  <path d="M273 146c37 2 53 41 27 56-21 13-59 1-76-15" fill="none" stroke="#ae764e" stroke-width="29" stroke-linecap="round"/>
+  <path d="M271 147c33 4 46 34 22 46-20 10-48-2-59-14" fill="none" stroke="#f3c48d" stroke-width="17" stroke-linecap="round"/>
+  <ellipse cx="182" cy="153" rx="111" ry="66" fill="url(#fur)" stroke="#d99b6c" stroke-width="3"/>
+  <path d="M117 109c31-23 93-25 130 2 12 9 19 19 24 34-39-19-87-25-152-13z" fill="#f8dfb3" opacity=".82"/>
+  <path d="M143 91c23 5 36 15 40 32M216 90c-18 7-31 17-34 33" fill="none" stroke="#d89769" stroke-width="7" stroke-linecap="round" opacity=".65"/>
+  <path d="M105 121 96 54q-2-10 9-7l44 29M211 77l44-29q11-4 9 7l-9 69" fill="url(#fur)" stroke="#d99b6c" stroke-width="4" stroke-linejoin="round"/>
+  <path d="m111 91-5-30 24 18m98 0 24-18-5 30" fill="#e8a5a0"/>
+  <ellipse cx="180" cy="124" rx="88" ry="72" fill="url(#fur)" stroke="#d99b6c" stroke-width="3"/>
+  <path d="M112 105c14-8 25-12 41-14m55 0c16 2 29 6 42 14" fill="none" stroke="#fff0d4" stroke-width="12" stroke-linecap="round" opacity=".72"/>
+  <path d="M124 137q14-17 29 0m54 0q15-17 29 0" fill="none" stroke="#785447" stroke-width="4" stroke-linecap="round"/>
+  <path d="m174 149 6 5 6-5z" fill="#a66f6d"/>
+  <path d="M180 155q-7 12-16 5m16-5q7 12 16 5" fill="none" stroke="#785447" stroke-width="3" stroke-linecap="round"/>
+  <path d="m137 158-33-5m33 12-33 3m119-10 33-5m-33 12 33 3" fill="none" stroke="#fff1d9" stroke-width="2.6" stroke-linecap="round"/>
+  <ellipse cx="126" cy="159" rx="12" ry="8" fill="#efa0a0" opacity=".45"/><ellipse cx="234" cy="159" rx="12" ry="8" fill="#efa0a0" opacity=".45"/>
+  <ellipse cx="139" cy="197" rx="25" ry="13" fill="#f9e3bd" stroke="#dba77b" stroke-width="2"/><ellipse cx="221" cy="197" rx="25" ry="13" fill="#f9e3bd" stroke="#dba77b" stroke-width="2"/>
+  <path d="M134 199v6m10-6v6m72-6v6m10-6v6" stroke="#dba77b" stroke-width="2" stroke-linecap="round"/>
+</svg>
