@@ -3,13 +3,12 @@
  * If WebGL or the Three.js CDN is unavailable, the map shows a clear fallback.
  */
 import "../data/game-data.js";
-import "./journey-rules.js?v=journey-v2";
-import "./solar-system.js?v=journey-v2";
+import "./journey-rules.js?v=explore-v3";
 import "./battle-scene.js?v=20261202";
 import "../data/quiz-bank.js";
 
 try {
-  await import("./island-scene-3d.js?v=journey-v2");
+  await import("./island-scene-3d.js?v=explore-v3");
 } catch (error) {
   console.error("3D island scene failed to load:", error);
   window.ISLAND_MAP = {
@@ -23,11 +22,11 @@ try {
   };
 }
 
-await import("./game.js?v=journey-v2");
+await import("./game.js?v=explore-v3");
 
 const rotateButton = document.getElementById("rotate-toggle");
 const cameraButton = document.getElementById("camera-reset");
-const sideDetails = [...document.querySelectorAll(".hud-settings, .hud-guide, .hud-profile, .hud-inventory")];
+const sideDetails = [...document.querySelectorAll(".hud-settings, .hud-guide, .hud-profile, .hud-inventory, .goal-pin")];
 
 if (window.matchMedia("(min-width: 761px)").matches) {
   sideDetails.forEach((details) => { details.open = true; });

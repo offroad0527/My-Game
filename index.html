@@ -8,7 +8,7 @@
     <link rel="icon" type="image/svg+xml" href="assets/flying-workshop-icon-clean.svg">
     <link rel="stylesheet" href="src/styles/main.css?v=journey-v1">
     <link rel="stylesheet" href="src/styles/journey.css?v=journey-v2">
-    <link rel="stylesheet" href="src/styles/rest-scenes.css?v=journey-v2">
+    <link rel="stylesheet" href="src/styles/rest-scenes.css?v=explore-v3">
     <script type="importmap">
       {
         "imports": {
@@ -17,7 +17,7 @@
         }
       }
     </script>
-    <script type="module" src="src/scripts/bootstrap.js?v=journey-v2"></script>
+    <script type="module" src="src/scripts/bootstrap.js?v=explore-v3"></script>
   </head>
   <body>
     <main class="app-shell">
@@ -38,7 +38,7 @@
           </details>
           <details class="hud-card hud-guide">
             <summary><span class="hud-icon">🧭</span><span class="hud-label">玩法说明</span></summary>
-            <p class="hud-copy">每次掷骰消耗1体力，沿15格浮岛路线前进。探索收集材料、制作工具、组装飞船，也能在建筑格建造家园。探索骰较少停在悠闲格和回退格。</p>
+            <p class="hud-copy">沿15格浮岛路线前进。每圈首次落到森林、海岸、遗迹各得1个对应材料；点右侧“探索”可消耗1体力解谜采集更多。还可制作工具、装配飞船和建造家园。</p>
             <div id="guide-progress" class="guide-progress"></div>
           </details>
         </aside>
@@ -59,7 +59,7 @@
         </section>
 
         <aside class="side-hud hud-right" aria-label="探险员信息与背包">
-          <div class="hud-card goal-pin" aria-label="置顶短期目标"><label for="goal-select">🎯 当前目标</label><select id="goal-select" aria-label="选择短期目标"></select><div id="goal-progress"></div></div>
+          <details class="hud-card goal-pin" aria-label="短期目标"><summary><span class="hud-icon">🎯</span><span class="hud-label">当前目标</span></summary><div class="goal-pin-content"><label for="goal-select">选择目标</label><select id="goal-select" aria-label="选择短期目标"></select><div id="goal-progress"></div></div></details>
           <details class="hud-card player-card hud-profile">
             <summary aria-label="探险员信息">
               <img src="assets/repair-explorer.svg" alt="">
@@ -79,6 +79,7 @@
             </details>
           </details>
 
+          <button id="explore-button" class="hud-ship-button" aria-label="探索当前区域采集材料"><span class="hud-icon">🌿</span><span class="hud-label">探索采集</span></button>
           <button id="ship-button" class="hud-ship-button"><span class="hud-icon">🚀</span><span class="hud-label">飞船工坊</span></button>
           <button id="home-button" class="hud-ship-button home-button"><span class="hud-icon">🏡</span><span class="hud-label">小修的家</span></button>
           <button id="reset-button" class="hud-reset"><span class="hud-icon">↻</span><span class="hud-label">重置本机进度</span></button>

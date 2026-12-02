@@ -12,9 +12,10 @@ const shipUnlocked=new Set(["hull-basic","engine-basic","weapon-basic"]);let shi
 const SAVE_KEY="拆拆奇遇存档-v1";let guideRegions=new Set(),guideCraftedTool=false,guideUsedTool=false,isMoving=false;
 const J=window.JOURNEY_RULES;
 let journey={routeVersion:2,energy:J.normalizeEnergy(null),restUntil:0,homeLevel:0,homeStyle:'teal',furniture:[],goalId:'home',avoidRareNext:false,lastDie:1,lastAdvance:0,pending:null};
+let restView=null;
 function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({...progressSnapshot(),journey}))}catch(e){}}
 function loadGame(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");if(!s)return;if(Number.isInteger(s.pos)&&s.pos>=0&&s.pos<kinds.length)pos=s.pos;if(Number.isFinite(s.stars))stars=Math.max(0,s.stars);if(Array.isArray(s.bag)){const all=D.items.flatMap(x=>x.parts);bag=s.bag.map(id=>all.find(p=>p.id===id)).filter(Boolean)}if(Number.isInteger(s.challengeCount))challengeCount=Math.max(0,s.challengeCount);if(Array.isArray(s.discoveries))discoveries=new Set(s.discoveries.filter(x=>typeof x==="string"));if(Number.isInteger(s.nextRollPenalty))nextRollPenalty=Math.max(0,s.nextRollPenalty);if(Number.isInteger(s.lap))lap=Math.max(1,s.lap);if(Array.isArray(s.visitedZones))visitedZones=new Set(s.visitedZones.filter(x=>zoneNames.includes(x)));for(const n of Object.keys(materials))if(Number.isFinite(s.materials?.[n]))materials[n]=Math.max(0,s.materials[n]);for(const n of Object.keys(tools))if(Number.isFinite(s.tools?.[n]))tools[n]=Math.max(0,s.tools[n]);if(Array.isArray(s.shipUnlocked))s.shipUnlocked.filter(id=>shipModules.some(m=>m.id===id)).forEach(id=>shipUnlocked.add(id));if(s.shipLoadout)for(const slot of Object.keys(shipLoadout)){const id=s.shipLoadout[slot];if(shipModules.some(m=>m.id===id&&m.slot===slot))shipLoadout[slot]=id}if(Number.isInteger(s.battleCount))battleCount=Math.max(0,s.battleCount);if(Array.isArray(s.guide?.regions))guideRegions=new Set(s.guide.regions.filter(x=>zoneNames.includes(x)));guideCraftedTool=!!s.guide?.craftedTool;guideUsedTool=!!s.guide?.usedTool}catch(e){}}
-function renderGuide(){const el=$("guide-progress");if(!el)return;const steps=[{done:guideRegions.size>=3,title:"探索森林、海岸和遗迹",detail:"首次到达每个区域可收集木料、导线或齿轮。"}, {done:guideCraftedTool,title:"在工坊制作工具",detail:"放大镜用于找不同；维修包用于故障格。材料够时再制作。"}, {done:guideUsedTool,title:"遇到合适关卡时试用工具",detail:"使用是可选的；也可以把工具留到之后。"}, {done:battleCount>0,title:"配置飞船并迎战",detail:"船体、引擎、武器影响战斗；可以直接出击，也可先收集材料改装。"}];el.innerHTML=steps.map((x,i)=>'<div class="guide-step '+(x.done?"is-done":"")+'"><span>'+(x.done?"✓":(i+1))+'</span><div><b>'+x.title+'</b><small>'+x.detail+'</small></div></div>').join("")}
+function renderGuide(){const el=$("guide-progress");if(!el)return;const steps=[{done:guideRegions.size>=3,title:"探索森林、海岸和遗迹",detail:"森林得木料、海岸得导线、遗迹得齿轮；右侧🌿可消耗1体力重复采集。"}, {done:guideCraftedTool,title:"在工坊制作工具",detail:"放大镜用于找不同；维修包用于故障格。材料够时再制作。"}, {done:guideUsedTool,title:"遇到合适关卡时试用工具",detail:"使用是可选的；也可以把工具留到之后。"}, {done:battleCount>0,title:"配置飞船并迎战",detail:"船体、引擎、武器影响战斗；可以直接出击，也可先收集材料改装。"}];el.innerHTML=steps.map((x,i)=>'<div class="guide-step '+(x.done?"is-done":"")+'"><span>'+(x.done?"✓":(i+1))+'</span><div><b>'+x.title+'</b><small>'+x.detail+'</small></div></div>').join("")}
 function renderCodex(){const tabs=$("codex-tabs"),body=$("codex-content"),count=$("codex-count");if(!tabs||!body)return;const parts=D.items.flatMap(x=>x.parts),partCount=parts.filter(p=>bag.some(q=>q.id===p.id)).length;const title={works:"作品配方",parts:"零件收藏",modules:"飞船模块"};const counts={works:discoveries.size+"/"+recipeCatalog.length,parts:partCount+"/"+parts.length,modules:shipUnlocked.size+"/"+shipModules.length};if(count)count.textContent=Object.values(counts).join(" · ");tabs.innerHTML=Object.keys(title).map(k=>'<button class="codex-tab '+(codexTab===k?"is-active":"")+'" data-codex-tab="'+k+'">'+title[k]+' <small>'+counts[k]+'</small></button>').join("");tabs.querySelectorAll("[data-codex-tab]").forEach(btn=>btn.onclick=()=>{codexTab=btn.dataset.codexTab;renderCodex()});if(codexTab==="works")body.innerHTML=recipeCatalog.map(x=>{const yes=discoveries.has(x.id);return '<article class="codex-item '+(yes?"is-found":"")+'"><span class="codex-art">'+(yes?x.emoji:"🔒")+'</span><div><b>'+x.name+'</b><small>'+(yes?x.desc:"尚未发现 · 到工坊尝试零件配方")+'</small></div><em>'+(yes?"已发现":"未发现")+'</em></article>'}).join("");else if(codexTab==="parts")body.innerHTML=parts.map(p=>{const yes=bag.some(q=>q.id===p.id),source=p.id.startsWith("radio")?"收音机物品关":"台灯物品关";return '<article class="codex-item '+(yes?"is-found":"")+'"><span class="codex-art">'+(yes?p.emoji:"🔒")+'</span><div><b>'+(yes?p.name:"未收集零件")+'</b><small>'+(yes?"已收入零件背包":"获取线索："+source+" · 拆解收集")+'</small></div><em>'+(yes?"已收集":"未收集")+'</em></article>'}).join("");else body.innerHTML=shipModules.map(m=>{const yes=shipUnlocked.has(m.id),stat=m.hp?"耐久 "+m.hp+" · 护甲 "+m.armor:m.speed?"机动 "+m.speed:"火力 "+m.damage,cost=m.cost?Object.entries(m.cost).map(([n,v])=>n+" ×"+v).join(" + "):"初始模块";return '<article class="codex-item '+(yes?"is-found":"")+'"><span class="codex-art">'+(yes?m.emoji:"🔒")+'</span><div><b>'+m.name+'</b><small>'+stat+' · '+(yes?"已解锁":cost+" · 飞船工坊制作")+'</small></div><em>'+(yes?"已解锁":"未解锁")+'</em></article>'}).join("")}
 function progressSnapshot(){return {pos,stars,bag:bag.map(p=>p.id),challengeCount,discoveries:[...discoveries],nextRollPenalty,lap,visitedZones:[...visitedZones],materials:{...materials},tools:{...tools},shipUnlocked:[...shipUnlocked],shipLoadout:{...shipLoadout},battleCount,homeLevel:journey.homeLevel,homeStyle:journey.homeStyle,furniture:[...journey.furniture],guide:{regions:[...guideRegions],craftedTool:guideCraftedTool,usedTool:guideUsedTool}}}
 function restoreDeparture(snapshot){
@@ -53,11 +54,14 @@ function energyPanel(){
 }
 function setDie(face){const rotations={1:"rotateX(0deg) rotateY(0deg)",2:"rotateX(0deg) rotateY(-90deg)",3:"rotateX(0deg) rotateY(-180deg)",4:"rotateX(0deg) rotateY(90deg)",5:"rotateX(-90deg) rotateY(0deg)",6:"rotateX(90deg) rotateY(0deg)"};$("dice-cube").style.setProperty("--die-rotation",rotations[face]);$("dice-cube").dataset.face=face;$("dice-cube").parentElement.setAttribute("aria-label","骰子点数："+face)}
 function showRest(){
+ restView?.dispose();restView=null;
  $("event-card").hidden=false;$("event-card").dataset.kind="悠闲格";$("event-type").textContent="悠闲格";$("event-title").textContent="被猫咪扣留的两分钟";
  $("event-description").textContent="小修被安排休息一下。等待结束前不能继续掷骰，倒计时在关闭页面后仍会继续。";
- $("event-content").innerHTML='<div class="rest-observatory" id="rest-scene"><div class="rest-stars"></div><div class="cat-view"><div class="cat-window"></div><img class="sleepy-cat" src="assets/sleepy-cat.svg" alt="蜷在软垫上睡着的橘白色小猫"><span class="cat-sleep">Z z z</span></div><div class="solar-view"><div class="solar-frame"><div class="solar-stage" aria-label="拖动旋转太阳系，点击星球查看资料"></div></div></div></div><div class="rest-tabs"><button class="item-choice is-active" id="watch-cat">看小猫打盹</button><button class="item-choice" id="watch-space">旋转太阳系</button></div><div class="solar-info" aria-live="polite"></div><p class="solar-caption" hidden>公转速度按 NASA 行星周期同比例加速；轨道距离、大小和倾角仅作示意。<a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" target="_blank" rel="noopener noreferrer">数据来源</a></p><p class="rest-countdown" id="rest-countdown"></p>';
- $("watch-cat").onclick=()=>{$("rest-scene").classList.remove("space-only");$("watch-cat").classList.add("is-active");$("watch-space").classList.remove("is-active");document.querySelector('.solar-caption').hidden=true};
- $("watch-space").onclick=()=>{$("rest-scene").classList.add("space-only");$("watch-space").classList.add("is-active");$("watch-cat").classList.remove("is-active");document.querySelector('.solar-caption').hidden=false;window.SOLAR_SYSTEM.mount($("rest-scene"))};
+ $("event-content").innerHTML='<div class="rest-observatory" id="rest-scene"><div class="rest-3d" aria-label="立体小猫和太阳系场景"></div><div class="rest-loading">正在准备休息场景…</div></div><div class="rest-tabs"><button class="item-choice is-active" id="watch-cat">看小猫打盹</button><button class="item-choice" id="watch-space">探索太阳系</button></div><div class="solar-controls" hidden><span>拖动旋转 · 双指缩放 · 点星球查看</span><button id="solar-zoom-in" class="item-choice" aria-label="放大">＋</button><button id="solar-zoom-out" class="item-choice" aria-label="缩小">－</button></div><div class="solar-planets" hidden></div><div class="solar-info" aria-live="polite"></div><p class="solar-caption" hidden>公转速度按 NASA 行星周期同比例加速；轨道距离和大小为示意。<a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" target="_blank" rel="noopener noreferrer">数据来源</a></p><p class="rest-countdown" id="rest-countdown"></p>';
+ const host=$("rest-scene"),content=$("event-content");let view='cat',scene=null;
+ const changeView=next=>{view=next;host.classList.toggle('space-only',next==='solar');$("watch-cat").classList.toggle('is-active',next==='cat');$("watch-space").classList.toggle('is-active',next==='solar');content.querySelector('.solar-controls').hidden=next!=='solar';content.querySelector('.solar-planets').hidden=next!=='solar';content.querySelector('.solar-caption').hidden=next!=='solar';scene?.show(next)};
+ $("watch-cat").onclick=()=>changeView('cat');$("watch-space").onclick=()=>changeView('solar');
+ import('./solar-system.js?v=explore-v3').then(module=>{if(!host.isConnected||$("event-card").hidden)return;scene=module.mount(host);restView=scene;host.querySelector('.rest-loading').hidden=true;scene.show(view)}).catch(()=>{if(host.isConnected)host.querySelector('.rest-loading').textContent='立体场景暂时无法加载，请检查网络后刷新。';});
  $("finish-event").hidden=false;$("finish-event").textContent="休息中…";tickJourney();saveGame();
 }
 const homes=[{name:"一块等着开工的空地",cost:null,stars:0},{name:"小修小屋",cost:{木料:2},stars:3},{name:"花园小屋",cost:{木料:4,导线:2},stars:5},{name:"观星阁",cost:{木料:5,导线:2,齿轮:3},stars:8}];
@@ -112,17 +116,30 @@ async function runJourney(pending){
 }
 function zoneAt(i){return zoneNames[i]}
 function renderInventory(){const el=$("inventory");if(el)el.innerHTML=Object.entries(materials).map(([n,v])=>'<span class="material-chip">'+n+' × '+v+'</span>').join("")+'<div class="tool-inventory">🔍 放大镜 ×'+tools.magnifier+'　🧰 维修包 ×'+tools.repairKit+'</div><div class="inventory-parts">零件：'+(bag.map(p=>p.emoji+p.name).join("、")||"尚未收集")+'</div>';saveGame();renderCodex()}
+function exploreRegion(){
+ const zone=zoneAt(pos),map={森林:{item:'木料',icon:'🌲',label:'整理倒木',prompt:'选择三根长度之和为 10 的木料'},海岸:{item:'导线',icon:'🌊',label:'修复信号',prompt:'选择三段阻值之和为 10 的导线'},遗迹:{item:'齿轮',icon:'🏛️',label:'开启机关',prompt:'选择三个数字之和为 10 的齿轮'}};
+ const puzzles=[{numbers:[1,2,4,7,9],solution:[1,2,7]},{numbers:[1,3,4,6,8],solution:[1,3,6]},{numbers:[2,3,4,5,8],solution:[2,3,5]}];
+ const task={...map[zone],...puzzles[Math.floor(Math.random()*puzzles.length)]};$("event-card").hidden=false;$("event-card").dataset.kind='区域探索';$("event-type").textContent=zone+' · 区域探索';$("event-title").textContent=task.icon+' '+task.label;
+ $("event-description").textContent='消耗 1 体力开始，完成小谜题获得 '+task.item+' ×2。可以在当前区域重复探索。';
+ $("event-content").innerHTML='<div class="goal-card"><b>准备探索 '+zone+'</b><p>每圈首次落点仍额外获得 1 个区域材料。</p><button id="start-region" class="item-choice">开始探索 · ⚡1</button><p id="region-status"></p></div>';
+ $("finish-event").hidden=false;$("finish-event").disabled=false;$("finish-event").textContent='返回浮岛';
+ $("start-region").onclick=()=>{const spent=J.spendEnergy(journey.energy);journey.energy=spent.state;if(!spent.ok){$("region-status").textContent='体力不足，可在补给站恢复或兑换。';tickJourney();return}saveGame();tickJourney();let selected=[],resolved=false;
+  $("finish-event").hidden=true;$("event-content").innerHTML='<div class="goal-card"><b>'+task.prompt+'</b><p>选三张卡片，每次探索有两次尝试机会；再点已选卡片可取消。</p><div class="region-puzzle">'+task.numbers.map(n=>'<button class="item-choice" data-region-number="'+n+'">'+n+'</button>').join('')+'</div><p id="region-status">选择三张卡片。</p></div>';let attempts=0;
+  $("event-content").querySelectorAll('[data-region-number]').forEach(button=>button.onclick=()=>{if(resolved)return;if(selected.includes(button)){selected=selected.filter(b=>b!==button);button.classList.remove('is-active');return}selected.push(button);button.classList.add('is-active');if(selected.length<3){$("region-status").textContent='已选 '+selected.length+'/3 张。';return}attempts++;const values=selected.map(b=>Number(b.dataset.regionNumber)).sort((a,b)=>a-b);if(values.every((n,i)=>n===task.solution[i])){resolved=true;materials[task.item]+=2;$("region-status").textContent='探索成功！获得 '+task.item+' ×2。';$("event-content").querySelectorAll('button').forEach(b=>b.disabled=true);renderInventory();finish();$("finish-event").textContent='返回浮岛'}else if(attempts>=2){resolved=true;$("region-status").textContent='这次没找到合适的组合，可以回到浮岛再试。';$("event-content").querySelectorAll('button').forEach(b=>b.disabled=true);finish();$("finish-event").textContent='返回浮岛'}else{selected.forEach(b=>b.classList.remove('is-active'));selected=[];$("region-status").textContent='组合不对，还有一次机会。'}});
+ };
+}
 // The map scene and its movement animation live in the dedicated island-map module.
 function board(){
   const map=$("board");
   const animate=map.dataset.ready==="1";
   window.ISLAND_MAP.render(map,{kinds,icons,zoneAt,position:pos,animate,homeLevel:journey.homeLevel,homeStyle:journey.homeStyle,furniture:journey.furniture});
+  $("explore-button").title='探索'+zoneAt(pos)+'，采集'+({森林:'木料',海岸:'导线',遗迹:'齿轮'}[zoneAt(pos)]);
 }
 function finish(){ $("finish-event").hidden=false;saveGame(); }
 function open(k){
  $("event-card").hidden=false;$("event-card").dataset.kind=k;$("event-type").textContent=k;$("event-title").textContent=k;$("finish-event").hidden=true;$("finish-event").disabled=false;$("finish-event").textContent="完成并返回棋盘";
  document.querySelectorAll(".replay-levels,.challenge-skip").forEach(x=>x.remove());
- const zone=zoneAt(pos);let zoneReward="";if(k!=="飞船工坊"&&k!=="家园"&&!visitedZones.has(zone)){visitedZones.add(zone);guideRegions.add(zone);const item=zone==="森林"?"木料":zone==="海岸"?"导线":"齿轮";materials[item]++;zoneReward="首次探索获得 "+item+" ×1";renderInventory()}
+ const zone=zoneAt(pos);let zoneReward="";if(k!=="飞船工坊"&&k!=="家园"&&!visitedZones.has(zone)){visitedZones.add(zone);guideRegions.add(zone);const item=zone==="森林"?"木料":zone==="海岸"?"导线":"齿轮";materials[item]++;zoneReward="本圈首次到达获得 "+item+" ×1";renderInventory()}
  const c=$("event-content");
  if(k==="悠闲格"){journey.restUntil=Date.now()+J.REST_MS;showRest();return}
  if(k==="建筑格"||k==="家园"){showHome(k==="建筑格");return}
@@ -169,7 +186,7 @@ function open(k){
  $("event-title").textContent="知识小挑战";
  $("event-description").textContent="题目涵盖古诗、成语、猜谜、科普、简单数学、世界历史和生活常识。历史题可点资料来源核对；题目已随游戏打包，可花 3 星跳过。";
  const bank=window.GAME_QUIZ_BANK||[];
- const total=Math.min(1+Math.floor((lap-1)/2),4);
+ const total=Math.min(2+Math.floor((lap-1)/2),4);
  let qindex=0,score=0,finished=false;
  const categories=[...new Set(bank.map(item=>item.type))];
  const startCategory=(lap+pos+challengeCount)%categories.length;
@@ -214,9 +231,9 @@ function open(k){
   skip.disabled=true;
  };
  } else if(k==="挑战关"){
- const mode=challengeCount++%3;
+ const mode=challengeCount++%4;
  let level=lap;
- const labels=["找不同","收纳整理","零件消除"];
+ const labels=["找不同","收纳整理","零件消除","点亮电路"];
  const title=labels[mode];
  $("event-title").textContent=title+" · Lv."+level;
  $("event-description").textContent="挑战随圈数升级。已到达第 "+lap+" 圈；可以重玩旧等级，也可以花 3 星跳过且不领取通关奖励。";
@@ -298,7 +315,7 @@ function open(k){
    };
   });
  } pack();
- } else {
+ } else if(mode===2) {
  const size=5,icons=["🔋","💡","📻","⚙️"],goal=3+Math.floor(level/2),limit=Math.max(5,8-level),g=Array.from({length:size*size},()=>icons[Math.floor(Math.random()*icons.length)]);let first=null,turns=0,cleared=0,matchMessage="";
  function matches(){const set=new Set();for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=y*size+x;if(x<size-2&&g[i]===g[i+1]&&g[i]===g[i+2]){set.add(i);set.add(i+1);set.add(i+2)}if(y<size-2&&g[i]===g[i+size]&&g[i]===g[i+2*size]){set.add(i);set.add(i+size);set.add(i+2*size)}}return set}
  function fill(){let set=matches();let tries=0;while(set.size&&tries++<20){set.forEach(i=>g[i]=icons[Math.floor(Math.random()*icons.length)]);set=matches()}}
@@ -319,6 +336,13 @@ function open(k){
   if(cleared>=goal)win(3+Math.floor(level/2));
  });
  } candy();
+ } else {
+ const count=5,switches=Array.from({length:count},(_,i)=>i).sort(()=>Math.random()-.5).slice(0,Math.min(2+Math.floor(level/2),4));
+ const lights=Array(count).fill(false),toggle=index=>{for(const i of [index-1,index,index+1])if(i>=0&&i<count)lights[i]=!lights[i]};
+ switches.forEach(toggle);const limit=switches.length+2;let moves=0;
+ function circuit(){const complete=lights.every(x=>!x);$("event-content").innerHTML='<div class="goal-card"><b>关闭全部警示灯</b><p>按一个开关，会同时切换它和左右相邻的灯。请在 '+limit+' 步内关闭所有灯。</p><div class="circuit-row">'+lights.map((on,i)=>'<button class="circuit-switch '+(on?'is-on':'')+'" data-circuit="'+i+'" '+(complete||moves>=limit?'disabled':'')+' aria-label="第'+(i+1)+'个开关，灯'+(on?'亮':'灭')+'">'+(on?'💡':'⚫')+'</button>').join('')+'</div><p>'+(moves>=limit&&!complete?'步数用完，可重试或跳过。':'已使用 '+moves+'/'+limit+' 步')+'</p></div>';
+  $("event-content").querySelectorAll('[data-circuit]').forEach(button=>button.onclick=()=>{if(completed||moves>=limit)return;toggle(Number(button.dataset.circuit));moves++;circuit();if(lights.every(x=>!x))win(3+Math.floor(level/2));});
+ }circuit();
  }
  $("event-card").insertAdjacentHTML("beforeend",oldLevels());
  $("event-card").querySelectorAll("[data-level]").forEach(btn=>btn.onclick=()=>{level=Number(btn.dataset.level);$("event-title").textContent=title+" · Lv."+level;completed=false;startGame()});
@@ -326,11 +350,20 @@ function open(k){
  startGame();
 
  } else if(k==="奇遇格"){
- const event=Math.floor(Math.random()*3);
+ const event=Math.floor(Math.random()*5);
  if(event===0){const all=D.items.flatMap(x=>x.parts),p=all[Math.floor(Math.random()*all.length)];if(!bag.some(x=>x.id===p.id))bag.push(p);$("event-title").textContent="旅行者的零件箱";$("event-description").textContent="旅行者送来组件："+p.emoji+" "+p.name+"，已加入背包。"}
  else if(event===1){stars+=2;$("star-count").textContent=stars;$("event-title").textContent="幸运发现";$("event-description").textContent="你捡到两颗星星，奖励 +2 星。"}
- else{$("event-title").textContent="配方线索";$("event-description").textContent="线索：试着把灯具组件和收音机核心组合，或许能做出会播放声音的灯。";$("discovery-count").textContent="线索：灯具组件 + 收音机核心"}
- finish();
+ else if(event===2){$("event-title").textContent="配方线索";$("event-description").textContent="线索：试着把灯具组件和收音机核心组合，或许能做出会播放声音的灯。";$("discovery-count").textContent="线索：灯具组件 + 收音机核心"}
+ else {
+  const item=({森林:'木料',海岸:'导线',遗迹:'齿轮'})[zone];
+  $("event-title").textContent=event===3?'旅行者的交换站':'漂流补给箱';
+  $("event-description").textContent=event===3?'旅人愿意交换物资。选择保留星币，或用星币换本区域材料。':'补给箱里空间有限，请选择带走星币还是本区域材料。';
+  c.innerHTML='<div class="goal-card"><b>只能选择一次</b><div class="region-puzzle"><button class="item-choice" id="encounter-stars">'+(event===3?'保留星币，领取 1 星':'领取 2 星')+'</button><button class="item-choice" id="encounter-material">'+(event===3?'支付 2 星，换 ':'领取 ')+item+' ×2</button></div><p id="encounter-status"></p></div>';
+  let resolved=false;const resolve=()=>{resolved=true;c.querySelectorAll('button').forEach(b=>b.disabled=true);renderInventory();$("star-count").textContent=stars;finish()};
+  $("encounter-stars").onclick=()=>{if(resolved)return;stars+=event===3?1:2;$("encounter-status").textContent='星币已放入背包。';resolve()};
+  $("encounter-material").onclick=()=>{if(resolved)return;if(event===3&&stars<2){$("encounter-status").textContent='星币不足，可以选择领取星币。';return}if(event===3)stars-=2;materials[item]+=2;$("encounter-status").textContent='获得 '+item+' ×2。';resolve()};
+ }
+ if(event<3)finish();
  } else if(k==="故障格"){
  $("event-title").textContent="零件卡住了";
  $("event-description").textContent="可按顺序修理获得 +1 星，或绕过故障拿零件但下次掷骰少走一步。";
@@ -383,10 +416,11 @@ $("roll-button").onclick=async()=>{
  journey.pending={snapshot,face,advance};saveGame();await runJourney(journey.pending);
 };
 $("home-button").onclick=()=>{if(isMoving||!$("event-card").hidden)return;open("家园")};
+$("explore-button").onclick=()=>{if(isMoving||!$("event-card").hidden||journey.restUntil>Date.now())return;exploreRegion()};
 $("goal-select").onchange=event=>{journey.goalId=event.target.value;renderGoal();saveGame()};
 $("energy-button").onclick=()=>{if(isMoving)return;energyPanel();$("energy-dialog").showModal();tickJourney()};
 $("close-energy").onclick=()=>$("energy-dialog").close();
-$("finish-event").onclick=()=>{if($("event-card").dataset.kind==="悠闲格"){if(journey.restUntil>Date.now())return;journey.restUntil=0}$("event-card").hidden=true;$("event-card").dataset.kind="";$("board-message").textContent="事件完成，继续掷骰";selected=null;saveGame();tickJourney()};
+$("finish-event").onclick=()=>{if($("event-card").dataset.kind==="悠闲格"){if(journey.restUntil>Date.now())return;journey.restUntil=0;restView?.dispose();restView=null}$("event-card").hidden=true;$("event-card").dataset.kind="";$("board-message").textContent="事件完成，继续掷骰";selected=null;saveGame();tickJourney()};
 loadGame();loadJourney();$("star-count").textContent=stars;renderInventory();board();renderGuide();setDie(journey.lastDie);if(journey.lastAdvance)$("dice-result").textContent='上次 '+journey.lastDie+' 点 · 前进 '+journey.lastAdvance+' 格';$("discovery-count").textContent=discoveries.size?"已发现 "+discoveries.size+" 种作品配方":"尚未发现隐藏配方";
 if(journey.pending)runJourney(journey.pending);else if(journey.restUntil)showRest();
 tickJourney();setInterval(tickJourney,1000);window.addEventListener("focus",tickJourney);document.addEventListener("visibilitychange",tickJourney);
