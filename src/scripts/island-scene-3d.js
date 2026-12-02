@@ -7,12 +7,12 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-const ROUTE = Array.from({ length: 12 }, (_, index) => {
-  const angle = (-Math.PI / 2) + (index / 12) * Math.PI * 2;
+const ROUTE = Array.from({ length: window.GAME_DATA.boardKinds.length }, (_, index) => {
+  const angle = (-Math.PI / 2) + (index / window.GAME_DATA.boardKinds.length) * Math.PI * 2;
   const heights = [2.5, 3.55, 2.7, 3.45, 2.55, 3.5, 2.65, 3.6, 2.55, 3.45, 2.7, 3.55];
   return {
     x: Math.cos(angle) * 5.15,
-    y: heights[index],
+    y: heights[index % heights.length],
     z: Math.sin(angle) * 4.35,
   };
 });
@@ -24,6 +24,9 @@ const TILE_COLORS = {
   "挑战关": "#b17fc0",
   "解答关": "#6fa8b0",
   "故障格": "#df7b62",
+  "悠闲格": "#9d88c1",
+  "回退格": "#b57492",
+  "建筑格": "#639fad",
   "终点": "#e9c766",
 };
 
@@ -40,6 +43,40 @@ let playerTween = 1;
 let rafId = 0;
 let resizeObserver;
 let mobileCameraMode = null;
+let homeGroup;
+let renderedHomeLevel = -1;
+
+function updateHome(level) {
+  if (renderedHomeLevel === level) return;
+  renderedHomeLevel = level;
+  if (homeGroup) {
+    scene.remove(homeGroup);
+    homeGroup.traverse(object => { if (object.isMesh) { object.geometry.dispose(); object.material.dispose(); } });
+  }
+  homeGroup = new THREE.Group();
+  homeGroup.position.set(-1.5, 2.35, 1.3);
+  const part = (geometry, color, x, y, z) => {
+    const mesh = new THREE.Mesh(geometry, material(color));
+    mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; homeGroup.add(mesh); return mesh;
+  };
+  part(new THREE.CylinderGeometry(0.85, 0.88, 0.08, 8), '#c4c793', 0, 0, 0);
+  if (level > 0) {
+    part(new THREE.BoxGeometry(1.05, 0.9, 0.85), ['','#f4dfb7','#d6e4bc','#d5c9eb'][level], 0, 0.48, 0);
+    part(new THREE.ConeGeometry(0.9, 0.52, 4), level === 3 ? '#796b9d' : '#619aa1', 0, 1.15, 0).rotation.y = Math.PI / 4;
+    part(new THREE.BoxGeometry(0.22, 0.48, 0.04), '#9d7858', 0, 0.28, 0.45);
+    [-0.32,0.32].forEach(x => part(new THREE.BoxGeometry(0.2, 0.22, 0.04), '#ffe6a0', x, 0.6, 0.45));
+    if (level >= 2) [-0.72,0.72].forEach(x => {
+      part(new THREE.BoxGeometry(0.22, 0.2, 0.8), '#9f7653', x, 0.12, 0.2);
+      [0,0.3,0.6].forEach(z => part(new THREE.SphereGeometry(0.14, 6, 5), '#84b885', x, 0.33, z));
+    });
+    if (level === 3) {
+      const telescope = part(new THREE.CylinderGeometry(0.12, 0.09, 0.7, 8), '#e6c97f', 0, 1.6, 0);
+      telescope.rotation.z = -0.9;
+      part(new THREE.SphereGeometry(0.14, 8, 6), '#89c8de', 0.3, 1.83, 0);
+    }
+  }
+  scene.add(homeGroup);
+}
 
 function material(color, roughness = 0.88) {
   return new THREE.MeshStandardMaterial({ color, roughness, flatShading: true });
@@ -512,7 +549,7 @@ function initialize(container, kinds, icons, zoneAt) {
  * Create the scene lazily on the first game render call.
  * This keeps the module load independent from the page's game data boot order.
  */
-function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false }) {
+function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0 }) {
   if (!renderer) {
     const ready = initialize(container, kinds, icons, zoneAt);
     if (ready === false) return;
@@ -521,8 +558,11 @@ function render(container, { kinds, icons, zoneAt, position, animate: shouldAnim
     node.rim.material.color.set(index === position ? "#f28c55" : node.accent);
   });
   moveExplorer(position, shouldAnimate);
+  updateHome(homeLevel);
   container.dataset.ready = "1";
   container.dataset.position = String(position);
+  container.dataset.nodeCount = String(kinds.length);
+  container.dataset.homeLevel = String(homeLevel);
 }
 
 window.ISLAND_MAP = Object.freeze({

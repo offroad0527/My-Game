@@ -26,8 +26,8 @@ async function check(name,fn) {try{await fn();cases.push({name,passed:true});}ca
 async function game(save={},options={}) {
   const context=await browser.newContext({viewport:options.viewport||{width:390,height:844},ignoreHTTPSErrors:true});
   await context.route('https://fonts.googleapis.com/**',route=>route.fulfill({contentType:'text/css',body:''}));
-  if(!options.realMap) await context.route('**/island-scene-3d.js',route=>route.fulfill({contentType:'text/javascript',body:'window.ISLAND_MAP={stepDuration:80,render(c,{position}){c.dataset.ready="1";c.dataset.position=position},toggleRotate(){return false},resetCamera(){}};'}));
-  if(options.fallback) await context.route('**/island-scene-3d.js',route=>route.abort());
+  if(!options.realMap) await context.route('**/island-scene-3d.js*',route=>route.fulfill({contentType:'text/javascript',body:'window.ISLAND_MAP={stepDuration:80,render(c,{position}){c.dataset.ready="1";c.dataset.position=position},toggleRotate(){return false},resetCamera(){}};'}));
+  if(options.fallback) await context.route('**/island-scene-3d.js*',route=>route.abort());
   await context.addInitScript(({save,random})=>{
     if(!localStorage.getItem('拆拆奇遇存档-v1'))localStorage.setItem('拆拆奇遇存档-v1',JSON.stringify({stars:10,...save}));
     if(random){let first=true,seed=12345;Math.random=()=>{if(first){first=false;return 0;}seed=(seed*16807)%2147483647;return(seed-1)/2147483646;};}

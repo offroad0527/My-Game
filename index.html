@@ -6,7 +6,8 @@
     <meta name="theme-color" content="#142239">
     <title>飞船工坊：拆装奇遇</title>
     <link rel="icon" type="image/svg+xml" href="assets/flying-workshop-icon-clean.svg">
-    <link rel="stylesheet" href="src/styles/main.css?v=3d-island-v5">
+    <link rel="stylesheet" href="src/styles/main.css?v=journey-v1">
+    <link rel="stylesheet" href="src/styles/journey.css?v=journey-v1">
     <script type="importmap">
       {
         "imports": {
@@ -15,12 +16,13 @@
         }
       }
     </script>
-    <script type="module" src="src/scripts/bootstrap.js?v=3d-island-v5"></script>
+    <script type="module" src="src/scripts/bootstrap.js?v=journey-v1"></script>
   </head>
   <body>
     <main class="app-shell">
       <header class="topbar">
         <b class="brand"><img class="brand-icon" src="assets/flying-workshop-icon-clean.svg" alt="">飞船工坊</b>
+        <button id="energy-button" class="energy-button" aria-label="体力与每日任务">⚡ <b id="energy-count">30</b><span>/30</span></button>
         <span class="top-note">漂流工坊岛 <i class="status-dot"></i></span>
       </header>
 
@@ -35,7 +37,7 @@
           </details>
           <details class="hud-card hud-guide">
             <summary><span class="hud-icon">🧭</span><span class="hud-label">玩法说明</span></summary>
-            <p class="hud-copy">掷骰沿浮岛路线前进，落到不同平台进入对应关卡。探索收集材料，在工坊制作工具与飞船模块；准备好后再选择迎战。</p>
+            <p class="hud-copy">每次掷骰消耗1体力，沿15格浮岛路线前进。探索收集材料、制作工具、组装飞船，也能在建筑格建造家园。探索骰较少停在悠闲格和回退格。</p>
             <div id="guide-progress" class="guide-progress"></div>
           </details>
         </aside>
@@ -43,8 +45,15 @@
         <section class="panel map-panel">
           <div id="board" class="board island-3d-host" aria-label="可拖动旋转的3D飞行岛地图"></div>
           <div class="board-controls">
-            <span id="board-message">掷骰子开始冒险</span>
-            <button id="roll-button" class="primary-button">🎲 掷骰子</button>
+            <div class="roll-copy"><span id="board-message">掷骰子开始冒险</span><small id="dice-result" aria-live="polite">等待掷骰</small></div>
+            <div class="dice-stage" aria-label="实体骰子" role="img">
+              <div id="dice-cube" class="dice-cube" data-face="1">
+                <div class="dice-face face-1" data-pips="1">●</div><div class="dice-face face-2" data-pips="2">●<br>●</div>
+                <div class="dice-face face-3" data-pips="3">●<br>●<br>●</div><div class="dice-face face-4" data-pips="4">● ●<br>● ●</div>
+                <div class="dice-face face-5" data-pips="5">● ●<br>●<br>● ●</div><div class="dice-face face-6" data-pips="6">● ●<br>● ●<br>● ●</div>
+              </div>
+            </div>
+            <button id="roll-button" class="primary-button">掷骰 · ⚡1</button>
           </div>
         </section>
 
@@ -69,6 +78,7 @@
           </details>
 
           <button id="ship-button" class="hud-ship-button"><span class="hud-icon">🚀</span><span class="hud-label">飞船工坊</span></button>
+          <button id="home-button" class="hud-ship-button home-button"><span class="hud-icon">🏡</span><span class="hud-label">小修的家</span></button>
           <button id="reset-button" class="hud-reset"><span class="hud-icon">↻</span><span class="hud-label">重置本机进度</span></button>
         </aside>
       </section>
@@ -81,5 +91,9 @@
         <button id="finish-event" class="primary-button" hidden>完成并返回棋盘</button>
       </section>
     </main>
+    <dialog id="energy-dialog" class="energy-dialog" aria-labelledby="energy-title">
+      <div class="energy-heading"><h2 id="energy-title">探险补给站</h2><button id="close-energy" aria-label="关闭补给站">×</button></div>
+      <div id="energy-content"></div>
+    </dialog>
   </body>
 </html>
