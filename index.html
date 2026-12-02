@@ -8,7 +8,7 @@
     <link rel="icon" type="image/svg+xml" href="assets/flying-workshop-icon-clean.svg">
     <link rel="stylesheet" href="src/styles/main.css?v=journey-v1">
     <link rel="stylesheet" href="src/styles/journey.css?v=journey-v2">
-    <link rel="stylesheet" href="src/styles/rest-scenes.css?v=explore-v3">
+    <link rel="stylesheet" href="src/styles/rest-scenes.css?v=forest-v1">
     <script type="importmap">
       {
         "imports": {
@@ -17,7 +17,7 @@
         }
       }
     </script>
-    <script type="module" src="src/scripts/bootstrap.js?v=explore-v3"></script>
+    <script type="module" src="src/scripts/bootstrap.js?v=forest-v1"></script>
   </head>
   <body>
     <main class="app-shell">
@@ -38,13 +38,14 @@
           </details>
           <details class="hud-card hud-guide">
             <summary><span class="hud-icon">🧭</span><span class="hud-label">玩法说明</span></summary>
-            <p class="hud-copy">沿15格浮岛路线前进。每圈首次落到森林、海岸、遗迹各得1个对应材料；点右侧“探索”可消耗1体力解谜采集更多。还可制作工具、装配飞船和建造家园。</p>
+            <p class="hud-copy">沿15格浮岛路线前进，落到森林关进入四季探索；在海岸或遗迹时可点右侧“探索”采集材料。点地图上的格子可查看说明。</p>
             <div id="guide-progress" class="guide-progress"></div>
           </details>
         </aside>
 
         <section class="panel map-panel">
           <div id="board" class="board island-3d-host" aria-label="可拖动旋转的3D飞行岛地图"></div>
+          <div id="tile-tip" class="tile-tip" role="status" hidden></div>
           <div class="board-controls">
             <div class="roll-copy"><span id="board-message">掷骰子开始冒险</span><small id="dice-result" aria-live="polite">等待掷骰</small></div>
             <div class="dice-stage" aria-label="实体骰子" role="img">
