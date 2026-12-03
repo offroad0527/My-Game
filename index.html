@@ -4,11 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#142239">
-    <title>飞船工坊：拆装奇遇</title>
+    <title data-i18n>飞船工坊：拆装奇遇</title>
     <link rel="icon" type="image/svg+xml" href="assets/flying-workshop-icon-clean.svg">
     <link rel="stylesheet" href="src/styles/main.css?v=journey-v1">
     <link rel="stylesheet" href="src/styles/journey.css?v=journey-v2">
     <link rel="stylesheet" href="src/styles/rest-scenes.css?v=forest-v1">
+    <link rel="stylesheet" href="src/styles/i18n.css?v=lang-v1">
     <script type="importmap">
       {
         "imports": {
@@ -22,33 +23,37 @@
   <body>
     <main class="app-shell">
       <header class="topbar">
-        <b class="brand"><img class="brand-icon" src="assets/flying-workshop-icon-clean.svg" alt="">飞船工坊</b>
-        <button id="energy-button" class="energy-button" aria-label="体力与每日任务">⚡ <b id="energy-count">30</b><span>/30</span></button>
-        <span class="top-note">漂流工坊岛 <i class="status-dot"></i></span>
+        <b class="brand"><img class="brand-icon" src="assets/flying-workshop-icon-clean.svg" alt=""><span data-i18n>飞船工坊</span></b>
+        <button id="energy-button" class="energy-button" aria-label="体力与每日任务" data-i18n-aria>⚡ <b id="energy-count">30</b><span>/30</span></button>
+        <span class="top-note"><span data-i18n>漂流工坊岛</span> <i class="status-dot"></i></span>
+        <div class="top-actions">
+          <button id="lang-toggle" class="top-icon-button" type="button" aria-label="切换语言" data-i18n-aria><span aria-hidden="true">🌐</span><span id="lang-label">中文</span></button>
+          <button id="mute-toggle" class="top-icon-button" type="button" aria-label="静音" data-i18n-aria aria-pressed="false"><span aria-hidden="true">🔊</span><span data-i18n>静音</span></button>
+        </div>
       </header>
 
-      <section class="game-stage" aria-label="飞行岛探索主界面">
-        <aside class="side-hud hud-left" aria-label="设置与玩法说明">
+      <section class="game-stage" aria-label="飞行岛探索主界面" data-i18n-aria>
+        <aside class="side-hud hud-left" aria-label="设置与玩法说明" data-i18n-aria>
           <details class="hud-card hud-settings">
-            <summary><span class="hud-icon">⚙️</span><span class="hud-label">设置</span></summary>
+            <summary><span class="hud-icon">⚙️</span><span class="hud-label" data-i18n>设置</span></summary>
             <div class="hud-actions">
               <button id="rotate-toggle" class="hud-button">⏸️ 停止岛屿旋转</button>
-              <button id="camera-reset" class="hud-button">◎ 重置视角</button>
+              <button id="camera-reset" class="hud-button" data-i18n>◎ 重置视角</button>
             </div>
           </details>
           <details class="hud-card hud-guide">
-            <summary><span class="hud-icon">🧭</span><span class="hud-label">玩法说明</span></summary>
-            <p class="hud-copy">沿15格浮岛路线前进，落到森林关进入四季探索；在海岸或遗迹时可点右侧“探索”采集材料。点地图上的格子可查看说明。</p>
+            <summary><span class="hud-icon">🧭</span><span class="hud-label" data-i18n>玩法说明</span></summary>
+            <p class="hud-copy" data-i18n>沿15格浮岛路线前进，落到森林关进入四季探索；在海岸或遗迹时可点右侧“探索”采集材料。点地图上的格子可查看说明。</p>
             <div id="guide-progress" class="guide-progress"></div>
           </details>
         </aside>
 
         <section class="panel map-panel">
-          <div id="board" class="board island-3d-host" aria-label="可拖动旋转的3D飞行岛地图"></div>
+          <div id="board" class="board island-3d-host" aria-label="可拖动旋转的3D飞行岛地图" data-i18n-aria></div>
           <div id="tile-tip" class="tile-tip" role="status" hidden></div>
           <div class="board-controls">
             <div class="roll-copy"><span id="board-message">掷骰子开始冒险</span><small id="dice-result" aria-live="polite">等待掷骰</small></div>
-            <div class="dice-stage" aria-label="实体骰子" role="img">
+            <div class="dice-stage" aria-label="实体骰子" data-i18n-aria role="img">
               <div id="dice-cube" class="dice-cube" data-face="1">
                 <div class="dice-face face-1" data-pips="1">●</div><div class="dice-face face-2" data-pips="2">●<br>●</div>
                 <div class="dice-face face-3" data-pips="3">●<br>●<br>●</div><div class="dice-face face-4" data-pips="4">● ●<br>● ●</div>
@@ -59,31 +64,31 @@
           </div>
         </section>
 
-        <aside class="side-hud hud-right" aria-label="探险员信息与背包">
-          <details class="hud-card goal-pin" aria-label="短期目标"><summary><span class="hud-icon">🎯</span><span class="hud-label">当前目标</span></summary><div class="goal-pin-content"><label for="goal-select">选择目标</label><select id="goal-select" aria-label="选择短期目标"></select><div id="goal-progress"></div></div></details>
+        <aside class="side-hud hud-right" aria-label="探险员信息与背包" data-i18n-aria>
+          <details class="hud-card goal-pin" aria-label="短期目标" data-i18n-aria><summary><span class="hud-icon">🎯</span><span class="hud-label" data-i18n>当前目标</span></summary><div class="goal-pin-content"><label for="goal-select" data-i18n>选择目标</label><select id="goal-select" aria-label="选择短期目标" data-i18n-aria></select><div id="goal-progress"></div></div></details>
           <details class="hud-card player-card hud-profile">
-            <summary aria-label="探险员信息">
+            <summary aria-label="探险员信息" data-i18n-aria>
               <img src="assets/repair-explorer.svg" alt="">
-              <span class="hud-label">探险员</span>
+              <span class="hud-label" data-i18n>探险员</span>
             </summary>
-            <div class="player-details"><small>岛屿探险员</small><b>小修 · Lv.1</b><span>飞船状态：待命</span></div>
+            <div class="player-details"><small data-i18n>岛屿探险员</small><b data-i18n>小修 · Lv.1</b><span data-i18n>飞船状态：待命</span></div>
           </details>
 
           <details class="hud-card hud-inventory">
-            <summary><span class="hud-icon">🎒</span><span class="hud-label">背包</span><span class="hud-stars">✦ <b id="star-count">0</b></span></summary>
+            <summary><span class="hud-icon">🎒</span><span class="hud-label" data-i18n>背包</span><span class="hud-stars">✦ <b id="star-count">0</b></span></summary>
             <div id="inventory"></div>
             <p id="discovery-count">尚未发现隐藏配方</p>
             <details class="codex-panel">
-              <summary>📖 航行图鉴 <span id="codex-count"></span></summary>
+              <summary>📖 <span data-i18n>航行图鉴</span> <span id="codex-count"></span></summary>
               <div id="codex-tabs" class="codex-tabs"></div>
               <div id="codex-content" class="codex-content"></div>
             </details>
           </details>
 
-          <button id="explore-button" class="hud-ship-button" aria-label="探索当前区域采集材料"><span class="hud-icon">🌿</span><span class="hud-label">探索采集</span></button>
-          <button id="ship-button" class="hud-ship-button"><span class="hud-icon">🚀</span><span class="hud-label">飞船工坊</span></button>
-          <button id="home-button" class="hud-ship-button home-button"><span class="hud-icon">🏡</span><span class="hud-label">小修的家</span></button>
-          <button id="reset-button" class="hud-reset"><span class="hud-icon">↻</span><span class="hud-label">重置本机进度</span></button>
+          <button id="explore-button" class="hud-ship-button" aria-label="探索当前区域采集材料" data-i18n-aria><span class="hud-icon">🌿</span><span class="hud-label" data-i18n>探索采集</span></button>
+          <button id="ship-button" class="hud-ship-button"><span class="hud-icon">🚀</span><span class="hud-label" data-i18n>飞船工坊</span></button>
+          <button id="home-button" class="hud-ship-button home-button"><span class="hud-icon">🏡</span><span class="hud-label" data-i18n>小修的家</span></button>
+          <button id="reset-button" class="hud-reset"><span class="hud-icon">↻</span><span class="hud-label" data-i18n>重置本机进度</span></button>
         </aside>
       </section>
 
@@ -96,8 +101,18 @@
       </section>
     </main>
     <dialog id="energy-dialog" class="energy-dialog" aria-labelledby="energy-title">
-      <div class="energy-heading"><h2 id="energy-title">探险补给站</h2><button id="close-energy" aria-label="关闭补给站">×</button></div>
+      <div class="energy-heading"><h2 id="energy-title" data-i18n>探险补给站</h2><button id="close-energy" aria-label="关闭补给站" data-i18n-aria>×</button></div>
       <div id="energy-content"></div>
     </dialog>
+    <script type="module">
+      import { initI18n } from './src/scripts/i18n.js';
+      initI18n();
+      const muteButton = document.querySelector('#mute-toggle');
+      muteButton.addEventListener('click', () => {
+        const muted = muteButton.getAttribute('aria-pressed') !== 'true';
+        muteButton.setAttribute('aria-pressed', String(muted));
+        muteButton.firstElementChild.textContent = muted ? '🔇' : '🔊';
+      });
+    </script>
   </body>
 </html>

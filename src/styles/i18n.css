@@ -1,0 +1,9 @@
+.topbar{gap:12px}
+.brand{min-width:0}
+.brand span,.top-note{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.top-actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.top-icon-button{height:32px;min-width:32px;max-width:96px;padding:0 9px;border:1px solid var(--line);border-radius:16px;background:#fff;color:#60665c;font:inherit;font-size:12px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;overflow:hidden;white-space:nowrap}
+.top-icon-button span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.top-icon-button:hover{border-color:#829b83;color:var(--green)}
+.top-icon-button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+@media(max-width:480px){.top-note{display:none}.top-icon-button{max-width:72px;padding:0 7px;font-size:11px}}
