@@ -1,6 +1,7 @@
 /**
  * Fullscreen Low-Poly Three.js Four-Season Forest exploration scene.
- * Reuses vendor/three and the Low-Poly art style + Tinker 3D explorer from island-scene-3d.js.
+ * Prepare phase hides the upcoming season as a mystery risk/reward gamble;
+ * equipped Blanket & Bug Spray provide both passive perks and active in-forest skills.
  */
 import * as THREE from "three";
 import {
@@ -70,7 +71,15 @@ const seasons = [
   }
 ];
 
-function seasonStripMarkup(activeIdx) {
+function seasonStripMarkup(activeIdx, hiddenMystery = false) {
+  if (hiddenMystery) {
+    return (
+      '<div class="season-strip" aria-label="' + t("未知季节") + '">' +
+        seasons.map((s) => '<span class="season-step">' + s.icon + " " + t(s.short) + "</span>").join('<span class="season-arrow">·</span>') +
+        '<span class="season-step is-active">❓ ' + t("未知") + "</span>" +
+      "</div>"
+    );
+  }
   return (
     '<div class="season-strip" aria-label="' + t("四季轮换顺序") + '">' +
       seasons.map((s, idx) =>
@@ -82,7 +91,7 @@ function seasonStripMarkup(activeIdx) {
   );
 }
 
-function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
+function mount({ container, run, save, onResult, onEscape }) {
   let closed = false;
   let rafId = 0;
   let resizeObserver = null;
@@ -93,10 +102,14 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
   const currentSeason = () => seasons[((run.season % 4) + 4) % 4];
   const nextSeason = () => seasons[(run.season + 1) % 4];
 
+  // Active gear uses inside current forest run
+  let blanketUses = 2;
+  let sprayUses = 2;
+
   window.ISLAND_MAP?.setPaused?.(true);
 
   container.innerHTML =
-    '<div class="scene3d-shell forest-3d-wrap" data-season="' + run.season + '" data-warmth="' + Math.round(run.warmth ?? 100) + '" data-loot="' + (run.loot || 0) + '">' +
+    '<div class="scene3d-shell forest-3d-wrap" data-season="' + (run.phase === "prepare" ? "mystery" : run.season) + '" data-warmth="' + Math.round(run.warmth ?? 100) + '" data-loot="' + (run.loot || 0) + '">' +
       '<div class="hud3d-top">' +
         '<div class="hud3d-pill" id="forest-season-hud"></div>' +
         '<div class="hud3d-pill"><b id="forest-bag"></b> · <small id="forest-status"></small></div>' +
@@ -105,7 +118,10 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
         '<div class="hud3d-hint-chip" id="forest-hint"></div>' +
         '<div class="hud3d-bar">' +
           '<div id="forest-slot-icons" class="forest-slot-icons" aria-label="' + t("副本背包") + '"></div>' +
-          '<button id="forest-leave" class="primary-button"></button>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button id="forest-use-gear" class="hud3d-ghost-btn" hidden></button>' +
+            '<button id="forest-leave" class="primary-button"></button>' +
+          "</div>" +
         "</div>" +
       "</div>" +
       '<div id="forest-overlay-slot"></div>' +
@@ -115,11 +131,10 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
   const overlaySlot = container.querySelector("#forest-overlay-slot");
   const bottomHud = container.querySelector("#forest-bottom-hud");
 
-  // Three.js scene setup
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.2, 80);
-  camera.position.set(0, 10.5, 11.4);
-  camera.lookAt(0, 0.3, 0.2);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.2, 95);
+  camera.position.set(0, 10.2, 11.4);
+  camera.lookAt(0, 0.35, 0.1);
 
   let renderer = null;
   try {
@@ -129,7 +144,7 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
     console.error("Forest 3D WebGL unavailable:", err);
   }
 
-  const hemiLight = new THREE.HemisphereLight("#f7fbff", "#52705a", 2.0);
+  const hemiLight = new THREE.HemisphereLight("#f7fbff", "#4f6a56", 2.0);
   scene.add(hemiLight);
   const sunLight = new THREE.DirectionalLight("#fff2cf", 2.9);
   sunLight.position.set(-7, 13, 8);
@@ -137,32 +152,84 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
   sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 1;
   sunLight.shadow.camera.far = 36;
-  sunLight.shadow.camera.left = -9;
-  sunLight.shadow.camera.right = 9;
-  sunLight.shadow.camera.top = 9;
-  sunLight.shadow.camera.bottom = -9;
+  sunLight.shadow.camera.left = -10;
+  sunLight.shadow.camera.right = 10;
+  sunLight.shadow.camera.top = 10;
+  sunLight.shadow.camera.bottom = -10;
   scene.add(sunLight);
 
-  // Forest ground clearing slab (Low-Poly style matching main island)
+  // Rich sculpted forest clearing terrain slab
   const groundMat = makeMat("#83c987", { roughness: 0.9 });
   const rimMat = makeMat("#589968", { roughness: 0.94 });
-  const topSlab = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 8.6, 0.65, 16), groundMat);
-  topSlab.position.y = -0.325;
+  const topSlab = new THREE.Mesh(new THREE.CylinderGeometry(8.8, 9.2, 0.7, 20), groundMat);
+  topSlab.position.y = -0.35;
   topSlab.receiveShadow = true;
   scene.add(topSlab);
 
-  const rockSlab = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 6.2, 1.35, 12), rimMat);
-  rockSlab.position.y = -1.32;
+  const rockSlab = new THREE.Mesh(new THREE.CylinderGeometry(9.0, 6.4, 1.5, 14), rimMat);
+  rockSlab.position.y = -1.45;
   scene.add(rockSlab);
 
+  // Gently sloped background knolls & stepping-stone trail
+  const hillMat = makeMat("#6dad73", { roughness: 0.92 });
+  [[-5.2, -3.5, 2.2, 0.55], [4.9, -3.4, 2.1, 0.5], [0, -4.4, 2.8, 0.65]].forEach(([hx, hz, hr, hy]) => {
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(hr, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hillMat);
+    mound.scale.set(1.2, hy / hr, 0.9);
+    mound.position.set(hx, -0.02, hz);
+    mound.receiveShadow = true;
+    scene.add(mound);
+  });
+
+  const stoneMat = makeMat("#b9c2c9", { roughness: 0.95 });
+  [[0, 3.8], [-0.45, 2.4], [0.25, 1.1], [-0.2, -0.3], [0.15, -1.6]].forEach(([sx, sz], i) => {
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.06, 7), stoneMat);
+    st.scale.set(1.2, 1, 0.85);
+    st.position.set(sx, 0.02, sz);
+    st.rotation.y = i * 0.8;
+    st.receiveShadow = true;
+    scene.add(st);
+  });
+
+  // Cozy wooden lantern post + resting log bench near entrance
+  const lanternGroup = new THREE.Group();
+  lanternGroup.position.set(-1.35, 0, 3.6);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.45, 6), makeMat("#7a5236"));
+  post.position.y = 0.72;
+  const crossArm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.07, 0.07), makeMat("#7a5236"));
+  crossArm.position.set(0.18, 1.38, 0);
+  const lanternOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), makeMat("#ffe388", { emissive: "#ffb338", emissiveIntensity: 0.9 }));
+  lanternOrb.position.set(0.35, 1.18, 0);
+  const lanternGlow = new THREE.PointLight("#ffc866", 3.5, 5.5);
+  lanternGlow.position.set(0.35, 1.18, 0);
+  lanternGroup.add(post, crossArm, lanternOrb, lanternGlow);
+  scene.add(lanternGroup);
+
+  const benchLog = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 1.25, 8), makeMat("#8a5d3b"));
+  benchLog.rotation.z = Math.PI / 2;
+  benchLog.position.set(1.55, 0.16, 3.55);
+  benchLog.castShadow = true;
+  scene.add(benchLog);
+
+  // Distant misty ridge mountains framing horizon
+  const ridgeGroup = new THREE.Group();
+  const peakMat = makeMat("#6b8794", { roughness: 0.96 });
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const dist = 12.2 + (i % 2) * 1.4;
+    const h = 3.2 + (i % 3) * 1.1;
+    const peak = new THREE.Mesh(new THREE.ConeGeometry(2.1, h, 6), peakMat);
+    peak.position.set(Math.cos(a) * dist, h * 0.35 - 1.2, Math.sin(a) * dist);
+    ridgeGroup.add(peak);
+  }
+  scene.add(ridgeGroup);
+
   const rayPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(18, 18),
+    new THREE.PlaneGeometry(19, 19),
     new THREE.MeshBasicMaterial({ visible: false })
   );
   rayPlane.rotation.x = -Math.PI / 2;
   scene.add(rayPlane);
 
-  // Ground target indicator ring
   const moveRing = new THREE.Mesh(
     new THREE.RingGeometry(0.24, 0.36, 18),
     makeMat("#fff4a3", { emissive: "#ffd54f", emissiveIntensity: 0.65, side: THREE.DoubleSide })
@@ -172,15 +239,13 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
   moveRing.visible = false;
   scene.add(moveRing);
 
-  // Tinker 3D explorer + Winter overhead warmth bar
   const tinker = createTinker3D({ scale: 0.92 });
-  tinker.root.position.set(0, 0, 2.8);
+  tinker.root.position.set(0, 0, 2.9);
   scene.add(tinker.root);
   const warmthBar = createWarmthBarSprite();
   warmthBar.sprite.visible = false;
   tinker.root.add(warmthBar.sprite);
 
-  // Dynamic season props group
   const seasonGroup = new THREE.Group();
   scene.add(seasonGroup);
   const popupGroup = new THREE.Group();
@@ -190,11 +255,11 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
     { id: "t1", x: -4.2, z: -2.2 },
     { id: "t2", x: 0.2, z: -3.2 },
     { id: "t3", x: 4.3, z: -2.0 },
-    { id: "t4", x: -3.4, z: 2.1 },
-    { id: "t5", x: 3.6, z: 2.2 }
+    { id: "t4", x: -3.4, z: 2.0 },
+    { id: "t5", x: 3.6, z: 2.1 }
   ];
   const nodeSpots = [
-    [-2.4, -0.5], [1.9, -1.0], [-4.8, 0.3], [4.7, 0.5], [-1.3, 3.2], [2.1, 3.3]
+    [-2.4, -0.5], [1.9, -1.0], [-4.8, 0.3], [4.7, 0.5], [-1.3, 3.1], [2.1, 3.2]
   ];
 
   let bigTrees = [];
@@ -206,9 +271,9 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
   const activePopups = [];
 
   const player = {
-    x: 0, z: 2.8, tx: 0, tz: 2.8,
+    x: 0, z: 2.9, tx: 0, tz: 2.9,
     action: null, actionUntil: 0, stunUntil: 0,
-    targetTreeId: null, targetNodeId: null, targetDropId: null
+    targetTreeId: null, targetNodeId: null
   };
   let freezeTimer = 0;
 
@@ -231,41 +296,42 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
   }
 
   function emitBurst3D(x, y, z, color, count = 10) {
-    const geo = new THREE.DodecahedronGeometry(0.08, 0);
-    const mat = makeMat(color, { emissive: color, emissiveIntensity: 0.25 });
+    const geo = new THREE.DodecahedronGeometry(0.085, 0);
+    const mat = makeMat(color, { emissive: color, emissiveIntensity: 0.3 });
     for (let i = 0; i < count; i++) {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(x, y, z);
       const a = Math.random() * Math.PI * 2;
       const spd = 0.04 + Math.random() * 0.08;
       seasonGroup.add(mesh);
-      particles.push({
-        mesh,
-        vx: Math.cos(a) * spd,
-        vy: 0.05 + Math.random() * 0.08,
-        vz: Math.sin(a) * spd,
-        life: 1
-      });
+      particles.push({ mesh, vx: Math.cos(a) * spd, vy: 0.05 + Math.random() * 0.08, vz: Math.sin(a) * spd, life: 1 });
     }
   }
 
-  function buildBigTreeMesh(def, seasonId) {
+  function buildBigTreeMesh(def, seasonId, isMystery) {
     const g = new THREE.Group();
     g.position.set(def.x, 0, def.z);
-    const trunkColor = seasonId === 3 ? "#6b4b35" : "#875a3c";
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.35, 7), makeMat(trunkColor));
-    trunk.position.y = 0.66;
+    const trunkColor = isMystery ? "#586675" : seasonId === 3 ? "#6b4b35" : "#875a3c";
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.4, 7), makeMat(trunkColor));
+    trunk.position.y = 0.68;
     trunk.castShadow = true;
     g.add(trunk);
 
     const canopyGroup = new THREE.Group();
-    canopyGroup.position.y = 1.3;
+    canopyGroup.position.y = 1.34;
     g.add(canopyGroup);
 
-    if (seasonId === 3) {
-      // Snowy pine
-      [[0.95, 1.1, 0.2], [0.74, 0.95, 0.85]].forEach(([r, h, y]) => {
-        const pine = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), makeMat("#3a6e5c"));
+    if (isMystery) {
+      [[1.0, 1.2, 0.2], [0.76, 1.0, 0.9]].forEach(([r, h, y]) => {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), makeMat("#4b6c7a"));
+        cone.position.y = y;
+        cone.castShadow = true;
+        canopyGroup.add(cone);
+      });
+    } else if (seasonId === 3) {
+      // 3-tier snowy pine
+      [[1.02, 1.0, 0.1], [0.8, 0.92, 0.68], [0.56, 0.8, 1.22]].forEach(([r, h, y]) => {
+        const pine = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), makeMat("#376b5a"));
         pine.position.y = y;
         pine.castShadow = true;
         const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.68, h * 0.45, 7), makeMat("#eef7fc"));
@@ -278,7 +344,7 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
         ["#48a156", "#80be56", "#ffe066"],
         ["#d97a34", "#eaac48", "#e84a3c"]
       ][seasonId];
-      [[0, 0.38, 0, 0.92, foliageColors[0]], [-0.42, 0.16, 0.24, 0.62, foliageColors[1]], [0.42, 0.2, -0.2, 0.6, foliageColors[1]]].forEach(([cx, cy, cz, r, col]) => {
+      [[0, 0.42, 0, 0.96, foliageColors[0]], [-0.46, 0.16, 0.26, 0.65, foliageColors[1]], [0.46, 0.22, -0.22, 0.62, foliageColors[1]]].forEach(([cx, cy, cz, r, col]) => {
         const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), makeMat(col));
         crown.position.set(cx, cy, cz);
         crown.castShadow = true;
@@ -286,16 +352,15 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
       });
       if (seasonId === 0 || seasonId === 2) {
         const dotMat = makeMat(foliageColors[2], { emissive: seasonId === 2 ? "#7a1414" : "#000", emissiveIntensity: 0.15 });
-        for (let k = 0; k < 4; k++) {
-          const a = (k * Math.PI) / 2 + 0.4;
-          const dot = new THREE.Mesh(new THREE.SphereGeometry(seasonId === 2 ? 0.11 : 0.09, 6, 5), dotMat);
-          dot.position.set(Math.cos(a) * 0.65, 0.18 + (k % 2) * 0.25, Math.sin(a) * 0.65);
+        for (let k = 0; k < 5; k++) {
+          const a = (k * Math.PI * 2) / 5 + 0.3;
+          const dot = new THREE.Mesh(new THREE.SphereGeometry(seasonId === 2 ? 0.115 : 0.09, 6, 5), dotMat);
+          dot.position.set(Math.cos(a) * 0.68, 0.2 + (k % 2) * 0.26, Math.sin(a) * 0.68);
           canopyGroup.add(dot);
         }
       }
     }
 
-    // Invisible generous hit cylinder for easy click/tap selection
     const hitMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(1.05, 1.05, 2.5, 8),
       new THREE.MeshBasicMaterial({ visible: false })
@@ -362,6 +427,40 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
     });
   }
 
+  function buildMysteryEntrance() {
+    clearGroup(seasonGroup);
+    particles = [];
+    drops = [];
+    swarms = [];
+    ambientMotes = [];
+
+    scene.background = new THREE.Color("#738fa8");
+    scene.fog = new THREE.Fog("#92aec7", 8, 22);
+    groundMat.color.set("#6b9c7a");
+    rimMat.color.set("#4e7366");
+    hillMat.color.set("#5c876c");
+    peakMat.color.set("#5e778c");
+    wrap.dataset.season = "mystery";
+
+    bigTrees = bigTreeDefs.map((def) => buildBigTreeMesh(def, 0, true));
+
+    // Swirling silver mist particles at the entrance
+    const mistMat = makeMat("#e8f4ff", { transparent: true, opacity: 0.65, emissive: "#b9d7f2", emissiveIntensity: 0.35 });
+    const mistGeo = new THREE.DodecahedronGeometry(0.09, 0);
+    for (let i = 0; i < 28; i++) {
+      const m = new THREE.Mesh(mistGeo, mistMat);
+      m.position.set((Math.random() - 0.5) * 13, 0.4 + Math.random() * 4.5, (Math.random() - 0.5) * 13);
+      seasonGroup.add(m);
+      ambientMotes.push({ mesh: m, vy: 0.004, drift: (Math.random() - 0.5) * 0.025, phase: Math.random() * 6.28 });
+    }
+
+    tinker.setTool("none");
+    tinker.setScarf(run.gear.includes("blanket"));
+    tinker.setShield(run.gear.includes("spray"));
+    tinker.setFrozen(false);
+    warmthBar.sprite.visible = false;
+  }
+
   function buildSeasonScene() {
     clearGroup(seasonGroup);
     particles = [];
@@ -374,28 +473,40 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
     scene.fog = new THREE.Fog(s.fog, 14, 34);
     groundMat.color.set(s.ground);
     rimMat.color.set(s.rim);
+    hillMat.color.set(["#6fb876", "#64a659", "#ab7d4a", "#d6e6f2"][run.season]);
+    peakMat.color.set(["#718f87", "#698a78", "#8f7664", "#9eb6cc"][run.season]);
     wrap.dataset.season = String(run.season);
 
-    // Perimeter low-poly rocks & shrubs for depth
-    for (let i = 0; i < 10; i++) {
-      const a = (i * Math.PI * 2) / 10 + 0.22;
-      const dist = 6.7 + (i % 2) * 0.55;
+    // Scenic mushrooms / ferns / frost crystals & rocks
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI * 2) / 12 + 0.18;
+      const dist = 6.9 + (i % 2) * 0.65;
       const rx = Math.cos(a) * dist;
       const rz = Math.sin(a) * dist;
       const rock = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.38 + (i % 3) * 0.12, 0),
-        makeMat(run.season === 3 ? "#b9d3e6" : "#7a8594")
+        new THREE.DodecahedronGeometry(0.4 + (i % 3) * 0.14, 0),
+        makeMat(run.season === 3 ? "#bdd6e8" : "#788494")
       );
-      rock.position.set(rx, 0.16, rz);
+      rock.position.set(rx, 0.18, rz);
       rock.rotation.set(i, i * 0.7, 0);
       rock.castShadow = true;
       seasonGroup.add(rock);
+
+      if (i % 2 === 0 && run.season !== 3) {
+        const cap = new THREE.Mesh(
+          new THREE.ConeGeometry(0.16, 0.12, 7),
+          makeMat(run.season === 2 ? "#e87e42" : "#ff889e")
+        );
+        cap.position.set(rx * 0.85, 0.18, rz * 0.85);
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.14, 5), makeMat("#f5ead6"));
+        st.position.set(rx * 0.85, 0.08, rz * 0.85);
+        seasonGroup.add(cap, st);
+      }
     }
 
-    bigTrees = bigTreeDefs.map((def) => buildBigTreeMesh(def, run.season));
+    bigTrees = bigTreeDefs.map((def) => buildBigTreeMesh(def, run.season, false));
     spawnGatherNodes();
 
-    // Summer bug swarms
     if (run.season === 1) {
       const starts = [[-3.5, -1.2], [3.6, 1.4]];
       swarms = starts.map(([sx, sz], idx) => {
@@ -417,13 +528,10 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
       });
     }
 
-    // 3D Ambient weather/season particles (Spring pink petals, Summer sparkles, Autumn leaves, Winter snow)
     const moteColor = ["#ffb5d6", "#fff294", "#f09038", "#ffffff"][run.season];
-    const moteGeo = run.season === 3
-      ? new THREE.OctahedronGeometry(0.065, 0)
-      : new THREE.BoxGeometry(0.11, 0.025, 0.09);
+    const moteGeo = run.season === 3 ? new THREE.OctahedronGeometry(0.065, 0) : new THREE.BoxGeometry(0.11, 0.025, 0.09);
     const moteMat = makeMat(moteColor, { emissive: moteColor, emissiveIntensity: run.season === 1 ? 0.55 : 0.2 });
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 38; i++) {
       const m = new THREE.Mesh(moteGeo, moteMat);
       m.position.set((Math.random() - 0.5) * 14, 0.4 + Math.random() * 5.2, (Math.random() - 0.5) * 14);
       seasonGroup.add(m);
@@ -435,7 +543,6 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
       });
     }
 
-    // Update Tinker 3D gear visuals
     const hasBlanket = run.gear.includes("blanket");
     const hasSpray = run.gear.includes("spray");
     tinker.setTool(run.season === 3 ? "axe" : "none");
@@ -451,41 +558,108 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
     if (hint) hint.textContent = hintState ? t(hintState.key, hintState.params) : "";
   }
 
+  function triggerActiveGear() {
+    if (closed || run.frozen || run.phase !== "active") return;
+    if (run.season === 3 && run.gear.includes("blanket")) {
+      if (blanketUses <= 0) {
+        sfx("error");
+        setHint("保温毯备用热袋已用完，注意头顶体温并适时撤离！");
+        return;
+      }
+      blanketUses--;
+      run.warmth = Math.min(100, run.warmth + 35);
+      warmthBar.update(run.warmth, t("体温"));
+      sfx("assemble");
+      emitBurst3D(player.x, 0.9, player.z, "#ffaa52", 16);
+      addPopup3D(player.x, 1.8, player.z, "🧣 +35%🌡️", "#ffe4a8");
+      setHint("裹紧保温毯！体温迅速回升至 {warmth}%。", { warmth: Math.round(run.warmth) });
+      persist();
+      updateHudDom();
+      return;
+    }
+    if (run.season === 1 && run.gear.includes("spray")) {
+      if (sprayUses <= 0) {
+        sfx("error");
+        setHint("防虫喷雾罐已喷空！依靠绿色防护罩小心移动。");
+        return;
+      }
+      sprayUses--;
+      sfx("assemble");
+      emitBurst3D(player.x, 0.9, player.z, "#6ef0a6", 18);
+      swarms.forEach((sw) => {
+        const dx = sw.x - player.x;
+        const dz = sw.z - player.z;
+        const len = Math.hypot(dx, dz) || 1;
+        sw.x = Math.max(-5.5, Math.min(5.5, sw.x + (dx / len) * 2.8));
+        sw.z = Math.max(-4.8, Math.min(4.8, sw.z + (dz / len) * 2.8));
+        sw.cooldownUntil = performance.now() + 3500;
+      });
+      addPopup3D(player.x, 1.8, player.z, "🧴💨", "#a8ffcb");
+      setHint("喷洒强效驱虫雾！周围虫群被全部逼退。");
+      updateHudDom();
+      return;
+    }
+    if (run.gear.length > 0) {
+      sfx("click");
+      addPopup3D(player.x, 1.6, player.z, "😅", "#ffd59e");
+      setHint("这件装备在本季派不上用场，下次赌运再选合适的道具吧！");
+    }
+  }
+
   function updateHudDom() {
     if (closed) return;
+    const isPrep = run.phase === "prepare";
     const s = currentSeason();
     const seasonHud = wrap.querySelector("#forest-season-hud");
     const bagEl = wrap.querySelector("#forest-bag");
     const statusEl = wrap.querySelector("#forest-status");
     const iconsEl = wrap.querySelector("#forest-slot-icons");
+    const gearBtn = wrap.querySelector("#forest-use-gear");
     const leaveBtn = wrap.querySelector("#forest-leave");
 
     if (seasonHud) {
-      seasonHud.innerHTML =
-        seasonStripMarkup(run.season) +
-        ' <small>' + t("下一季：{next}", { next: nextSeason().icon + " " + t(nextSeason().title) }) + "</small>";
+      seasonHud.innerHTML = isPrep
+        ? seasonStripMarkup(run.season, true)
+        : seasonStripMarkup(run.season, false) + ' <small>' + t("下一季：{next}", { next: nextSeason().icon + " " + t(nextSeason().title) }) + "</small>";
     }
     if (bagEl) {
-      bagEl.textContent = t("背包 {used}/5 · {item} ×{loot}", {
-        used: run.gear.length + run.loot,
-        item: t(s.item),
-        loot: run.loot
-      });
+      bagEl.textContent = isPrep
+        ? t("装备 {used}/5 · 季节未揭晓", { used: run.gear.length })
+        : t("背包 {used}/5 · {item} ×{loot}", { used: run.gear.length + run.loot, item: t(s.item), loot: run.loot });
     }
     if (statusEl) {
-      statusEl.textContent = run.season === 3
-        ? t("已砍木料 {loot}/{max} · 体温 {warmth}%", { loot: run.loot, max: slots(), warmth: Math.max(0, Math.ceil(run.warmth)) })
-        : t("已收集 {item} {loot}/{max}", { item: t(s.item), loot: run.loot, max: slots() });
+      statusEl.textContent = isPrep
+        ? t("选好预防装备再入林")
+        : run.season === 3
+          ? t("已砍木料 {loot}/{max} · 体温 {warmth}%", { loot: run.loot, max: slots(), warmth: Math.max(0, Math.ceil(run.warmth)) })
+          : t("已收集 {item} {loot}/{max}", { item: t(s.item), loot: run.loot, max: slots() });
     }
     if (iconsEl) {
       const itemIcon = ["🌱", "🌼", "🍎", "🪵"][run.season];
       const items = run.gear.map((g) => (g === "blanket" ? "🧣" : "🧴")).concat(Array(run.loot).fill(itemIcon));
       iconsEl.innerHTML = Array.from({ length: 5 }, (_, idx) => "<span>" + (items[idx] || "·") + "</span>").join("");
     }
-    if (leaveBtn) {
-      leaveBtn.textContent = t(run.season === 3 ? "安全撤离" : "返回浮岛");
+    if (gearBtn) {
+      const canUseBlanket = run.season === 3 && run.gear.includes("blanket");
+      const canUseSpray = run.season === 1 && run.gear.includes("spray");
+      if (canUseBlanket) {
+        gearBtn.hidden = false;
+        gearBtn.disabled = blanketUses <= 0;
+        gearBtn.textContent = "🧣 " + t("裹紧保暖 (×{n})", { n: blanketUses });
+      } else if (canUseSpray) {
+        gearBtn.hidden = false;
+        gearBtn.disabled = sprayUses <= 0;
+        gearBtn.textContent = "🧴 " + t("喷洒驱虫 (×{n})", { n: sprayUses });
+      } else if (run.gear.length > 0 && !isPrep) {
+        gearBtn.hidden = false;
+        gearBtn.disabled = false;
+        gearBtn.textContent = (run.gear.includes("blanket") ? "🧣 " : "🧴 ") + t("本季未生效");
+      } else {
+        gearBtn.hidden = true;
+      }
     }
-    wrap.dataset.season = String(run.season);
+    if (leaveBtn) leaveBtn.textContent = t(run.season === 3 ? "安全撤离" : "返回浮岛");
+    wrap.dataset.season = isPrep ? "mystery" : String(run.season);
     wrap.dataset.warmth = String(Math.max(0, Math.round(run.warmth ?? 100)));
     wrap.dataset.loot = String(run.loot);
   }
@@ -499,24 +673,22 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
   function renderPrepareOverlay() {
     bottomHud.hidden = true;
     warmthBar.sprite.visible = false;
-    const s = currentSeason();
-    const nxt = nextSeason();
+    updateHudDom();
     overlaySlot.innerHTML =
       '<div class="prep3d-backdrop">' +
         '<div class="prep3d-sheet">' +
-          seasonStripMarkup(run.season) +
-          "<h3>" + s.icon + " " + t(s.title) + " · " + t("四季森林") + "</h3>" +
-          "<p>" + t(s.intro) + "</p>" +
-          '<div class="prep3d-note">🔄 ' + t("本次探索结束后将自动进入下一季（下一季：{next}）。", { next: nxt.icon + " " + t(nxt.title) }) + "</div>" +
+          seasonStripMarkup(run.season, true) +
+          "<h3>❓ " + t("神秘四季森林 · 战前备战") + "</h3>" +
+          "<p>" + t("森林门后的真实季节在进入前完全保密！只能凭运气提前携带预防装备：带对了立大功，带错季节则白占 1 格背包。") + "</p>" +
+          '<div class="prep3d-note">🎲 ' + t("春夏秋冬四季将在每次探索结束后自动轮转推进，入林后立即揭晓本季风景！") + "</div>" +
           '<p>' + t("副本背包共5格，每件携带物品和每份材料各占1格。保温毯与喷雾为本次借用，不消耗原有背包物品。") + "</p>" +
           '<div class="forest-gear">' +
-            '<label><input type="checkbox" value="blanket" ' + (run.gear.includes("blanket") ? "checked" : "") + '> 🧣 ' + t("保温毯（冬季体温下降减缓 60%）") + "</label>" +
-            '<label><input type="checkbox" value="spray" ' + (run.gear.includes("spray") ? "checked" : "") + '> 🧴 ' + t("防虫喷雾（夏季免疫虫群）") + "</label>" +
+            '<label><input type="checkbox" value="blanket" ' + (run.gear.includes("blanket") ? "checked" : "") + '> 🧣 ' + t("保温毯（若遇冬季：降温 -60% 且可主动使用回暖）") + "</label>" +
+            '<label><input type="checkbox" value="spray" ' + (run.gear.includes("spray") ? "checked" : "") + '> 🧴 ' + t("防虫喷雾（若遇夏季：绿色护盾 + 可主动逼退虫群）") + "</label>" +
           "</div>" +
           '<p id="forest-slots"></p>' +
           '<div class="prep3d-actions">' +
-            '<button id="forest-start" class="primary-button">' + t("带上物品，进入森林") + "</button>" +
-            '<button id="forest-cycle-season" class="hud3d-ghost-btn">🔄 ' + t("切换下一季：{next}", { next: nxt.icon + " " + t(nxt.title) }) + "</button>" +
+            '<button id="forest-start" class="primary-button">🌲 ' + t("带上物品，揭晓季节并进入") + "</button>" +
             '<button id="forest-cancel" class="hud3d-ghost-btn">' + t("暂不探索") + "</button>" +
           "</div>" +
         "</div>" +
@@ -528,21 +700,14 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
       if (slotsEl) {
         slotsEl.textContent = t("携带 {used}/5 格；剩余 {free} 格可装材料。", { used: run.gear.length, free: slots() });
       }
-      tinker.setScarf(run.season === 3 && run.gear.includes("blanket"));
-      tinker.setShield(run.season === 1 && run.gear.includes("spray"));
+      tinker.setScarf(run.gear.includes("blanket"));
+      tinker.setShield(run.gear.includes("spray"));
+      updateHudDom();
       persist();
     };
     overlaySlot.querySelectorAll(".forest-gear input").forEach((inp) => { inp.onchange = updateGear; });
     updateGear();
 
-    overlaySlot.querySelector("#forest-cycle-season").onclick = () => {
-      sfx("click");
-      run.season = (run.season + 1) % 4;
-      onSeasonChange?.(run.season);
-      buildSeasonScene();
-      updateHudDom();
-      renderPrepareOverlay();
-    };
     overlaySlot.querySelector("#forest-cancel").onclick = () => {
       sfx("click");
       dispose();
@@ -564,8 +729,11 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
     buildSeasonScene();
     warmthBar.sprite.visible = run.season === 3;
     warmthBar.update(run.warmth, t("体温"));
-    setHint("点击林地移动 3D 小修，靠近或点击发光资源点采集；也可以用方向键移动。");
+    const s = currentSeason();
+    addPopup3D(0, 1.9, 1.6, s.icon + " " + t(s.title), "#ffe99e");
+    setHint("本季揭晓为「{season}」！点击林地或方向键移动，靠近发光资源点采集。", { season: s.icon + " " + t(s.title) });
     updateHudDom();
+    wrap.querySelector("#forest-use-gear").onclick = triggerActiveGear;
     wrap.querySelector("#forest-leave").onclick = () => {
       sfx("click");
       complete(true, run.season === 3 ? "成功砍伐木料并安全撤离！" : "收获已妥善装进背包，安全返回浮岛！");
@@ -590,9 +758,7 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
     addPopup3D(node.x, 1.2, node.z, "+1 " + currentSeason().icon, "#d4ffbe");
     setHint(run.season === 0 ? "成功采集嫩树苗！可带回家园种植。" : "采到一朵漂亮花卉！小心躲避虫群。");
     if (nodes.every((n) => n.collected) && run.loot < slots()) {
-      setTimeout(() => {
-        if (!closed && run.phase === "active") spawnGatherNodes();
-      }, 650);
+      setTimeout(() => { if (!closed && run.phase === "active") spawnGatherNodes(); }, 650);
     }
     persist();
     updateHudDom();
@@ -658,7 +824,6 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
     }
   }
 
-  // Raycasting click/tap movement & interactions
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const canvasEl = renderer?.domElement;
@@ -680,20 +845,15 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
       if (meta.targetKind === "node") {
         const node = nodes.find((n) => n.id === meta.id);
         if (node) {
-          if (Math.hypot(player.x - node.x, player.z - node.z) < 1.15) {
-            interactNode(node);
-          } else {
-            player.tx = node.x; player.tz = node.z;
-            player.targetNodeId = node.id; player.targetTreeId = null;
-          }
+          if (Math.hypot(player.x - node.x, player.z - node.z) < 1.15) interactNode(node);
+          else { player.tx = node.x; player.tz = node.z; player.targetNodeId = node.id; player.targetTreeId = null; }
           return;
         }
       } else if (meta.targetKind === "tree") {
         const tr = bigTrees.find((item) => item.id === meta.id);
         if (tr) {
-          if (Math.hypot(player.x - tr.x, player.z - tr.z) < 1.55) {
-            interactTree(tr, performance.now());
-          } else {
+          if (Math.hypot(player.x - tr.x, player.z - tr.z) < 1.55) interactTree(tr, performance.now());
+          else {
             const ang = Math.atan2(player.z - tr.z, player.x - tr.x);
             player.tx = tr.x + Math.cos(ang) * 1.18;
             player.tz = tr.z + Math.sin(ang) * 1.18;
@@ -708,7 +868,7 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
     if (groundHit.length) {
       const pt = groundHit[0].point;
       const clampedR = Math.hypot(pt.x, pt.z);
-      const scale = clampedR > 6.1 ? 6.1 / clampedR : 1;
+      const scale = clampedR > 6.4 ? 6.4 / clampedR : 1;
       player.tx = pt.x * scale;
       player.tz = pt.z * scale;
       player.targetTreeId = null;
@@ -731,8 +891,8 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
     const h = Math.max(1, wrap.clientHeight);
     camera.aspect = w / h;
     camera.fov = w < 620 ? 52 : 40;
-    camera.position.set(0, w < 620 ? 11.8 : 10.2, w < 620 ? 12.6 : 11.0);
-    camera.lookAt(0, 0.25, 0.2);
+    camera.position.set(0, w < 620 ? 11.8 : 10.2, w < 620 ? 12.6 : 11.2);
+    camera.lookAt(0, 0.25, 0.1);
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
   }
@@ -748,7 +908,6 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
     lastMs = now;
     const timeSec = now * 0.001;
 
-    // 3D Ambient weather/season particles
     ambientMotes.forEach((m) => {
       m.mesh.position.y += m.vy;
       m.mesh.position.x += Math.sin(timeSec * 1.4 + m.phase) * 0.01 + m.drift;
@@ -758,7 +917,6 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
       if (m.mesh.position.y > 5.6) m.mesh.position.y = 0.2;
     });
 
-    // Burst particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.mesh.position.x += p.vx;
@@ -773,7 +931,6 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
       }
     }
 
-    // Popups float
     for (let i = activePopups.length - 1; i >= 0; i--) {
       const pop = activePopups[i];
       pop.sprite.position.y += 0.018;
@@ -786,10 +943,8 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
       }
     }
 
-    // Active play logic
     let moving = false;
     if (run.phase === "active" && !run.frozen) {
-      // Winter warmth drain & freeze check
       if (run.season === 3) {
         const hasBlanket = run.gear.includes("blanket");
         const drainPerSec = hasBlanket ? 1.9 : 4.6;
@@ -848,17 +1003,13 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
         }
       }
 
-      // Auto pickup glowing ground nodes on close walk
       for (const node of nodes) {
         if (!node.collected) {
           node.ring.scale.setScalar(1 + Math.sin(timeSec * 4 + node.id) * 0.12);
-          if (Math.hypot(player.x - node.x, player.z - node.z) < 0.85) {
-            interactNode(node);
-          }
+          if (Math.hypot(player.x - node.x, player.z - node.z) < 0.85) interactNode(node);
         }
       }
 
-      // Autumn apple drops pickup & bounce
       for (const drop of drops) {
         if (!drop.picked) {
           if (drop.bounce > 0) drop.bounce = Math.max(0, drop.bounce - 0.04);
@@ -885,7 +1036,6 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
         }
       }
 
-      // Summer 3D buzzing swarms
       const hasSpray = run.gear.includes("spray");
       for (const sw of swarms) {
         const dx = player.x - sw.x;
@@ -903,8 +1053,8 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
             sfx("click");
             addPopup3D(player.x, 1.5, player.z, "🛡️", "#a8ffba");
             setHint("3D 防虫绿色护盾弹开了虫群！");
-            sw.vx = -dx / d * 0.12;
-            sw.vz = -dz / d * 0.12;
+            sw.vx = (-dx / d) * 0.12;
+            sw.vz = (-dz / d) * 0.12;
           } else {
             player.stunUntil = now + 1000;
             sfx("error");
@@ -917,20 +1067,16 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
               updateHudDom();
             } else {
               addPopup3D(player.x, 1.5, player.z, "🐝", "#ffb499");
-              setHint("小心！虫群在嗡嗡追击，快躲开！", {});
+              setHint("小心！虫群在嗡嗡追击，快躲开！");
             }
           }
         }
       }
     }
 
-    // Tree shake animation
     for (const tr of bigTrees) {
-      if (tr.shakeUntil > now) {
-        tr.canopyGroup.rotation.z = Math.sin(now * 0.045) * 0.12;
-      } else {
-        tr.canopyGroup.rotation.z *= 0.8;
-      }
+      if (tr.shakeUntil > now) tr.canopyGroup.rotation.z = Math.sin(now * 0.045) * 0.12;
+      else tr.canopyGroup.rotation.z *= 0.8;
     }
 
     tinker.root.position.set(player.x, 0, player.z);
@@ -943,7 +1089,6 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
     renderer?.render(scene, camera);
   }
 
-  // Expose pure read-only screen coordinates for test/accessibility helpers
   wrap._forestApi = {
     getTargetPoints() {
       if (!canvasEl) return [];
@@ -982,9 +1127,11 @@ function mount({ container, run, save, onResult, onEscape, onSeasonChange }) {
     });
   }
 
-  buildSeasonScene();
   if (run.phase === "active") enterActivePlay();
-  else renderPrepareOverlay();
+  else {
+    buildMysteryEntrance();
+    renderPrepareOverlay();
+  }
 
   rafId = requestAnimationFrame(animate);
 

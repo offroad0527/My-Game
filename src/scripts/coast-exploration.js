@@ -73,14 +73,14 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
   sun.shadow.camera.bottom = -9;
   scene.add(sun);
 
-  // Sloped 3D golden sand slab
-  const sandGeo = new THREE.PlaneGeometry(16, 13.5, 24, 22);
+  // Wide sloped 3D golden sand slab so edges never expose void on ultrawide/portrait
+  const sandGeo = new THREE.PlaneGeometry(44, 18, 36, 24);
   sandGeo.rotateX(-Math.PI / 2);
   const posAttr = sandGeo.attributes.position;
   for (let i = 0; i < posAttr.count; i++) {
     const vx = posAttr.getX(i);
     const vz = posAttr.getZ(i);
-    const ripple = Math.sin(vx * 0.7) * 0.03;
+    const ripple = Math.sin(vx * 0.6) * 0.035;
     posAttr.setY(i, beachHeightAt(vz) + ripple);
   }
   sandGeo.computeVertexNormals();
@@ -89,14 +89,14 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
   scene.add(sandMesh);
 
   // Invisible ray plane aligned with beach slope for crisp tap-to-walk
-  const rayGeo = new THREE.PlaneGeometry(16, 13.5, 1, 1);
+  const rayGeo = new THREE.PlaneGeometry(36, 16, 1, 1);
   rayGeo.rotateX(-Math.PI / 2);
   const rayPlane = new THREE.Mesh(rayGeo, new THREE.MeshBasicMaterial({ visible: false }));
   scene.add(rayPlane);
 
-  // Coastal backdrop boulders & stylized palm trees
+  // Coastal backdrop boulders, colorful beach umbrella & curved palm trees
   const rockMat = makeMat("#8b939c");
-  [[-6.2, 3.6, 0.7], [6.1, 3.3, 0.8], [-5.8, -0.9, 0.45], [5.9, -1.3, 0.5]].forEach(([rx, rz, rr], i) => {
+  [[-6.4, 3.6, 0.72], [6.2, 3.3, 0.8], [-5.9, -0.9, 0.45], [5.9, -1.3, 0.5]].forEach(([rx, rz, rr], i) => {
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rr, 0), rockMat);
     rock.position.set(rx, beachHeightAt(rz) + rr * 0.35, rz);
     rock.rotation.set(i, i * 0.8, 0);
@@ -104,51 +104,89 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
     scene.add(rock);
   });
 
+  // Striped red-and-cream beach umbrella on back ridge
+  const umbGroup = new THREE.Group();
+  umbGroup.position.set(-4.8, beachHeightAt(3.7), 3.7);
+  const umbPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.45, 6), makeMat("#e8dec8"));
+  umbPole.position.y = 0.72;
+  const umbTop = new THREE.Mesh(new THREE.ConeGeometry(0.92, 0.42, 8), makeMat("#e85c4a"));
+  umbTop.position.y = 1.45;
+  const towel = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.03, 0.75), makeMat("#5dbbe0"));
+  towel.position.set(0.35, 0.03, 0.3);
+  towel.rotation.y = 0.25;
+  umbGroup.add(umbPole, umbTop, towel);
+  scene.add(umbGroup);
+
   const makePalm = (px, pz, rot) => {
     const g = new THREE.Group();
     g.position.set(px, beachHeightAt(pz), pz);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.18, 2.3, 6), makeMat("#8a5f3b"));
-    trunk.position.y = 1.1;
-    trunk.rotation.z = rot;
+    const lean = -Math.sin(rot) * 1.1;
+    const trunkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(lean * 0.35, 0.9, 0.08),
+      new THREE.Vector3(lean * 0.8, 1.75, 0.04),
+      new THREE.Vector3(lean, 2.4, 0)
+    ]);
+    const trunk = new THREE.Mesh(new THREE.TubeGeometry(trunkCurve, 12, 0.13, 7, false), makeMat("#8a5f3b"));
     trunk.castShadow = true;
     g.add(trunk);
+
     const crown = new THREE.Group();
-    crown.position.set(-Math.sin(rot) * 1.0, 2.2, 0);
+    crown.position.set(lean, 2.42, 0);
+    const cocoMat = makeMat("#5e3e26");
+    for (let c = 0; c < 3; c++) {
+      const ca = (c * Math.PI * 2) / 3;
+      const nut = new THREE.Mesh(new THREE.SphereGeometry(0.11, 7, 6), cocoMat);
+      nut.position.set(Math.cos(ca) * 0.16, -0.08, Math.sin(ca) * 0.16);
+      crown.add(nut);
+    }
     const leafMat = makeMat("#56ab68");
-    for (let f = 0; f < 5; f++) {
-      const frond = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 1.15), leafMat);
-      const a = (f * Math.PI * 2) / 5;
-      frond.position.set(Math.sin(a) * 0.55, -0.05, Math.cos(a) * 0.55);
+    for (let f = 0; f < 6; f++) {
+      const a = (f * Math.PI * 2) / 6;
+      const frond = new THREE.Group();
       frond.rotation.y = a;
-      frond.rotation.x = 0.28;
-      frond.castShadow = true;
+      const seg1 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.045, 0.8), leafMat);
+      seg1.position.set(0, 0.06, 0.42);
+      seg1.rotation.x = 0.2;
+      const seg2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.65), leafMat);
+      seg2.position.set(0, -0.08, 1.05);
+      seg2.rotation.x = 0.52;
+      frond.add(seg1, seg2);
       crown.add(frond);
     }
     g.add(crown);
     scene.add(g);
   };
-  makePalm(-5.3, 4.4, 0.16);
-  makePalm(5.1, 4.5, -0.18);
-  makePalm(2.2, 4.9, 0.08);
+  makePalm(-5.6, 4.4, 0.18);
+  makePalm(5.4, 4.5, -0.2);
+  makePalm(2.2, 5.0, 0.08);
 
-  // Dynamic 3D Ocean waves & frothy surf line
-  const oceanGeo = new THREE.PlaneGeometry(18, 12, 28, 16);
+  // Dynamic wide 3D Ocean waves + shallow turquoise band + frothy curved surf line
+  const oceanGeo = new THREE.PlaneGeometry(48, 24, 36, 18);
   oceanGeo.rotateX(-Math.PI / 2);
   const oceanBase = oceanGeo.attributes.position.array.slice();
   const oceanMesh = new THREE.Mesh(
     oceanGeo,
-    makeMat("#268cc2", { roughness: 0.28, metalness: 0.08, transparent: true, opacity: 0.84 })
+    makeMat("#2188bf", { roughness: 0.28, metalness: 0.08, transparent: true, opacity: 0.86 })
   );
-  oceanMesh.position.set(0, -0.1, -9.8);
+  oceanMesh.position.set(0, -0.08, -15.8);
   oceanMesh.receiveShadow = true;
   scene.add(oceanMesh);
 
-  const foamGeo = new THREE.BoxGeometry(17.5, 0.07, 0.38);
+  const shallowMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(46, 2.2),
+    makeMat("#56cce0", { transparent: true, opacity: 0.55, roughness: 0.25 })
+  );
+  shallowMesh.rotation.x = -Math.PI / 2;
+  shallowMesh.position.set(0, -0.01, -4.7);
+  scene.add(shallowMesh);
+
+  const foamGeo = new THREE.BoxGeometry(46, 0.075, 0.42);
   const foamMesh = new THREE.Mesh(
     foamGeo,
-    makeMat("#eefaff", { emissive: "#bfefff", emissiveIntensity: 0.35 })
+    makeMat("#f0fbff", { emissive: "#c4f1ff", emissiveIntensity: 0.35 })
   );
-  foamMesh.position.set(0, 0.02, -4.0);
+  foamMesh.position.set(0, 0.03, -4.0);
   scene.add(foamMesh);
 
   // Gliding 3D seagulls overhead
@@ -472,6 +510,14 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
 
   function digAnchor(anchor) {
     if (anchor.dug || closed) return;
+    if (ecoActive) {
+      sfx("error");
+      bannerState = { key: "♻️ 环保清扫期间：其他宝物已冻结！" };
+      statusState = { key: "请专心先捡完沙滩上剩余的海洋垃圾，才能继续挖掘宝藏。" };
+      addPopup3D(anchor.x, beachHeightAt(anchor.z) + 1.0, anchor.z, "🔒♻️", "#ffb499");
+      refreshDomHud();
+      return;
+    }
     anchor.dug = true;
     anchor.group.visible = false;
     dugCount++;
@@ -625,10 +671,12 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
     pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
 
-    const targets = [
-      ...trashItems.filter((it) => !it.picked).map((it) => it.hitMesh),
-      ...anchors.filter((a) => !a.dug).map((a) => a.hitMesh)
-    ];
+    const targets = ecoActive
+      ? trashItems.filter((it) => !it.picked).map((it) => it.hitMesh)
+      : [
+          ...trashItems.filter((it) => !it.picked).map((it) => it.hitMesh),
+          ...anchors.filter((a) => !a.dug).map((a) => a.hitMesh)
+        ];
     const hits = raycaster.intersectObjects(targets, false);
     if (hits.length) {
       const meta = hits[0].object.userData;
@@ -726,8 +774,10 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
     const tideProgress = elapsedTideMs / DURATION_MS;
     const tideZ = -4.2 + tideProgress * 7.4;
     const waveBounce = Math.sin(timeSec * 2.8) * 0.25;
-    oceanMesh.position.z = tideZ - 5.9 + waveBounce;
+    oceanMesh.position.z = tideZ - 11.9 + waveBounce;
     oceanMesh.position.y = beachHeightAt(tideZ) - 0.05;
+    shallowMesh.position.z = tideZ - 0.8 + waveBounce;
+    shallowMesh.position.y = beachHeightAt(tideZ) + 0.01;
     foamMesh.position.z = tideZ + waveBounce;
     foamMesh.position.y = beachHeightAt(foamMesh.position.z) + 0.04;
 
@@ -740,9 +790,12 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
       if (b.g.position.x < -8) b.g.position.x = 8;
     });
 
-    // Anchors & trash gentle glint
+    // Anchors & trash gentle glint (anchors visibly dim during eco freeze!)
     anchors.forEach((a) => {
-      if (!a.dug) a.ring.scale.setScalar(1 + Math.sin(timeSec * 3.5 + a.id) * 0.08);
+      if (!a.dug) {
+        a.ring.scale.setScalar(1 + Math.sin(timeSec * 3.5 + a.id) * 0.08);
+        a.ring.material.opacity = ecoActive ? 0.16 : 0.85;
+      }
     });
     trashItems.forEach((it) => {
       if (!it.picked) it.beacon.scale.setScalar(1 + Math.sin(timeSec * 4.5 + it.id) * 0.12);
@@ -832,8 +885,10 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
       for (const it of trashItems) {
         if (!it.picked && Math.hypot(player.x - it.x, player.z - it.z) < 0.78) pickTrash(it);
       }
-      for (const a of anchors) {
-        if (!a.dug && Math.hypot(player.x - a.x, player.z - a.z) < 0.76) digAnchor(a);
+      if (!ecoActive) {
+        for (const a of anchors) {
+          if (!a.dug && Math.hypot(player.x - a.x, player.z - a.z) < 0.76) digAnchor(a);
+        }
       }
     }
 
