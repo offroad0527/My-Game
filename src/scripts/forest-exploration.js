@@ -1,5 +1,6 @@
 (() => {
   const t = (...args) => (window.t ? window.t(...args) : args[0]);
+  const sfx = (name) => window.AUDIO_MANAGER?.play(name);
   const seasons = [
     { name: '春季', icon: '🌱', item: '树苗', verb: '收集树苗', background: 'spring' },
     { name: '夏季', icon: '🌼', item: '花卉', verb: '采摘花卉', background: 'summer' },
@@ -52,8 +53,9 @@
       };
       container.querySelectorAll('.forest-gear input').forEach((input) => { input.onchange = update; });
       update();
-      container.querySelector('#forest-cancel').onclick = () => { close(); onEscape(); };
+      container.querySelector('#forest-cancel').onclick = () => { sfx('click'); close(); onEscape(); };
       container.querySelector('#forest-start').onclick = () => {
+        sfx('click');
         run.phase = 'active';
         run.deadline = run.season === 3 ? Date.now() + (run.gear.includes('blanket') ? 90000 : 60000) : 0;
         run.nextBug = Date.now() + 10000;
@@ -70,10 +72,12 @@
       container.querySelector('#forest-gather').onclick = () => {
         if (closed || !advance()) return;
         if (run.loot >= slots()) {
+          sfx('error');
           setHint('背包已满，返回浮岛带走收获。');
           return;
         }
         if (run.season === 3) {
+          sfx('dismantle');
           const player = container.querySelector('.forest-player');
           player.classList.remove('is-chopping');
           void player.offsetWidth;
@@ -82,13 +86,16 @@
           if (run.hits === 3) {
             run.hits = 0;
             run.loot++;
+            sfx('assemble');
           }
           if (run.loot >= 3) {
+            sfx('victory');
             persist();
             complete(true, '冬季砍伐完成');
             return;
           }
         } else {
+          sfx('click');
           run.loot++;
         }
         persist();
@@ -96,8 +103,8 @@
       };
 
       container.querySelector('#forest-leave').onclick = () => {
-        if (run.season === 3 && run.loot < 3) complete(false, '冬季未完成砍伐，已撤离；本次收获未带回');
-        else complete(true, '已安全返回');
+        if (run.season === 3 && run.loot < 3) { sfx('error'); complete(false, '冬季未完成砍伐，已撤离；本次收获未带回'); }
+        else { sfx(run.loot > 0 ? 'victory' : 'click'); complete(true, '已安全返回'); }
       };
 
       container.querySelectorAll('.forest-tree').forEach((treeButton) => {
@@ -115,11 +122,13 @@
 
     function advance() {
       if (run.season === 3 && Date.now() >= run.deadline) {
+        sfx('error');
         close();
         onResult({ success: false, reason: '体温耗尽，小修冻僵后被救回；本次收获未带回', season: run.season, loot: 0, timeout: true });
         return false;
       }
       if (run.season === 1 && !run.gear.includes('spray') && Date.now() >= run.nextBug) {
+        sfx('error');
         const attacks = Math.floor((Date.now() - run.nextBug) / 10000) + 1;
         run.loot = Math.max(0, run.loot - attacks);
         run.nextBug += attacks * 10000;

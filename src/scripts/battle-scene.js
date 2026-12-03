@@ -2,6 +2,7 @@
 (() => {
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const t = (...args) => (window.t ? window.t(...args) : args[0]);
+  const sfx = (name) => window.AUDIO_MANAGER?.play(name);
 
   // 五行映射为科幻能量。相克循环沿用五行相克关系，克制伤害倍率保持温和。
   const elements = {
@@ -113,6 +114,7 @@
       }
       container.querySelectorAll("[data-weapon]").forEach((button) => {
         button.onclick = () => {
+          sfx("click");
           weapon = modules.find((module) => module.id === button.dataset.weapon);
           loadout.武器 = weapon.id;
           pushLog("已选中{weaponName}；点击下方“{weaponName}攻击”按钮开火。", { weaponName: weapon.name });
@@ -132,8 +134,13 @@
       container.querySelectorAll("[data-action], [data-weapon]").forEach((button) => { button.disabled = true; });
 
       const playerShip = container.querySelector(".combat-ship-player");
-      if (action === "evade") playerShip.classList.add("is-evading");
-      else playerShip.classList.add("is-firing");
+      if (action === "evade") {
+        sfx("shield");
+        playerShip.classList.add("is-evading");
+      } else {
+        sfx(action === "gravity" ? "shield" : "laser");
+        playerShip.classList.add("is-firing");
+      }
       await wait(360);
       if (!active) return;
 
@@ -205,6 +212,7 @@
 
       if (enemyHp <= 0) {
         ended = true;
+        sfx("victory");
         pushLog("侦察机失去动力，战斗结束。");
         onResult({ won: true });
         render({ won: true });
@@ -232,6 +240,7 @@
 
       if (playerHp <= 0) {
         ended = true;
+        sfx("error");
         pushLog("飞船耐久耗尽，自动撤离。");
         onResult({ won: false });
         render({ won: false });

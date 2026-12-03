@@ -1,6 +1,7 @@
 (() => {
 const D = window.GAME_DATA, $ = x => document.getElementById(x);
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
+const sfx = name => window.AUDIO_MANAGER?.play(name);
 const kinds = D.boardKinds;
 const icons = { "森林关": "🌲", "物品关": "🧩", "奇遇格": "🎁", "工坊关": "🛠️", "挑战关": "⏱️", "解答关": "📚", "故障格": "⚠️", "悠闲格": "🐈", "回退格": "↩️", "建筑格": "🏡", "终点": "🏁" };
 let pos = 0, stars = 0, bag = [], selected = null, challengeCount = 0, discoveries = new Set(), nextRollPenalty = 0, lap = 1, visitedZones = new Set(), codexTab = "works";
@@ -127,7 +128,7 @@ function renderCodex() {
   const counts = { works: discoveries.size + "/" + recipeCatalog.length, parts: partCount + "/" + parts.length, modules: shipUnlocked.size + "/" + shipModules.length };
   if (count) count.textContent = Object.values(counts).join(" · ");
   tabs.innerHTML = Object.keys(title).map(k => '<button class="codex-tab ' + (codexTab === k ? "is-active" : "") + '" data-codex-tab="' + k + '">' + t(title[k]) + ' <small>' + counts[k] + '</small></button>').join("");
-  tabs.querySelectorAll("[data-codex-tab]").forEach(btn => btn.onclick = () => { codexTab = btn.dataset.codexTab; renderCodex(); });
+  tabs.querySelectorAll("[data-codex-tab]").forEach(btn => btn.onclick = () => { sfx("click"); codexTab = btn.dataset.codexTab; renderCodex(); });
   if (codexTab === "works") {
     body.innerHTML = recipeCatalog.map(x => {
       const yes = discoveries.has(x.id);
@@ -226,6 +227,7 @@ function energyPanel() {
     journey.energy = J.normalizeEnergy(journey.energy);
     const gain = Math.min(5, J.CAP - journey.energy.value);
     if (!gain || stars < gain) return;
+    sfx("assemble");
     stars -= gain;
     journey.energy = J.addEnergy(journey.energy, gain);
     $("star-count").textContent = stars;
@@ -235,6 +237,7 @@ function energyPanel() {
     journey.energy = J.normalizeEnergy(journey.energy);
     const task = button.dataset.energyTask === "walk-5" ? { goal: 5, reward: 3 } : { goal: 10, reward: 5 }, energyState = journey.energy;
     if (energyState.rolls < task.goal || energyState.claimed.includes(button.dataset.energyTask) || J.CAP - energyState.value < task.reward) return;
+    sfx("victory");
     energyState.claimed.push(button.dataset.energyTask);
     journey.energy = J.addEnergy(energyState, task.reward);
     saveGame(); energyPanel(); tickJourney();
@@ -290,8 +293,8 @@ function showRest() {
     content.querySelector(".solar-caption").hidden = next !== "solar";
     scene?.show(next);
   };
-  $("watch-cat").onclick = () => changeView("cat");
-  $("watch-space").onclick = () => changeView("solar");
+  $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
+  $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
   import("./solar-system.js?v=explore-v3").then(module => {
     if (!host.isConnected || $("event-card").hidden) return;
     scene = module.mount(host); restView = scene;
@@ -353,6 +356,7 @@ function showHome(canBuild, homeFb = null, decorFb = null) {
 
     $("plant-tree").onclick = () => {
       if (!journey.garden.saplings) return;
+      sfx("assemble");
       journey.garden.saplings--; journey.garden.planted++;
       board(); saveGame(); renderHomeBody();
     };
@@ -360,10 +364,12 @@ function showHome(canBuild, homeFb = null, decorFb = null) {
       if (!canBuild || journey.homeLevel !== lv) return;
       const missing = Object.entries(nxt.cost).filter(([name, count]) => materials[name] < count);
       if (missing.length || stars < nxt.stars) {
+        sfx("error");
         curHomeFb = { key: "还缺：{items}", params: { items: formatMissingItems(missing, nxt.stars - stars) } };
         $("home-feedback").textContent = t(curHomeFb.key, curHomeFb.params);
         return;
       }
+      sfx("victory");
       curHomeFb = null;
       Object.entries(nxt.cost).forEach(([name, count]) => materials[name] -= count);
       stars -= nxt.stars; journey.homeLevel++;
@@ -371,6 +377,7 @@ function showHome(canBuild, homeFb = null, decorFb = null) {
       renderInventory(); board(); renderHomeBody(); saveGame();
     };
     $("event-content").querySelectorAll("[data-home-style]").forEach(button => button.onclick = () => {
+      sfx("click");
       journey.homeStyle = button.dataset.homeStyle; board(); renderHomeBody(); saveGame();
     });
     $("event-content").querySelectorAll("[data-furniture]").forEach(button => button.onclick = () => {
@@ -378,10 +385,12 @@ function showHome(canBuild, homeFb = null, decorFb = null) {
       if (!item || !journey.homeLevel || journey.furniture.includes(item.id)) return;
       const missing = Object.entries(item.cost).filter(([name, count]) => materials[name] < count);
       if (missing.length || stars < item.stars) {
+        sfx("error");
         curDecorFb = { key: "还缺：{items}", params: { items: formatMissingItems(missing, item.stars - stars) } };
         $("decor-feedback").textContent = t(curDecorFb.key, curDecorFb.params);
         return;
       }
+      sfx("assemble");
       curDecorFb = null;
       Object.entries(item.cost).forEach(([name, count]) => materials[name] -= count);
       stars -= item.stars; journey.furniture.push(item.id);
@@ -428,6 +437,7 @@ async function runJourney(pending) {
   isMoving = true; $("ship-button").disabled = true; $("home-button").disabled = true; $("energy-button").disabled = true; tickJourney();
   try {
     restoreDeparture(pending.snapshot); journey.lastDie = pending.face; journey.lastAdvance = pending.advance; board();
+    sfx("dice");
     $("dice-cube").classList.add("is-rolling"); setDiceResult("骰子翻滚中…");
     await pause(780);
     setDie(pending.face); $("dice-cube").classList.remove("is-rolling");
@@ -435,16 +445,17 @@ async function runJourney(pending) {
     for (let count = 0; count < pending.advance; count++) {
       pos = (pos + 1) % kinds.length;
       if (pos === 0) { lap++; visitedZones.clear(); }
-      board();
+      board(); sfx("step");
       await pause(window.ISLAND_MAP.stepDuration);
     }
     journey.avoidRareNext = kinds[pos] === "悠闲格" || kinds[pos] === "回退格";
     if (kinds[pos] === "回退格") {
       document.querySelectorAll(".replay-levels,.challenge-skip").forEach(element => element.remove());
+      sfx("error");
       setBoardMessage("时空回退，返回本次出发点…");
       for (let count = 0; count < pending.advance; count++) {
         pos = (pos - 1 + kinds.length) % kinds.length;
-        board();
+        board(); sfx("step");
         await pause(window.ISLAND_MAP.stepDuration);
       }
       restoreDeparture(pending.snapshot); journey.pending = null;
@@ -508,7 +519,8 @@ function exploreRegion() {
       $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t("返回浮岛");
       $("start-region").onclick = () => {
         const spent = J.spendEnergy(journey.energy); journey.energy = spent.state;
-        if (!spent.ok) { statusState = { key: "体力不足，可在补给站恢复或兑换。" }; $("region-status").textContent = t(statusState.key); tickJourney(); return; }
+        if (!spent.ok) { sfx("error"); statusState = { key: "体力不足，可在补给站恢复或兑换。" }; $("region-status").textContent = t(statusState.key); tickJourney(); return; }
+        sfx("click");
         saveGame(); tickJourney();
         phase = "puzzle"; statusState = { key: "选择三张卡片。" }; selectedIdx = []; attempts = 0; resolved = false;
         renderRegion();
@@ -520,24 +532,27 @@ function exploreRegion() {
       $("event-content").querySelectorAll("[data-region-idx]").forEach(button => button.onclick = () => {
         if (resolved) return;
         const idx = Number(button.dataset.regionIdx);
-        if (selectedIdx.includes(idx)) { selectedIdx = selectedIdx.filter(i => i !== idx); button.classList.remove("is-active"); return; }
+        if (selectedIdx.includes(idx)) { sfx("click"); selectedIdx = selectedIdx.filter(i => i !== idx); button.classList.remove("is-active"); return; }
         selectedIdx.push(idx); button.classList.add("is-active");
-        if (selectedIdx.length < 3) { statusState = { key: "已选 {count}/3 张。", params: { count: selectedIdx.length } }; $("region-status").textContent = t(statusState.key, statusState.params); return; }
+        if (selectedIdx.length < 3) { sfx("click"); statusState = { key: "已选 {count}/3 张。", params: { count: selectedIdx.length } }; $("region-status").textContent = t(statusState.key, statusState.params); return; }
         attempts++;
         const values = selectedIdx.map(i => task.numbers[i]).sort((a, b) => a - b);
         if (values.every((n, i) => n === task.solution[i])) {
+          sfx("victory");
           resolved = true; materials[task.item] += 2;
           statusState = { key: "探索成功！获得 {item} ×2。", params: { item: task.item } };
           $("region-status").textContent = t(statusState.key, resolveParams(statusState.params));
           $("event-content").querySelectorAll("button").forEach(b => b.disabled = true);
           renderInventory(); finish(); $("finish-event").textContent = t("返回浮岛");
         } else if (attempts >= 2) {
+          sfx("error");
           resolved = true;
           statusState = { key: "这次没找到合适的组合，可以回到浮岛再试。" };
           $("region-status").textContent = t(statusState.key);
           $("event-content").querySelectorAll("button").forEach(b => b.disabled = true);
           finish(); $("finish-event").textContent = t("返回浮岛");
         } else {
+          sfx("error");
           selectedIdx = [];
           $("event-content").querySelectorAll("[data-region-idx]").forEach(b => b.classList.remove("is-active"));
           statusState = { key: "组合不对，还有一次机会。" };
@@ -678,56 +693,64 @@ function open(k) {
         '<p><b>' + t("③ 组装新作品") + '</b></p><div class="assembly-stage">' + Object.keys(goal).map(key => '<button class="assembly-slot ' + (slots[key] ? "has-part" : "can-place") + '" data-s="' + key + '"><span class="slot-art">' + (slots[key] ? parts.find(p => p.id === slots[key]).emoji : "🔧") + '</span><span class="slot-label">' + t(names[key]) + '</span><span class="slot-content">' + (slots[key] ? t("{name} · 点此取回", { name: t(parts.find(p => p.id === slots[key]).name) }) : t("选择组件放入")) + '</span></button>').join("") + '</div><p id="feedback">' + (feedbackState ? t(feedbackState.key, resolveParams(feedbackState.params)) : defaultFeedback) + '</p>' +
         '<button id="check-goal" class="item-choice">' + t("检查作品功能") + '</button> <button id="clear-build" class="item-choice">' + t("清空重组") + '</button> <button id="item-skip" class="item-choice" ' + (completed ? "disabled" : "") + '>' + t("用 3 颗星跳过本关") + '</button>';
 
-      c.querySelectorAll("[data-dis]").forEach(b => b.onclick = () => { activeItem = b.dataset.dis; if (dismantled[activeItem] === undefined) dismantled[activeItem] = 0; selected = null; boltStatusState = null; draw(); });
+      c.querySelectorAll("[data-dis]").forEach(b => b.onclick = () => { sfx("click"); activeItem = b.dataset.dis; if (dismantled[activeItem] === undefined) dismantled[activeItem] = 0; selected = null; boltStatusState = null; draw(); });
       c.querySelectorAll("[data-bolt]").forEach(button => button.onclick = () => {
         const index = Number(button.dataset.bolt), done = bolts[activeItem];
         if ((index === 2 && !done.has(0)) || (index === 3 && (!done.has(1) || !done.has(2)))) {
+          sfx("error");
           boltStatusState = { key: "这颗被其他固定件挡住了，先拆上层。" };
           $("bolt-status").textContent = t(boltStatusState.key);
           return;
         }
+        sfx("dismantle");
         boltStatusState = null; done.add(index); moves++; draw();
       });
       const take = $("take-part");
       if (take) take.onclick = () => {
         const id = order[activeItem][dismantled[activeItem]];
-        if (id) { dismantled[activeItem]++; removed.add(id); const p = parts.find(x => x.id === id); if (!bag.some(x => x.id === id)) bag.push(p); moves++; draw(); }
+        if (id) { sfx("dismantle"); dismantled[activeItem]++; removed.add(id); const p = parts.find(x => x.id === id); if (!bag.some(x => x.id === id)) bag.push(p); moves++; draw(); }
       };
-      c.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { selected = b.dataset.p; draw(); });
+      c.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { sfx("click"); selected = b.dataset.p; draw(); });
       c.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
         const key = b.dataset.s;
         if (slots[key]) {
+          sfx("click");
           const returned = slots[key]; delete slots[key]; selected = null;
           feedbackState = { key: "已取回「{name}」，可重新选择组件", params: { name: parts.find(p => p.id === returned).name } };
           draw(); return;
         }
-        if (!selected) { feedbackState = { key: "先从零件箱选一个组件" }; $("feedback").textContent = t(feedbackState.key); return; }
+        if (!selected) { sfx("error"); feedbackState = { key: "先从零件箱选一个组件" }; $("feedback").textContent = t(feedbackState.key); return; }
         const id = selected; slots[key] = id; selected = null; moves++;
         if (id !== goal[key]) {
+          sfx("error");
           const target = parts.find(p => p.id === goal[key]);
           feedbackState = { key: "功能还不匹配：「{slot}」需要{feature}类型的组件", params: { slot: names[key], feature: feature[target.id] } };
         } else {
+          sfx("assemble");
           feedbackState = null;
         }
         draw();
       });
-      $("clear-build").onclick = () => { Object.keys(slots).forEach(key => delete slots[key]); selected = null; feedbackState = null; draw(); };
+      $("clear-build").onclick = () => { sfx("click"); Object.keys(slots).forEach(key => delete slots[key]); selected = null; feedbackState = null; draw(); };
       $("item-skip").onclick = () => {
         if (completed) return;
-        if (stars < 3) { feedbackState = { key: "星星不足：跳过物品关需要 3 颗星。" }; $("feedback").textContent = t(feedbackState.key); return; }
+        if (stars < 3) { sfx("error"); feedbackState = { key: "星星不足：跳过物品关需要 3 颗星。" }; $("feedback").textContent = t(feedbackState.key); return; }
+        sfx("click");
         stars -= 3; $("star-count").textContent = stars; completed = true; saveGame();
         feedbackState = { key: "已花费 3 颗星跳过本关，本关不领取通关奖励。" };
         $("feedback").textContent = t(feedbackState.key); $("item-skip").disabled = true; finish();
       };
       $("check-goal").onclick = () => {
         const notDismantled = Object.entries(order).some(([id, seq]) => (dismantled[id] || 0) < seq.length);
-        if (notDismantled) { feedbackState = { key: "先把收音机和台灯都拆解完成，再检查作品" }; $("feedback").textContent = t(feedbackState.key); return; }
+        if (notDismantled) { sfx("error"); feedbackState = { key: "先把收音机和台灯都拆解完成，再检查作品" }; $("feedback").textContent = t(feedbackState.key); return; }
         const missing = Object.keys(goal).filter(key => slots[key] !== goal[key]);
         if (missing.length) {
+          sfx("error");
           feedbackState = { key: "尚未达成「{slot}」功能，请调整对应槽位。", params: { slot: names[missing[0]] } };
           $("feedback").textContent = t(feedbackState.key, resolveParams(feedbackState.params)); return;
         }
         if (completed) { feedbackState = { key: "本关奖励已领取。" }; $("feedback").textContent = t(feedbackState.key); return; }
+        sfx("victory");
         completed = true; stars++; discoveries.add("radio-lamp"); $("star-count").textContent = stars; renderCodex(); saveGame();
         discoveryState = null; refreshDiscoveryText();
         feedbackState = { key: "功能达成！新作品「深夜电台灯」启动，奖励 +1 星。" };
@@ -774,7 +797,8 @@ function open(k) {
 
       $("scrap-search").onclick = () => {
         const all = D.items.flatMap(x => x.parts), missing = all.filter(p => !bag.some(q => q.id === p.id));
-        if (!missing.length) { scrapState = { used: true, disabled: true, key: "基础零件已收集齐，可继续尝试配方" }; renderWorkshop(); return; }
+        if (!missing.length) { sfx("click"); scrapState = { used: true, disabled: true, key: "基础零件已收集齐，可继续尝试配方" }; renderWorkshop(); return; }
+        sfx("assemble");
         const p = missing[Math.floor(Math.random() * missing.length)];
         bag.push(p);
         scrapState = { used: true, disabled: true, key: "找到：{emoji} {partName}！重新查看配方", params: { emoji: p.emoji, partName: p.name } };
@@ -783,6 +807,7 @@ function open(k) {
       c.querySelectorAll("[data-craft]").forEach(btn => btn.onclick = () => {
         const recipe = recipes.find(r => r.id === btn.dataset.craft);
         if (discoveries.has(recipe.id)) return;
+        sfx("victory");
         discoveries.add(recipe.id); craftedNow.add(recipe.id); stars += 3;
         $("star-count").textContent = stars; discoveryState = null; refreshDiscoveryText(); renderCodex();
         const card = c.querySelector('[data-recipe-card="' + recipe.id + '"]');
@@ -796,10 +821,12 @@ function open(k) {
         const item = toolRecipes.find(x => x.id === btn.dataset.toolCraft);
         const missing = Object.entries(item.cost).filter(([n, v]) => materials[n] < v);
         if (missing.length) {
+          sfx("error");
           toolStatusState = { key: "材料不足：{missing}；请继续探索森林、海岸或遗迹。", params: { missing: formatMissingCost(item.cost) } };
           $("tool-craft-status").textContent = t(toolStatusState.key, toolStatusState.params);
           return;
         }
+        sfx("assemble");
         Object.entries(item.cost).forEach(([n, v]) => materials[n] -= v);
         tools[item.id]++; guideCraftedTool = true;
         toolStatusState = { key: "{toolName} 制作完成，已经放入库存。", params: { toolName: item.name } };
@@ -849,9 +876,11 @@ function open(k) {
         if (finished) return;
         if (Number(btn.dataset.answer) === item.ans) {
           score++; qindex++; quizFeedbackKey = "选一个答案";
-          if (qindex >= total) { stars += score + 1; $("star-count").textContent = stars; }
+          if (qindex >= total) { sfx("victory"); stars += score + 1; $("star-count").textContent = stars; }
+          else { sfx("assemble"); }
           showQuestion();
         } else {
+          sfx("error");
           quizFeedbackKey = "再想想，可以重选；需要时可用星星跳过。";
           $("quiz-feedback").textContent = t(quizFeedbackKey);
         }
@@ -859,7 +888,8 @@ function open(k) {
     }
     skip.onclick = () => {
       if (finished) return;
-      if (stars < 3) { descState = { key: "星星不足：跳过需要 3 颗星。" }; applyEventHeader(); return; }
+      if (stars < 3) { sfx("error"); descState = { key: "星星不足：跳过需要 3 颗星。" }; applyEventHeader(); return; }
+      sfx("click");
       stars -= 3; $("star-count").textContent = stars; finished = true; skipped = true;
       showQuestion(); finish(); skip.disabled = true;
     };
@@ -887,6 +917,7 @@ function open(k) {
     function lockChallenge() { $("event-content").querySelectorAll("button").forEach(button => button.disabled = true); }
     function win(reward) {
       if (completed) return;
+      sfx("victory");
       completed = true; winReward = reward; stars += reward;
       $("star-count").textContent = stars; skip.disabled = true; lockChallenge();
       $("event-content").insertAdjacentHTML("beforeend", '<p class="progress-copy">' + t("挑战完成，获得 +{reward} 星！", { reward }) + '</p>');
@@ -894,7 +925,8 @@ function open(k) {
     }
     skip.onclick = () => {
       if (completed) return;
-      if (stars < 3) { descState = { key: "星星不足：挑战关跳过需要 3 颗星。" }; applyEventHeader(); return; }
+      if (stars < 3) { sfx("error"); descState = { key: "星星不足：挑战关跳过需要 3 颗星。" }; applyEventHeader(); return; }
+      sfx("click");
       stars -= 3; $("star-count").textContent = stars; completed = true; skippedChallenge = true; skip.disabled = true; lockChallenge();
       $("event-content").insertAdjacentHTML("afterbegin", '<p class="progress-copy">' + t("已花费 3 星跳过，本关不领取挑战奖励。") + '</p>');
       saveGame(); finish();
@@ -936,14 +968,17 @@ function open(k) {
             tries++;
             const idx = Number(btn.dataset.diff);
             if (targets.has(idx)) {
+              sfx("assemble");
               found.add(idx); btn.disabled = true; btn.classList.add("found");
               diffStatusState = { key: "找到了 {found}/{diffs}", params: { found: found.size, diffs } };
             } else {
+              sfx("error");
               diffStatusState = { key: "这处相同，再仔细看看（{tries}/{limit}）", params: { tries, limit } };
             }
             $("diff-status").textContent = t(diffStatusState.key, diffStatusState.params);
             if (found.size === diffs) win(2 + Math.floor(level / 2));
             else if (tries >= limit) {
+              sfx("error");
               diffStatusState = { key: "次数用完，可以重玩这个等级或用星兑换" };
               $("diff-status").textContent = t(diffStatusState.key);
               lockChallenge();
@@ -952,6 +987,7 @@ function open(k) {
           $("use-magnifier").onclick = () => {
             if (completed || tries >= limit || !tools.magnifier) return;
             const idx = [...targets].find(x => !found.has(x)); if (idx === undefined) return;
+            sfx("assemble");
             tools.magnifier--; guideUsedTool = true; renderInventory(); renderGuide(); found.add(idx);
             const target = $("event-content").querySelector('[data-diff="' + idx + '"]');
             target.disabled = true; target.classList.add("found");
@@ -986,17 +1022,18 @@ function open(k) {
             '<p id="pack-status">' + (packStatusState ? t(packStatusState.key, packStatusState.params) : t("已放好 {placed}/{pieces} · 操作 {moves}", { placed, pieces, moves: moveCount })) + '</p>' +
             (winReward ? '<p class="progress-copy">' + t("挑战完成，获得 +{reward} 星！", { reward: winReward }) + '</p>' : "");
 
-          $("orient").onpointerup = event => { if (completed) return; event.preventDefault(); orient = orient === "h" ? "v" : "h"; renderModeUI(); };
-          $("event-content").querySelectorAll("[data-piece]").forEach(button => { button.onclick = () => { if (completed) return; anchor = Number(button.dataset.piece); renderModeUI(); }; });
+          $("orient").onpointerup = event => { if (completed) return; sfx("click"); event.preventDefault(); orient = orient === "h" ? "v" : "h"; renderModeUI(); };
+          $("event-content").querySelectorAll("[data-piece]").forEach(button => { button.onclick = () => { if (completed) return; sfx("click"); anchor = Number(button.dataset.piece); renderModeUI(); }; });
           $("event-content").querySelectorAll("[data-cell]").forEach(button => {
             button.onclick = () => {
               if (completed) return;
-              if (anchor === null) { packStatusState = { key: "先选一个零件" }; $("pack-status").textContent = t(packStatusState.key); return; }
+              if (anchor === null) { sfx("error"); packStatusState = { key: "先选一个零件" }; $("pack-status").textContent = t(packStatusState.key); return; }
               const index = Number(button.dataset.cell);
               const next = orient === "h" ? (index % size < size - 1 ? index + 1 : -1) : index + size;
               if (next < 0 || next >= size * size || blocked.includes(next) || used.has(index) || used.has(next)) {
-                packStatusState = { key: "这里放不下，请换位置或旋转方向" }; $("pack-status").textContent = t(packStatusState.key); return;
+                sfx("error"); packStatusState = { key: "这里放不下，请换位置或旋转方向" }; $("pack-status").textContent = t(packStatusState.key); return;
               }
+              sfx("assemble");
               used.add(index); used.add(next); placed++; moveCount++; anchor = null; packStatusState = null; renderModeUI();
               const filledCellCount = [...used].filter(cell => !blocked.includes(cell)).length;
               if (placed === pieces && filledCellCount === openCells) {
@@ -1033,14 +1070,14 @@ function open(k) {
           $("event-content").querySelectorAll("[data-match]").forEach(btn => btn.onclick = () => {
             if (completed || turns >= limit) return;
             const i = Number(btn.dataset.match);
-            if (first === null) { first = i; btn.classList.add("is-selected"); return; }
+            if (first === null) { sfx("click"); first = i; btn.classList.add("is-selected"); return; }
             const adjacent = Math.abs(first - i) === size || (Math.floor(first / size) === Math.floor(i / size) && Math.abs(first - i) === 1);
-            if (!adjacent) { first = i; renderModeUI(); return; }
+            if (!adjacent) { sfx("click"); first = i; renderModeUI(); return; }
             const a = first, b = i, temp = g[a]; g[a] = g[b]; g[b] = temp; first = null; turns++;
             const set = matches();
-            if (!set.size) { const tmp = g[a]; g[a] = g[b]; g[b] = tmp; matchState = { key: "没有连成三个，交换已还原，再试试" }; }
-            else { cleared += set.size; set.forEach(idx => g[idx] = matchIcons[Math.floor(Math.random() * matchIcons.length)]); fill(); matchState = { key: "已消除 {cleared}/{goal} · 剩余 {left} 步", params: { cleared, goal, left: Math.max(0, limit - turns) } }; }
-            if (turns >= limit && cleared < goal) matchState = { key: "步数用完，可重玩这个等级或用星兑换" };
+            if (!set.size) { sfx("error"); const tmp = g[a]; g[a] = g[b]; g[b] = tmp; matchState = { key: "没有连成三个，交换已还原，再试试" }; }
+            else { sfx("assemble"); cleared += set.size; set.forEach(idx => g[idx] = matchIcons[Math.floor(Math.random() * matchIcons.length)]); fill(); matchState = { key: "已消除 {cleared}/{goal} · 剩余 {left} 步", params: { cleared, goal, left: Math.max(0, limit - turns) } }; }
+            if (turns >= limit && cleared < goal) { sfx("error"); matchState = { key: "步数用完，可重玩这个等级或用星兑换" }; }
             renderModeUI();
             if (cleared >= goal) win(3 + Math.floor(level / 2));
           });
@@ -1059,6 +1096,7 @@ function open(k) {
             (winReward ? '<p class="progress-copy">' + t("挑战完成，获得 +{reward} 星！", { reward: winReward }) + '</p>' : "");
           $("event-content").querySelectorAll("[data-circuit]").forEach(button => button.onclick = () => {
             if (completed || moves >= limit) return;
+            sfx("click");
             toggle(Number(button.dataset.circuit)); moves++; renderModeUI();
             if (lights.every(x => !x)) win(3 + Math.floor(level / 2));
           });
@@ -1075,17 +1113,20 @@ function open(k) {
     if (event === 0) {
       const all = D.items.flatMap(x => x.parts), p = all[Math.floor(Math.random() * all.length)];
       if (!bag.some(x => x.id === p.id)) bag.push(p);
+      sfx("assemble");
       titleState = { key: "旅行者的零件箱" };
       descState = { key: "旅行者送来组件：{emoji} {partName}，已加入背包。", params: { emoji: p.emoji, partName: p.name } };
       activeEventRefresh = applyEventHeader;
       applyEventHeader();
     } else if (event === 1) {
+      sfx("victory");
       stars += 2; $("star-count").textContent = stars;
       titleState = { key: "幸运发现" };
       descState = { key: "你捡到两颗星星，奖励 +2 星。" };
       activeEventRefresh = applyEventHeader;
       applyEventHeader();
     } else if (event === 2) {
+      sfx("click");
       titleState = { key: "配方线索" };
       descState = { key: "线索：试着把灯具组件和收音机核心组合，或许能做出会播放声音的灯。" };
       discoveryState = { key: "线索：灯具组件 + 收音机核心" };
@@ -1105,6 +1146,7 @@ function open(k) {
         const resolve = () => { resolved = true; c.querySelectorAll("button").forEach(b => b.disabled = true); renderInventory(); $("star-count").textContent = stars; finish(); };
         $("encounter-stars").onclick = () => {
           if (resolved) return;
+          sfx("victory");
           stars += event === 3 ? 1 : 2;
           statusState = { key: "星币已放入背包。" };
           $("encounter-status").textContent = t(statusState.key);
@@ -1113,10 +1155,12 @@ function open(k) {
         $("encounter-material").onclick = () => {
           if (resolved) return;
           if (event === 3 && stars < 2) {
+            sfx("error");
             statusState = { key: "星币不足，可以选择领取星币。" };
             $("encounter-status").textContent = t(statusState.key);
             return;
           }
+          sfx("assemble");
           if (event === 3) stars -= 2;
           materials[item] += 2;
           statusState = { key: "获得 {item} ×2。", params: { item } };
@@ -1162,16 +1206,19 @@ function open(k) {
         if (resolved) return;
         turns[Number(button.dataset.wire)]++; moves++;
         if (connected()) {
+          sfx("victory");
           resolved = true; stars++; $("star-count").textContent = stars;
           fixMsgState = { key: "线路接通！获得 +1 星。" };
           renderFault(); finish();
         } else {
+          sfx("click");
           fixMsgState = { key: "已旋转 {moves} 次，继续接通线路。", params: { moves } };
           renderFault();
         }
       });
       $("use-repair-kit").onclick = () => {
         if (resolved || !tools.repairKit) return;
+        sfx("victory");
         resolved = true; tools.repairKit--; guideUsedTool = true; renderInventory(); renderGuide();
         stars++; $("star-count").textContent = stars;
         fixMsgState = { key: "维修包快速修复完成，获得 +1 星。" };
@@ -1179,6 +1226,7 @@ function open(k) {
       };
       $("bypass").onclick = () => {
         if (resolved) return;
+        sfx("dismantle");
         resolved = true;
         const all = D.items.flatMap(item => item.parts), part = all[Math.floor(Math.random() * all.length)];
         if (!bag.some(item => item.id === part.id)) bag.push(part);
@@ -1211,22 +1259,24 @@ function open(k) {
         '<div class="ship-layout">' + cards + '</div>' +
         '<div class="goal-card"><b>' + t("当前配置") + '</b><p>' + slotNames.map(slot => { const m = shipModules.find(x => x.id === shipLoadout[slot]); return m.emoji + " " + t(slot) + "：" + t(m.name); }).join("<br>") + '</p></div>' +
         '<div id="battle-result"></div><button id="start-battle" class="primary-button">⚔️ ' + t("出击迎战") + '</button>';
-      c.querySelectorAll("[data-equip]").forEach(btn => btn.onclick = () => { const m = shipModules.find(x => x.id === btn.dataset.equip); shipLoadout[m.slot] = m.id; saveGame(); drawShip(); });
+      c.querySelectorAll("[data-equip]").forEach(btn => btn.onclick = () => { sfx("click"); const m = shipModules.find(x => x.id === btn.dataset.equip); shipLoadout[m.slot] = m.id; saveGame(); drawShip(); });
       c.querySelectorAll("[data-build]").forEach(btn => btn.onclick = () => {
         const m = shipModules.find(x => x.id === btn.dataset.build);
         if (!m || shipUnlocked.has(m.id)) return;
         const enough = Object.entries(m.cost).every(([n, v]) => materials[n] >= v);
         if (!enough) {
+          sfx("error");
           descState = { key: "材料不足：{missing}。在地图首次探索森林、海岸和遗迹可各获得一种材料。", params: { missing: formatMissingCost(m.cost) } };
           applyEventHeader();
           return;
         }
+        sfx("assemble");
         Object.entries(m.cost).forEach(([n, v]) => materials[n] -= v);
         shipUnlocked.add(m.id); shipLoadout[m.slot] = m.id;
         descState = { key: "用三个模块位配置飞船：船体决定耐久与护甲，引擎提高机动，武器决定火力。装好后可随时迎战外星侦察机。" };
         renderInventory(); drawShip();
       });
-      $("start-battle").onclick = () => fight();
+      $("start-battle").onclick = () => { sfx("click"); fight(); };
     }
 
     function fight() {
@@ -1245,6 +1295,7 @@ function open(k) {
     drawShip(); finish();
 
   } else {
+    sfx("victory");
     descState = { key: "完成一圈！可以继续探索和收集配方。" };
     activeEventRefresh = applyEventHeader;
     applyEventHeader();
@@ -1253,16 +1304,16 @@ function open(k) {
   renderGuide(); saveGame();
 }
 
-$("ship-button").onclick = () => { if (isMoving || !$("event-card").hidden) return; open("飞船工坊"); };
+$("ship-button").onclick = () => { if (isMoving || !$("event-card").hidden) return; sfx("click"); open("飞船工坊"); };
 $("roll-button").onclick = async () => {
   if (isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return;
   const spent = J.spendEnergy(journey.energy); journey.energy = spent.state;
-  if (!spent.ok) { energyPanel(); $("energy-dialog").showModal(); tickJourney(); return; }
+  if (!spent.ok) { sfx("error"); energyPanel(); $("energy-dialog").showModal(); tickJourney(); return; }
   const snapshot = progressSnapshot(), face = J.chooseDie(pos, kinds, nextRollPenalty, Math.random, journey.avoidRareNext), advance = Math.max(1, face - nextRollPenalty);
   journey.pending = { snapshot, face, advance }; saveGame(); await runJourney(journey.pending);
 };
-$("home-button").onclick = () => { if (isMoving || !$("event-card").hidden) return; open("家园"); };
-$("explore-button").onclick = () => { if (isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return; exploreRegion(); };
+$("home-button").onclick = () => { if (isMoving || !$("event-card").hidden) return; sfx("click"); open("家园"); };
+$("explore-button").onclick = () => { if (isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return; sfx("click"); exploreRegion(); };
 
 const tileDescriptions = {
   "森林关": "四季森林：春季收树苗、夏季采花、秋季摘果，冬季限时砍伐。",
@@ -1324,13 +1375,14 @@ if (previewMode) {
 }
 
 $("goal-select").onchange = event => { journey.goalId = event.target.value; renderGoal(); saveGame(); };
-$("energy-button").onclick = () => { if (isMoving) return; energyPanel(); $("energy-dialog").showModal(); tickJourney(); };
-$("close-energy").onclick = () => $("energy-dialog").close();
+$("energy-button").onclick = () => { if (isMoving) return; sfx("click"); energyPanel(); $("energy-dialog").showModal(); tickJourney(); };
+$("close-energy").onclick = () => { sfx("click"); $("energy-dialog").close(); };
 $("finish-event").onclick = () => {
   if ($("event-card").dataset.kind === "悠闲格") {
     if (journey.restUntil > Date.now()) return;
     journey.restUntil = 0; restView?.dispose(); restView = null;
   }
+  sfx("click");
   $("event-card").hidden = true; $("event-card").dataset.kind = "";
   activeEventRefresh = null;
   setBoardMessage("事件完成，继续掷骰");
