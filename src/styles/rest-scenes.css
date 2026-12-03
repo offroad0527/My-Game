@@ -47,6 +47,10 @@
 .ruins-note{margin:6px 0 0;font-size:11px;color:#d6d8d0}
 
 /* Two-Layer Mashup Lab */
+.mashup-stage-host{margin-bottom:10px}
+.mashup-stage-wrap{position:relative;border-radius:16px;overflow:hidden;border:1px solid #355070;background:#132236;box-shadow:0 8px 20px rgba(9,20,36,.28)}
+.mashup-canvas{display:block;width:100%;height:auto;aspect-ratio:380/220;touch-action:none;cursor:pointer}
+.mashup-stage-hint{position:absolute;right:8px;bottom:6px;padding:2px 8px;border-radius:999px;background:rgba(13,26,43,.72);color:#cfe4f7;font-size:10px;pointer-events:none}
 .mashup-lab{border:1px solid #d5e2d2;border-radius:14px;padding:12px;margin:10px 0;background:linear-gradient(160deg,#fbfdf8,#eef5eb)}
 .mashup-lab h3{margin:0 0 6px;font-size:13px;color:#2f5945}
 .mashup-lab>p{margin:0 0 10px;font-size:11px;color:#5f6d62}

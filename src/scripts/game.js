@@ -35,7 +35,7 @@ let journey = {
   forestVisits: 0, forestRun: null, garden: { saplings: 0, flowers: 0, fruits: 0, planted: 0 },
   mashupBadges: [], buffs: { rollBonus: 0, flameShield: false, glitchGuard: false, frostArmor: false, pendingLeap: 0 }
 };
-let restView = null, forestView = null, regionView = null;
+let restView = null, forestView = null, regionView = null, mashupStage = null;
 
 // Live-refresh state for dynamic UI
 let boardMessageState = { key: "掷骰子开始冒险" };
@@ -908,6 +908,8 @@ function open(k) {
         else if (egg.buff === "loot") { materials.导线 += 2; materials.齿轮 += 1; }
         else if (egg.buff === "frostArmor") journey.buffs.frostArmor = true;
         else if (egg.buff === "energy") { journey.energy = J.addEnergy(journey.energy, 6); stars += 2; }
+        else if (egg.buff === "hotMic") { stars += 3; journey.energy = J.addEnergy(journey.energy, 2); }
+        else if (egg.buff === "fridgeArmor") { stars += 2; journey.buffs.frostArmor = true; }
         $("star-count").textContent = stars;
         refreshDiscoveryText();
         renderInventory();
@@ -974,9 +976,17 @@ function open(k) {
         '<p id="tool-craft-status" class="tool-status">' + t(toolStatusState.key, resolveParams(toolStatusState.params)) + '</p>';
     }
 
+    c.innerHTML = '<div id="mashup-stage-host" class="mashup-stage-host"></div><div id="workshop-body"></div>';
+    mashupStage?.dispose?.();
+    mashupStage = window.MASHUP_STAGE ? window.MASHUP_STAGE.mount({ container: $("mashup-stage-host") }) : null;
+    mashupStage?.setPreview(mashupItemId, mashupPartId);
+
     function renderWorkshop() {
       applyEventHeader();
-      c.innerHTML =
+      mashupStage?.refreshLang?.();
+      const body = $("workshop-body");
+      if (!body) return;
+      body.innerHTML =
         '<button id="scrap-search" class="item-choice" ' + (scrapState.disabled ? "disabled" : "") + '>' + t(scrapState.key, resolveParams(scrapState.params)) + '</button>' +
         mashupLabMarkup() +
         toolBench() +
@@ -993,22 +1003,26 @@ function open(k) {
           return '<div class="recipe-card" data-recipe-card="' + r.id + '"><b>' + r.emoji + ' ' + t(r.name) + (done ? " · " + t("已发现") : "") + '</b><p>' + t(r.desc) + '</p><small>' + t("配方：{names}", { names }) + '</small><p class="recipe-status">' + statusText + '</p><button class="item-choice" data-craft="' + r.id + '" ' + (missing.length || done ? "disabled" : "") + '>' + t(done ? "已发现" : "制作配方") + '</button></div>';
         }).join("");
 
-      c.querySelectorAll("[data-mashup-item]").forEach(btn => btn.onclick = () => {
-        sfx("click"); mashupItemId = btn.dataset.mashupItem; renderWorkshop();
+      body.querySelectorAll("[data-mashup-item]").forEach(btn => btn.onclick = () => {
+        sfx("click"); mashupItemId = btn.dataset.mashupItem; mashupResult = null;
+        mashupStage?.setPreview(mashupItemId, mashupPartId); renderWorkshop();
       });
-      c.querySelectorAll("[data-mashup-part]").forEach(btn => btn.onclick = () => {
-        sfx("click"); mashupPartId = btn.dataset.mashupPart; renderWorkshop();
+      body.querySelectorAll("[data-mashup-part]").forEach(btn => btn.onclick = () => {
+        sfx("click"); mashupPartId = btn.dataset.mashupPart; mashupResult = null;
+        mashupStage?.setPreview(mashupItemId, mashupPartId); renderWorkshop();
       });
       $("mashup-trigger")?.addEventListener("click", () => {
         const res = M?.resolveMashup(mashupItemId, mashupPartId);
         if (!res) return;
         const { grantedFallback } = applyMashupReward(res);
         mashupResult = { ...res, grantedFallback };
+        mashupStage?.playMashup(res);
         renderWorkshop();
       });
       $("launch-leap-btn")?.addEventListener("click", () => {
         const steps = journey.buffs.pendingLeap || 4;
         journey.buffs.pendingLeap = 0;
+        mashupStage?.dispose?.(); mashupStage = null;
         $("event-card").hidden = true; $("event-card").dataset.kind = "";
         activeEventRefresh = null;
         sdk?.gameplayStop?.();
@@ -1025,21 +1039,21 @@ function open(k) {
         scrapState = { used: true, disabled: true, key: "找到：{emoji} {partName}！重新查看配方", params: { emoji: p.emoji, partName: p.name } };
         renderWorkshop(); finish();
       };
-      c.querySelectorAll("[data-craft]").forEach(btn => btn.onclick = () => {
+      body.querySelectorAll("[data-craft]").forEach(btn => btn.onclick = () => {
         const recipe = recipes.find(r => r.id === btn.dataset.craft);
         if (discoveries.has(recipe.id)) return;
         sfx("victory");
         sdk?.happytime?.();
         discoveries.add(recipe.id); craftedNow.add(recipe.id); stars += 3;
         $("star-count").textContent = stars; discoveryState = null; refreshDiscoveryText(); renderCodex();
-        const card = c.querySelector('[data-recipe-card="' + recipe.id + '"]');
+        const card = body.querySelector('[data-recipe-card="' + recipe.id + '"]');
         if (card) {
           card.querySelector(".recipe-status").textContent = t("制作成功！作品已加入图鉴，奖励 +3 星。");
           card.querySelector("button").disabled = true;
           card.querySelector("button").textContent = t("已发现");
         }
       });
-      c.querySelectorAll("[data-tool-craft]").forEach(btn => btn.onclick = () => {
+      body.querySelectorAll("[data-tool-craft]").forEach(btn => btn.onclick = () => {
         const item = toolRecipes.find(x => x.id === btn.dataset.toolCraft);
         const missing = Object.entries(item.cost).filter(([n, v]) => materials[n] < v);
         if (missing.length) {
@@ -1641,6 +1655,7 @@ $("finish-event").onclick = () => {
   }
   regionView?.dispose?.(); regionView = null;
   forestView?.dispose?.(); forestView = null;
+  mashupStage?.dispose?.(); mashupStage = null;
   sfx("click");
   sdk?.gameplayStop?.();
   $("event-card").hidden = true; $("event-card").dataset.kind = "";

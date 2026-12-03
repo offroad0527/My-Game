@@ -1,4 +1,4 @@
-/* 两层奇葩混搭配方库：第一层 7 个隐藏彩蛋配方，第二层通用兜底正反馈。 */
+/* 两层奇葩混搭配方库：第一层 9 个隐藏彩蛋配方，第二层通用兜底正反馈。 */
 (() => {
   const baseItems = [
     { id: "fan", name: "电风扇", action: "往前吹", emoji: "🌀" },
@@ -88,6 +88,26 @@
       badge: "弹射厨神",
       buff: "energy",
       desc: "吐司连环弹射！立刻补充 +6 体力与 +2 星。"
+    },
+    {
+      id: "hot-mic-radio",
+      itemId: "radio",
+      partId: "chili",
+      name: "热麦喷火收音机",
+      emoji: "📻🌶️",
+      badge: "热麦DJ",
+      buff: "hotMic",
+      desc: "播放超燃电台摇滚！立刻获得 +3 星与 +2 体力。"
+    },
+    {
+      id: "fridge-lamp",
+      itemId: "lamp",
+      partId: "ice",
+      name: "深夜冰箱灯",
+      emoji: "💡🧊",
+      badge: "冰箱守夜人",
+      buff: "fridgeArmor",
+      desc: "一打开就透心凉！获得 +2 星，并在下次战斗开局提供冰霜护盾。"
     }
   ];
 
@@ -96,10 +116,11 @@
     const part = attrParts.find((x) => x.id === partId);
     if (!item || !part) return null;
     const egg = easterEggs.find((e) => e.itemId === itemId && e.partId === partId);
+    const isAngryAlarm = itemId === "alarm" && partId === "chili";
     if (egg) {
-      return { isEasterEgg: true, egg, item, part, fx: part.fx };
+      return { isEasterEgg: true, egg, item, part, fx: part.fx, isAngryAlarm };
     }
-    return { isEasterEgg: false, item, part, fx: part.fx };
+    return { isEasterEgg: false, item, part, fx: part.fx, isAngryAlarm };
   }
 
   window.MASHUP_DATA = Object.freeze({ baseItems, attrParts, easterEggs, resolveMashup });
