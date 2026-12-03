@@ -77,3 +77,11 @@ onLangChange(() => {
     renderFallback(fallbackHost);
   }
 });
+
+document.addEventListener("contextmenu", (event) => {
+  event.preventDefault();
+});
+
+document.addEventListener("gesturestart", (event) => {
+  event.preventDefault();
+}, { passive: false });

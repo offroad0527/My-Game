@@ -601,7 +601,7 @@ function board() {
   const z = zoneAt(pos);
   $("explore-button").title = z === "森林"
     ? t("森林请前往第1格探索")
-    : t("探索{zone}，采集{item}", { zone: z, item: { 海岸: "导线", 遗迹: "齿轮" }[z] });
+    : t("探索{zone}，采集{item}", { zone: t(z), item: t({ 海岸: "导线", 遗迹: "齿轮" }[z]) });
 }
 
 function finish() { $("finish-event").hidden = false; sdk?.gameplayStop?.(); saveGame(); }
