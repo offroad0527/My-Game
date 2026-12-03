@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { t, onLangChange } from './i18n.js?v=lang-v1';
 
 // Orbital periods are NASA mean periods in Earth days; geometry is illustrative.
 const planets = [
@@ -12,7 +13,9 @@ const planets = [
   {name:'天王星',days:30589,radius:9.2,size:.30,color:0x9dd8df,fact:'自转轴大幅倾斜，像侧躺着旋转。'},
   {name:'海王星',days:59800,radius:10.6,size:.29,color:0x5d84db,fact:'最远的八大行星，有强劲的高空风暴。'}
 ];
-const period = days => days<1000 ? `${days} 地球日` : `约 ${(days/365.2).toFixed(1)} 地球年`;
+const period = days => days < 1000
+  ? t('{days} 地球日', { days })
+  : t('约 {years} 地球年', { years: (days / 365.2).toFixed(1) });
 const sphere = (parent,color,x,y,z,sx,sy,sz) => {
   const m=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),new THREE.MeshStandardMaterial({color,roughness:.84}));
   m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;
@@ -65,12 +68,12 @@ function makeSolar(scene, onSelect){
   scene.add(new THREE.AmbientLight(0x94b5da,1.25));
   const light=new THREE.PointLight(0xffe4b3,180,60);scene.add(light);
   const sun=new THREE.Mesh(new THREE.SphereGeometry(.72,32,24),new THREE.MeshBasicMaterial({color:0xffc363}));
-  sun.userData.select=()=>onSelect('太阳','恒星','太阳系的中心恒星；八大行星围绕它公转。');scene.add(sun);
+  sun.userData.select=()=>onSelect('太阳');scene.add(sun);
   const glow=new THREE.Mesh(new THREE.SphereGeometry(.87,24,16),new THREE.MeshBasicMaterial({color:0xffa442,transparent:true,opacity:.13}));scene.add(glow);
   const bodies=planets.map((p,index)=>{
     const orbitPoints=[];for(let i=0;i<=160;i++){const a=i/160*Math.PI*2;orbitPoints.push([Math.cos(a)*p.radius,0,Math.sin(a)*p.radius]);}line(scene,orbitPoints,0x52708d);
     const mesh=sphere(scene,p.color,0,0,0,p.size,p.size,p.size);
-    mesh.material.roughness=.75;mesh.userData.select=()=>onSelect(p.name,`公转一周：${period(p.days)}`,p.fact);
+    mesh.material.roughness=.75;mesh.userData.select=()=>onSelect(p.name);
     if(p.name==='土星'){
       const ring=new THREE.Mesh(new THREE.RingGeometry(1.25,1.9,48),new THREE.MeshBasicMaterial({color:0xdacb9e,side:THREE.DoubleSide,transparent:true,opacity:.8}));ring.rotation.x=-Math.PI/2;mesh.add(ring);ring.userData.select=mesh.userData.select;
     }
@@ -89,11 +92,28 @@ export function mount(host){
   const camera=new THREE.PerspectiveCamera(42,1,.1,100),controls=new OrbitControls(camera,renderer.domElement);
   controls.enableDamping=true;controls.minDistance=3;controls.maxDistance=35;controls.enablePan=false;controls.maxPolarAngle=Math.PI*.93;controls.minPolarAngle=.12;
   const catScene=new THREE.Scene(),solarScene=new THREE.Scene();const cat=makeCat(catScene);
-  const select=(name,periodText,fact)=>{info.innerHTML=`<b>${name}</b><span>${periodText}</span><p>${fact}</p>`;};
+  let selectedKey='overview';
+  const renderInfo=()=>{
+    if(selectedKey==='overview'){
+      info.innerHTML=`<b>${t('太阳系')}</b><span>${t('拖动旋转 · 双指缩放 · 点击行星')}</span><p>${t('从太阳北极上方看，八大行星逆时针公转；大小和轨道间距为示意比例。')}</p>`;
+    }else if(selectedKey==='太阳'){
+      info.innerHTML=`<b>${t('太阳')}</b><span>${t('恒星')}</span><p>${t('太阳系的中心恒星；八大行星围绕它公转。')}</p>`;
+    }else{
+      const planet=planets.find(p=>p.name===selectedKey);
+      if(planet){
+        info.innerHTML=`<b>${t(planet.name)}</b><span>${t('公转一周：{period}',{period:period(planet.days)})}</span><p>${t(planet.fact)}</p>`;
+      }
+    }
+  };
+  const select=key=>{selectedKey=key;renderInfo();};
   const solar=makeSolar(solarScene,select);let mode='cat';
-  select('太阳系','拖动旋转 · 双指缩放 · 点击行星','从太阳北极上方看，八大行星逆时针公转；大小和轨道间距为示意比例。');
+  renderInfo();
   const buttons=host.parentElement.querySelector('.solar-planets');
-  buttons.innerHTML=['太阳',...planets.map(p=>p.name)].map(name=>`<button type="button" data-planet="${name}">${name}</button>`).join('');
+  const renderPlanetButtons=()=>{
+    buttons.innerHTML=['太阳',...planets.map(p=>p.name)].map(name=>`<button type="button" data-planet="${name}">${t(name)}</button>`).join('');
+  };
+  renderPlanetButtons();
+  const unsubscribeLang=onLangChange(()=>{renderPlanetButtons();renderInfo();});
   buttons.addEventListener('click',e=>{const name=e.target.dataset.planet;if(!name)return;if(name==='太阳')solar.sun.userData.select();else solar.bodies.find(x=>x.p.name===name)?.mesh.userData.select();});
   const raycaster=new THREE.Raycaster(),point=new THREE.Vector2();let press=null;
   renderer.domElement.addEventListener('pointerdown',e=>{press={x:e.clientX,y:e.clientY};});
@@ -104,7 +124,7 @@ export function mount(host){
   host.parentElement.querySelector('#solar-zoom-in').onclick=()=>{if(mode==='solar'){camera.position.multiplyScalar(.75);controls.update();}};
   host.parentElement.querySelector('#solar-zoom-out').onclick=()=>{if(mode==='solar'){camera.position.multiplyScalar(1.3);controls.update();}};
   modeChange('cat');const start=performance.now();let raf=0;
-  function cleanup(){observer.disconnect();controls.dispose();for(const scene of [catScene,solarScene])scene.traverse(object=>{object.geometry?.dispose();if(Array.isArray(object.material))object.material.forEach(m=>m.dispose());else object.material?.dispose();});renderer.dispose();renderer.domElement.remove();}
+  function cleanup(){unsubscribeLang();observer.disconnect();controls.dispose();for(const scene of [catScene,solarScene])scene.traverse(object=>{object.geometry?.dispose();if(Array.isArray(object.material))object.material.forEach(m=>m.dispose());else object.material?.dispose();});renderer.dispose();renderer.domElement.remove();}
   function animate(now){if(!host.isConnected){cleanup();return;}raf=requestAnimationFrame(animate);const time=(now-start)/1000;if(mode==='cat')cat.animate(time);else solar.animate(time);controls.update();renderer.render(mode==='cat'?catScene:solarScene,camera);}
   raf=requestAnimationFrame(animate);
   return {show:modeChange,dispose(){cancelAnimationFrame(raf);cleanup();}};

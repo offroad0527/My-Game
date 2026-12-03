@@ -13,8 +13,8 @@
     <script type="importmap">
       {
         "imports": {
-          "three": "vendor/three/build/three.module.js",
-          "three/addons/": "vendor/three/examples/jsm/"
+          "three": "./vendor/three/build/three.module.js",
+          "three/addons/": "./vendor/three/examples/jsm/"
         }
       }
     </script>
@@ -37,7 +37,7 @@
           <details class="hud-card hud-settings">
             <summary><span class="hud-icon">⚙️</span><span class="hud-label" data-i18n>设置</span></summary>
             <div class="hud-actions">
-              <button id="rotate-toggle" class="hud-button">⏸️ 停止岛屿旋转</button>
+              <button id="rotate-toggle" class="hud-button" data-i18n>⏸️ 停止岛屿旋转</button>
               <button id="camera-reset" class="hud-button" data-i18n>◎ 重置视角</button>
             </div>
           </details>
@@ -52,7 +52,7 @@
           <div id="board" class="board island-3d-host" aria-label="可拖动旋转的3D飞行岛地图" data-i18n-aria></div>
           <div id="tile-tip" class="tile-tip" role="status" hidden></div>
           <div class="board-controls">
-            <div class="roll-copy"><span id="board-message">掷骰子开始冒险</span><small id="dice-result" aria-live="polite">等待掷骰</small></div>
+            <div class="roll-copy"><span id="board-message" data-i18n>掷骰子开始冒险</span><small id="dice-result" aria-live="polite" data-i18n>等待掷骰</small></div>
             <div class="dice-stage" aria-label="实体骰子" data-i18n-aria role="img">
               <div id="dice-cube" class="dice-cube" data-face="1">
                 <div class="dice-face face-1" data-pips="1">●</div><div class="dice-face face-2" data-pips="2">●<br>●</div>
@@ -60,7 +60,7 @@
                 <div class="dice-face face-5" data-pips="5">● ●<br>●<br>● ●</div><div class="dice-face face-6" data-pips="6">● ●<br>● ●<br>● ●</div>
               </div>
             </div>
-            <button id="roll-button" class="primary-button">掷骰 · ⚡1</button>
+            <button id="roll-button" class="primary-button" data-i18n>掷骰 · ⚡1</button>
           </div>
         </section>
 
@@ -77,7 +77,7 @@
           <details class="hud-card hud-inventory">
             <summary><span class="hud-icon">🎒</span><span class="hud-label" data-i18n>背包</span><span class="hud-stars">✦ <b id="star-count">0</b></span></summary>
             <div id="inventory"></div>
-            <p id="discovery-count">尚未发现隐藏配方</p>
+            <p id="discovery-count" data-i18n>尚未发现隐藏配方</p>
             <details class="codex-panel">
               <summary>📖 <span data-i18n>航行图鉴</span> <span id="codex-count"></span></summary>
               <div id="codex-tabs" class="codex-tabs"></div>
@@ -97,22 +97,12 @@
         <h2 id="event-title"></h2>
         <p id="event-description"></p>
         <div id="event-content"></div>
-        <button id="finish-event" class="primary-button" hidden>完成并返回棋盘</button>
+        <button id="finish-event" class="primary-button" hidden data-i18n>完成并返回棋盘</button>
       </section>
     </main>
     <dialog id="energy-dialog" class="energy-dialog" aria-labelledby="energy-title">
       <div class="energy-heading"><h2 id="energy-title" data-i18n>探险补给站</h2><button id="close-energy" aria-label="关闭补给站" data-i18n-aria>×</button></div>
       <div id="energy-content"></div>
     </dialog>
-    <script type="module">
-      import { initI18n } from './src/scripts/i18n.js';
-      initI18n();
-      const muteButton = document.querySelector('#mute-toggle');
-      muteButton.addEventListener('click', () => {
-        const muted = muteButton.getAttribute('aria-pressed') !== 'true';
-        muteButton.setAttribute('aria-pressed', String(muted));
-        muteButton.firstElementChild.textContent = muted ? '🔇' : '🔊';
-      });
-    </script>
   </body>
 </html>
