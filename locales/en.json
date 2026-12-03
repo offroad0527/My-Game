@@ -141,6 +141,12 @@
   "未解锁": "Locked",
 
   "每天首次进入补满30体力。未满时每5分钟恢复1点，离线也会恢复。": "Refills to 30 on your first daily visit, plus +1 every 5 min (even offline).",
+  "🎬 补给空投": "🎬 Supply Airdrop",
+  "观看一段短视频，立即补充 5 点体力（不会超过上限 30）。": "Watch a short video ad for +5 Energy (up to max 30).",
+  "🎬 观看广告领取 5 体力": "🎬 Watch Ad for +5 Energy",
+  "广告加载中…": "Loading ad…",
+  "已领取 +5 体力！": "Claimed +5 Energy!",
+  "广告未完成，暂未获得体力。": "Ad skipped—no Energy granted.",
   "✦ 星币兑换": "✦ Trade Stars",
   "沿用背包中的星星余额，目前有 {stars}。每1星币兑换1体力。": "Uses your Star stash (currently {stars}). 1 Star = 1 Energy.",
   "用 {amount} 星币换 {amount} 体力": "Spend {amount} Stars for +{amount} Energy",

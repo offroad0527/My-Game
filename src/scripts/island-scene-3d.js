@@ -504,6 +504,7 @@ function moveExplorer(position, animate) {
 
 function animate() {
   rafId = requestAnimationFrame(animate);
+  if (window.SDK_MANAGER?.isPaused?.()) return;
   controls.update();
   for(const node of tileNodes){const shape=node.group.userData.floatingShape;if(shape)shape.position.y=.28+Math.sin(performance.now()*.002+node.group.position.x)*.06;}
   if (playerTween < 1) {

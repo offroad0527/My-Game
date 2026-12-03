@@ -4,6 +4,7 @@
  */
 import { initI18n, t, onLangChange } from "./i18n.js?v=lang-v1";
 import { initAudio, playClick } from "./audio-manager.js?v=audio-v1";
+import { initSdk } from "./sdk-manager.js?v=sdk-v1";
 import "../data/game-data.js?v=forest-v1";
 import "./journey-rules.js?v=explore-v3";
 import "./forest-exploration.js?v=forest-v1";
@@ -12,6 +13,7 @@ import "../data/quiz-bank.js";
 
 await initI18n();
 initAudio();
+await initSdk();
 
 let fallbackHost = null;
 function renderFallback(container) {

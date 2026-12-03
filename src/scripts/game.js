@@ -2,6 +2,8 @@
 const D = window.GAME_DATA, $ = x => document.getElementById(x);
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = name => window.AUDIO_MANAGER?.play(name);
+const sdk = window.SDK_MANAGER;
+let sdkPauseStart = 0;
 const kinds = D.boardKinds;
 const icons = { "森林关": "🌲", "物品关": "🧩", "奇遇格": "🎁", "工坊关": "🛠️", "挑战关": "⏱️", "解答关": "📚", "故障格": "⚠️", "悠闲格": "🐈", "回退格": "↩️", "建筑格": "🏡", "终点": "🏁" };
 let pos = 0, stars = 0, bag = [], selected = null, challengeCount = 0, discoveries = new Set(), nextRollPenalty = 0, lap = 1, visitedZones = new Set(), codexTab = "works";
@@ -209,19 +211,40 @@ const timeLabel = milliseconds => {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 };
 
-function energyPanel() {
+function energyPanel(adStatusKey = null) {
   journey.energy = J.normalizeEnergy(journey.energy);
-  const energy = journey.energy, amount = Math.min(5, J.CAP - energy.value);
+  const energy = journey.energy, amount = Math.min(5, J.CAP - energy.value), adRoom = energy.value < J.CAP;
   $("energy-content").innerHTML =
     '<div class="energy-total">⚡ <b>' + energy.value + '</b><span>/ ' + J.CAP + '</span></div>' +
     '<p>' + t("每天首次进入补满30体力。未满时每5分钟恢复1点，离线也会恢复。") + '</p>' +
     '<p id="recovery-clock"></p>' +
+    '<section class="supply-option"><b>' + t("🎬 补给空投") + '</b><small>' + t("观看一段短视频，立即补充 5 点体力（不会超过上限 30）。") + '</small><button id="watch-ad-energy" class="item-choice" ' + (!adRoom ? "disabled" : "") + '>' + (adRoom ? t("🎬 观看广告领取 5 体力") : t("体力已满")) + '</button><small id="ad-energy-status">' + (adStatusKey ? t(adStatusKey) : "") + '</small></section>' +
     '<section class="supply-option"><b>' + t("✦ 星币兑换") + '</b><small>' + t("沿用背包中的星星余额，目前有 {stars}。每1星币兑换1体力。", { stars }) + '</small><button id="buy-energy" class="item-choice" ' + (!amount || stars < amount ? "disabled" : "") + '>' + (amount ? t("用 {amount} 星币换 {amount} 体力", { amount }) : t("体力已满")) + '</button></section>' +
     [{ id: "walk-5", goal: 5, reward: 3 }, { id: "walk-10", goal: 10, reward: 5 }].map(task => {
       const claimed = energy.claimed.includes(task.id), ready = energy.rolls >= task.goal, room = J.CAP - energy.value >= task.reward;
       const btnText = claimed ? t("今日已领取") : !ready ? t("继续探索") : !room ? t("体力空位不足，稍后领取") : t("领取 {reward} 体力", { reward: task.reward });
       return '<section class="supply-option"><b>' + t("每日探索 {goal} 次", { goal: task.goal }) + ' <span>' + Math.min(energy.rolls, task.goal) + '/' + task.goal + '</span></b><small>' + t("奖励 {reward} 体力；每日限领一次。", { reward: task.reward }) + '</small><button class="item-choice" data-energy-task="' + task.id + '" ' + (claimed || !ready || !room ? "disabled" : "") + '>' + btnText + '</button></section>';
     }).join("");
+
+  $("watch-ad-energy").onclick = async () => {
+    const btn = $("watch-ad-energy");
+    const statusEl = $("ad-energy-status");
+    if (!btn || journey.energy.value >= J.CAP) return;
+    btn.disabled = true;
+    if (statusEl) statusEl.textContent = t("广告加载中…");
+    const result = await sdk?.requestRewardedAd?.();
+    if (result?.rewarded) {
+      journey.energy = J.addEnergy(journey.energy, 5);
+      sfx("victory");
+      sdk?.happytime?.();
+      saveGame();
+      energyPanel("已领取 +5 体力！");
+      tickJourney();
+    } else {
+      btn.disabled = journey.energy.value >= J.CAP;
+      if (statusEl) statusEl.textContent = t("广告未完成，暂未获得体力。");
+    }
+  };
 
   $("buy-energy").onclick = () => {
     journey.energy = J.normalizeEnergy(journey.energy);
@@ -370,6 +393,7 @@ function showHome(canBuild, homeFb = null, decorFb = null) {
         return;
       }
       sfx("victory");
+      sdk?.happytime?.();
       curHomeFb = null;
       Object.entries(nxt.cost).forEach(([name, count]) => materials[name] -= count);
       stars -= nxt.stars; journey.homeLevel++;
@@ -405,6 +429,10 @@ function showHome(canBuild, homeFb = null, decorFb = null) {
 }
 
 function tickJourney() {
+  if (sdk?.isPaused?.()) {
+    $("roll-button").disabled = true;
+    return;
+  }
   const previous = journey.energy;
   journey.energy = J.normalizeEnergy(previous);
   if (previous.value !== journey.energy.value || previous.day !== journey.energy.day) {
@@ -576,7 +604,7 @@ function board() {
     : t("探索{zone}，采集{item}", { zone: z, item: { 海岸: "导线", 遗迹: "齿轮" }[z] });
 }
 
-function finish() { $("finish-event").hidden = false; saveGame(); }
+function finish() { $("finish-event").hidden = false; sdk?.gameplayStop?.(); saveGame(); }
 
 function showForest(resume = false, selectedSeason = null) {
   $("event-card").hidden = false; $("event-card").dataset.kind = "森林关";
@@ -637,6 +665,8 @@ function showForest(resume = false, selectedSeason = null) {
 function open(k) {
   $("event-card").hidden = false; $("event-card").dataset.kind = k;
   $("finish-event").hidden = true; $("finish-event").disabled = false; $("finish-event").textContent = t("完成并返回棋盘");
+  if (k === "悠闲格") sdk?.gameplayStop?.();
+  else sdk?.gameplayStart?.();
   document.querySelectorAll(".replay-levels,.challenge-skip").forEach(x => x.remove());
   const zone = zoneAt(pos);
   let zoneRewardState = null;
@@ -751,6 +781,7 @@ function open(k) {
         }
         if (completed) { feedbackState = { key: "本关奖励已领取。" }; $("feedback").textContent = t(feedbackState.key); return; }
         sfx("victory");
+        sdk?.happytime?.();
         completed = true; stars++; discoveries.add("radio-lamp"); $("star-count").textContent = stars; renderCodex(); saveGame();
         discoveryState = null; refreshDiscoveryText();
         feedbackState = { key: "功能达成！新作品「深夜电台灯」启动，奖励 +1 星。" };
@@ -808,6 +839,7 @@ function open(k) {
         const recipe = recipes.find(r => r.id === btn.dataset.craft);
         if (discoveries.has(recipe.id)) return;
         sfx("victory");
+        sdk?.happytime?.();
         discoveries.add(recipe.id); craftedNow.add(recipe.id); stars += 3;
         $("star-count").textContent = stars; discoveryState = null; refreshDiscoveryText(); renderCodex();
         const card = c.querySelector('[data-recipe-card="' + recipe.id + '"]');
@@ -918,6 +950,7 @@ function open(k) {
     function win(reward) {
       if (completed) return;
       sfx("victory");
+      sdk?.happytime?.();
       completed = true; winReward = reward; stars += reward;
       $("star-count").textContent = stars; skip.disabled = true; lockChallenge();
       $("event-content").insertAdjacentHTML("beforeend", '<p class="progress-copy">' + t("挑战完成，获得 +{reward} 星！", { reward }) + '</p>');
@@ -1120,6 +1153,7 @@ function open(k) {
       applyEventHeader();
     } else if (event === 1) {
       sfx("victory");
+      sdk?.happytime?.();
       stars += 2; $("star-count").textContent = stars;
       titleState = { key: "幸运发现" };
       descState = { key: "你捡到两颗星星，奖励 +2 星。" };
@@ -1281,11 +1315,12 @@ function open(k) {
 
     function fight() {
       inBattle = true;
+      sdk?.gameplayStart?.();
       $("finish-event").hidden = true;
       window.BATTLE_SCENE.mount({
         container: c, modules: shipModules, loadout: shipLoadout, unlocked: [...shipUnlocked], battleNumber: battleCount + 1,
         onExit: () => { drawShip(); finish(); },
-        onResult: result => { battleCount++; renderGuide(); if (result.won) { stars += 2; materials.齿轮++; $("star-count").textContent = stars; renderInventory(); } saveGame(); }
+        onResult: result => { battleCount++; renderGuide(); if (result.won) { sdk?.happytime?.(); stars += 2; materials.齿轮++; $("star-count").textContent = stars; renderInventory(); } saveGame(); }
       });
     }
     activeEventRefresh = () => {
@@ -1296,6 +1331,7 @@ function open(k) {
 
   } else {
     sfx("victory");
+    sdk?.happytime?.();
     descState = { key: "完成一圈！可以继续探索和收集配方。" };
     activeEventRefresh = applyEventHeader;
     applyEventHeader();
@@ -1304,16 +1340,17 @@ function open(k) {
   renderGuide(); saveGame();
 }
 
-$("ship-button").onclick = () => { if (isMoving || !$("event-card").hidden) return; sfx("click"); open("飞船工坊"); };
+$("ship-button").onclick = () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); open("飞船工坊"); };
 $("roll-button").onclick = async () => {
-  if (isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+  if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return;
   const spent = J.spendEnergy(journey.energy); journey.energy = spent.state;
-  if (!spent.ok) { sfx("error"); energyPanel(); $("energy-dialog").showModal(); tickJourney(); return; }
+  if (!spent.ok) { sfx("error"); sdk?.gameplayStop?.(); energyPanel(); $("energy-dialog").showModal(); tickJourney(); return; }
+  sdk?.gameplayStart?.();
   const snapshot = progressSnapshot(), face = J.chooseDie(pos, kinds, nextRollPenalty, Math.random, journey.avoidRareNext), advance = Math.max(1, face - nextRollPenalty);
   journey.pending = { snapshot, face, advance }; saveGame(); await runJourney(journey.pending);
 };
-$("home-button").onclick = () => { if (isMoving || !$("event-card").hidden) return; sfx("click"); open("家园"); };
-$("explore-button").onclick = () => { if (isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return; sfx("click"); exploreRegion(); };
+$("home-button").onclick = () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); open("家园"); };
+$("explore-button").onclick = () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return; sfx("click"); sdk?.gameplayStart?.(); exploreRegion(); };
 
 const tileDescriptions = {
   "森林关": "四季森林：春季收树苗、夏季采花、秋季摘果，冬季限时砍伐。",
@@ -1355,7 +1392,7 @@ function renderTileTip(index) {
 }
 
 window.addEventListener("map-tile-selected", event => {
-  if (isMoving || !$("event-card").hidden) return;
+  if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return;
   renderTileTip(event.detail.index);
 });
 
@@ -1375,14 +1412,16 @@ if (previewMode) {
 }
 
 $("goal-select").onchange = event => { journey.goalId = event.target.value; renderGoal(); saveGame(); };
-$("energy-button").onclick = () => { if (isMoving) return; sfx("click"); energyPanel(); $("energy-dialog").showModal(); tickJourney(); };
+$("energy-button").onclick = () => { if (sdk?.isPaused?.() || isMoving) return; sfx("click"); sdk?.gameplayStop?.(); energyPanel(); $("energy-dialog").showModal(); tickJourney(); };
 $("close-energy").onclick = () => { sfx("click"); $("energy-dialog").close(); };
 $("finish-event").onclick = () => {
+  if (sdk?.isPaused?.()) return;
   if ($("event-card").dataset.kind === "悠闲格") {
     if (journey.restUntil > Date.now()) return;
     journey.restUntil = 0; restView?.dispose(); restView = null;
   }
   sfx("click");
+  sdk?.gameplayStop?.();
   $("event-card").hidden = true; $("event-card").dataset.kind = "";
   activeEventRefresh = null;
   setBoardMessage("事件完成，继续掷骰");
@@ -1400,7 +1439,25 @@ else if (journey.forestRun) showForest(true);
 else if (journey.restUntil) showRest();
 tickJourney(); setInterval(tickJourney, 1000);
 window.addEventListener("focus", tickJourney);
-document.addEventListener("visibilitychange", tickJourney);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) sdk?.gameplayStop?.();
+  tickJourney();
+});
+sdk?.onPauseChange?.(paused => {
+  if (paused) {
+    sdkPauseStart = Date.now();
+  } else if (sdkPauseStart) {
+    const delta = Date.now() - sdkPauseStart;
+    sdkPauseStart = 0;
+    if (journey.restUntil > 0) journey.restUntil += delta;
+    if (journey.forestRun) {
+      if (journey.forestRun.deadline > 0) journey.forestRun.deadline += delta;
+      if (journey.forestRun.nextBug > 0) journey.forestRun.nextBug += delta;
+    }
+    saveGame();
+  }
+  tickJourney();
+});
 $("reset-button").onclick = () => {
   if (confirm(t("确定清空本机保存的游戏进度吗？此操作无法撤销。"))) {
     localStorage.removeItem(SAVE_KEY);
