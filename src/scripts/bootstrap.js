@@ -10,6 +10,7 @@ import "../data/mashup-recipes.js?v=cg-v3";
 import "./mashup-stage.js?v=cg-v3";
 import "./journey-rules.js?v=cg-v3";
 import "./forest-exploration.js?v=cg-v3";
+import "./coast-exploration.js?v=cg-v3";
 import "./region-exploration.js?v=cg-v3";
 import "./battle-scene.js?v=cg-v3";
 import "../data/quiz-bank.js?v=cg-v3";

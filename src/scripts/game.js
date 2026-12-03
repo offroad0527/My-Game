@@ -624,12 +624,15 @@ function exploreRegion() {
         phase = "active";
         $("finish-event").hidden = true;
         if (zone === "海岸") {
-          regionView = window.REGION_EXPLORATION.mountCoast({
+          regionView = window.COAST_EXPLORATION.mount({
             container: $("event-content"),
             partsPool: D.items.flatMap(x => x.parts),
             onResult: res => {
               regionView = null;
               materials.导线 += res.wires || 0;
+              materials.齿轮 += res.gears || 0;
+              if (res.stars) { stars += res.stars; $("star-count").textContent = stars; }
+              if (res.rollBonus) journey.buffs.rollBonus += res.rollBonus;
               if (Array.isArray(res.parts)) {
                 res.parts.forEach(p => { if (!bag.some(b => b.id === p.id)) bag.push(p); });
               }

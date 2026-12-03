@@ -23,7 +23,11 @@
 .forest-scene.is-bugged{animation:bug-shake .38s ease}
 @keyframes bug-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 
-/* Coastal Tide Hunt */
+/* Coastal Tide Hunt Canvas */
+.coast-canvas-wrap{border-radius:16px;overflow:hidden;border:1px solid #89b7cc;background:#1e6b9c;padding:8px 8px 0;color:#fff}
+.coast-hud-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;margin-bottom:6px;flex-wrap:wrap}
+.coast-canvas{display:block;width:100%;height:auto;aspect-ratio:420/300;border-radius:12px 12px 0 0;touch-action:none;cursor:pointer}
+.coast-banner p{margin:4px 0 0}
 .coast-scene{position:relative;overflow:hidden;border-radius:18px;padding:14px;background:linear-gradient(180deg,#a6def2 0%,#f7e7bf 54%,#edd49c 100%);color:#294957}
 .coast-water{position:absolute;left:0;right:0;bottom:0;height:var(--tide,0%);background:linear-gradient(180deg,rgba(63,167,209,.72),rgba(33,115,163,.88));transition:height .45s linear;pointer-events:none;display:flex;justify-content:center;align-items:flex-start}
 .coast-water span{font-size:18px;letter-spacing:6px;margin-top:-12px;opacity:.85}
