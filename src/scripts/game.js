@@ -32,7 +32,7 @@ const J = window.JOURNEY_RULES;
 let journey = {
   routeVersion: 2, energy: J.normalizeEnergy(null), restUntil: 0, homeLevel: 0, homeStyle: "teal",
   furniture: [], goalId: "home", avoidRareNext: false, lastDie: 1, lastAdvance: 0, pending: null,
-  forestVisits: 0, forestRun: null, garden: { saplings: 0, flowers: 0, fruits: 0, planted: 0 },
+  forestVisits: 0, forestSeason: 0, forestRun: null, garden: { saplings: 0, flowers: 0, fruits: 0, planted: 0 },
   mashupBadges: [], buffs: { rollBonus: 0, flameShield: false, glitchGuard: false, frostArmor: false, pendingLeap: 0 }
 };
 let restView = null, forestView = null, regionView = null, mashupStage = null;
@@ -174,7 +174,7 @@ function progressSnapshot() {
     visitedZones: [...visitedZones], materials: { ...materials }, tools: { ...tools },
     shipUnlocked: [...shipUnlocked], shipLoadout: { ...shipLoadout }, battleCount,
     homeLevel: journey.homeLevel, homeStyle: journey.homeStyle, furniture: [...journey.furniture],
-    garden: { ...journey.garden }, forestVisits: journey.forestVisits,
+    garden: { ...journey.garden }, forestVisits: journey.forestVisits, forestSeason: journey.forestSeason,
     mashupBadges: [...journey.mashupBadges], buffs: { ...journey.buffs },
     guide: { regions: [...guideRegions], craftedTool: guideCraftedTool, usedTool: guideUsedTool }
   };
@@ -191,6 +191,7 @@ function restoreDeparture(snapshot) {
   journey.furniture = Array.isArray(snapshot.furniture) ? [...snapshot.furniture] : [];
   if (snapshot.garden) journey.garden = { ...snapshot.garden };
   if (Number.isInteger(snapshot.forestVisits)) journey.forestVisits = snapshot.forestVisits;
+  if (Number.isInteger(snapshot.forestSeason)) journey.forestSeason = snapshot.forestSeason;
   if (Array.isArray(snapshot.mashupBadges)) journey.mashupBadges = [...snapshot.mashupBadges];
   if (snapshot.buffs) journey.buffs = { ...journey.buffs, ...snapshot.buffs };
   guideRegions = new Set(snapshot.guide.regions); guideCraftedTool = snapshot.guide.craftedTool; guideUsedTool = snapshot.guide.usedTool;
@@ -206,6 +207,7 @@ function loadJourney() {
     journey.furniture = Array.isArray(data.furniture) ? data.furniture.filter(id => id === "cat-bed" || id === "reading-chair") : [];
     for (const key of Object.keys(journey.garden)) if (Number.isInteger(data.garden?.[key])) journey.garden[key] = Math.max(0, data.garden[key]);
     journey.forestVisits = Number.isInteger(data.forestVisits) ? Math.max(0, data.forestVisits) : 0;
+    journey.forestSeason = Number.isInteger(data.forestSeason) ? ((data.forestSeason % 4) + 4) % 4 : (journey.forestVisits % 4);
     if (data.forestRun && Number.isInteger(data.forestRun.season) && data.forestRun.season >= 0 && data.forestRun.season < 4) {
       const savedRun = data.forestRun;
       journey.forestRun = {
@@ -213,7 +215,7 @@ function loadJourney() {
         gear: Array.isArray(savedRun.gear) ? [...new Set(savedRun.gear.filter(value => value === "blanket" || value === "spray"))] : [],
         loot: Math.max(0, Math.min(5, Number(savedRun.loot) || 0)),
         hits: Math.max(0, Math.min(2, Number(savedRun.hits) || 0)),
-        deadline: Number(savedRun.deadline) || 0, nextBug: Number(savedRun.nextBug) || Date.now() + 10000
+        warmth: typeof savedRun.warmth === "number" ? Math.max(0, Math.min(100, savedRun.warmth)) : 100
       };
     }
     journey.goalId = typeof data.goalId === "string" ? data.goalId : "home";
@@ -409,7 +411,8 @@ function showHome(canBuild, homeFb = null, decorFb = null) {
     $("event-type").textContent = t(canBuild ? "建筑格" : "家园");
     $("event-title").textContent = t("小修的家");
     $("event-description").textContent = t(canBuild ? "建筑格到了。用沿途收集的材料，给小修留一个自己的角落。" : "家园进度会自动保存。下次走到建筑格，就能继续建造。");
-    const plantedIcons = "🌲".repeat(Math.min(journey.garden.planted, 6));
+    const stages = ["🌱", "🌿", "🌲", "🌸"];
+    const plantedIcons = Array.from({ length: Math.min(journey.garden.planted, 8) }, (_, idx) => stages[Math.min(stages.length - 1, Math.floor((journey.garden.planted - idx - 1) / 2) + 1)]).join("");
     const gardenIcons = [lv >= 2 ? "🌿 🌷 🌿" : "", plantedIcons].filter(Boolean).join(" ");
     $("event-content").innerHTML =
       '<div class="home-preview level-' + lv + ' style-' + journey.homeStyle + '"><div class="home-moon">☾</div><div class="home-art">' + ["🌱", "🏠", "🏡", "🏰"][lv] + '</div><div class="home-furniture">' + furnitureCatalog.filter(item => journey.furniture.includes(item.id)).map(item => '<span title="' + t(item.name) + '">' + item.icon + '</span>').join("") + '</div><div class="home-garden">' + gardenIcons + '</div></div>' +
@@ -717,9 +720,9 @@ function showForest(resume = false, selectedSeason = null) {
   refreshForestHeader();
 
   if (!resume || !journey.forestRun) {
-    const season = selectedSeason === null ? journey.forestVisits % 4 : selectedSeason;
+    const season = selectedSeason === null ? journey.forestSeason % 4 : selectedSeason;
     journey.forestVisits++;
-    journey.forestRun = { season, phase: "prepare", gear: [], loot: 0, hits: 0, deadline: 0, nextBug: 0 };
+    journey.forestRun = { season, phase: "prepare", gear: [], loot: 0, hits: 0, warmth: 100 };
     saveGame();
   }
   forestView?.dispose();
@@ -728,6 +731,7 @@ function showForest(resume = false, selectedSeason = null) {
     run: journey.forestRun,
     save: saveGame,
     onEscape: () => {
+      journey.forestSeason = (journey.forestSeason + 1) % 4;
       journey.forestRun = null; saveGame();
       $("event-card").hidden = true; $("event-card").dataset.kind = "";
       activeEventRefresh = null;
@@ -735,6 +739,7 @@ function showForest(resume = false, selectedSeason = null) {
       forestView = null;
     },
     onResult: result => {
+      journey.forestSeason = (journey.forestSeason + 1) % 4;
       journey.forestRun = null; forestView = null;
       if (result.success && result.loot) {
         if (result.season === 3) materials.木料 += result.loot;
@@ -1611,7 +1616,10 @@ const enterPreviewTile = index => {
     saveGame(); runJourney(journey.pending); return;
   }
   board();
-  if (kinds[index] === "森林关") showForest(false, Number(document.getElementById("preview-season").value));
+  if (kinds[index] === "森林关") {
+    const rawSeason = document.getElementById("preview-season")?.value ?? "auto";
+    showForest(false, rawSeason === "auto" ? null : Number(rawSeason));
+  }
   else open(kinds[index]);
   saveGame();
 };
@@ -1635,8 +1643,8 @@ window.addEventListener("map-tile-selected", event => {
 let previewPanelEl = null;
 function renderPreviewPanel() {
   if (!previewPanelEl) return;
-  const currentVal = previewPanelEl.querySelector("#preview-season")?.value ?? "0";
-  previewPanelEl.innerHTML = '<b>🛠 ' + t("管理员试玩模式") + '</b><p>' + t("独立存档，不影响正式进度。点击格子说明中的\"进入此格试玩\"即可测试该格。") + '</p><label>' + t("森林季节") + ' <select id="preview-season"><option value="0">' + t("春季") + '</option><option value="1">' + t("夏季") + '</option><option value="2">' + t("秋季") + '</option><option value="3">' + t("冬季") + '</option></select></label>';
+  const currentVal = previewPanelEl.querySelector("#preview-season")?.value ?? "auto";
+  previewPanelEl.innerHTML = '<b>🛠 ' + t("管理员试玩模式") + '</b><p>' + t("独立存档，不影响正式进度。点击格子说明中的\"进入此格试玩\"即可测试该格。") + '</p><label>' + t("森林季节") + ' <select id="preview-season"><option value="auto">' + t("自动轮换") + '</option><option value="0">' + t("春季") + '</option><option value="1">' + t("夏季") + '</option><option value="2">' + t("秋季") + '</option><option value="3">' + t("冬季") + '</option></select></label>';
   previewPanelEl.querySelector("#preview-season").value = currentVal;
 }
 
