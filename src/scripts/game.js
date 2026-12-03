@@ -415,7 +415,7 @@ function showRest() {
   };
   $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
   $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-  import("./solar-system.js?v=cg-v6").then(module => {
+  import("./solar-system.js?v=cg-v7").then(module => {
     if (!host.isConnected || $("event-card").hidden) return;
     scene = module.mount(host); restView = scene;
     host.querySelector(".rest-loading").hidden = true;
@@ -507,7 +507,7 @@ function showHome(_canBuild = true, homeFb = null, decorFb = null, orchardFb = n
 
     $("event-content").innerHTML =
       '<div class="home-preview level-' + lv + ' style-' + journey.homeStyle + '"><div class="home-moon">☾</div><div class="home-art">' + ["🌱", "🏠", "🏡", "🏰"][lv] + '</div><div class="home-furniture">' + furnitureCatalog.filter(item => journey.furniture.includes(item.id)).map(item => '<span title="' + t(item.name) + '">' + item.icon + '</span>').join("") + '</div><div class="home-garden">' + gardenIcons + '</div></div>' +
-      '<div class="goal-card"><b>' + t(cur.name) + '</b><p>' + t("家园等级 {level}/3 · 浮岛完好度 {integrity}%", { level: lv, integrity: journey.islandIntegrity }) + '</p><small>' + t("浮岛中央随时点击小屋即可进入；果树与家居会自动同步到 3D 岛屿。") + '</small></div>' +
+      '<div class="goal-card"><b>' + t(cur.name) + '</b><p>' + t("家园等级 {level}/3 · 浮岛完好度 {integrity}%", { level: lv, integrity: journey.islandIntegrity }) + '</p><small>' + t("浮岛中央随时点击小屋即可进入；果树与家居会自动同步到浮空岛上。") + '</small></div>' +
       (damaged
         ? '<div class="recipe-card"><b>🔧 ' + t("浮岛受损修复") + '</b><p>' + t("外星突袭造成浮岛破损（当前完好度 {integrity}%），使用拆解合金梁或材料即可修复 +25% 并获 +2 星。", { integrity: journey.islandIntegrity }) + '</p>' +
           '<button id="repair-island-alloy" class="item-choice" ' + (journey.shipParts.alloyBeam < 1 ? "disabled" : "") + '>🪵 ' + t("合金梁修复 (+25%)") + '</button> ' +
@@ -1093,9 +1093,9 @@ function open(k) {
     const renderExploreHub = () => {
       $("event-type").textContent = t("探险格");
       $("event-title").textContent = "🧭 " + t("海湾与遗迹探险入口");
-      $("event-description").textContent = t("探险格到了！可直接出发前往 3D 海岸线寻宝或遗迹机关探险，玩家房屋随时点岛中央进入。");
+      $("event-description").textContent = t("探险格到了！可直接出发前往海岸线寻宝或遗迹机关探险，玩家房屋随时点岛中央进入。");
       c.innerHTML =
-        '<div class="goal-card"><b>🌊 ' + t("海岸潮汐寻宝（3D 沙滩）") + '</b><p>' + t("退潮挖宝、邂逅冒烟暴躁闹钟与 5 件海洋环保清扫任务。") + '</p><button id="explore-coast-direct" class="primary-button">🌊 ' + t("前往 3D 海岸线") + '</button></div>' +
+        '<div class="goal-card"><b>🌊 ' + t("海岸潮汐寻宝") + '</b><p>' + t("退潮挖宝、邂逅冒烟暴躁闹钟与 5 件海洋环保清扫任务。") + '</p><button id="explore-coast-direct" class="primary-button">🌊 ' + t("前往海岸线") + '</button></div>' +
         '<div class="goal-card"><b>🏛️ ' + t("遗迹机关探索") + '</b><p>' + t("转动 5 座古代齿轮开启石门，带走齿轮 ×2 与稀有零件。") + '</p><button id="explore-ruins-direct" class="item-choice">🏛️ ' + t("前往遗迹机关") + '</button></div>';
       $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t("返回浮岛");
       $("explore-coast-direct").onclick = () => { sfx("click"); exploreRegion("海岸"); };
@@ -1978,7 +1978,7 @@ const tileDescriptions = {
   "悠闲格": "休息两分钟，看看小猫或太阳系。",
   "回退格": "返回本次掷骰前的出发点。",
   "建筑格": "使用材料建造或升级家园。",
-  "探险格": "选择前往 3D 海岸线寻宝或遗迹机关探险。",
+  "探险格": "选择前往海岸线寻宝或遗迹机关探险。",
   "终点": "完成一圈的旅程。"
 };
 

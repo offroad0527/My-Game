@@ -1,23 +1,25 @@
 /**
- * Three.js island diorama.
- *
- * Owns only the WebGL scene, orbit camera, route platforms, and explorer model.
- * Game rules remain in game.js; its existing render() contract is preserved.
+ * HD Miniature-Diorama Floating Island Map Stage.
+ * Renders seasonal diorama artwork with 3D perspective parallax tilt, live canvas
+ * seasonal particles & waterfall glints, elliptical 15-tile route medallions,
+ * animated Tinker explorer token, and clickable central Home medallion.
+ * Preserves window.ISLAND_MAP contract and events for game.js.
  */
-import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v6";
-import { applyDioramaEnv, createGlowSprite } from "./scene3d-shared.js?v=cg-v6";
+import { t, onLangChange } from "./i18n.js?v=cg-v7";
 
-const ROUTE = Array.from({ length: window.GAME_DATA.boardKinds.length }, (_, index) => {
-  const angle = (-Math.PI / 2) + (index / window.GAME_DATA.boardKinds.length) * Math.PI * 2;
-  const heights = [2.5, 3.55, 2.7, 3.45, 2.55, 3.5, 2.65, 3.6, 2.55, 3.45, 2.7, 3.55];
-  return {
-    x: Math.cos(angle) * 5.15,
-    y: heights[index % heights.length],
-    z: Math.sin(angle) * 4.35,
-  };
-});
+const SEASON_ART = [
+  "assets/diorama/island-spring.webp",
+  "assets/diorama/island-summer.webp",
+  "assets/diorama/island-autumn.webp",
+  "assets/diorama/island-winter.webp"
+];
+
+const SEASON_FX = [
+  { particle: "#ffb8d9", glow: "rgba(255,180,218,0.65)", sky: "#101b32", vy: 0.45, vx: 0.28 },
+  { particle: "#ffe680", glow: "rgba(110,231,255,0.65)", sky: "#0f2036", vy: -0.22, vx: 0.18 },
+  { particle: "#ff9f43", glow: "rgba(255,190,110,0.65)", sky: "#17172b", vy: 0.52, vx: 0.35 },
+  { particle: "#e8f6ff", glow: "rgba(125,211,252,0.7)", sky: "#0b1629", vy: 0.62, vx: 0.14 }
+];
 
 const TILE_COLORS = {
   "森林关": "#4d9b6f",
@@ -31,967 +33,313 @@ const TILE_COLORS = {
   "回退格": "#b57492",
   "建筑格": "#639fad",
   "探险格": "#2ea3b8",
-  "终点": "#e9c766",
+  "终点": "#e9c766"
 };
 
-const SEASON_THEMES = [
-  { // 0: 春 (Spring - Sakura Diorama)
-    sky: "#1b2e4c",
-    hemiSky: "#d7e8ff",
-    hemiGround: "#3b565c",
-    sunColor: "#ffe1c4",
-    sunIntensity: 2.9,
-    rimColor: "#8ec5ff",
-    grass: "#6da972",
-    topEdge: "#92c882",
-    mountain: "#69857d",
-    snowCap: "#f2f6ee",
-    treeColors: ["#f29ec0", "#61a874", "#ffbed6", "#4f9768", "#f4a8c5", "#6db57d"],
-    water: "#33d6e8",
-    waterEmissive: "#0ea5c6",
-    particleColor: "#ffb8d9",
-    particleSpeedY: -0.55,
-    cloudColor: "#eef2ff",
-    sailA: "#f7dfb6",
-    sailB: "#d6ebd9",
-    sailC: "#f6c9a8"
-  },
-  { // 1: 夏 (Summer - Sunlit Turquoise Lagoon Diorama)
-    sky: "#163554",
-    hemiSky: "#e6f5ff",
-    hemiGround: "#365c52",
-    sunColor: "#fff0bf",
-    sunIntensity: 3.3,
-    rimColor: "#6fe0ff",
-    grass: "#59a363",
-    topEdge: "#7ec474",
-    mountain: "#5a8274",
-    snowCap: "#eaf4e8",
-    treeColors: ["#3c915d", "#51aa6e", "#2f7f50", "#62b978", "#449c64", "#54ae72"],
-    water: "#29dfed",
-    waterEmissive: "#0fb7d4",
-    particleColor: "#ffe680",
-    particleSpeedY: 0.22,
-    cloudColor: "#f5f8ff",
-    sailA: "#f7e5b4",
-    sailB: "#ccebdc",
-    sailC: "#f6d28e"
-  },
-  { // 2: 秋 (Autumn - Golden Amber Citadel Diorama)
-    sky: "#251e37",
-    hemiSky: "#ffd9b5",
-    hemiGround: "#4b384c",
-    sunColor: "#ffbe78",
-    sunIntensity: 3.1,
-    rimColor: "#a28cff",
-    grass: "#b58d4a",
-    topEdge: "#d2ab5c",
-    mountain: "#7d6864",
-    snowCap: "#f3e3cf",
-    treeColors: ["#df6738", "#ebb044", "#c9483b", "#e68536", "#d95738", "#f0ba4d"],
-    water: "#31c9db",
-    waterEmissive: "#0d91a8",
-    particleColor: "#ff9e4a",
-    particleSpeedY: -0.68,
-    cloudColor: "#f7e4d4",
-    sailA: "#f7d49c",
-    sailB: "#e6c5a8",
-    sailC: "#f0a969"
-  },
-  { // 3: 冬 (Winter - Polar Crystal Snow Diorama)
-    sky: "#13233b",
-    hemiSky: "#cde4ff",
-    hemiGround: "#2e466b",
-    sunColor: "#e2f0ff",
-    sunIntensity: 2.75,
-    rimColor: "#7dd3fc",
-    grass: "#d6e9f8",
-    topEdge: "#eef7ff",
-    mountain: "#5b7391",
-    snowCap: "#ffffff",
-    treeColors: ["#e6f4ff", "#8eb7d9", "#ffffff", "#7ba6cc", "#dbeeff", "#9bc4e2"],
-    water: "#38e8ff",
-    waterEmissive: "#14b8d4",
-    particleColor: "#e8f6ff",
-    particleSpeedY: -0.82,
-    cloudColor: "#e5effc",
-    sailA: "#d9ecff",
-    sailB: "#c8e0f5",
-    sailC: "#b4d5f2"
-  }
-];
+// Elliptical orbital coordinates (% of stage) framing the center floating island artwork
+const ROUTE_COORDS = Array.from({ length: window.GAME_DATA.boardKinds.length }, (_, i) => {
+  const total = window.GAME_DATA.boardKinds.length;
+  const angle = -Math.PI * 0.5 + (i / total) * Math.PI * 2;
+  const bob = (i % 2 === 0 ? -1.4 : 1.4);
+  return {
+    xPct: 50 + Math.cos(angle) * 40.5,
+    yPct: 50 + Math.sin(angle) * 35.5 + bob
+  };
+});
 
-let scene;
-let camera;
-let renderer;
-let controls;
-let mapHost;
-let tileNodes = [];
-let player;
-let targetPlayer = new THREE.Vector3();
-let playerStart = new THREE.Vector3();
-let playerTween = 1;
-let rafId = 0;
-let resizeObserver;
-let mobileCameraMode = null;
-let homeGroup;
-let renderedHomeState = '';
-let redrawExplorerTag = null;
-let redrawHomeTag = null;
-let homeDamageSmoke = [];
-let unsubscribeLang = null;
+let hostEl = null;
+let stageEl = null;
+let planeEl = null;
+let imgEl = null;
+let canvasEl = null;
+let ctx = null;
+let homeBtn = null;
+let explorerEl = null;
+let tileButtons = [];
+
+let autoFloat = true;
 let paused = false;
 let currentSeason = -1;
-const seasonRefs = {
-  hemi: null,
-  sun: null,
-  rim: null,
-  grassMat: null,
-  topEdgeMat: null,
-  waterMat: null,
-  cloudMat: null,
-  peakMats: [],
-  snowCapMats: [],
-  treeCrownMats: [],
-  waterfalls: [],
-  mistSprites: [],
-  lagoonLight: null,
-  particles: null,
-  particleMat: null,
-  particleSpeedY: -0.5,
-  sailMats: []
-};
+let curPos = 0;
+let fromPos = 0;
+let toPos = 0;
+let moveTween = 1;
+let curHomeLevel = 0;
+let curIntegrity = 100;
+let curMature = 0;
 
-function drawFittedText(context, text, x, y, maxWidth, baseSize, minSize, stroke = false) {
-  let size = baseSize;
-  context.font = `700 ${size}px sans-serif`;
-  while (size > minSize && context.measureText(text).width > maxWidth) {
-    size -= 1;
-    context.font = `700 ${size}px sans-serif`;
-  }
-  let output = text;
-  if (context.measureText(output).width > maxWidth) {
-    while (output.length > 1 && context.measureText(`${output}…`).width > maxWidth) {
-      output = output.slice(0, -1);
-    }
-    output = `${output}…`;
-  }
-  if (stroke) {
-    context.strokeText(output, x, y);
-  }
-  context.fillText(output, x, y);
-}
+let rotX = 4;
+let rotY = 0;
+let targetRotX = 4;
+let targetRotY = 0;
+let dragStart = null;
+let rafId = 0;
+let ro = null;
+let unsubLang = null;
 
-function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0) {
-  const state = [level, style, [...furniture].sort().join(','), gardenTrees, islandIntegrity, matureTrees].join('|');
-  if (renderedHomeState === state) return;
-  renderedHomeState = state;
-  homeDamageSmoke = [];
-  if (homeGroup) {
-    scene.remove(homeGroup);
-    homeGroup.traverse(object => {
-      if (object.geometry?.dispose) object.geometry.dispose();
-      const mats = Array.isArray(object.material) ? object.material : object.material ? [object.material] : [];
-      mats.forEach(m => { if (m.map?.dispose) m.map.dispose(); m.dispose?.(); });
-    });
-  }
-  homeGroup = new THREE.Group();
-  // Placed right at the scenic center of the floating island so players always see and click their home!
-  homeGroup.position.set(0.05, 2.34, 0.25);
-  const part = (geometry, color, x, y, z) => {
-    const mesh = new THREE.Mesh(geometry, material(color));
-    mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; homeGroup.add(mesh); return mesh;
-  };
-  part(new THREE.CylinderGeometry(1.18, 1.24, 0.1, 10), '#d3d5a5', 0, 0, 0);
-  if (level === 0) {
-    // Cozy build-ready foundation pad + tent stake & flag
-    part(new THREE.BoxGeometry(0.95, 0.1, 0.78), '#ccb892', 0, 0.08, 0);
-    part(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), '#9d7858', -0.38, 0.42, -0.25);
-    part(new THREE.BoxGeometry(0.36, 0.22, 0.03), '#f2aa63', -0.2, 0.66, -0.25);
-  }
-  for (let index = 0; index < Math.min(gardenTrees, 6); index++) {
-    const angle = (index * Math.PI * 2) / 6 + 0.35, x = Math.cos(angle) * 1.15, z = Math.sin(angle) * 0.96;
-    part(new THREE.CylinderGeometry(.04, .055, .28, 6), '#8e694a', x, .16, z);
-    part(new THREE.ConeGeometry(.20, .44, 7), '#67aa72', x, .50, z);
-    if (index < matureTrees) {
-      part(new THREE.SphereGeometry(0.055, 6, 5), '#e84a3c', x + 0.1, 0.46, z + 0.1);
-      part(new THREE.SphereGeometry(0.055, 6, 5), '#e84a3c', x - 0.1, 0.56, z - 0.08);
-    }
-  }
-  if (level > 0) {
-    part(new THREE.BoxGeometry(1.16, 0.98, 0.94), ['', '#f4dfb7', '#d6e4bc', '#d5c9eb'][level], 0, 0.52, 0);
-    part(new THREE.ConeGeometry(0.98, 0.56, 4), { teal: '#619aa1', rose: '#d68e81', violet: '#796b9d' }[style] || '#619aa1', 0, 1.24, 0).rotation.y = Math.PI / 4;
-    part(new THREE.BoxGeometry(0.24, 0.5, 0.04), '#9d7858', 0, 0.3, 0.49);
-    const winMat = new THREE.MeshStandardMaterial({
-      color: '#ffdf88',
-      emissive: '#ffae38',
-      emissiveIntensity: 1.5,
-      roughness: 0.25
-    });
-    [-0.35, 0.35].forEach(x => {
-      const w = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.05), winMat);
-      w.position.set(x, 0.65, 0.49);
-      homeGroup.add(w);
-    });
-    const homeGlow = new THREE.PointLight('#ffbe66', 1.4, 4.2, 1.5);
-    homeGlow.position.set(0, 0.72, 0.85);
-    homeGroup.add(homeGlow);
-    if (level >= 2) [-0.78, 0.78].forEach(x => {
-      part(new THREE.BoxGeometry(0.24, 0.2, 0.84), '#9f7653', x, 0.12, 0.22);
-      [0, 0.32, 0.62].forEach(z => part(new THREE.SphereGeometry(0.14, 6, 5), '#84b885', x, 0.34, z));
-    });
-    if (level === 3) {
-      const telescope = part(new THREE.CylinderGeometry(0.13, 0.095, 0.75, 8), '#e6c97f', 0, 1.72, 0);
-      telescope.rotation.z = -0.9;
-      const lens = new THREE.Mesh(
-        new THREE.SphereGeometry(0.14, 8, 6),
-        new THREE.MeshStandardMaterial({ color: '#89e4ff', emissive: '#38bdf8', emissiveIntensity: 0.7, roughness: 0.2, metalness: 0.3 })
-      );
-      lens.position.set(0.32, 1.96, 0);
-      homeGroup.add(lens);
-    }
-    if (furniture.includes('cat-bed')) {
-      part(new THREE.CylinderGeometry(0.24, 0.26, 0.09, 12), '#e5b894', -0.78, 0.12, 0.68);
-      part(new THREE.SphereGeometry(0.13, 8, 6), '#f7d8a6', -0.78, 0.22, 0.68);
-    }
-    if (furniture.includes('reading-chair')) {
-      part(new THREE.BoxGeometry(0.26, 0.08, 0.26), '#b88e67', 0.78, 0.2, 0.68);
-      part(new THREE.BoxGeometry(0.26, 0.26, 0.07), '#b88e67', 0.78, 0.36, 0.79);
-    }
-    if (furniture.includes('ship-lamp')) {
-      part(new THREE.CylinderGeometry(0.06, 0.1, 0.42, 7), '#7ca2c9', -0.68, 0.24, -0.52);
-      part(new THREE.SphereGeometry(0.13, 8, 6), '#7be3ff', -0.68, 0.52, -0.52);
-    }
-    if (furniture.includes('hull-sofa')) {
-      part(new THREE.BoxGeometry(0.44, 0.16, 0.24), '#879cb0', 0.72, 0.14, -0.48);
-    }
-  }
-  if (islandIntegrity < 100) {
-    // Damage crack & dark smoke puffs when aliens damaged the island
-    part(new THREE.BoxGeometry(0.55, 0.05, 0.14), '#3d373f', 0.3, 0.06, 0.72);
-    for (let s = 0; s < 3; s++) {
-      const puff = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.15, 0),
-        new THREE.MeshStandardMaterial({ color: '#5c636e', transparent: true, opacity: 0.78, roughness: 0.9 })
-      );
-      puff.position.set(0.25 + (s - 1) * 0.18, 1.3 + s * 0.25, 0.25);
-      homeGroup.add(puff);
-      homeDamageSmoke.push({ mesh: puff, baseY: 1.2 + s * 0.2, phase: s * 1.4 });
-    }
-  }
+const particles = Array.from({ length: 48 }, (_, i) => ({
+  x: Math.random(),
+  y: Math.random(),
+  r: 2 + (i % 3) * 1.4,
+  phase: i * 0.7
+}));
 
-  // Clickable home hit area + floating label sprite
-  const hitCyl = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.15, 1.15, 1.9, 10),
-    new THREE.MeshBasicMaterial({ visible: false })
-  );
-  hitCyl.position.y = 0.95;
-  hitCyl.userData.isHome = true;
-  homeGroup.add(hitCyl);
-
-  const hCanvas = document.createElement('canvas');
-  hCanvas.width = 240; hCanvas.height = 56;
-  const hCtx = hCanvas.getContext('2d');
-  const hTex = new THREE.CanvasTexture(hCanvas);
-  hTex.colorSpace = THREE.SRGBColorSpace;
-  redrawHomeTag = () => {
-    hCtx.clearRect(0, 0, hCanvas.width, hCanvas.height);
-    hCtx.fillStyle = islandIntegrity < 100 ? '#fff0ec' : '#fffbea';
-    hCtx.strokeStyle = islandIntegrity < 100 ? '#d96b59' : '#85a889';
-    hCtx.lineWidth = 4;
-    hCtx.beginPath(); hCtx.roundRect(4, 4, 232, 48, 20); hCtx.fill(); hCtx.stroke();
-    hCtx.fillStyle = islandIntegrity < 100 ? '#9e382b' : '#2d5745';
-    hCtx.textAlign = 'center'; hCtx.textBaseline = 'middle';
-    drawFittedText(hCtx, (islandIntegrity < 100 ? '🔧 ' : '🏡 ') + t('小修的家'), 120, 29, 208, 24, 14, false);
-    hTex.needsUpdate = true;
-  };
-  redrawHomeTag();
-  const hTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: hTex, transparent: true, depthTest: true, depthWrite: false }));
-  hTag.scale.set(1.22, 0.29, 1);
-  hTag.position.y = level === 3 ? 2.15 : level > 0 ? 1.85 : 1.08;
-  homeGroup.add(hTag);
-
-  scene.add(homeGroup);
-}
-
-function material(color, roughness = 0.88) {
-  return new THREE.MeshStandardMaterial({ color, roughness, flatShading: true });
-}
-
-function addMesh(geometry, color, position, options = {}) {
-  const mesh = new THREE.Mesh(geometry, material(color, options.roughness));
-  mesh.position.set(...position);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  if (options.scale) mesh.scale.set(...options.scale);
-  if (options.rotation) mesh.rotation.set(...options.rotation);
-  scene.add(mesh);
-  return mesh;
-}
-
-function addBeam(start, end, radius, color) {
-  const from = new THREE.Vector3(...start);
-  const to = new THREE.Vector3(...end);
-  const direction = new THREE.Vector3().subVectors(to, from);
-  const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius, direction.length(), 6),
-    material(color),
-  );
-  beam.position.copy(from).add(to).multiplyScalar(0.5);
-  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
-  beam.castShadow = true;
-  scene.add(beam);
-  return beam;
-}
-
-function addTriangle(points, color, z) {
-  const shape = new THREE.Shape();
-  shape.moveTo(points[0][0], points[0][1]);
-  points.slice(1).forEach(([x, y]) => shape.lineTo(x, y));
-  shape.closePath();
-  const mesh = new THREE.Mesh(
-    new THREE.ShapeGeometry(shape),
-    new THREE.MeshStandardMaterial({
-      color,
-      side: THREE.DoubleSide,
-      roughness: 0.76,
-      flatShading: true,
-    }),
-  );
-  mesh.position.z = z;
-  mesh.castShadow = true;
-  scene.add(mesh);
-  return mesh;
-}
-
-function addTree(x, z, scale = 1) {
-  addMesh(new THREE.CylinderGeometry(0.07, 0.1, 0.38, 5), "#8b6548", [x, 2.43, z], {
-    scale: [scale, scale, scale],
+function syncLabels(kinds) {
+  tileButtons.forEach((btn, i) => {
+    const labelEl = btn.querySelector(".tile-node-name");
+    if (labelEl) labelEl.textContent = `${i + 1} ${t(kinds[i])}`;
   });
-  const crown = addMesh(new THREE.ConeGeometry(0.38, 0.92, 6), "#397e66", [x, 2.93, z]);
-  crown.scale.set(scale, scale, scale);
-  seasonRefs.treeCrownMats.push(crown.material);
-}
-
-function addIsland() {
-  seasonRefs.peakMats = [];
-  seasonRefs.snowCapMats = [];
-  seasonRefs.treeCrownMats = [];
-  seasonRefs.waterfalls = [];
-  seasonRefs.mistSprites = [];
-
-  // Broad top, stepped strata, and an inverted point form one visible floating body.
-  const grass = addMesh(
-    new THREE.CylinderGeometry(4.72, 4.48, 0.42, 12, 1),
-    "#6da972",
-    [0, 2.03, 0],
-    { scale: [1, 1, 0.82] },
-  );
-  seasonRefs.grassMat = grass.material;
-
-  addMesh(
-    new THREE.CylinderGeometry(4.55, 3.95, 0.8, 10, 1),
-    "#5b6d99",
-    [0, 1.38, 0],
-    { scale: [1, 1, 0.82] },
-  );
-  addMesh(
-    new THREE.CylinderGeometry(3.98, 2.9, 1.05, 9, 1),
-    "#445888",
-    [0, 0.46, 0],
-    { scale: [1, 1, 0.82] },
-  );
-  const underside = addMesh(new THREE.ConeGeometry(3.0, 3.7, 9, 1), "#2f426e", [0, -1.75, 0], {
-    rotation: [Math.PI, 0.17, 0],
-    scale: [1, 1, 0.84],
-  });
-  underside.material.flatShading = true;
-
-  // Faceted cliff crystals hang below the island rim.
-  const crystals = [
-    [-2.9, -0.4, -1.8, "#596e9e"], [-1.7, -1.3, -2.4, "#385287"],
-    [0.2, -1.5, -2.35, "#4f6798"], [2.0, -1.0, -1.9, "#3d5584"],
-    [3.0, -0.2, -1.1, "#5d6e9a"], [-3.4, -0.1, -0.4, "#475c8e"],
-    [3.2, -0.3, 0.3, "#34497a"], [-2.2, -1.2, 1.5, "#5c6c9c"],
-    [1.3, -1.2, 2.0, "#3d5588"],
-  ];
-  crystals.forEach(([x, y, z, color], index) => {
-    addMesh(
-      new THREE.ConeGeometry(0.66 + (index % 3) * 0.12, 1.65 + (index % 2) * 0.48, 5),
-      color,
-      [x, y, z],
-      { rotation: [Math.PI, 0, (index % 4) * 0.24] },
-    );
-  });
-
-  // The island top is a separate walkable plateau with cliff edge highlights.
-  const topEdge = addMesh(new THREE.CylinderGeometry(4.72, 4.62, 0.16, 12), "#92c882", [0, 2.25, 0], {
-    scale: [1, 1, 0.82],
-  });
-  seasonRefs.topEdgeMat = topEdge.material;
-
-  // Back ridge and snow-cut peaks.
-  const peaks = [
-    [-1.5, 3.08, -1.65, 1.05, "#69857d"],
-    [-0.35, 3.35, -2.05, 1.45, "#7e958d"],
-    [0.85, 3.08, -1.78, 1.1, "#5f7d73"],
-    [1.85, 2.93, -1.25, 0.8, "#6c877c"],
-  ];
-  peaks.forEach(([x, y, z, size, color]) => {
-    const pk = addMesh(new THREE.ConeGeometry(size * 0.62, size * 1.8, 6), color, [x, y, z]);
-    seasonRefs.peakMats.push(pk.material);
-    const sc = addMesh(new THREE.ConeGeometry(size * 0.32, size * 0.64, 6), "#eef6ee", [x - 0.06, y + size * 0.61, z + 0.03]);
-    seasonRefs.snowCapMats.push(sc.material);
-  });
-
-  // Groves on the left and right terraces (shift dynamically per season).
-  [[-3.25, -0.2], [-2.78, 0.55], [-3.45, 1.1], [3.05, -0.55], [3.35, 0.35], [2.8, 1.0]].forEach(([x, z], i) => {
-    addTree(x, z, i % 2 ? 0.9 : 1.15);
-  });
-
-  // Glowing turquoise central lagoon + luminous cascading waterfalls.
-  const water = new THREE.MeshStandardMaterial({
-    color: "#33d6e8",
-    emissive: "#0ea5c6",
-    emissiveIntensity: 0.72,
-    roughness: 0.16,
-    metalness: 0.25,
-    transparent: true,
-    opacity: 0.86,
-    side: THREE.DoubleSide,
-  });
-  seasonRefs.waterMat = water;
-
-  const lagoon = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.05, 0.08, 18), water);
-  lagoon.position.set(-1.62, 2.32, 0.68);
-  lagoon.scale.set(1.1, 1, 0.78);
-  lagoon.receiveShadow = true;
-  scene.add(lagoon);
-
-  const lagoonRim = new THREE.Mesh(
-    new THREE.TorusGeometry(1.18, 0.08, 6, 18),
-    material("#9cb5b0", 0.9)
-  );
-  lagoonRim.rotation.x = Math.PI / 2;
-  lagoonRim.scale.set(1.12, 0.79, 1);
-  lagoonRim.position.set(-1.62, 2.33, 0.68);
-  scene.add(lagoonRim);
-
-  const lagoonLight = new THREE.PointLight("#33e6ff", 1.5, 4.8, 1.6);
-  lagoonLight.position.set(-1.62, 2.65, 0.68);
-  scene.add(lagoonLight);
-  seasonRefs.lagoonLight = lagoonLight;
-
-  [[-3.7, 0.2], [3.45, 0.1], [-1.95, 1.65]].forEach(([x, z], index) => {
-    const fall = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 1.45 + index * 0.18), water);
-    fall.position.set(x, 1.48, z);
-    fall.rotation.x = -0.06;
-    fall.rotation.y = x < 0 ? -0.45 : 0.45;
-    scene.add(fall);
-    seasonRefs.waterfalls.push({ mesh: fall, baseY: 1.48, phase: index * 1.1 });
-
-    const mist = createGlowSprite("#9af3ff", 0.95, 0.48);
-    mist.position.set(x, 0.75, z + 0.06);
-    scene.add(mist);
-    seasonRefs.mistSprites.push({ sprite: mist, phase: index * 1.4 });
-  });
-}
-
-function addWingsAndSails() {
-  // Swept side wings attach to the rear half of the flying island.
-  addTriangle([[-3.2, 2.1], [-6.3, 1.0], [-4.1, 2.9], [-2.9, 2.7]], "#a7d8d0", -1.45);
-  addTriangle([[3.0, 2.2], [6.2, 1.05], [4.0, 3.0], [2.8, 2.75]], "#8fc6d0", -1.45);
-  addBeam([-5.9, 1.18, -1.38], [-3.0, 2.6, -1.38], 0.045, "#6c8e9d");
-  addBeam([5.8, 1.25, -1.38], [3.0, 2.58, -1.38], 0.045, "#6c8e9d");
-  [-0.4, 0.25, 0.9].forEach((offset) => {
-    addBeam([-5.25, 1.55 + offset * 0.17, -1.35], [-3.4, 2.43 + offset * 0.12, -1.35], 0.025, "#f0e8cb");
-    addBeam([5.25, 1.62 + offset * 0.16, -1.35], [3.4, 2.45 + offset * 0.12, -1.35], 0.025, "#f0e8cb");
-  });
-
-  // Two cloth sails stand behind the mountain ridge on visible masts.
-  addBeam([-2.7, 2.35, -2.75], [-2.7, 6.0, -2.75], 0.075, "#765f49");
-  addBeam([2.5, 2.4, -2.4], [2.5, 5.1, -2.4], 0.065, "#765f49");
-  const sA = addTriangle([[-2.62, 5.86], [-0.7, 4.12], [-2.62, 4.35]], "#f4e4b9", -2.7);
-  const sB = addTriangle([[-2.78, 5.25], [-4.25, 4.08], [-2.78, 4.0]], "#d5e9db", -2.7);
-  const sC = addTriangle([[2.57, 4.98], [4.12, 3.8], [2.57, 3.72]], "#f6d394", -2.4);
-  seasonRefs.sailMats = [sA.material, sB.material, sC.material];
-  addBeam([-2.7, 4.05, -2.68], [-0.7, 4.12, -2.68], 0.035, "#765f49");
-  addBeam([2.5, 3.76, -2.38], [4.1, 3.8, -2.38], 0.032, "#765f49");
-}
-
-function addClouds() {
-  const cloudMaterial = new THREE.MeshStandardMaterial({
-    color: "#eef2ff",
-    roughness: 1,
-    transparent: true,
-    opacity: 0.72,
-  });
-  seasonRefs.cloudMat = cloudMaterial;
-  const cloudSpots = [
-    [-7.2, -1.6, -2.5], [-6.5, -1.8, -1.8], [-5.8, -1.55, -2.7],
-    [7.0, -1.7, -2.2], [7.7, -1.9, -1.6], [6.1, -1.55, -2.8],
-    [-6.0, -3.0, 2.4], [-5.0, -3.1, 2.1], [6.0, -3.0, 2.4], [5.0, -3.2, 2.1],
-  ];
-  cloudSpots.forEach(([x, y, z], index) => {
-    const cloud = new THREE.Mesh(
-      new THREE.SphereGeometry(0.72 + (index % 3) * 0.2, 8, 6),
-      cloudMaterial,
-    );
-    cloud.scale.set(1.55, 0.45, 0.8);
-    cloud.position.set(x, y, z);
-    scene.add(cloud);
-  });
-}
-
-function addSeasonalParticles() {
-  const count = 130;
-  const positions = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    positions[i * 3] = (Math.random() - 0.5) * 14;
-    positions[i * 3 + 1] = 1.6 + Math.random() * 5.6;
-    positions[i * 3 + 2] = (Math.random() - 0.5) * 12;
+  if (explorerEl) {
+    const tag = explorerEl.querySelector(".explorer-tag");
+    if (tag) tag.textContent = t("小修");
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  const mat = new THREE.PointsMaterial({
-    color: "#ffb8d9",
-    size: 0.14,
-    transparent: true,
-    opacity: 0.88,
-    depthWrite: false
+  syncHomeNode();
+}
+
+function syncHomeNode() {
+  if (!homeBtn) return;
+  const icon = curIntegrity < 100 ? "🔧" : "🏡";
+  const badge = curMature > 0 ? ` · 🍎${curMature}` : "";
+  const lvTag = curHomeLevel > 0 ? ` Lv.${curHomeLevel}` : "";
+  homeBtn.classList.toggle("is-damaged", curIntegrity < 100);
+  homeBtn.innerHTML = `<span class="home-node-dot">${icon}</span><b>${t("小修的家")}${lvTag}${badge}</b>`;
+}
+
+function setExplorerAt(xPct, yPct, hop = 0) {
+  if (!explorerEl) return;
+  explorerEl.style.left = `${xPct}%`;
+  explorerEl.style.top = `${yPct - hop * 4.5}%`;
+}
+
+function resizeCanvas() {
+  if (!stageEl || !canvasEl) return;
+  const w = Math.max(1, stageEl.clientWidth);
+  const h = Math.max(1, stageEl.clientHeight);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvasEl.width = Math.round(w * dpr);
+  canvasEl.height = Math.round(h * dpr);
+}
+
+function drawVfx(nowMs) {
+  if (!ctx || !canvasEl) return;
+  const w = canvasEl.width;
+  const h = canvasEl.height;
+  if (!w || !h) return;
+  const sec = nowMs * 0.001;
+  const fx = SEASON_FX[((currentSeason % 4) + 4) % 4];
+  ctx.clearRect(0, 0, w, h);
+
+  // Subtle glowing orbital dashed guide ring connecting all 15 tiles around the island
+  ctx.save();
+  ctx.strokeStyle = "rgba(255, 240, 194, 0.32)";
+  ctx.lineWidth = Math.max(1.5, w * 0.0022);
+  ctx.setLineDash([8, 7]);
+  ctx.beginPath();
+  ROUTE_COORDS.forEach((pt, idx) => {
+    const px = (pt.xPct / 100) * w;
+    const py = (pt.yPct / 100) * h;
+    if (idx === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
   });
-  const pts = new THREE.Points(geo, mat);
-  scene.add(pts);
-  seasonRefs.particles = pts;
-  seasonRefs.particleMat = mat;
-}
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
 
-function applySeasonTheme(seasonIdx = 0) {
-  const s = ((Number(seasonIdx) || 0) % 4 + 4) % 4;
-  if (currentSeason === s || !scene) return;
-  currentSeason = s;
-  const theme = SEASON_THEMES[s];
-
-  scene.background?.set(theme.sky);
-  if (scene.fog) scene.fog.color.set(theme.sky);
-  renderer?.setClearColor?.(theme.sky, 1);
-
-  if (seasonRefs.hemi) {
-    seasonRefs.hemi.color.set(theme.hemiSky);
-    seasonRefs.hemi.groundColor.set(theme.hemiGround);
-  }
-  if (seasonRefs.sun) {
-    seasonRefs.sun.color.set(theme.sunColor);
-    seasonRefs.sun.intensity = theme.sunIntensity;
-  }
-  if (seasonRefs.rim) {
-    seasonRefs.rim.color.set(theme.rimColor);
-  }
-  seasonRefs.grassMat?.color.set(theme.grass);
-  seasonRefs.topEdgeMat?.color.set(theme.topEdge);
-  seasonRefs.peakMats.forEach((m) => m.color.set(theme.mountain));
-  seasonRefs.snowCapMats.forEach((m) => m.color.set(theme.snowCap));
-  seasonRefs.treeCrownMats.forEach((m, i) => m.color.set(theme.treeColors[i % theme.treeColors.length]));
-  if (seasonRefs.waterMat) {
-    seasonRefs.waterMat.color.set(theme.water);
-    seasonRefs.waterMat.emissive.set(theme.waterEmissive);
-  }
-  if (seasonRefs.lagoonLight) seasonRefs.lagoonLight.color.set(theme.water);
-  seasonRefs.cloudMat?.color.set(theme.cloudColor);
-  seasonRefs.sailMats.forEach((m, i) => {
-    const col = i === 0 ? theme.sailA : i === 1 ? theme.sailB : theme.sailC;
-    m.color.set(col);
-  });
-  if (seasonRefs.particleMat) seasonRefs.particleMat.color.set(theme.particleColor);
-  seasonRefs.particleSpeedY = theme.particleSpeedY;
-}
-
-function makeTileLabel(index, kind, icon, zone) {
-  // Canvas sprites are rendered inside the 3D depth buffer, so rear tiles hide naturally.
-  const canvas = document.createElement("canvas");
-  canvas.width = 300;
-  canvas.height = 64;
-  const context = canvas.getContext("2d");
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-
-  const redrawLabel = () => {
-    context.clearRect(0, 0, canvas.width, canvas.height);
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.lineWidth = 7;
-    context.strokeStyle = "#fffbea";
-    context.fillStyle = "#294a42";
-    drawFittedText(context, `${index + 1} ${t(kind)}`, 150, 32, 276, 28, 16, true);
-    texture.needsUpdate = true;
-  };
-  redrawLabel();
-
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: texture,
-    transparent: true,
-    depthTest: true,
-    depthWrite: false,
-  }));
-  sprite.scale.set(1.32, 0.28, 1);
-  sprite.position.y = 1.18;
-  return { sprite, redrawLabel };
-}
-
-function tileShape(group,kind){
-  const shape=new THREE.Group();shape.position.set(0,.28,0);group.add(shape);
-  if(kind==='故障格')group.userData.floatingShape=shape;
-  const part=(geometry,color,x,y,z)=>{const mesh=new THREE.Mesh(geometry,material(color));mesh.position.set(x,y,z);mesh.castShadow=true;shape.add(mesh);return mesh;};
-  if(kind==='森林关'){
-    for(const x of [-.23,.25]){part(new THREE.CylinderGeometry(.055,.08,.3,6),'#895e3e',x,.14,0);part(new THREE.ConeGeometry(.27,.55,7),x<0?'#438e68':'#6aad70',x,.50,0)}
-  }else if(kind==='故障格'){
-    const left=part(new THREE.DodecahedronGeometry(.4,0),'#776d7c',-.21,.36,0);left.scale.set(.75,1,.8);left.rotation.z=.20;
-    const right=part(new THREE.DodecahedronGeometry(.38,0),'#625e73',.23,.50,0);right.scale.set(.75,.95,.8);right.rotation.z=-.25;
-    part(new THREE.OctahedronGeometry(.075,0),'#ed9c74',.02,.42,.12);
-  }else if(kind==='物品关'){
-    part(new THREE.BoxGeometry(.62,.38,.48),'#bb8b57',0,.22,0);part(new THREE.BoxGeometry(.64,.07,.5),'#ead0a1',0,.44,0);part(new THREE.SphereGeometry(.09,8,6),'#799dad',-.18,.52,.05);part(new THREE.BoxGeometry(.15,.17,.15),'#d6a962',.15,.55,.06);
-  }else if(kind==='工坊关'){
-    const gear=part(new THREE.CylinderGeometry(.33,.33,.12,10),'#7592b9',0,.43,0);gear.rotation.x=Math.PI/2;
-    for(let i=0;i<8;i++){const angle=i*Math.PI/4;part(new THREE.BoxGeometry(.11,.15,.12),'#7592b9',Math.cos(angle)*.35,.43+Math.sin(angle)*.35,0).rotation.z=angle;}
-    part(new THREE.SphereGeometry(.10,10,8),'#e3d8bc',0,.43,.09);
-  }else if(kind==='建筑格'){
-    part(new THREE.BoxGeometry(.48,.4,.38),'#f1d5ae',0,.22,0);const roof=part(new THREE.ConeGeometry(.43,.3,4),'#729da0',0,.58,0);roof.rotation.y=Math.PI/4;part(new THREE.BoxGeometry(.12,.23,.03),'#8e6954',0,.16,.2);
-  }else if(kind==='探险格'){
-    part(new THREE.CylinderGeometry(.32,.36,.1,8),'#eed495',0,.08,0);part(new THREE.CylinderGeometry(.04,.06,.45,6),'#8a5f3b',-.1,.32,0);part(new THREE.ConeGeometry(.24,.22,6),'#56ab68',-.1,.62,0);part(new THREE.OctahedronGeometry(.14,0),'#4dc3e0',.16,.34,.06);
-  }else if(kind==='解答关'){
-    const book=part(new THREE.BoxGeometry(.58,.38,.13),'#80b8bd',0,.38,0);book.rotation.z=-.15;part(new THREE.BoxGeometry(.47,.05,.14),'#fff3d7',0,.38,.08);
-  }else if(kind==='挑战关'){
-    const dial=part(new THREE.CylinderGeometry(.29,.29,.10,18),'#b28bc1',0,.42,0);dial.rotation.x=Math.PI/2;const hand=part(new THREE.BoxGeometry(.04,.18,.04),'#fff4d6',0,.47,.08);hand.rotation.z=-.6;
-  }else if(kind==='奇遇格'){
-    part(new THREE.BoxGeometry(.45,.4,.4),'#e5b25c',0,.23,0);part(new THREE.BoxGeometry(.08,.43,.42),'#f8e4b1',0,.23,0);part(new THREE.BoxGeometry(.48,.09,.43),'#eebd70',0,.46,0);
-  }else if(kind==='悠闲格'){
-    part(new THREE.SphereGeometry(.29,12,8),'#ead5af',0,.40,0);part(new THREE.SphereGeometry(.11,8,6),'#edc493',.22,.31,.18);part(new THREE.ConeGeometry(.09,.18,5),'#edc493',.16,.43,.17);part(new THREE.ConeGeometry(.09,.18,5),'#edc493',.27,.43,.17);
-  }else if(kind==='回退格'){
-    const ring=part(new THREE.TorusGeometry(.27,.07,6,18,Math.PI*1.65),'#be8bac',0,.43,0);ring.rotation.z=.3;const arrow=part(new THREE.ConeGeometry(.13,.2,4),'#be8bac',-.29,.42,0);arrow.rotation.z=-Math.PI/2;
-  }else{
-    part(new THREE.CylinderGeometry(.025,.025,.65,6),'#b18d57',-.2,.36,0);part(new THREE.BoxGeometry(.42,.22,.04),'#f1cf69',.02,.60,0);
-  }
-}
-
-function createPlatform(index, kind, icon, zoneAt) {
-  const point = ROUTE[index];
-  const group = new THREE.Group();
-  group.position.set(point.x, point.y, point.z);
-  const accent = TILE_COLORS[kind] || "#7396b4";
-
-  const base = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.76, 0.88, 0.28, 8),
-    material("#665e7d"),
-  );
-  base.position.y = -0.08;
-  base.castShadow = true;
-  base.receiveShadow = true;
-  group.add(base);
-
-  const top = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.74, 0.76, 0.16, 8),
-    material("#f4edd5"),
-  );
-  top.position.y = 0.12;
-  top.castShadow = true;
-  top.receiveShadow = true;
-  group.add(top);
-
-  const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.62, 0.055, 5, 18),
-    new THREE.MeshStandardMaterial({ color: accent, roughness: 0.48 }),
-  );
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.22;
-  group.add(rim);
-
-  tileShape(group,kind);
-  const { sprite: label, redrawLabel } = makeTileLabel(index, kind, icon, zoneAt(index));
-  group.add(label);
-  scene.add(group);
-
-  return { group, rim, label, accent, redrawLabel };
-}
-
-function createExplorer() {
-  const group = new THREE.Group();
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.22, 0.42, 3, 6),
-    material("#4c997b"),
-  );
-  body.position.y = 0.44;
-  body.castShadow = true;
-  group.add(body);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), material("#e7b18c"));
-  head.position.set(0, 0.84, 0.02);
-  head.castShadow = true;
-  group.add(head);
-
-  const helmet = new THREE.Mesh(
-    new THREE.SphereGeometry(0.235, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.58),
-    material("#e6cc73"),
-  );
-  helmet.position.set(0, 0.93, 0.01);
-  helmet.castShadow = true;
-  group.add(helmet);
-
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.3, 0.16), material("#8b7054"));
-  pack.position.set(0, 0.42, -0.23);
-  pack.castShadow = true;
-  group.add(pack);
-
-  const tagCanvas = document.createElement("canvas");
-  tagCanvas.width = 180;
-  tagCanvas.height = 72;
-  const ctx = tagCanvas.getContext("2d");
-  const tagTexture = new THREE.CanvasTexture(tagCanvas);
-  tagTexture.colorSpace = THREE.SRGBColorSpace;
-  redrawExplorerTag = () => {
-    ctx.clearRect(0, 0, tagCanvas.width, tagCanvas.height);
-    ctx.fillStyle = "#fffde9";
-    ctx.strokeStyle = "#d4dfc4";
-    ctx.lineWidth = 5;
+  // Animated shimmer glints over central turquoise lagoon & waterfall edge
+  for (let i = 0; i < 6; i++) {
+    const gx = w * (0.46 + Math.sin(sec * 0.9 + i * 1.4) * 0.07);
+    const gy = h * (0.55 + (i % 3) * 0.06 + Math.cos(sec * 1.3 + i) * 0.015);
+    const alpha = 0.25 + 0.35 * Math.sin(sec * 2.5 + i);
+    const r = Math.max(4, w * 0.012);
+    const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
+    g.addColorStop(0, `rgba(186, 250, 255, ${Math.max(0, alpha)})`);
+    g.addColorStop(1, "rgba(186, 250, 255, 0)");
+    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.roundRect(4, 4, 172, 64, 22);
+    ctx.arc(gx, gy, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#315e49";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    drawFittedText(ctx, t("小修"), 90, 37, 152, 36, 20, false);
-    tagTexture.needsUpdate = true;
-  };
-  redrawExplorerTag();
-  const tag = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: tagTexture,
-    transparent: true,
-    depthTest: true,
-    depthWrite: false,
-  }));
-  tag.scale.set(0.58, 0.24, 1);
-  tag.position.y = 1.38;
-  group.add(tag);
+  }
 
-  scene.add(group);
-  return group;
+  // Seasonal floating particles (petals / fireflies / autumn leaves / snow)
+  ctx.fillStyle = fx.particle;
+  for (const p of particles) {
+    p.y += fx.vy * 0.0024;
+    p.x += Math.sin(sec * 0.8 + p.phase) * 0.0008 + fx.vx * 0.0005;
+    if (p.y > 1.04) p.y = -0.04;
+    if (p.y < -0.04) p.y = 1.04;
+    if (p.x > 1.04) p.x = -0.04;
+    if (p.x < -0.04) p.x = 1.04;
+    const px = p.x * w;
+    const py = p.y * h;
+    ctx.globalAlpha = 0.52 + 0.35 * Math.sin(sec * 2.2 + p.phase);
+    ctx.beginPath();
+    if (currentSeason === 0 || currentSeason === 2) {
+      ctx.ellipse(px, py, p.r * 1.6, p.r * 0.85, sec + p.phase, 0, Math.PI * 2);
+    } else {
+      ctx.arc(px, py, p.r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Smoke wisps rising from central cottage when aliens damaged the island
+  if (curIntegrity < 100) {
+    for (let s = 0; s < 5; s++) {
+      const k = ((sec * 0.35 + s * 0.2) % 1);
+      const sx = w * (0.52 + Math.sin(sec * 2 + s) * 0.02);
+      const sy = h * (0.43 - k * 0.14);
+      ctx.fillStyle = `rgba(92, 99, 110, ${(1 - k) * 0.45})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, w * (0.012 + k * 0.02), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 }
 
-function createRoute(kinds, icons, zoneAt) {
-  tileNodes = kinds.map((kind, index) => createPlatform(index, kind, icons[kind], zoneAt));
-  const curvePoints = ROUTE.map((point) => new THREE.Vector3(point.x, point.y + 0.12, point.z));
-  curvePoints.push(curvePoints[0].clone());
-  const route = new THREE.CatmullRomCurve3(curvePoints, true, "catmullrom", 0.18);
-  const tube = new THREE.Mesh(
-    new THREE.TubeGeometry(route, 180, 0.035, 5, true),
-    new THREE.MeshStandardMaterial({ color: "#f4dda1", roughness: 0.45 }),
-  );
-  tube.castShadow = false;
-  scene.add(tube);
-
-  return tileNodes;
-}
-
-function moveExplorer(position, animate) {
-  const point = ROUTE[position];
-  if (!point || !player) return;
-  playerStart.copy(player.position);
-  targetPlayer.set(point.x, point.y + 0.32, point.z);
-  playerTween = animate ? 0 : 1;
-  if (!animate) player.position.copy(targetPlayer);
-}
-
-function animate() {
-  rafId = requestAnimationFrame(animate);
+function tick(nowMs) {
+  rafId = requestAnimationFrame(tick);
   if (paused || window.SDK_MANAGER?.isPaused?.()) return;
-  controls.update();
-  for(const node of tileNodes){const shape=node.group.userData.floatingShape;if(shape)shape.position.y=.28+Math.sin(performance.now()*.002+node.group.position.x)*.06;}
-  const nowSec = performance.now() * 0.001;
-  for (const s of homeDamageSmoke) {
-    s.mesh.position.y = s.baseY + ((nowSec * 0.45 + s.phase) % 0.8);
-    s.mesh.rotation.y += 0.02;
+
+  const sec = nowMs * 0.001;
+  const idleY = autoFloat ? Math.sin(sec * 0.55) * 4.2 : 0;
+  const idleX = autoFloat ? Math.cos(sec * 0.4) * 1.6 : 0;
+  rotX += (targetRotX + idleX - rotX) * 0.08;
+  rotY += (targetRotY + idleY - rotY) * 0.08;
+  const bobY = autoFloat ? Math.sin(sec * 1.15) * 4 : 0;
+
+  if (planeEl) {
+    planeEl.style.transform = `perspective(1200px) translateY(${bobY.toFixed(2)}px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg)`;
   }
-  if (seasonRefs.waterMat) {
-    seasonRefs.waterMat.emissiveIntensity = 0.65 + Math.sin(nowSec * 2.2) * 0.14;
+
+  if (moveTween < 1) {
+    moveTween = Math.min(1, moveTween + 0.075);
+    const e = moveTween * moveTween * (3 - 2 * moveTween);
+    const a = ROUTE_COORDS[fromPos] || ROUTE_COORDS[0];
+    const b = ROUTE_COORDS[toPos] || ROUTE_COORDS[0];
+    const hop = Math.sin(moveTween * Math.PI);
+    setExplorerAt(a.xPct + (b.xPct - a.xPct) * e, a.yPct + (b.yPct - a.yPct) * e, hop);
   }
-  for (const m of seasonRefs.mistSprites) {
-    const pulse = 0.85 + Math.sin(nowSec * 2.6 + m.phase) * 0.18;
-    m.sprite.scale.set(pulse, pulse * 0.75, 1);
-  }
-  if (seasonRefs.particles) {
-    const pos = seasonRefs.particles.geometry.attributes.position;
-    const arr = pos.array;
-    const vy = seasonRefs.particleSpeedY * 0.016;
-    for (let i = 0; i < arr.length; i += 3) {
-      arr[i + 1] += vy;
-      arr[i] += Math.sin(nowSec + i) * 0.004;
-      if (arr[i + 1] < 1.3) arr[i + 1] = 7.0;
-      if (arr[i + 1] > 7.2) arr[i + 1] = 1.6;
-    }
-    pos.needsUpdate = true;
-  }
-  if (playerTween < 1) {
-    playerTween = Math.min(1, playerTween + 0.075);
-    const eased = playerTween * playerTween * (3 - (2 * playerTween));
-    player.position.lerpVectors(playerStart, targetPlayer, eased);
-    player.position.y += Math.sin(playerTween * Math.PI) * 0.1;
-  }
-  renderer.render(scene, camera);
+
+  drawVfx(nowMs);
 }
 
-function setCameraPreset(isMobile) {
-  if (!camera || !controls) return;
-  mobileCameraMode = isMobile;
-  camera.fov = isMobile ? 49 : 34;
-  controls.target.set(0, 0.65, 0);
-  // Fit the island, route labels and sails in the narrower field of view.
-  // A tall phone viewport has a much smaller horizontal field of view.
-  const verticalFov = THREE.MathUtils.degToRad(camera.fov);
-  const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect);
-  const distance = 8.6 / Math.sin(Math.min(verticalFov, horizontalFov) / 2);
-  const direction = new THREE.Vector3(isMobile ? 11.5 : 10.8, isMobile ? 11.55 : 9.55, isMobile ? 17.5 : 15.5).normalize();
-  camera.position.copy(controls.target).addScaledVector(direction, distance);
-  controls.minDistance = distance * 0.75;
-  controls.maxDistance = distance * 1.35;
-  camera.far = Math.max(70, distance * 2);
-  scene.fog.near = distance + 8.6;
-  scene.fog.far = distance + 35;
-  camera.updateProjectionMatrix();
-  controls.update();
-}
-
-function resize() {
-  if (!mapHost || !renderer || !camera) return;
-  const width = Math.max(1, mapHost.clientWidth);
-  const height = Math.max(1, mapHost.clientHeight);
-  const isMobile = width < 600;
-  const aspectChanged = Math.abs(camera.aspect - width / height) > 0.01;
-  camera.aspect = width / height;
-  if (mobileCameraMode !== isMobile || aspectChanged) setCameraPreset(isMobile);
-  camera.updateProjectionMatrix();
-  renderer.setSize(width, height, false);
-}
-
-function initialize(container, kinds, icons, zoneAt) {
-  mapHost = container;
+function initialize(container, kinds, icons) {
+  hostEl = container;
   container.classList.add("island-3d-host");
-  container.innerHTML = "";
+  container.innerHTML =
+    '<div class="island-diorama-stage">' +
+      '<div class="island-diorama-plane">' +
+        '<img class="island-diorama-art" alt="" draggable="false">' +
+        '<canvas class="island-webgl"></canvas>' +
+        '<div class="island-route-overlay"></div>' +
+        '<button type="button" class="island-home-node"></button>' +
+        '<div class="island-explorer-token">' +
+          '<span class="explorer-avatar">🧑‍🔧</span>' +
+          '<span class="explorer-tag"></span>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
 
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color("#a9d0ed");
-  scene.fog = new THREE.Fog("#a9d0ed", 17, 34);
+  stageEl = container.querySelector(".island-diorama-stage");
+  planeEl = container.querySelector(".island-diorama-plane");
+  imgEl = container.querySelector(".island-diorama-art");
+  canvasEl = container.querySelector("canvas.island-webgl");
+  ctx = canvasEl.getContext("2d");
+  const routeHost = container.querySelector(".island-route-overlay");
+  homeBtn = container.querySelector(".island-home-node");
+  explorerEl = container.querySelector(".island-explorer-token");
 
-  camera = new THREE.PerspectiveCamera(34, 1, 0.1, 70);
-  camera.position.set(10.8, 10.2, 15.5);
-  camera.lookAt(0, 0.6, 0);
-
-  try {
-    renderer = new THREE.WebGLRenderer({
-      alpha: false,
-      antialias: true,
-      powerPreference: "low-power",
-      preserveDrawingBuffer: true
+  tileButtons = kinds.map((kind, index) => {
+    const pt = ROUTE_COORDS[index];
+    const accent = TILE_COLORS[kind] || "#7396b4";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "island-tile-node";
+    btn.style.left = `${pt.xPct}%`;
+    btn.style.top = `${pt.yPct}%`;
+    btn.style.setProperty("--tile-accent", accent);
+    btn.innerHTML =
+      `<span class="tile-node-badge">${icons[kind] || "⭐"}</span>` +
+      `<span class="tile-node-name">${index + 1} ${t(kind)}</span>`;
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      window.dispatchEvent(new CustomEvent("map-tile-selected", { detail: { index } }));
     });
-  } catch (error) {
-    console.error("WebGL is unavailable:", error);
-    container.classList.add("scene-fallback");
-    container.textContent = t("当前浏览器未开启 WebGL，暂时无法显示 3D 飞行岛。");
-    unsubscribeLang?.();
-    unsubscribeLang = onLangChange(() => {
-      if (container.classList.contains("scene-fallback")) {
-        container.textContent = t("当前浏览器未开启 WebGL，暂时无法显示 3D 飞行岛。");
-      }
-    });
-    return false;
-  }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
-  renderer.domElement.className = "island-webgl";
-  container.appendChild(renderer.domElement);
-  const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let pressed=null;
-  renderer.domElement.addEventListener('pointerdown',event=>{pressed={x:event.clientX,y:event.clientY};});
-  renderer.domElement.addEventListener('pointerup',event=>{
-    if(!pressed||Math.hypot(event.clientX-pressed.x,event.clientY-pressed.y)>8){pressed=null;return}
-    pressed=null;const rect=renderer.domElement.getBoundingClientRect();pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);
-    if (homeGroup) {
-      const homeHits = raycaster.intersectObject(homeGroup, true);
-      if (homeHits.length) { window.dispatchEvent(new CustomEvent('island-home-selected')); return; }
-    }
-    const hits=raycaster.intersectObjects(tileNodes.map(node=>node.group),true);if(!hits.length)return;
-    let target=hits[0].object;while(target.parent&&!tileNodes.some(node=>node.group===target))target=target.parent;
-    const index=tileNodes.findIndex(node=>node.group===target);if(index>=0)window.dispatchEvent(new CustomEvent('map-tile-selected',{detail:{index}}));
-  });
-  renderer.domElement.addEventListener('pointercancel',()=>{pressed=null});
-
-  applyDioramaEnv(renderer, scene, { intensity: 0.72 });
-
-  const hemi = new THREE.HemisphereLight("#d7e8ff", "#3b565c", 1.55);
-  scene.add(hemi);
-  seasonRefs.hemi = hemi;
-
-  const sun = new THREE.DirectionalLight("#ffe1c4", 2.9);
-  sun.position.set(-7, 13, 8);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  scene.add(sun);
-  seasonRefs.sun = sun;
-
-  const rim = new THREE.DirectionalLight("#8ec5ff", 1.15);
-  rim.position.set(8, 5, -9);
-  scene.add(rim);
-  seasonRefs.rim = rim;
-
-  addIsland();
-  addWingsAndSails();
-  addClouds();
-  addSeasonalParticles();
-  createRoute(kinds, icons, zoneAt);
-  player = createExplorer();
-  unsubscribeLang?.();
-  unsubscribeLang = onLangChange(() => {
-    tileNodes.forEach((node) => node.redrawLabel?.());
-    redrawExplorerTag?.();
-    redrawHomeTag?.();
+    routeHost.appendChild(btn);
+    return btn;
   });
 
-  controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, 0.65, 0);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.07;
-  controls.enablePan = false;
-  controls.autoRotate = true;
-  controls.autoRotateSpeed = 0.32;
-  controls.minPolarAngle = 0.54;
-  controls.maxPolarAngle = 1.45;
-  setCameraPreset(mapHost.clientWidth < 600);
+  homeBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    window.dispatchEvent(new CustomEvent("island-home-selected"));
+  });
 
-  resizeObserver = new ResizeObserver(resize);
-  resizeObserver.observe(container);
-  resize();
-  animate();
+  // Gentle interactive pointer parallax tilt across the diorama stage
+  stageEl.addEventListener("pointerdown", (ev) => {
+    if (ev.target.closest("button")) return;
+    dragStart = { x: ev.clientX, y: ev.clientY, rx: targetRotX, ry: targetRotY };
+  });
+  window.addEventListener("pointermove", (ev) => {
+    if (!dragStart) return;
+    const dx = ev.clientX - dragStart.x;
+    const dy = ev.clientY - dragStart.y;
+    targetRotY = Math.max(-14, Math.min(14, dragStart.ry + dx * 0.04));
+    targetRotX = Math.max(-6, Math.min(12, dragStart.rx - dy * 0.03));
+  });
+  const endDrag = () => { dragStart = null; };
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
 
+  unsubLang?.();
+  unsubLang = onLangChange(() => syncLabels(kinds));
+
+  ro = new ResizeObserver(resizeCanvas);
+  ro.observe(stageEl);
+  resizeCanvas();
+
+  const startPt = ROUTE_COORDS[0];
+  setExplorerAt(startPt.xPct, startPt.yPct, 0);
+  syncLabels(kinds);
+  rafId = requestAnimationFrame(tick);
   return true;
 }
 
-/**
- * Create the scene lazily on the first game render call.
- * This keeps the module load independent from the page's game data boot order.
- */
-function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, season = 0 }) {
-  if (!renderer) {
-    const ready = initialize(container, kinds, icons, zoneAt);
-    if (ready === false) return;
+function applySeason(seasonIdx = 0) {
+  const s = ((Number(seasonIdx) || 0) % 4 + 4) % 4;
+  if (currentSeason === s || !imgEl || !stageEl) return;
+  currentSeason = s;
+  imgEl.src = SEASON_ART[s];
+  stageEl.style.background = SEASON_FX[s].sky;
+}
+
+function render(container, { kinds, icons, position, animate: shouldAnimate = false, homeLevel = 0, islandIntegrity = 100, matureTrees = 0, season = 0 }) {
+  if (!stageEl) {
+    initialize(container, kinds, icons);
   }
-  applySeasonTheme(season);
-  tileNodes.forEach((node, index) => {
-    node.rim.material.color.set(index === position ? "#f28c55" : node.accent);
+  applySeason(season);
+
+  curHomeLevel = homeLevel;
+  curIntegrity = islandIntegrity;
+  curMature = matureTrees;
+  syncHomeNode();
+
+  tileButtons.forEach((btn, idx) => {
+    btn.classList.toggle("is-current", idx === position);
   });
-  moveExplorer(position, shouldAnimate);
-  updateHome(homeLevel, homeStyle, furniture, gardenTrees, islandIntegrity, matureTrees);
+
+  if (shouldAnimate && position !== curPos) {
+    fromPos = curPos;
+    toPos = position;
+    moveTween = 0;
+  } else {
+    fromPos = position;
+    toPos = position;
+    moveTween = 1;
+    const pt = ROUTE_COORDS[position] || ROUTE_COORDS[0];
+    setExplorerAt(pt.xPct, pt.yPct, 0);
+  }
+  curPos = position;
+
   container.dataset.ready = "1";
   container.dataset.position = String(position);
   container.dataset.nodeCount = String(kinds.length);
@@ -1003,23 +351,20 @@ window.ISLAND_MAP = Object.freeze({
   render,
   stepDuration: 360,
   resetCamera() {
-    if (!controls || !camera) return;
-    setCameraPreset(mapHost.clientWidth < 600);
+    targetRotX = 4;
+    targetRotY = 0;
   },
   toggleRotate() {
-    if (!controls) return false;
-    controls.autoRotate = !controls.autoRotate;
-    return controls.autoRotate;
+    autoFloat = !autoFloat;
+    return autoFloat;
   },
   setPaused(flag) {
     paused = !!flag;
-  },
+  }
 });
 
 window.addEventListener("pagehide", () => {
   cancelAnimationFrame(rafId);
-  resizeObserver?.disconnect();
-  unsubscribeLang?.();
-  controls?.dispose();
-  renderer?.dispose();
+  ro?.disconnect();
+  unsubLang?.();
 });

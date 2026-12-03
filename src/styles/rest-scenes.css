@@ -135,6 +135,15 @@
   touch-action:none;
   cursor:pointer;
 }
+.diorama-bg-art{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  z-index:0;
+  pointer-events:none;
+}
 
 .hud3d-top{
   position:absolute;

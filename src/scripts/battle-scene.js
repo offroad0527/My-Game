@@ -6,7 +6,7 @@ import {
   applyDioramaEnv,
   createGlowSprite,
   disposeScene3D
-} from "./scene3d-shared.js?v=cg-v6";
+} from "./scene3d-shared.js?v=cg-v7";
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
