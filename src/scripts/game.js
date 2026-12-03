@@ -603,14 +603,94 @@ function exploreRegion() {
     遗迹: { item: "齿轮", icon: "🏛️", label: "遗迹机关探索", desc: "消耗 1 体力转动古代齿轮对齐方向，开启石门即可带走齿轮 ×2 与稀有零件。" }
   };
   const task = map[zone];
-  $("event-card").hidden = false; $("event-card").dataset.kind = "区域探索";
+  const card = $("event-card");
+  card.hidden = false; card.dataset.kind = "区域探索";
+  card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
   regionView?.dispose?.(); regionView = null;
 
   let phase = "intro", statusState = null, resultState = null;
+
+  const startCoastHunt = () => {
+    const spent = J.spendEnergy(journey.energy); journey.energy = spent.state;
+    if (!spent.ok) {
+      sfx("error");
+      statusState = { key: "体力不足，可在补给站恢复或兑换。" };
+      if ($("region-status")) $("region-status").textContent = t(statusState.key);
+      tickJourney();
+      return;
+    }
+    sfx("click");
+    saveGame(); tickJourney();
+    phase = "active";
+    $("finish-event").hidden = true;
+    regionView?.startHunt?.();
+  };
+
+  if (zone === "海岸") {
+    card.classList.add("is-fullscreen-3d");
+    $("finish-event").hidden = true;
+    regionView = window.COAST_EXPLORATION.mount({
+      container: $("event-content"),
+      partsPool: D.items.flatMap(x => x.parts),
+      startPaused: true,
+      onResult: res => {
+        regionView = null;
+        materials.导线 += res.wires || 0;
+        materials.齿轮 += res.gears || 0;
+        if (res.stars) { stars += res.stars; $("star-count").textContent = stars; }
+        if (res.rollBonus) journey.buffs.rollBonus += res.rollBonus;
+        if (Array.isArray(res.parts)) {
+          res.parts.forEach(p => { if (!bag.some(b => b.id === p.id)) bag.push(p); });
+        }
+        guideRegions.add("海岸");
+        renderInventory(); renderGuide();
+        phase = "result";
+        resultState = {
+          titleKey: res.success ? "退潮寻宝满载而归！" : "被海浪拍回岸边",
+          bodyKey: res.reasonKey,
+          bodyParams: res.reasonParams
+        };
+        renderRegion();
+        finish();
+      }
+    });
+  }
+
   const renderRegion = () => {
     $("event-type").textContent = t("{zone} · 区域探索", { zone: t(zone) });
     $("event-title").textContent = task.icon + " " + t(task.label);
     $("event-description").textContent = t(task.desc);
+    if (zone === "海岸") {
+      if (phase === "intro") {
+        $("finish-event").hidden = true;
+        regionView?.showIntroOverlay?.({
+          statusText: statusState ? t(statusState.key, resolveParams(statusState.params)) : "",
+          onStart: startCoastHunt,
+          onBack: () => {
+            sfx("click");
+            regionView?.dispose?.(); regionView = null;
+            card.hidden = true; card.dataset.kind = "";
+            card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
+            activeEventRefresh = null;
+            sdk?.gameplayStop?.();
+          }
+        });
+      } else if (phase === "active") {
+        regionView?.refreshLang?.();
+      } else if (phase === "result" && resultState) {
+        $("event-content").innerHTML =
+          '<div class="result3d-backdrop">' +
+            '<div class="result3d-sheet">' +
+              '<div class="forest-season-badge">🌊 ' + t("海岸潮汐寻宝") + '</div>' +
+              '<h3>' + t(resultState.titleKey) + '</h3>' +
+              '<p>' + t(resultState.bodyKey, resolveParams(resultState.bodyParams)) + '</p>' +
+            '</div>' +
+          '</div>';
+        $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t("返回浮岛");
+      }
+      return;
+    }
+
     if (phase === "intro") {
       $("event-content").innerHTML = '<div class="goal-card"><b>' + t("准备探索 {zone}", { zone: t(zone) }) + '</b><p>' + t("每圈首次落点仍额外获得 1 个区域材料。") + '</p><button id="start-region" class="item-choice">' + t("开始探索 · ⚡1") + '</button><p id="region-status">' + (statusState ? t(statusState.key, resolveParams(statusState.params)) : "") + '</p></div>';
       $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t("返回浮岛");
@@ -626,60 +706,33 @@ function exploreRegion() {
         }
         phase = "active";
         $("finish-event").hidden = true;
-        if (zone === "海岸") {
-          regionView = window.COAST_EXPLORATION.mount({
-            container: $("event-content"),
-            partsPool: D.items.flatMap(x => x.parts),
-            onResult: res => {
-              regionView = null;
-              materials.导线 += res.wires || 0;
-              materials.齿轮 += res.gears || 0;
-              if (res.stars) { stars += res.stars; $("star-count").textContent = stars; }
-              if (res.rollBonus) journey.buffs.rollBonus += res.rollBonus;
-              if (Array.isArray(res.parts)) {
-                res.parts.forEach(p => { if (!bag.some(b => b.id === p.id)) bag.push(p); });
-              }
-              guideRegions.add("海岸");
-              renderInventory(); renderGuide();
-              phase = "result";
-              resultState = {
-                titleKey: res.success ? "退潮寻宝满载而归！" : "被海浪拍回岸边",
-                bodyKey: res.reasonKey,
-                bodyParams: res.reasonParams
-              };
-              renderRegion();
-              finish();
+        regionView = window.REGION_EXPLORATION.mountRuins({
+          container: $("event-content"),
+          onResult: () => {
+            regionView = null;
+            materials.齿轮 += 2;
+            const all = D.items.flatMap(x => x.parts), unowned = all.filter(p => !bag.some(b => b.id === p.id));
+            let bonusKey = "已拥有全部基础零件，额外获得 +2 星！", bonusParams = {};
+            if (unowned.length) {
+              const picked = unowned[Math.floor(Math.random() * unowned.length)];
+              bag.push(picked);
+              bonusKey = "并从遗迹宝箱带出零件：{emoji} {partName}！";
+              bonusParams = { emoji: picked.emoji, partName: picked.name };
+            } else {
+              stars += 2; $("star-count").textContent = stars;
             }
-          });
-        } else {
-          regionView = window.REGION_EXPLORATION.mountRuins({
-            container: $("event-content"),
-            onResult: () => {
-              regionView = null;
-              materials.齿轮 += 2;
-              const all = D.items.flatMap(x => x.parts), unowned = all.filter(p => !bag.some(b => b.id === p.id));
-              let bonusKey = "已拥有全部基础零件，额外获得 +2 星！", bonusParams = {};
-              if (unowned.length) {
-                const picked = unowned[Math.floor(Math.random() * unowned.length)];
-                bag.push(picked);
-                bonusKey = "并从遗迹宝箱带出零件：{emoji} {partName}！";
-                bonusParams = { emoji: picked.emoji, partName: picked.name };
-              } else {
-                stars += 2; $("star-count").textContent = stars;
-              }
-              guideRegions.add("遗迹");
-              renderInventory(); renderGuide();
-              phase = "result";
-              resultState = {
-                titleKey: "遗迹石门开启！",
-                bodyKey: "带走齿轮 ×2！{bonus}",
-                bodyParams: { bonus: t(bonusKey, resolveParams(bonusParams)) }
-              };
-              renderRegion();
-              finish();
-            }
-          });
-        }
+            guideRegions.add("遗迹");
+            renderInventory(); renderGuide();
+            phase = "result";
+            resultState = {
+              titleKey: "遗迹石门开启！",
+              bodyKey: "带走齿轮 ×2！{bonus}",
+              bodyParams: { bonus: t(bonusKey, resolveParams(bonusParams)) }
+            };
+            renderRegion();
+            finish();
+          }
+        });
       };
     } else if (phase === "result" && resultState) {
       $("event-content").innerHTML = '<div class="goal-card"><b>' + t(resultState.titleKey) + '</b><p>' + t(resultState.bodyKey, resolveParams(resultState.bodyParams)) + '</p></div>';
