@@ -428,3 +428,57 @@
 .orchard-plot.is-mature{border-color:#e5a94c;background:#fff8e6}
 .orchard-plot small{margin-left:6px;color:#687b6f;font-size:10px}
 .orchard-plot-actions{display:flex;gap:6px;flex-wrap:wrap}
+
+/* Screw-Jam 3D Spaceship Disassembly HUD */
+.salvage-top-hud{
+  position:absolute;
+  top:max(10px,env(safe-area-inset-top));
+  left:10px;
+  right:10px;
+  z-index:10;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+  pointer-events:none;
+}
+.salvage-top-hud>*{pointer-events:auto}
+.salvage-combo-badge{color:#ffcf5c;font-weight:800;font-size:12px}
+.salvage-boxes{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.salvage-box{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:5px;
+  min-width:86px;
+  padding:7px 12px;
+  border-radius:14px;
+  border:2px solid var(--box-color,#fff);
+  background:rgba(13,26,44,.82);
+  color:#fff;
+  box-shadow:0 4px 16px rgba(0,0,0,.35);
+}
+.salvage-box small{font-size:10px;font-weight:700}
+.salvage-box.is-empty{opacity:.5;border-color:#74889e}
+.salvage-dots{display:flex;gap:6px}
+.salvage-dot{
+  width:14px;height:14px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.35);
+  background:rgba(255,255,255,.08);
+}
+.salvage-dot.is-filled{
+  background:var(--box-color,#fff);
+  border-color:#fff;
+}
+.salvage-buffer{
+  display:flex;gap:8px;padding:6px 12px;border-radius:999px;
+  background:rgba(13,26,44,.72);border:1px solid rgba(186,219,245,.25);
+}
+.salvage-hole{
+  display:grid;place-items:center;width:24px;height:24px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);
+  font-size:12px;color:#fff;
+}
+.salvage-hole.has-bolt{
+  background:var(--bolt-color,#fff);border-color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);
+}

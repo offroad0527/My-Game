@@ -1075,97 +1075,69 @@ function open(k) {
   };
 
   if (k === "物品关") {
-    descState = { key: "目标作品：深夜电台灯。按步骤拆开旧物，逐件收集组件，再组装出支撑、连接、照明和播放声音四种功能。" };
-    const parts = D.items.flatMap(x => x.parts), removed = new Set(), slots = {}, goal = { base: "lamp-base", body: "lamp-body", top: "lamp-shade", core: "radio-core" };
-    const feature = { "radio-base": "支撑底座", "radio-body": "保护外壳", "radio-antenna": "接收信号", "radio-core": "播放声音", "lamp-base": "支撑底座", "lamp-body": "连接结构", "lamp-shade": "聚拢照明", "lamp-core": "提供暖光" };
-    const dismantled = {}, order = { radio: ["radio-body", "radio-antenna", "radio-core", "radio-base"], lamp: ["lamp-shade", "lamp-body", "lamp-core", "lamp-base"] }, bolts = { radio: new Set(), lamp: new Set() };
-    let moves = 0, completed = false, activeItem = null;
-    let boltStatusState = null, feedbackState = null;
+    const card = $("event-card");
+    card.classList.add("is-fullscreen-3d");
+    $("finish-event").hidden = true;
+    let salvageResult = null;
 
-    function draw() {
-      applyEventHeader();
-      const names = { base: "支撑底座", body: "连接结构", top: "照明部件", core: "声音核心" };
-      const boltNames = ["左上", "右上", "左下", "右下"];
-      const objectButtons = D.items.map(x => { const done = dismantled[x.id] || 0, seq = order[x.id]; return '<button class="item-choice" data-dis="' + x.id + '">' + x.emoji + ' ' + t(x.name) + ' · ' + done + '/' + seq.length + '</button>'; }).join("");
-      const next = activeItem && dismantled[activeItem] < order[activeItem].length ? parts.find(p => p.id === order[activeItem][dismantled[activeItem]]) : null;
-      const defaultFeedback = t("目标进度：{count}/4 个功能 · 操作 {moves}", { count: Object.keys(goal).filter(key => slots[key] === goal[key]).length, moves });
-      c.innerHTML =
-        '<div class="goal-card"><b>' + t("本关目标：深夜电台灯") + '</b><p>' + t("功能目标：支撑 + 连接 + 照明 + 播放声音") + '</p><small>' + t("放错组件会提示检查哪个功能槽；点已装组件可取回替换。") + '</small></div>' +
-        '<p><b>' + t("① 选择并逐步拆解旧物") + '</b></p><div class="item-picker">' + objectButtons + '</div>' +
-        (activeItem
-          ? '<div class="dismantle-step"><b>' + t("拆开外壳：卸下4颗固定件") + '</b><small>' + t("左上遮住左下；右下同时被右上和左下挡住。先拆开没有被挡住的固定件。") + '</small><div class="bolt-grid">' + boltNames.map((name, index) => '<button class="bolt ' + (bolts[activeItem].has(index) ? "removed" : "") + '" data-bolt="' + index + '" ' + (bolts[activeItem].has(index) ? "disabled" : "") + '>' + (bolts[activeItem].has(index) ? "✓" : "🔩") + ' ' + t(name) + '</button>').join("") + '</div><p id="bolt-status">' + (boltStatusState ? t(boltStatusState.key, boltStatusState.params) : t("已拆除 {count}/4", { count: bolts[activeItem].size })) + '</p><span>' + t("下一步拆下：") + '</span><b>' + (next ? next.emoji + " " + t(next.name) : t("已拆完")) + '</b><small>' + (next ? t("功能：{feature}", { feature: t(feature[next.id]) }) : t("该物品拆解完成")) + '</small><button id="take-part" class="item-choice" ' + (next && bolts[activeItem].size === 4 ? "" : "disabled") + '>' + t(next ? (bolts[activeItem].size === 4 ? "拆下这个组件" : "先卸下固定件") : "已全部拆下") + '</button></div>'
-          : '<p class="progress-copy">' + t("先选择收音机或台灯开始拆解。") + '</p>') +
-        '<p><b>' + t("② 零件箱") + '</b> · ' + t("点选零件，再点对应功能槽位（{count} 件）", { count: removed.size }) + '</p><div class="part-tray">' + parts.filter(p => removed.has(p.id) && !Object.values(slots).includes(p.id)).map(p => '<button class="tray-part ' + (selected === p.id ? "is-selected" : "") + '" data-p="' + p.id + '">' + p.emoji + ' ' + t(p.name) + '<small>' + t("功能：{feature}", { feature: t(feature[p.id]) }) + '</small></button>').join("") + '</div>' +
-        '<p><b>' + t("③ 组装新作品") + '</b></p><div class="assembly-stage">' + Object.keys(goal).map(key => '<button class="assembly-slot ' + (slots[key] ? "has-part" : "can-place") + '" data-s="' + key + '"><span class="slot-art">' + (slots[key] ? parts.find(p => p.id === slots[key]).emoji : "🔧") + '</span><span class="slot-label">' + t(names[key]) + '</span><span class="slot-content">' + (slots[key] ? t("{name} · 点此取回", { name: t(parts.find(p => p.id === slots[key]).name) }) : t("选择组件放入")) + '</span></button>').join("") + '</div><p id="feedback">' + (feedbackState ? t(feedbackState.key, resolveParams(feedbackState.params)) : defaultFeedback) + '</p>' +
-        '<button id="check-goal" class="item-choice">' + t("检查作品功能") + '</button> <button id="clear-build" class="item-choice">' + t("清空重组") + '</button> <button id="item-skip" class="item-choice" ' + (completed ? "disabled" : "") + '>' + t("用 3 颗星跳过本关") + '</button>';
+    const renderSalvageHeader = () => {
+      if (salvageResult) {
+        $("event-content").innerHTML =
+          '<div class="result3d-backdrop">' +
+            '<div class="result3d-sheet">' +
+              '<div class="forest-season-badge">🛸 ' + t("飞船拆解满载而归") + '</div>' +
+              '<h3>' + t(salvageResult.skipped ? "已跳过飞船拆解" : "拆解完成！") + '</h3>' +
+              '<p>' + t(salvageResult.summaryKey, resolveParams(salvageResult.summaryParams)) + '</p>' +
+            '</div>' +
+          '</div>';
+        $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t("返回浮岛");
+      } else {
+        salvageView?.refreshLang?.();
+      }
+    };
+    activeEventRefresh = renderSalvageHeader;
 
-      c.querySelectorAll("[data-dis]").forEach(b => b.onclick = () => { sfx("click"); activeItem = b.dataset.dis; if (dismantled[activeItem] === undefined) dismantled[activeItem] = 0; selected = null; boltStatusState = null; draw(); });
-      c.querySelectorAll("[data-bolt]").forEach(button => button.onclick = () => {
-        const index = Number(button.dataset.bolt), done = bolts[activeItem];
-        if ((index === 2 && !done.has(0)) || (index === 3 && (!done.has(1) || !done.has(2)))) {
-          sfx("error");
-          boltStatusState = { key: "这颗被其他固定件挡住了，先拆上层。" };
-          $("bolt-status").textContent = t(boltStatusState.key);
-          return;
+    salvageView = window.SHIP_SALVAGE_3D?.mount({
+      container: c,
+      shipIndex: challengeCount + lap + pos,
+      starsCount: stars,
+      onSkip: () => {
+        salvageView = null;
+        if (stars >= 3) { stars -= 3; $("star-count").textContent = stars; }
+        salvageResult = { skipped: true, summaryKey: "已花费 3 颗星跳过本关，本关不领取通关奖励。" };
+        renderSalvageHeader();
+        finish();
+      },
+      onResult: res => {
+        salvageView = null;
+        const gained = {};
+        (res.parts || []).forEach(pk => {
+          if (pk in journey.shipParts) {
+            journey.shipParts[pk]++;
+            gained[pk] = (gained[pk] || 0) + 1;
+          }
+        });
+        if (res.bonusStars) stars += res.bonusStars;
+        const classicAll = D.items.flatMap(x => x.parts);
+        const classicUnowned = classicAll.filter(p => !bag.some(b => b.id === p.id));
+        if ((res.parts || []).length > 0 && classicUnowned.length) {
+          bag.push(classicUnowned[0]);
         }
-        sfx("dismantle");
-        boltStatusState = null; done.add(index); moves++; draw();
-      });
-      const take = $("take-part");
-      if (take) take.onclick = () => {
-        const id = order[activeItem][dismantled[activeItem]];
-        if (id) { sfx("dismantle"); dismantled[activeItem]++; removed.add(id); const p = parts.find(x => x.id === id); if (!bag.some(x => x.id === id)) bag.push(p); moves++; draw(); }
-      };
-      c.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { sfx("click"); selected = b.dataset.p; draw(); });
-      c.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
-        const key = b.dataset.s;
-        if (slots[key]) {
-          sfx("click");
-          const returned = slots[key]; delete slots[key]; selected = null;
-          feedbackState = { key: "已取回「{name}」，可重新选择组件", params: { name: parts.find(p => p.id === returned).name } };
-          draw(); return;
-        }
-        if (!selected) { sfx("error"); feedbackState = { key: "先从零件箱选一个组件" }; $("feedback").textContent = t(feedbackState.key); return; }
-        const id = selected; slots[key] = id; selected = null; moves++;
-        if (id !== goal[key]) {
-          sfx("error");
-          const target = parts.find(p => p.id === goal[key]);
-          feedbackState = { key: "功能还不匹配：「{slot}」需要{feature}类型的组件", params: { slot: names[key], feature: feature[target.id] } };
-        } else {
-          sfx("assemble");
-          feedbackState = null;
-        }
-        draw();
-      });
-      $("clear-build").onclick = () => { sfx("click"); Object.keys(slots).forEach(key => delete slots[key]); selected = null; feedbackState = null; draw(); };
-      $("item-skip").onclick = () => {
-        if (completed) return;
-        if (stars < 3) { sfx("error"); feedbackState = { key: "星星不足：跳过物品关需要 3 颗星。" }; $("feedback").textContent = t(feedbackState.key); return; }
-        sfx("click");
-        stars -= 3; $("star-count").textContent = stars; completed = true; saveGame();
-        feedbackState = { key: "已花费 3 颗星跳过本关，本关不领取通关奖励。" };
-        $("feedback").textContent = t(feedbackState.key); $("item-skip").disabled = true; finish();
-      };
-      $("check-goal").onclick = () => {
-        const notDismantled = Object.entries(order).some(([id, seq]) => (dismantled[id] || 0) < seq.length);
-        if (notDismantled) { sfx("error"); feedbackState = { key: "先把收音机和台灯都拆解完成，再检查作品" }; $("feedback").textContent = t(feedbackState.key); return; }
-        const missing = Object.keys(goal).filter(key => slots[key] !== goal[key]);
-        if (missing.length) {
-          sfx("error");
-          feedbackState = { key: "尚未达成「{slot}」功能，请调整对应槽位。", params: { slot: names[missing[0]] } };
-          $("feedback").textContent = t(feedbackState.key, resolveParams(feedbackState.params)); return;
-        }
-        if (completed) { feedbackState = { key: "本关奖励已领取。" }; $("feedback").textContent = t(feedbackState.key); return; }
-        sfx("victory");
-        sdk?.happytime?.();
-        completed = true; stars++; discoveries.add("radio-lamp"); $("star-count").textContent = stars; renderCodex(); saveGame();
-        discoveryState = null; refreshDiscoveryText();
-        feedbackState = { key: "功能达成！新作品「深夜电台灯」启动，奖励 +1 星。" };
-        $("feedback").textContent = t(feedbackState.key); finish();
-      };
-    }
-    activeEventRefresh = draw;
-    draw();
+        if ((res.parts || []).length >= 4) { stars += 1; sdk?.happytime?.(); }
+        $("star-count").textContent = stars;
+        renderInventory(); saveGame();
+        const names = Object.entries(gained).map(([pk, cnt]) => shipPartsMeta[pk].emoji + t(shipPartsMeta[pk].name) + " ×" + cnt).join(t("、"));
+        salvageResult = {
+          skipped: false,
+          summaryKey: Object.keys(gained).length
+            ? "收入背包：{list}（可打造飞船武器、家园家具或修复浮岛）"
+            : "暂未取出核心配件，下次多拧下同色螺栓拆掉外层护板！",
+          summaryParams: { list: names }
+        };
+        renderSalvageHeader();
+        finish();
+      }
+    });
 
   } else if (k === "工坊关") {
     descState = { key: "从旅途背包选择配方，检查材料是否齐全。缺少组件时会告诉你名称和获取方式；新作品每种只发一次发现奖励。" };

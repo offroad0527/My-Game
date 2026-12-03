@@ -8,6 +8,7 @@ import { initSdk } from "./sdk-manager.js?v=cg-v5";
 import "../data/game-data.js?v=cg-v5";
 import "../data/mashup-recipes.js?v=cg-v5";
 import "./scene3d-shared.js?v=cg-v5";
+import "./ship-salvage-3d.js?v=cg-v5";
 import "./mashup-stage.js?v=cg-v5";
 import "./journey-rules.js?v=cg-v5";
 import "./forest-exploration.js?v=cg-v5";
