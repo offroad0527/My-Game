@@ -1,95 +1,279 @@
 /**
- * Screw-Jam inspired Three.js 3D Spaceship Disassembly mini-game.
- * Unscrew colored 3D bolts into active color boxes (plus 5 buffer holes) to pop outer armor plates
- * and harvest glowing 3D spaceship components into the player's backpack!
+ * Original Three.js Aerospace Engineering Spaceship Deconstruction.
+ * Inspect all 4 sides of derelict spacecrafts in 360° 3D, detach Layer 1 locking subsystems
+ * (Cooling Fins, Hydraulic Clamps, Power Conduits, Sensor Radome), slide/hinge open Layer 2
+ * armor bulkheads, and extract glowing Layer 3 Core Modules for crafting & island defense.
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
   makeMat,
   createRenderer,
+  applyDioramaEnv,
+  createGlowSprite,
   createPopupSprite,
   disposeScene3D
-} from "./scene3d-shared.js?v=cg-v5";
+} from "./scene3d-shared.js?v=cg-v6";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play(name);
 
-const COLORS = [
-  { id: "red", hex: "#ef5350", name: "红" },
-  { id: "blue", hex: "#42a5f5", name: "蓝" },
-  { id: "gold", hex: "#ffca28", name: "金" },
-  { id: "green", hex: "#66bb6a", name: "绿" }
-];
-
-const CORE_SPECS = [
-  { key: "plasmaCore", name: "离子炮芯", emoji: "🔫", color: "#ff7256" },
-  { key: "titaniumPlate", name: "钛合金板", emoji: "🛡️", color: "#80d4ff" },
-  { key: "warpCoil", name: "曲速能量环", emoji: "⚡", color: "#ffe066" },
-  { key: "alloyBeam", name: "星际合金梁", emoji: "🪵", color: "#88e69a" }
-];
-
 const SHIP_TYPES = [
-  { id: "star-scout", name: "星际侦察艇", hullColor: "#5e7ea8", accentColor: "#d9e7f5" },
-  { id: "cargo-hauler", name: "陨石货运舰", hullColor: "#7e689c", accentColor: "#f0dfb6" },
-  { id: "saucer-cruiser", name: "外星幽浮碟", hullColor: "#46897f", accentColor: "#bdf2df" }
+  { id: "star-scout", name: "星际侦察艇", hullColor: "#5476a3", accentColor: "#d6e6f7", glow: "#38bdf8" },
+  { id: "cargo-hauler", name: "陨石货运舰", hullColor: "#746296", accentColor: "#f0dfb6", glow: "#f59e0b" },
+  { id: "saucer-cruiser", name: "外星幽浮碟", hullColor: "#3e827a", accentColor: "#bdf2df", glow: "#34d399" }
 ];
 
-function createBoltMesh(colorHex) {
+const CHAIN_SPECS = [
+  {
+    id: "plasmaCore",
+    side: "前舷",
+    azimuth: 0.45,
+    polar: 1.08,
+    pos: [0, 0.25, 1.52],
+    rotY: 0,
+    lockType: "cooling",
+    lockName: "散热鳍组",
+    lockColor: "#f97316",
+    bulkName: "反应堆隔热罩",
+    bulkColor: "#6e7f96",
+    coreName: "离子炮芯",
+    coreEmoji: "🔫",
+    coreColor: "#ff6e4e"
+  },
+  {
+    id: "titaniumPlate",
+    side: "右舷",
+    azimuth: Math.PI * 0.5,
+    polar: 1.05,
+    pos: [1.56, 0.18, 0],
+    rotY: Math.PI * 0.5,
+    lockType: "clamps",
+    lockName: "液压锁臂",
+    lockColor: "#eab308",
+    bulkName: "外层整流罩",
+    bulkColor: "#5e758f",
+    coreName: "钛合金板",
+    coreEmoji: "🛡️",
+    coreColor: "#67d5ff"
+  },
+  {
+    id: "warpCoil",
+    side: "舰尾",
+    azimuth: Math.PI,
+    polar: 1.06,
+    pos: [0, 0.22, -1.56],
+    rotY: Math.PI,
+    lockType: "conduits",
+    lockName: "高压供能导管",
+    lockColor: "#22d3ee",
+    bulkName: "推进器护壳",
+    bulkColor: "#546b87",
+    coreName: "曲速能量环",
+    coreEmoji: "⚡",
+    coreColor: "#ffe066"
+  },
+  {
+    id: "alloyBeam",
+    side: "左舷",
+    azimuth: -Math.PI * 0.5,
+    polar: 1.02,
+    pos: [-1.56, 0.2, 0],
+    rotY: -Math.PI * 0.5,
+    lockType: "radome",
+    lockName: "雷达传感罩",
+    lockColor: "#a855f7",
+    bulkName: "船体脊背舱盖",
+    bulkColor: "#63738c",
+    coreName: "星际合金梁",
+    coreEmoji: "🪵",
+    coreColor: "#7ae896"
+  }
+];
+
+function createLockSubsystemMesh(spec) {
   const g = new THREE.Group();
-  const cap = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.16, 0.14, 12),
-    makeMat(colorHex, { roughness: 0.35, metalness: 0.2 })
-  );
-  cap.position.y = 0.09;
-  const shaft = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.08, 0.08, 0.18, 8),
-    makeMat("#d4dde6", { metalness: 0.55 })
-  );
-  shaft.position.y = -0.02;
-  // Cross + screw slot
-  const slotMat = makeMat("#2a2024", { roughness: 0.9 });
-  const bar1 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.045), slotMat);
-  bar1.position.y = 0.16;
-  const bar2 = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.03, 0.2), slotMat);
-  bar2.position.y = 0.16;
-  const hitSphere = new THREE.Mesh(
-    new THREE.SphereGeometry(0.32, 8, 6),
+  let animMesh = null;
+  if (spec.lockType === "cooling") {
+    for (let i = -1; i <= 1; i++) {
+      const fin = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.46, 0.34),
+        makeMat(spec.lockColor, { roughness: 0.35, metalness: 0.45, emissive: "#9a3412", emissiveIntensity: 0.35 })
+      );
+      fin.position.set(i * 0.24, 0, 0.14);
+      g.add(fin);
+    }
+    const manifold = new THREE.Mesh(
+      new THREE.BoxGeometry(0.76, 0.14, 0.22),
+      makeMat("#cbd5e1", { roughness: 0.35, metalness: 0.6 })
+    );
+    manifold.position.set(0, -0.22, 0.12);
+    g.add(manifold);
+  } else if (spec.lockType === "clamps") {
+    [-0.36, 0.36].forEach((x) => {
+      const arm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.54, 0.24),
+        makeMat(spec.lockColor, { roughness: 0.35, metalness: 0.48 })
+      );
+      arm.position.set(x, 0, 0.12);
+      g.add(arm);
+      const piston = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.05, 0.44, 8),
+        makeMat("#e2e8f0", { roughness: 0.25, metalness: 0.7 })
+      );
+      piston.position.set(x * 0.72, 0, 0.24);
+      g.add(piston);
+    });
+    const crossbar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.84, 0.12, 0.16),
+      makeMat("#475569", { roughness: 0.4, metalness: 0.6 })
+    );
+    crossbar.position.set(0, 0, 0.24);
+    g.add(crossbar);
+  } else if (spec.lockType === "conduits") {
+    [-0.18, 0.18].forEach((x) => {
+      const cable = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.075, 0.075, 0.68, 10),
+        makeMat(spec.lockColor, { roughness: 0.2, metalness: 0.2, emissive: spec.lockColor, emissiveIntensity: 0.6 })
+      );
+      cable.position.set(x, 0, 0.18);
+      g.add(cable);
+    });
+    const coupler = new THREE.Mesh(
+      new THREE.BoxGeometry(0.62, 0.22, 0.26),
+      makeMat("#334155", { roughness: 0.4, metalness: 0.55 })
+    );
+    coupler.position.set(0, 0, 0.2);
+    g.add(coupler);
+  } else {
+    const pedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.22, 0.24, 10),
+      makeMat("#475569", { roughness: 0.4, metalness: 0.5 })
+    );
+    pedestal.rotation.x = Math.PI * 0.5;
+    pedestal.position.z = 0.12;
+    const dish = new THREE.Mesh(
+      new THREE.ConeGeometry(0.38, 0.22, 14, 1, true),
+      makeMat("#e9d5ff", { roughness: 0.3, metalness: 0.45, side: THREE.DoubleSide })
+    );
+    dish.rotation.x = -Math.PI * 0.5;
+    dish.position.z = 0.32;
+    const beacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.09, 10, 8),
+      makeMat(spec.lockColor, { emissive: spec.lockColor, emissiveIntensity: 0.85 })
+    );
+    beacon.position.z = 0.38;
+    animMesh = dish;
+    g.add(pedestal, dish, beacon);
+  }
+
+  const hitMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 0.82, 0.58),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  hitSphere.position.y = 0.08;
-  g.add(cap, shaft, bar1, bar2, hitSphere);
-  return { group: g, hitMesh: hitSphere };
+  hitMesh.position.z = 0.16;
+  g.add(hitMesh);
+  return { group: g, hitMesh, animMesh };
 }
 
-function createCoreMesh(spec) {
+function createBulkheadMesh(spec) {
   const g = new THREE.Group();
-  let mainMesh;
-  if (spec.key === "plasmaCore") {
-    mainMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), makeMat(spec.color, { emissive: spec.color, emissiveIntensity: 0.55, metalness: 0.3 }));
-  } else if (spec.key === "titaniumPlate") {
-    mainMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.36), makeMat(spec.color, { emissive: "#226688", emissiveIntensity: 0.45, metalness: 0.5 }));
-  } else if (spec.key === "warpCoil") {
-    mainMesh = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.08, 8, 16), makeMat(spec.color, { emissive: "#b38000", emissiveIntensity: 0.55, metalness: 0.4 }));
-    mainMesh.rotation.x = Math.PI / 2;
-  } else {
-    mainMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.48, 8), makeMat(spec.color, { emissive: "#267a3a", emissiveIntensity: 0.45, metalness: 0.4 }));
-    mainMesh.rotation.z = Math.PI / 2;
-  }
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.3, 0.4, 16),
-    makeMat("#fff4a8", { emissive: "#ffd54f", emissiveIntensity: 0.6, side: THREE.DoubleSide })
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = -0.14;
-  ring.visible = false;
+  const plateMat = makeMat(spec.bulkColor, { roughness: 0.42, metalness: 0.52 });
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.72, 0.16), plateMat);
+  plate.castShadow = true;
+  plate.receiveShadow = true;
+  g.add(plate);
 
-  const hitSphere = new THREE.Mesh(
-    new THREE.SphereGeometry(0.38, 8, 6),
+  const stripeMat = makeMat("#f59e0b", { roughness: 0.5, metalness: 0.2 });
+  [-0.38, 0.38].forEach((x) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.62, 0.2), stripeMat);
+    rail.position.x = x;
+    g.add(rail);
+  });
+
+  const handle = new THREE.Mesh(
+    new THREE.BoxGeometry(0.36, 0.1, 0.22),
+    makeMat("#cbd5e1", { roughness: 0.3, metalness: 0.65 })
+  );
+  g.add(handle);
+
+  const hitMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(1.04, 0.8, 0.35),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  g.add(mainMesh, ring, hitSphere);
-  return { group: g, mainMesh, ring, hitMesh: hitSphere };
+  g.add(hitMesh);
+  return { group: g, hitMesh, plateMat };
+}
+
+function createCoreModuleMesh(spec) {
+  const g = new THREE.Group();
+  const mat = makeMat(spec.coreColor, {
+    emissive: spec.coreColor,
+    emissiveIntensity: 0.55,
+    roughness: 0.25,
+    metalness: 0.55
+  });
+  let mainMesh;
+  if (spec.id === "plasmaCore") {
+    mainMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 1), mat);
+  } else if (spec.id === "titaniumPlate") {
+    mainMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.36, 0.16), mat);
+  } else if (spec.id === "warpCoil") {
+    mainMesh = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.085, 10, 18), mat);
+  } else {
+    mainMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.52, 8), mat);
+    mainMesh.rotation.z = Math.PI * 0.35;
+  }
+  const halo = createGlowSprite(spec.coreColor, 1.05, 0.72);
+  halo.position.z = 0.08;
+  const hitMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.42, 10, 8),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  g.add(mainMesh, halo, hitMesh);
+  return { group: g, mainMesh, halo, hitMesh };
+}
+
+function buildDerelictShipHull(shipType) {
+  const ship = new THREE.Group();
+  const hullMat = makeMat(shipType.hullColor, { roughness: 0.45, metalness: 0.42 });
+  const trimMat = makeMat(shipType.accentColor, { roughness: 0.35, metalness: 0.5 });
+
+  if (shipType.id === "star-scout") {
+    const fuselage = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.25, 2.55), hullMat);
+    fuselage.castShadow = true;
+    ship.add(fuselage);
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.18, 1.5), trimMat);
+    wingL.position.set(-1.35, -0.25, 0);
+    const wingR = wingL.clone();
+    wingR.position.x = 1.35;
+    ship.add(wingL, wingR);
+    const canopy = new THREE.Mesh(
+      new THREE.SphereGeometry(0.68, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      makeMat("#7dd3fc", { roughness: 0.14, metalness: 0.25, transparent: true, opacity: 0.78 })
+    );
+    canopy.position.set(0, 0.6, 0.15);
+    ship.add(canopy);
+  } else if (shipType.id === "cargo-hauler") {
+    const hull = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.5, 2.3, 8), hullMat);
+    hull.rotation.x = Math.PI * 0.5;
+    hull.castShadow = true;
+    ship.add(hull);
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.65, 0.95), trimMat);
+    bridge.position.set(0, 0.95, 0.25);
+    ship.add(bridge);
+  } else {
+    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.85, 0.92, 14), hullMat);
+    saucer.castShadow = true;
+    ship.add(saucer);
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.92, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      makeMat("#80f2d0", { roughness: 0.18, metalness: 0.2, transparent: true, opacity: 0.76 })
+    );
+    dome.position.y = 0.44;
+    ship.add(dome);
+  }
+  return ship;
 }
 
 function mount({ container, shipIndex = 0, starsCount = 0, onResult, onSkip }) {
@@ -98,541 +282,547 @@ function mount({ container, shipIndex = 0, starsCount = 0, onResult, onSkip }) {
   const shipType = SHIP_TYPES[((shipIndex % SHIP_TYPES.length) + SHIP_TYPES.length) % SHIP_TYPES.length];
 
   container.innerHTML =
-    '<div class="scene3d-shell salvage-3d-wrap" data-collected="0" data-combo="0">' +
+    '<div class="scene3d-shell">' +
       '<div class="salvage-top-hud">' +
-        '<div class="hud3d-pill" style="justify-content:space-between;width:100%;max-width:760px">' +
-          '<b id="salvage-ship-title">🚀 ' + t(shipType.name) + "</b>" +
-          '<span id="salvage-combo" class="salvage-combo-badge"></span>' +
-          '<span id="salvage-backpack">🎒 0/4</span>' +
-        "</div>" +
-        '<div id="salvage-boxes" class="salvage-boxes"></div>' +
-        '<div id="salvage-buffer" class="salvage-buffer"></div>' +
-      "</div>" +
+        '<div class="hud3d-pill" style="width:min(760px,100%);justify-content:space-between">' +
+          '<span>🚀 <b id="sal-ship-title"></b></span>' +
+          '<span id="sal-progress" style="color:#ffd970;font-weight:700"></span>' +
+        '</div>' +
+        '<div id="sal-chain-strip" class="salvage-chain-strip"></div>' +
+      '</div>' +
       '<div class="hud3d-bottom">' +
-        '<div class="hud3d-hint-chip" id="salvage-hint">' + t("拖动旋转 3D 飞船！拧下彩色螺栓拆掉护板，露出并点击发光飞船配件放入背包。") + "</div>" +
-        '<div class="hud3d-bar">' +
+        '<div id="sal-hint" class="hud3d-hint-chip"></div>' +
+        '<div class="hud3d-bar" style="justify-content:space-between">' +
           '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-            '<button id="salvage-magnet" class="hud3d-ghost-btn"></button>' +
-            '<button id="salvage-clear-buf" class="hud3d-ghost-btn"></button>' +
-            '<button id="item-skip" class="hud3d-ghost-btn"></button>' +
-          "</div>" +
-          '<button id="salvage-leave" class="primary-button"></button>' +
-        "</div>" +
-      "</div>" +
-    "</div>";
+            '<button id="sal-rot-left" class="hud3d-ghost-btn" type="button"></button>' +
+            '<button id="sal-rot-right" class="hud3d-ghost-btn" type="button"></button>' +
+            '<button id="sal-rot-reset" class="hud3d-ghost-btn" type="button"></button>' +
+            '<button id="sal-skip" class="hud3d-ghost-btn" type="button"></button>' +
+          '</div>' +
+          '<button id="sal-finish" class="primary-button" type="button"></button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
 
-  const wrap = container.querySelector(".salvage-3d-wrap");
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#182942");
-  scene.fog = new THREE.Fog("#182942", 10, 26);
+  const shell = container.querySelector(".scene3d-shell");
+  const titleEl = shell.querySelector("#sal-ship-title");
+  const progressEl = shell.querySelector("#sal-progress");
+  const stripEl = shell.querySelector("#sal-chain-strip");
+  const hintEl = shell.querySelector("#sal-hint");
+  const rotLeftBtn = shell.querySelector("#sal-rot-left");
+  const rotRightBtn = shell.querySelector("#sal-rot-right");
+  const rotResetBtn = shell.querySelector("#sal-rot-reset");
+  const skipBtn = shell.querySelector("#sal-skip");
+  const finishBtn = shell.querySelector("#sal-finish");
 
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
-  camera.position.set(3.8, 3.3, 4.6);
+  let renderer, scene, camera, controls, rafId = 0, ro = null;
+  let closed = false, stepsCount = 0;
+  let hintState = {
+    key: "拖动飞船或点左/右旋转 90°，按「锁止部件 → 装甲护板 → 核心配件」顺序拆解！",
+    params: null
+  };
+  let targetCamSpherical = null;
+  const collectedIds = [];
+  const chains = [];
+  const clickableTargets = [];
+  const popups = [];
+  const flyoffs = [];
+  let unsubLang = null;
 
-  let renderer = null;
   try {
-    renderer = createRenderer(wrap, "scene3d-canvas salvage-3d-canvas");
-    wrap.prepend(renderer.domElement);
-  } catch (err) {
-    console.error("Salvage 3D WebGL unavailable:", err);
+    renderer = createRenderer(shell, "scene3d-canvas");
+    renderer.domElement.style.touchAction = "none";
+  } catch {
+    renderer = null;
   }
 
-  const controls = renderer ? new OrbitControls(camera, renderer.domElement) : null;
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color("#0d192b");
+  scene.fog = new THREE.FogExp2("#0d192b", 0.032);
+  if (renderer) applyDioramaEnv(renderer, scene, { intensity: 0.78, bg: "#10203a" });
+
+  camera = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
+  camera.position.set(3.2, 2.5, 4.9);
+
+  controls = renderer ? new OrbitControls(camera, renderer.domElement) : null;
   if (controls) {
-    controls.target.set(0, 0.45, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.enablePan = false;
+    controls.enableRotate = true;
+    controls.enableZoom = true;
     controls.minDistance = 3.2;
-    controls.maxDistance = 8.4;
+    controls.maxDistance = 9.0;
     controls.minPolarAngle = 0.25;
-    controls.maxPolarAngle = 1.65;
-    controls.update();
+    controls.maxPolarAngle = Math.PI * 0.85;
+    controls.target.set(0, 0.15, 0);
   }
 
-  scene.add(new THREE.HemisphereLight("#e8f4ff", "#25344a", 1.8));
-  const key = new THREE.DirectionalLight("#fff1d0", 2.8);
-  key.position.set(4, 7, 5);
-  key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  scene.add(key);
+  scene.add(new THREE.HemisphereLight("#d8eaff", "#22344d", 1.25));
+  const keyLight = new THREE.DirectionalLight("#fff1d6", 2.4);
+  keyLight.position.set(5, 8, 6);
+  keyLight.castShadow = true;
+  scene.add(keyLight);
+  const rimLight = new THREE.DirectionalLight("#5bbdff", 1.15);
+  rimLight.position.set(-6, 3, -5);
+  scene.add(rimLight);
 
-  // Studio pedestal beneath derelict ship
-  const pad = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.3, 2.55, 0.22, 24),
-    makeMat("#21344f", { metalness: 0.25, roughness: 0.65 })
+  // Deep space floating dust & turntable ring
+  const turntable = new THREE.Mesh(
+    new THREE.RingGeometry(2.15, 2.35, 48),
+    makeMat("#38bdf8", { emissive: "#0284c7", emissiveIntensity: 0.55, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
   );
-  pad.position.y = -0.82;
-  pad.receiveShadow = true;
-  scene.add(pad);
+  turntable.rotation.x = -Math.PI / 2;
+  turntable.position.y = -1.1;
+  scene.add(turntable);
 
-  const shipGroup = new THREE.Group();
-  shipGroup.position.y = 0.45;
+  const starPts = new Float32Array(240 * 3);
+  for (let i = 0; i < starPts.length; i += 3) {
+    starPts[i] = (Math.random() - 0.5) * 28;
+    starPts[i + 1] = (Math.random() - 0.5) * 18;
+    starPts[i + 2] = (Math.random() - 0.5) * 28;
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute("position", new THREE.BufferAttribute(starPts, 3));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: "#cbd5e1", size: 0.09, transparent: true, opacity: 0.65 })));
+
+  const shipGroup = buildDerelictShipHull(shipType);
   scene.add(shipGroup);
 
-  // Ship inner chassis according to variant
-  const hullMat = makeMat(shipType.hullColor, { metalness: 0.25, roughness: 0.55 });
-  const accentMat = makeMat(shipType.accentColor, { metalness: 0.2, roughness: 0.45 });
-  if (shipType.id === "star-scout") {
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.78, 2.8, 8), hullMat);
-    body.rotation.x = Math.PI / 2;
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.95, 8), accentMat);
-    nose.rotation.x = Math.PI / 2;
-    nose.position.z = 1.85;
-    shipGroup.add(body, nose);
-  } else if (shipType.id === "cargo-hauler") {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.65, 1.0, 2.7), hullMat);
-    const cockpit = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 0.85), accentMat);
-    cockpit.position.set(0, 0.62, 0.95);
-    shipGroup.add(body, cockpit);
-  } else {
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.85, 0.58, 16), hullMat);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), makeMat("#7ee0ff", { transparent: true, opacity: 0.72 }));
-    dome.position.y = 0.26;
-    shipGroup.add(disc, dome);
-  }
+  // Pulsing guide ring highlights the next actionable subsystem
+  const guideRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.46, 0.56, 28),
+    new THREE.MeshBasicMaterial({ color: "#fde047", transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+  );
+  scene.add(guideRing);
 
-  // 4 Armor Plates + 4 Core Parts underneath + 12 Colored Bolts (3 per plate, balanced 3 of each color total!)
-  const plateConfigs = [
-    { id: 0, pos: [0, 0.78, 0], size: [1.35, 0.14, 1.35], normal: [0, 1, 0], boltOffsets: [[-0.48, 0.12, -0.42], [0.48, 0.12, -0.42], [0, 0.12, 0.48]], colors: ["red", "blue", "gold"] },
-    { id: 1, pos: [-1.18, 0.08, 0], size: [0.16, 0.95, 1.55], normal: [-1, 0, 0], boltOffsets: [[-0.12, 0.3, -0.5], [-0.12, 0.3, 0.5], [-0.12, -0.32, 0]], colors: ["red", "green", "blue"] },
-    { id: 2, pos: [1.18, 0.08, 0], size: [0.16, 0.95, 1.55], normal: [1, 0, 0], boltOffsets: [[0.12, 0.3, -0.5], [0.12, 0.3, 0.5], [0.12, -0.32, 0]], colors: ["gold", "green", "red"] },
-    { id: 3, pos: [0, 0.08, 1.38], size: [1.22, 0.88, 0.16], normal: [0, 0, 1], boltOffsets: [[-0.42, 0.25, 0.12], [0.42, 0.25, 0.12], [0, -0.26, 0.12]], colors: ["blue", "gold", "green"] }
-  ];
+  // Build 4 engineering chains around all 4 sides of the ship
+  CHAIN_SPECS.forEach((spec, idx) => {
+    const mountRoot = new THREE.Group();
+    mountRoot.position.set(...spec.pos);
+    mountRoot.rotation.y = spec.rotY;
+    shipGroup.add(mountRoot);
 
-  const fxGroup = new THREE.Group();
-  scene.add(fxGroup);
-  const popupGroup = new THREE.Group();
-  scene.add(popupGroup);
-
-  const flyingFX = [];
-  const activePopups = [];
-  const bolts = [];
-  const cores = [];
-  const plates = [];
-
-  plateConfigs.forEach((cfg, idx) => {
-    // Hidden Core Component nestled inside bay beneath plate
-    const spec = CORE_SPECS[idx];
-    const coreModel = createCoreMesh(spec);
-    const corePos = new THREE.Vector3(cfg.pos[0] * 0.72, cfg.pos[1] * 0.72, cfg.pos[2] * 0.72);
-    coreModel.group.position.copy(corePos);
-    coreModel.hitMesh.userData = { targetKind: "core", id: idx };
-    shipGroup.add(coreModel.group);
-    cores.push({ id: idx, spec, plateId: idx, unlocked: false, collected: false, basePos: corePos.clone(), ...coreModel });
-
-    // Protective outer Armor Plate blocking the core
-    const plateMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(...cfg.size),
-      makeMat(idx % 2 === 0 ? "#8da5be" : "#c79a6b", { roughness: 0.55, metalness: 0.28 })
+    const bay = new THREE.Mesh(
+      new THREE.BoxGeometry(0.84, 0.64, 0.22),
+      makeMat("#1e293b", { roughness: 0.7, metalness: 0.4 })
     );
-    plateMesh.position.set(...cfg.pos);
-    plateMesh.castShadow = true;
-    shipGroup.add(plateMesh);
-    const plateObj = { id: idx, mesh: plateMesh, normal: new THREE.Vector3(...cfg.normal), detached: false, flyLife: 0 };
-    plates.push(plateObj);
+    bay.position.z = -0.06;
+    mountRoot.add(bay);
 
-    // 3 colored bolts pinning this plate
-    const rotQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), plateObj.normal);
-    cfg.boltOffsets.forEach((off, bIdx) => {
-      const colId = cfg.colors[bIdx];
-      const colSpec = COLORS.find((c) => c.id === colId);
-      const bm = createBoltMesh(colSpec.hex);
-      bm.group.position.set(cfg.pos[0] + off[0], cfg.pos[1] + off[1], cfg.pos[2] + off[2]);
-      bm.group.quaternion.copy(rotQ);
-      bm.hitMesh.userData = { targetKind: "bolt", id: bolts.length };
-      shipGroup.add(bm.group);
-      bolts.push({
-        id: bolts.length,
-        color: colId,
-        colorHex: colSpec.hex,
-        plateId: idx,
-        normal: plateObj.normal.clone(),
-        removed: false,
-        ...bm
-      });
-    });
+    const core = createCoreModuleMesh(spec);
+    core.group.position.set(0, 0, 0.05);
+    mountRoot.add(core.group);
+
+    const bulkhead = createBulkheadMesh(spec);
+    bulkhead.group.position.set(0, 0, 0.24);
+    mountRoot.add(bulkhead.group);
+
+    const lock = createLockSubsystemMesh(spec);
+    lock.group.position.set(0, 0, 0.36);
+    mountRoot.add(lock.group);
+
+    const chain = {
+      idx,
+      spec,
+      mountRoot,
+      lockDetached: false,
+      bulkOpened: false,
+      coreCollected: false,
+      lock,
+      bulkhead,
+      core,
+      shakeTimer: 0
+    };
+    chains.push(chain);
+
+    lock.hitMesh.userData = { kind: "lock", chain };
+    bulkhead.hitMesh.userData = { kind: "bulkhead", chain };
+    core.hitMesh.userData = { kind: "core", chain };
+    clickableTargets.push(lock.hitMesh, bulkhead.hitMesh, core.hitMesh);
   });
 
-  // Screw-Jam Box Queue + 5 Buffer Holes + Boosters
-  const boxQueue = ["red", "blue", "gold", "green"];
-  let boxes = [
-    { color: boxQueue.shift(), filled: 0 },
-    { color: boxQueue.shift(), filled: 0 }
-  ];
-  let buffer = []; // max 5 bolt colors
-  let magnetCharges = 1;
-  let clearCharges = 1;
-  let combo = 0;
-  let bonusStars = 0;
-  const collectedParts = [];
-  let closed = false;
-  let rafId = 0;
-  let hintState = { key: "拖动旋转 3D 飞船！拧下彩色螺栓拆掉护板，露出并点击发光飞船配件放入背包。" };
-
-  function addPopup3D(pos, text, color = "#fff9d6") {
-    const p = createPopupSprite(text, color);
-    p.sprite.position.copy(pos).add(new THREE.Vector3(0, 0.85, 0));
-    popupGroup.add(p.sprite);
-    activePopups.push({ ...p, life: 1.0 });
+  function spawnPopup(worldPos, text, color) {
+    const pop = createPopupSprite(text, color);
+    pop.sprite.position.copy(worldPos).add(new THREE.Vector3(0, 0.45, 0));
+    scene.add(pop.sprite);
+    popups.push({ pop, life: 1.05 });
   }
 
-  function setHint(key, params) {
-    hintState = { key, params };
-    const el = wrap.querySelector("#salvage-hint");
-    if (el) el.textContent = t(key, params);
+  function updateGuideRing() {
+    const nextChain = chains.find((c) => !c.coreCollected);
+    if (!nextChain) {
+      guideRing.visible = false;
+      return;
+    }
+    guideRing.visible = true;
+    const targetObj = !nextChain.lockDetached
+      ? nextChain.lock.group
+      : !nextChain.bulkOpened
+        ? nextChain.bulkhead.group
+        : nextChain.core.group;
+    targetObj.getWorldPosition(guideRing.position);
+    const outDir = nextChain.spec.pos;
+    guideRing.position.add(new THREE.Vector3(Math.sign(outDir[0]) * 0.25, 0, Math.sign(outDir[2]) * 0.25));
+    guideRing.rotation.set(0, nextChain.spec.rotY, 0);
   }
 
   function refreshHud() {
     if (closed) return;
-    const boxesEl = wrap.querySelector("#salvage-boxes");
-    const bufEl = wrap.querySelector("#salvage-buffer");
-    const bagEl = wrap.querySelector("#salvage-backpack");
-    const comboEl = wrap.querySelector("#salvage-combo");
-    const magBtn = wrap.querySelector("#salvage-magnet");
-    const clrBtn = wrap.querySelector("#salvage-clear-buf");
-    const leaveBtn = wrap.querySelector("#salvage-leave");
-    const skipBtn = wrap.querySelector("#item-skip");
+    titleEl.textContent = t(shipType.name);
+    progressEl.textContent = t("核心配件 {n}/4", { n: collectedIds.length });
+    hintEl.textContent = t(hintState.key, hintState.params || {});
 
-    if (boxesEl) {
-      boxesEl.innerHTML = boxes.map((box) => {
-        if (!box) return '<div class="salvage-box is-empty">✓</div>';
-        const c = COLORS.find((x) => x.id === box.color);
-        return '<div class="salvage-box" style="--box-color:' + c.hex + '">' +
-          '<small>' + t(c.name) + "</small>" +
-          '<div class="salvage-dots">' +
-            [0, 1, 2].map((d) => '<span class="salvage-dot ' + (d < box.filled ? "is-filled" : "") + '"></span>').join("") +
-          "</div>" +
-        "</div>";
-      }).join("");
-    }
-    if (bufEl) {
-      bufEl.innerHTML = Array.from({ length: 5 }, (_, i) => {
-        const col = buffer[i];
-        const c = col ? COLORS.find((x) => x.id === col) : null;
-        return '<span class="salvage-hole ' + (c ? "has-bolt" : "") + '" style="' + (c ? "--bolt-color:" + c.hex : "") + '">' + (c ? "✚" : "") + "</span>";
-      }).join("");
-    }
-    if (bagEl) {
-      const icons = collectedParts.map((k) => CORE_SPECS.find((s) => s.key === k)?.emoji || "").join(" ");
-      bagEl.textContent = "🎒 " + collectedParts.length + "/4 " + icons;
-    }
-    if (comboEl) {
-      comboEl.textContent = combo > 1 ? t("连击 ×{combo}", { combo }) : "";
-    }
-    if (magBtn) {
-      magBtn.disabled = magnetCharges <= 0 || bolts.every((b) => b.removed);
-      magBtn.textContent = "🧲 " + t("磁吸螺栓 (×{n})", { n: magnetCharges });
-    }
-    if (clrBtn) {
-      clrBtn.disabled = clearCharges <= 0 || buffer.length === 0;
-      clrBtn.textContent = "🧹 " + t("清空暂存 (×{n})", { n: clearCharges });
-    }
-    if (leaveBtn) {
-      leaveBtn.textContent = collectedParts.length >= 4
-        ? "✨ " + t("全部拆完，带着配件返回！")
-        : t("带走已拆配件返回 ({n}/4)", { n: collectedParts.length });
-    }
-    if (skipBtn) {
-      skipBtn.textContent = t("用 3 颗星跳过本关");
-      skipBtn.disabled = starsCount < 3 || collectedParts.length >= 4;
-    }
-    wrap.dataset.collected = String(collectedParts.length);
-    wrap.dataset.combo = String(combo);
-  }
+    rotLeftBtn.textContent = "⟲ " + t("左转 90°");
+    rotRightBtn.textContent = "⟳ " + t("右转 90°");
+    rotResetBtn.textContent = "◎ " + t("重置视角");
 
-  function flushBufferMatches() {
-    let moved = true;
-    while (moved) {
-      moved = false;
-      for (let i = 0; i < buffer.length; i++) {
-        const idx = boxes.findIndex((b) => b && b.color === buffer[i] && b.filled < 3);
-        if (idx >= 0) {
-          boxes[idx].filled++;
-          buffer.splice(i, 1);
-          combo++;
-          moved = true;
-          if (boxes[idx].filled >= 3) {
-            bonusStars++;
-            sfx("victory");
-            boxes[idx] = boxQueue.length ? { color: boxQueue.shift(), filled: 0 } : null;
-          }
-          break;
-        }
-      }
-    }
-  }
+    skipBtn.style.display = starsCount >= 3 && collectedIds.length < 4 ? "inline-flex" : "none";
+    skipBtn.textContent = t("用 3 颗星跳过本关");
 
-  function checkArmorDetachment(plateId) {
-    const plate = plates[plateId];
-    if (!plate || plate.detached) return;
-    const remain = bolts.some((b) => b.plateId === plateId && !b.removed);
-    if (!remain) {
-      plate.detached = true;
-      plate.flyLife = 1.0;
-      sfx("assemble");
-      const core = cores.find((c) => c.plateId === plateId);
-      if (core) {
-        core.unlocked = true;
-        core.ring.visible = true;
-        addPopup3D(core.basePos, "🔓 " + core.spec.emoji, "#a8ffcb");
-        setHint("护板已卸下！点击暴露的发光「{name}」装入背包。", { name: t(core.spec.name) });
-      }
-    }
-  }
-
-  function unscrewBolt(bolt) {
-    if (bolt.removed || closed) return;
-    const matchBoxIdx = boxes.findIndex((b) => b && b.color === bolt.color && b.filled < 3);
-    if (matchBoxIdx < 0 && buffer.length >= 5) {
-      sfx("error");
-      setHint("暂存孔已满 (5/5)！请拧下与顶部盒子同色的螺栓，或使用磁吸/清空道具。");
-      return;
-    }
-    bolt.removed = true;
-    // Animate bolt spinning out along its normal
-    const startPos = bolt.group.position.clone();
-    flyingFX.push({ kind: "bolt", mesh: bolt.group, normal: bolt.normal.clone(), startPos, life: 1.0 });
-    sfx("dismantle");
-
-    if (matchBoxIdx >= 0) {
-      boxes[matchBoxIdx].filled++;
-      combo++;
-      if (boxes[matchBoxIdx].filled >= 3) {
-        bonusStars++;
-        sfx("victory");
-        addPopup3D(startPos, "📦 +1 ★", "#ffe875");
-        boxes[matchBoxIdx] = boxQueue.length ? { color: boxQueue.shift(), filled: 0 } : null;
-        flushBufferMatches();
-      } else {
-        setHint("漂亮！同色螺栓已装入收集盒（连击 ×{combo}）。", { combo });
-      }
+    if (collectedIds.length >= 4) {
+      finishBtn.textContent = t("全部拆解完成 · 带走配件 (4/4)");
+    } else if (collectedIds.length > 0) {
+      finishBtn.textContent = t("带走已拆配件返回 ({n}/4)", { n: collectedIds.length });
     } else {
-      combo = 0;
-      buffer.push(bolt.color);
-      setHint("螺栓暂存至空孔（{used}/5），凑齐同色盒自动收回。", { used: buffer.length });
+      finishBtn.textContent = t("撤离飞船");
     }
-    checkArmorDetachment(bolt.plateId);
-    refreshHud();
+
+    stripEl.innerHTML = chains.map((c) => {
+      const done = c.coreCollected;
+      const stage = c.coreCollected ? 3 : c.bulkOpened ? 2 : c.lockDetached ? 1 : 0;
+      const cls = done ? "chain-chip is-done" : stage > 0 ? "chain-chip is-open" : "chain-chip";
+      const lockBadge = c.lockDetached ? "✓" : "🔒";
+      const bulkBadge = c.bulkOpened ? "✓" : c.lockDetached ? "🔓" : "🛡";
+      const coreBadge = c.coreCollected ? "✓" : c.bulkOpened ? c.spec.coreEmoji : "·";
+      return (
+        `<button type="button" class="${cls}" data-chain="${c.idx}">` +
+          `<b>${t(c.spec.side)}</b>` +
+          `<span>${lockBadge}→${bulkBadge}→${coreBadge}</span>` +
+          `<small>${t(c.spec.coreName)}</small>` +
+        `</button>`
+      );
+    }).join("");
+
+    stripEl.querySelectorAll("[data-chain]").forEach((btn) => {
+      btn.onclick = () => {
+        if (closed) return;
+        sfx("click");
+        focusChain(Number(btn.dataset.chain));
+      };
+    });
+    updateGuideRing();
   }
 
-  function collectCore(core) {
-    if (core.collected || closed) return;
-    if (!core.unlocked) {
-      sfx("error");
-      addPopup3D(core.basePos, "🔒", "#ffb499");
-      setHint("该「{name}」被外层护板挡住了！先拧下护板上的彩色螺栓。", { name: t(core.spec.name) });
+  function rotateBy(deltaRad) {
+    const offset = camera.position.clone().sub(controls ? controls.target : new THREE.Vector3(0, 0.15, 0));
+    const sph = new THREE.Spherical().setFromVector3(offset);
+    targetCamSpherical = {
+      radius: sph.radius,
+      phi: THREE.MathUtils.clamp(sph.phi, 0.45, 1.38),
+      theta: sph.theta + deltaRad
+    };
+  }
+
+  function focusChain(idx) {
+    const chain = chains[idx];
+    if (!chain) return;
+    targetCamSpherical = {
+      radius: 5.1,
+      phi: chain.spec.polar,
+      theta: chain.spec.azimuth
+    };
+  }
+
+  function handlePartClick(hitUserData) {
+    const { kind, chain } = hitUserData;
+    const worldPos = new THREE.Vector3();
+
+    if (kind === "lock") {
+      if (chain.lockDetached) return;
+      chain.lockDetached = true;
+      stepsCount++;
+      sfx("unlatch");
+      chain.lock.group.getWorldPosition(worldPos);
+      spawnPopup(worldPos, t("✓ 已拆除{part}", { part: t(chain.spec.lockName) }), "#7dd3fc");
+      const outDir = new THREE.Vector3(0, 0.5, 1.8).applyAxisAngle(new THREE.Vector3(0, 1, 0), chain.spec.rotY);
+      flyoffs.push({ mesh: chain.lock.group, vel: outDir, rotVel: 0.12, life: 0.55 });
+      hintState = {
+        key: "「{lock}」已解除锁定！现在可滑开「{bulk}」。",
+        params: { lock: t(chain.spec.lockName), bulk: t(chain.spec.bulkName) }
+      };
+      refreshHud();
       return;
     }
-    core.collected = true;
-    core.ring.visible = false;
-    collectedParts.push(core.spec.key);
-    flyingFX.push({ kind: "core", mesh: core.group, life: 1.0 });
-    sfx("victory");
-    addPopup3D(core.basePos, "+1 " + core.spec.emoji, "#a8ffcb");
-    setHint("成功拆解「{name}」并放入背包！可用于打造飞船武器、家园家具和修复浮岛。", { name: t(core.spec.name) });
-    refreshHud();
+
+    if (kind === "bulkhead") {
+      if (chain.bulkOpened) return;
+      if (!chain.lockDetached) {
+        sfx("error");
+        chain.shakeTimer = 0.35;
+        chain.lock.group.getWorldPosition(worldPos);
+        spawnPopup(worldPos, t("🔒 先拆 {part}", { part: t(chain.spec.lockName) }), "#fca5a5");
+        hintState = {
+          key: "工程受阻：需先拆除「{lock}」，才能打开「{bulk}」！",
+          params: { lock: t(chain.spec.lockName), bulk: t(chain.spec.bulkName) }
+        };
+        refreshHud();
+        return;
+      }
+      chain.bulkOpened = true;
+      stepsCount++;
+      sfx("hydraulic");
+      chain.bulkhead.group.getWorldPosition(worldPos);
+      spawnPopup(worldPos, t("⚙ 已开启{part}", { part: t(chain.spec.bulkName) }), "#fde047");
+      const slideDir = new THREE.Vector3(1.5, 0.9, 0.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), chain.spec.rotY);
+      flyoffs.push({ mesh: chain.bulkhead.group, vel: slideDir, rotVel: 0.06, life: 0.58 });
+      hintState = {
+        key: "「{bulk}」已开启！点击提取「{core}」。",
+        params: { bulk: t(chain.spec.bulkName), core: t(chain.spec.coreName) }
+      };
+      refreshHud();
+      return;
+    }
+
+    if (kind === "core") {
+      if (chain.coreCollected) return;
+      if (!chain.bulkOpened) {
+        sfx("error");
+        chain.shakeTimer = 0.3;
+        hintState = {
+          key: "舱门尚未开启：请先打开「{bulk}」！",
+          params: { bulk: t(chain.spec.bulkName) }
+        };
+        refreshHud();
+        return;
+      }
+      chain.coreCollected = true;
+      stepsCount++;
+      collectedIds.push(chain.spec.id);
+      sfx(collectedIds.length >= 4 ? "victory" : "dismantle");
+      chain.core.group.getWorldPosition(worldPos);
+      spawnPopup(worldPos, `+1 ${chain.spec.coreEmoji} ${t(chain.spec.coreName)}`, "#86efac");
+      chain.core.group.visible = false;
+      hintState = collectedIds.length >= 4
+        ? { key: "4 个核心配件全部拆解完成！点击右下角按钮带回工坊！", params: null }
+        : {
+            key: "已回收「{core}」({n}/4)！旋转飞船继续拆解其余部位。",
+            params: { core: t(chain.spec.coreName), n: collectedIds.length }
+          };
+      refreshHud();
+      if (collectedIds.length >= 4) {
+        window.SDK_MANAGER?.happytime?.();
+        setTimeout(() => {
+          if (!closed) finishSalvage();
+        }, 850);
+      }
+    }
   }
 
-  function finishSalvage(skipped = false) {
+  function finishSalvage() {
     if (closed) return;
-    dispose();
-    onResult({ parts: collectedParts, bonusStars, skipped });
+    const bonusStars = collectedIds.length >= 4 ? 1 : 0;
+    cleanup();
+    onResult?.({
+      shipId: shipType.id,
+      shipName: shipType.name,
+      parts: [...collectedIds],
+      bonusStars,
+      stepsCount
+    });
   }
 
-  // Boosters & Actions
-  wrap.querySelector("#salvage-magnet").onclick = () => {
-    if (magnetCharges <= 0 || closed) return;
-    const activeCols = boxes.filter(Boolean).map((b) => b.color);
-    const target = bolts.find((b) => !b.removed && activeCols.includes(b.color)) || bolts.find((b) => !b.removed);
-    if (!target) return;
-    magnetCharges--;
-    sfx("assemble");
-    unscrewBolt(target);
-  };
-  wrap.querySelector("#salvage-clear-buf").onclick = () => {
-    if (clearCharges <= 0 || !buffer.length || closed) return;
-    clearCharges--;
-    buffer = [];
+  rotLeftBtn.onclick = () => { sfx("click"); rotateBy(-Math.PI * 0.5); };
+  rotRightBtn.onclick = () => { sfx("click"); rotateBy(Math.PI * 0.5); };
+  rotResetBtn.onclick = () => {
     sfx("click");
-    setHint("暂存孔已清空！继续拆解飞船螺栓。");
-    refreshHud();
+    targetCamSpherical = { radius: 5.7, phi: 1.05, theta: 0.45 };
   };
-  wrap.querySelector("#salvage-leave").onclick = () => {
+  skipBtn.onclick = () => {
+    if (closed) return;
     sfx("click");
-    finishSalvage(false);
-  };
-  wrap.querySelector("#item-skip").onclick = () => {
-    if (starsCount < 3 || closed) return;
-    dispose();
+    cleanup();
     onSkip?.();
   };
+  finishBtn.onclick = () => {
+    sfx("click");
+    finishSalvage();
+  };
 
-  // Drag vs Tap Raycasting
-  const canvasEl = renderer?.domElement;
+  // Pointer click picking vs OrbitControls drag detection
   const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2();
+  const ndc = new THREE.Vector2();
   let downPos = null;
-
-  const onPointerDown = (e) => { downPos = { x: e.clientX, y: e.clientY }; };
+  const onPointerDown = (e) => {
+    downPos = { x: e.clientX, y: e.clientY };
+    targetCamSpherical = null; // user manual orbit takes over immediately
+  };
   const onPointerUp = (e) => {
-    if (closed || !downPos || !canvasEl) return;
-    if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) {
-      downPos = null;
-      return;
-    }
+    if (!downPos || closed || !renderer) return;
+    const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
     downPos = null;
-    const rect = canvasEl.getBoundingClientRect();
-    pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-    raycaster.setFromCamera(pointer, camera);
-
-    const targets = [
-      ...bolts.filter((b) => !b.removed).map((b) => b.hitMesh),
-      ...cores.filter((c) => !c.collected).map((c) => c.hitMesh)
-    ];
-    const hits = raycaster.intersectObjects(targets, false);
-    if (!hits.length) return;
-    const meta = hits[0].object.userData;
-    if (meta.targetKind === "bolt") {
-      const bolt = bolts.find((b) => b.id === meta.id);
-      if (bolt) unscrewBolt(bolt);
-    } else if (meta.targetKind === "core") {
-      const core = cores.find((c) => c.id === meta.id);
-      if (core) collectCore(core);
+    if (dist > 8) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    const hits = raycaster.intersectObjects(clickableTargets, false);
+    for (const h of hits) {
+      const ud = h.object.userData;
+      if (ud.kind === "lock" && !ud.chain.lockDetached) { handlePartClick(ud); return; }
+      if (ud.kind === "bulkhead" && !ud.chain.bulkOpened) { handlePartClick(ud); return; }
+      if (ud.kind === "core" && ud.chain.bulkOpened && !ud.chain.coreCollected) { handlePartClick(ud); return; }
     }
   };
-  canvasEl?.addEventListener("pointerdown", onPointerDown);
-  canvasEl?.addEventListener("pointerup", onPointerUp);
+  renderer?.domElement.addEventListener("pointerdown", onPointerDown);
+  renderer?.domElement.addEventListener("pointerup", onPointerUp);
 
   function resize() {
-    if (!renderer || !wrap) return;
-    const w = Math.max(1, wrap.clientWidth);
-    const h = Math.max(1, wrap.clientHeight);
+    if (!renderer || closed) return;
+    const w = Math.max(1, shell.clientWidth);
+    const h = Math.max(1, shell.clientHeight);
     camera.aspect = w / h;
-    camera.fov = w < 620 ? 48 : 38;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
   }
-  const resizeObserver = new ResizeObserver(resize);
-  resizeObserver.observe(wrap);
+  ro = new ResizeObserver(resize);
+  ro.observe(shell);
   resize();
 
-  let lastMs = performance.now();
+  let prevTime = performance.now();
   function animate(now) {
     if (closed) return;
     rafId = requestAnimationFrame(animate);
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastMs) / 1000));
-    lastMs = now;
-    const timeSec = now * 0.001;
+    const dt = Math.min(0.05, (now - prevTime) / 1000);
+    prevTime = now;
+    const sec = now * 0.001;
+
+    if (targetCamSpherical && controls) {
+      const cur = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+      let dTheta = targetCamSpherical.theta - cur.theta;
+      while (dTheta > Math.PI) dTheta -= Math.PI * 2;
+      while (dTheta < -Math.PI) dTheta += Math.PI * 2;
+      cur.theta += dTheta * Math.min(1, dt * 8);
+      cur.phi += (targetCamSpherical.phi - cur.phi) * Math.min(1, dt * 8);
+      cur.radius += (targetCamSpherical.radius - cur.radius) * Math.min(1, dt * 8);
+      camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(cur));
+      if (Math.abs(dTheta) < 0.01 && Math.abs(targetCamSpherical.phi - cur.phi) < 0.01) {
+        targetCamSpherical = null;
+      }
+    }
     controls?.update();
 
-    // Pulse unlocked core parts
-    cores.forEach((c) => {
-      if (!c.collected && c.unlocked) {
-        c.mainMesh.rotation.y += 0.03;
-        c.ring.scale.setScalar(1 + Math.sin(timeSec * 5 + c.id) * 0.12);
+    chains.forEach((c, i) => {
+      if (c.lock.animMesh && !c.lockDetached) {
+        c.lock.animMesh.rotation.z += dt * 1.4;
+      }
+      if (!c.coreCollected) {
+        c.core.mainMesh.rotation.y += dt * 1.5;
+        c.core.mainMesh.rotation.x = Math.sin(sec * 2 + i) * 0.15;
+      }
+      if (c.shakeTimer > 0) {
+        c.shakeTimer = Math.max(0, c.shakeTimer - dt);
+        c.bulkhead.group.position.x = Math.sin(sec * 55) * 0.05;
+      } else if (!c.bulkOpened) {
+        c.bulkhead.group.position.x = 0;
       }
     });
 
-    // Detached armor plates fly off
-    plates.forEach((p) => {
-      if (p.detached && p.flyLife > 0) {
-        p.flyLife = Math.max(0, p.flyLife - dt * 1.4);
-        p.mesh.position.addScaledVector(p.normal, 0.14);
-        p.mesh.position.y += 0.05;
-        p.mesh.rotation.x += 0.08;
-        p.mesh.rotation.z += 0.06;
-        p.mesh.scale.setScalar(Math.max(0.01, p.flyLife));
-        if (p.flyLife <= 0) p.mesh.visible = false;
-      }
-    });
+    if (guideRing.visible) {
+      const s = 1 + Math.sin(sec * 5) * 0.12;
+      guideRing.scale.set(s, s, 1);
+    }
 
-    // Unscrewed bolts & collected cores fly up
-    for (let i = flyingFX.length - 1; i >= 0; i--) {
-      const fx = flyingFX[i];
-      fx.life -= dt * 2.2;
-      if (fx.kind === "bolt") {
-        fx.mesh.position.addScaledVector(fx.normal, 0.12);
-        fx.mesh.rotateY(0.35);
-      } else {
-        fx.mesh.position.y += 0.14;
-      }
-      fx.mesh.scale.setScalar(Math.max(0.01, fx.life));
-      if (fx.life <= 0) {
-        fx.mesh.visible = false;
-        flyingFX.splice(i, 1);
+    for (let i = flyoffs.length - 1; i >= 0; i--) {
+      const f = flyoffs[i];
+      f.life -= dt;
+      f.mesh.position.addScaledVector(f.vel, dt * 3.5);
+      f.mesh.rotation.z += f.rotVel;
+      f.mesh.scale.multiplyScalar(0.95);
+      if (f.life <= 0) {
+        f.mesh.visible = false;
+        flyoffs.splice(i, 1);
       }
     }
 
-    // Popups
-    for (let i = activePopups.length - 1; i >= 0; i--) {
-      const pop = activePopups[i];
-      pop.sprite.position.y += 0.015;
-      pop.life -= 0.022;
-      pop.sprite.material.opacity = Math.max(0, pop.life);
-      if (pop.life <= 0) {
-        popupGroup.remove(pop.sprite);
-        pop.dispose();
-        activePopups.splice(i, 1);
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const p = popups[i];
+      p.life -= dt;
+      p.pop.sprite.position.y += dt * 0.55;
+      p.pop.sprite.material.opacity = Math.max(0, p.life);
+      if (p.life <= 0) {
+        scene.remove(p.pop.sprite);
+        p.pop.dispose();
+        popups.splice(i, 1);
       }
     }
 
     renderer?.render(scene, camera);
   }
+  rafId = requestAnimationFrame(animate);
 
-  // Pure read-only screen projection helper for E2E & accessibility
-  wrap._salvageApi = {
-    getTargetPoints() {
-      if (!canvasEl) return [];
-      const rect = canvasEl.getBoundingClientRect();
-      const project = (obj) => {
-        const wPos = new THREE.Vector3();
-        obj.getWorldPosition(wPos);
-        const v = wPos.project(camera);
-        return {
-          x: rect.left + ((v.x + 1) / 2) * rect.width,
-          y: rect.top + ((-v.y + 1) / 2) * rect.height
-        };
+  unsubLang = window.I18N?.onLangChange?.(refreshHud);
+  refreshHud();
+
+  function cleanup() {
+    if (closed) return;
+    closed = true;
+    unsubLang?.();
+    if (renderer) {
+      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+      renderer.domElement.removeEventListener("pointerup", onPointerUp);
+    }
+    popups.forEach((p) => { scene.remove(p.pop.sprite); p.pop.dispose(); });
+    popups.length = 0;
+    delete container._salvageApi;
+    disposeScene3D({ renderer, scene, controls, rafId, resizeObserver: ro });
+  }
+
+  container._salvageApi = {
+    rotateStep: (dir = 1) => rotateBy(dir * Math.PI * 0.5),
+    focusChain,
+    getState: () => ({
+      collected: [...collectedIds],
+      chains: chains.map((c) => ({
+        id: c.spec.id,
+        lockDetached: c.lockDetached,
+        bulkOpened: c.bulkOpened,
+        coreCollected: c.coreCollected
+      }))
+    }),
+    getTargets: () => {
+      if (!renderer) return [];
+      const rect = renderer.domElement.getBoundingClientRect();
+      const out = [];
+      const proj = (mesh, kind, chain, actionable, done) => {
+        const v = new THREE.Vector3();
+        mesh.getWorldPosition(v);
+        v.project(camera);
+        out.push({
+          kind,
+          chainId: chain.spec.id,
+          actionable,
+          done,
+          visible: v.z < 1,
+          x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
+          y: rect.top + (-v.y * 0.5 + 0.5) * rect.height
+        });
       };
-      return [
-        ...bolts.filter((b) => !b.removed).map((b) => ({ kind: "bolt", id: String(b.id), color: b.color, plateId: b.plateId, ...project(b.group) })),
-        ...cores.filter((c) => !c.collected).map((c) => ({ kind: "core", id: String(c.id), key: c.spec.key, unlocked: c.unlocked, ...project(c.group) }))
-      ];
+      chains.forEach((c) => {
+        proj(c.lock.group, "lock", c, !c.lockDetached, c.lockDetached);
+        proj(c.bulkhead.group, "bulkhead", c, c.lockDetached && !c.bulkOpened, c.bulkOpened);
+        proj(c.core.group, "core", c, c.bulkOpened && !c.coreCollected, c.coreCollected);
+      });
+      return out;
     },
-    getActiveBoxColors() {
-      return boxes.filter(Boolean).map((b) => b.color);
+    clickChainStep: (chainIdx, kind) => {
+      const c = chains[chainIdx];
+      if (c) handlePartClick({ kind, chain: c });
     }
   };
 
-  function dispose() {
-    if (closed) return;
-    closed = true;
-    activePopups.forEach((p) => p.dispose());
-    activePopups.length = 0;
-    disposeScene3D({
-      renderer,
-      scene,
-      controls,
-      rafId,
-      resizeObserver,
-      cleanups: [
-        () => canvasEl?.removeEventListener("pointerdown", onPointerDown),
-        () => canvasEl?.removeEventListener("pointerup", onPointerUp)
-      ]
-    });
-  }
-
-  refreshHud();
-  rafId = requestAnimationFrame(animate);
-
   return {
-    dispose,
-    refreshLang() {
-      const title = wrap.querySelector("#salvage-ship-title");
-      if (title) title.textContent = "🚀 " + t(shipType.name);
-      setHint(hintState.key, hintState.params);
-      refreshHud();
-    }
+    refreshLang: refreshHud,
+    dispose: cleanup
   };
 }
 

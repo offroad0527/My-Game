@@ -429,7 +429,7 @@
 .orchard-plot small{margin-left:6px;color:#687b6f;font-size:10px}
 .orchard-plot-actions{display:flex;gap:6px;flex-wrap:wrap}
 
-/* Screw-Jam 3D Spaceship Disassembly HUD */
+/* Original Aerospace Engineering 3D Spaceship Disassembly HUD */
 .salvage-top-hud{
   position:absolute;
   top:max(10px,env(safe-area-inset-top));
@@ -443,42 +443,33 @@
   pointer-events:none;
 }
 .salvage-top-hud>*{pointer-events:auto}
-.salvage-combo-badge{color:#ffcf5c;font-weight:800;font-size:12px}
-.salvage-boxes{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-.salvage-box{
+.salvage-chain-strip{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:6px;
+  width:min(760px,100%);
+}
+.chain-chip{
   display:flex;
   flex-direction:column;
   align-items:center;
-  gap:5px;
-  min-width:86px;
-  padding:7px 12px;
-  border-radius:14px;
-  border:2px solid var(--box-color,#fff);
-  background:rgba(13,26,44,.82);
-  color:#fff;
-  box-shadow:0 4px 16px rgba(0,0,0,.35);
+  gap:2px;
+  padding:6px 6px;
+  border-radius:12px;
+  border:1px solid rgba(186,219,245,.28);
+  background:rgba(13,26,44,.78);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+  color:#e2eefc;
+  font:600 10px inherit;
+  cursor:pointer;
 }
-.salvage-box small{font-size:10px;font-weight:700}
-.salvage-box.is-empty{opacity:.5;border-color:#74889e}
-.salvage-dots{display:flex;gap:6px}
-.salvage-dot{
-  width:14px;height:14px;border-radius:50%;
-  border:2px solid rgba(255,255,255,.35);
-  background:rgba(255,255,255,.08);
-}
-.salvage-dot.is-filled{
-  background:var(--box-color,#fff);
-  border-color:#fff;
-}
-.salvage-buffer{
-  display:flex;gap:8px;padding:6px 12px;border-radius:999px;
-  background:rgba(13,26,44,.72);border:1px solid rgba(186,219,245,.25);
-}
-.salvage-hole{
-  display:grid;place-items:center;width:24px;height:24px;border-radius:50%;
-  border:2px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);
-  font-size:12px;color:#fff;
-}
-.salvage-hole.has-bolt{
-  background:var(--bolt-color,#fff);border-color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);
+.chain-chip b{color:#7dd3fc;font-size:10px}
+.chain-chip span{font-size:11px;letter-spacing:1px}
+.chain-chip small{color:#bfd2e8;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.chain-chip.is-open{border-color:#fde047;background:rgba(48,42,16,.78)}
+.chain-chip.is-done{border-color:#4ade80;background:rgba(16,58,38,.82);opacity:.86}
+@media(max-width:600px){
+  .salvage-chain-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .chain-chip{padding:4px 5px}
 }

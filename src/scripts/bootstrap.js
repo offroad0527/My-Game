@@ -2,20 +2,20 @@
  * Loads i18n, audio, data, battle and quiz features before launching the 3D map and game UI.
  * If WebGL or Three.js fails to load, the map shows a clear fallback.
  */
-import { initI18n, t, onLangChange } from "./i18n.js?v=cg-v5";
-import { initAudio, playClick } from "./audio-manager.js?v=cg-v5";
-import { initSdk } from "./sdk-manager.js?v=cg-v5";
-import "../data/game-data.js?v=cg-v5";
-import "../data/mashup-recipes.js?v=cg-v5";
-import "./scene3d-shared.js?v=cg-v5";
-import "./ship-salvage-3d.js?v=cg-v5";
-import "./mashup-stage.js?v=cg-v5";
-import "./journey-rules.js?v=cg-v5";
-import "./forest-exploration.js?v=cg-v5";
-import "./coast-exploration.js?v=cg-v5";
-import "./region-exploration.js?v=cg-v5";
-import "./battle-scene.js?v=cg-v5";
-import "../data/quiz-bank.js?v=cg-v5";
+import { initI18n, t, onLangChange } from "./i18n.js?v=cg-v6";
+import { initAudio, playClick } from "./audio-manager.js?v=cg-v6";
+import { initSdk } from "./sdk-manager.js?v=cg-v6";
+import "../data/game-data.js?v=cg-v6";
+import "../data/mashup-recipes.js?v=cg-v6";
+import "./scene3d-shared.js?v=cg-v6";
+import "./ship-salvage-3d.js?v=cg-v6";
+import "./mashup-stage.js?v=cg-v6";
+import "./journey-rules.js?v=cg-v6";
+import "./forest-exploration.js?v=cg-v6";
+import "./coast-exploration.js?v=cg-v6";
+import "./region-exploration.js?v=cg-v6";
+import "./battle-scene.js?v=cg-v6";
+import "../data/quiz-bank.js?v=cg-v6";
 
 await initI18n();
 initAudio();
@@ -28,7 +28,7 @@ function renderFallback(container) {
 }
 
 try {
-  await import("./island-scene-3d.js?v=cg-v5");
+  await import("./island-scene-3d.js?v=cg-v6");
 } catch (error) {
   console.error("3D island scene failed to load:", error);
   window.ISLAND_MAP = {
@@ -42,7 +42,7 @@ try {
   };
 }
 
-await import("./game.js?v=cg-v5");
+await import("./game.js?v=cg-v6");
 
 const rotateButton = document.getElementById("rotate-toggle");
 const cameraButton = document.getElementById("camera-reset");

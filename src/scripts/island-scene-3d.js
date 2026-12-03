@@ -6,7 +6,8 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v5";
+import { t, onLangChange } from "./i18n.js?v=cg-v6";
+import { applyDioramaEnv, createGlowSprite } from "./scene3d-shared.js?v=cg-v6";
 
 const ROUTE = Array.from({ length: window.GAME_DATA.boardKinds.length }, (_, index) => {
   const angle = (-Math.PI / 2) + (index / window.GAME_DATA.boardKinds.length) * Math.PI * 2;
@@ -33,6 +34,93 @@ const TILE_COLORS = {
   "终点": "#e9c766",
 };
 
+const SEASON_THEMES = [
+  { // 0: 春 (Spring - Sakura Diorama)
+    sky: "#1b2e4c",
+    hemiSky: "#d7e8ff",
+    hemiGround: "#3b565c",
+    sunColor: "#ffe1c4",
+    sunIntensity: 2.9,
+    rimColor: "#8ec5ff",
+    grass: "#6da972",
+    topEdge: "#92c882",
+    mountain: "#69857d",
+    snowCap: "#f2f6ee",
+    treeColors: ["#f29ec0", "#61a874", "#ffbed6", "#4f9768", "#f4a8c5", "#6db57d"],
+    water: "#33d6e8",
+    waterEmissive: "#0ea5c6",
+    particleColor: "#ffb8d9",
+    particleSpeedY: -0.55,
+    cloudColor: "#eef2ff",
+    sailA: "#f7dfb6",
+    sailB: "#d6ebd9",
+    sailC: "#f6c9a8"
+  },
+  { // 1: 夏 (Summer - Sunlit Turquoise Lagoon Diorama)
+    sky: "#163554",
+    hemiSky: "#e6f5ff",
+    hemiGround: "#365c52",
+    sunColor: "#fff0bf",
+    sunIntensity: 3.3,
+    rimColor: "#6fe0ff",
+    grass: "#59a363",
+    topEdge: "#7ec474",
+    mountain: "#5a8274",
+    snowCap: "#eaf4e8",
+    treeColors: ["#3c915d", "#51aa6e", "#2f7f50", "#62b978", "#449c64", "#54ae72"],
+    water: "#29dfed",
+    waterEmissive: "#0fb7d4",
+    particleColor: "#ffe680",
+    particleSpeedY: 0.22,
+    cloudColor: "#f5f8ff",
+    sailA: "#f7e5b4",
+    sailB: "#ccebdc",
+    sailC: "#f6d28e"
+  },
+  { // 2: 秋 (Autumn - Golden Amber Citadel Diorama)
+    sky: "#251e37",
+    hemiSky: "#ffd9b5",
+    hemiGround: "#4b384c",
+    sunColor: "#ffbe78",
+    sunIntensity: 3.1,
+    rimColor: "#a28cff",
+    grass: "#b58d4a",
+    topEdge: "#d2ab5c",
+    mountain: "#7d6864",
+    snowCap: "#f3e3cf",
+    treeColors: ["#df6738", "#ebb044", "#c9483b", "#e68536", "#d95738", "#f0ba4d"],
+    water: "#31c9db",
+    waterEmissive: "#0d91a8",
+    particleColor: "#ff9e4a",
+    particleSpeedY: -0.68,
+    cloudColor: "#f7e4d4",
+    sailA: "#f7d49c",
+    sailB: "#e6c5a8",
+    sailC: "#f0a969"
+  },
+  { // 3: 冬 (Winter - Polar Crystal Snow Diorama)
+    sky: "#13233b",
+    hemiSky: "#cde4ff",
+    hemiGround: "#2e466b",
+    sunColor: "#e2f0ff",
+    sunIntensity: 2.75,
+    rimColor: "#7dd3fc",
+    grass: "#d6e9f8",
+    topEdge: "#eef7ff",
+    mountain: "#5b7391",
+    snowCap: "#ffffff",
+    treeColors: ["#e6f4ff", "#8eb7d9", "#ffffff", "#7ba6cc", "#dbeeff", "#9bc4e2"],
+    water: "#38e8ff",
+    waterEmissive: "#14b8d4",
+    particleColor: "#e8f6ff",
+    particleSpeedY: -0.82,
+    cloudColor: "#e5effc",
+    sailA: "#d9ecff",
+    sailB: "#c8e0f5",
+    sailC: "#b4d5f2"
+  }
+];
+
 let scene;
 let camera;
 let renderer;
@@ -53,6 +141,26 @@ let redrawHomeTag = null;
 let homeDamageSmoke = [];
 let unsubscribeLang = null;
 let paused = false;
+let currentSeason = -1;
+const seasonRefs = {
+  hemi: null,
+  sun: null,
+  rim: null,
+  grassMat: null,
+  topEdgeMat: null,
+  waterMat: null,
+  cloudMat: null,
+  peakMats: [],
+  snowCapMats: [],
+  treeCrownMats: [],
+  waterfalls: [],
+  mistSprites: [],
+  lagoonLight: null,
+  particles: null,
+  particleMat: null,
+  particleSpeedY: -0.5,
+  sailMats: []
+};
 
 function drawFittedText(context, text, x, y, maxWidth, baseSize, minSize, stroke = false) {
   let size = baseSize;
@@ -114,7 +222,20 @@ function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, isla
     part(new THREE.BoxGeometry(1.16, 0.98, 0.94), ['', '#f4dfb7', '#d6e4bc', '#d5c9eb'][level], 0, 0.52, 0);
     part(new THREE.ConeGeometry(0.98, 0.56, 4), { teal: '#619aa1', rose: '#d68e81', violet: '#796b9d' }[style] || '#619aa1', 0, 1.24, 0).rotation.y = Math.PI / 4;
     part(new THREE.BoxGeometry(0.24, 0.5, 0.04), '#9d7858', 0, 0.3, 0.49);
-    [-0.35, 0.35].forEach(x => part(new THREE.BoxGeometry(0.22, 0.24, 0.04), '#ffe6a0', x, 0.65, 0.49));
+    const winMat = new THREE.MeshStandardMaterial({
+      color: '#ffdf88',
+      emissive: '#ffae38',
+      emissiveIntensity: 1.5,
+      roughness: 0.25
+    });
+    [-0.35, 0.35].forEach(x => {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.05), winMat);
+      w.position.set(x, 0.65, 0.49);
+      homeGroup.add(w);
+    });
+    const homeGlow = new THREE.PointLight('#ffbe66', 1.4, 4.2, 1.5);
+    homeGlow.position.set(0, 0.72, 0.85);
+    homeGroup.add(homeGlow);
     if (level >= 2) [-0.78, 0.78].forEach(x => {
       part(new THREE.BoxGeometry(0.24, 0.2, 0.84), '#9f7653', x, 0.12, 0.22);
       [0, 0.32, 0.62].forEach(z => part(new THREE.SphereGeometry(0.14, 6, 5), '#84b885', x, 0.34, z));
@@ -122,7 +243,12 @@ function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, isla
     if (level === 3) {
       const telescope = part(new THREE.CylinderGeometry(0.13, 0.095, 0.75, 8), '#e6c97f', 0, 1.72, 0);
       telescope.rotation.z = -0.9;
-      part(new THREE.SphereGeometry(0.14, 8, 6), '#89c8de', 0.32, 1.96, 0);
+      const lens = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 8, 6),
+        new THREE.MeshStandardMaterial({ color: '#89e4ff', emissive: '#38bdf8', emissiveIntensity: 0.7, roughness: 0.2, metalness: 0.3 })
+      );
+      lens.position.set(0.32, 1.96, 0);
+      homeGroup.add(lens);
     }
     if (furniture.includes('cat-bed')) {
       part(new THREE.CylinderGeometry(0.24, 0.26, 0.09, 12), '#e5b894', -0.78, 0.12, 0.68);
@@ -244,31 +370,38 @@ function addTree(x, z, scale = 1) {
   });
   const crown = addMesh(new THREE.ConeGeometry(0.38, 0.92, 6), "#397e66", [x, 2.93, z]);
   crown.scale.set(scale, scale, scale);
+  seasonRefs.treeCrownMats.push(crown.material);
 }
 
 function addIsland() {
+  seasonRefs.peakMats = [];
+  seasonRefs.snowCapMats = [];
+  seasonRefs.treeCrownMats = [];
+  seasonRefs.waterfalls = [];
+  seasonRefs.mistSprites = [];
+
   // Broad top, stepped strata, and an inverted point form one visible floating body.
   const grass = addMesh(
     new THREE.CylinderGeometry(4.72, 4.48, 0.42, 12, 1),
-    "#91c983",
+    "#6da972",
     [0, 2.03, 0],
     { scale: [1, 1, 0.82] },
   );
-  grass.material.color.set("#91c983");
+  seasonRefs.grassMat = grass.material;
 
   addMesh(
     new THREE.CylinderGeometry(4.55, 3.95, 0.8, 10, 1),
-    "#67749c",
+    "#5b6d99",
     [0, 1.38, 0],
     { scale: [1, 1, 0.82] },
   );
   addMesh(
     new THREE.CylinderGeometry(3.98, 2.9, 1.05, 9, 1),
-    "#4e608c",
+    "#445888",
     [0, 0.46, 0],
     { scale: [1, 1, 0.82] },
   );
-  const underside = addMesh(new THREE.ConeGeometry(3.0, 3.7, 9, 1), "#374b78", [0, -1.75, 0], {
+  const underside = addMesh(new THREE.ConeGeometry(3.0, 3.7, 9, 1), "#2f426e", [0, -1.75, 0], {
     rotation: [Math.PI, 0.17, 0],
     scale: [1, 1, 0.84],
   });
@@ -276,11 +409,11 @@ function addIsland() {
 
   // Faceted cliff crystals hang below the island rim.
   const crystals = [
-    [-2.9, -0.4, -1.8, "#60729e"], [-1.7, -1.3, -2.4, "#3d5688"],
-    [0.2, -1.5, -2.35, "#566b98"], [2.0, -1.0, -1.9, "#415783"],
-    [3.0, -0.2, -1.1, "#64729a"], [-3.4, -0.1, -0.4, "#4b5e8c"],
-    [3.2, -0.3, 0.3, "#394d7a"], [-2.2, -1.2, 1.5, "#65739c"],
-    [1.3, -1.2, 2.0, "#435986"],
+    [-2.9, -0.4, -1.8, "#596e9e"], [-1.7, -1.3, -2.4, "#385287"],
+    [0.2, -1.5, -2.35, "#4f6798"], [2.0, -1.0, -1.9, "#3d5584"],
+    [3.0, -0.2, -1.1, "#5d6e9a"], [-3.4, -0.1, -0.4, "#475c8e"],
+    [3.2, -0.3, 0.3, "#34497a"], [-2.2, -1.2, 1.5, "#5c6c9c"],
+    [1.3, -1.2, 2.0, "#3d5588"],
   ];
   crystals.forEach(([x, y, z, color], index) => {
     addMesh(
@@ -292,41 +425,75 @@ function addIsland() {
   });
 
   // The island top is a separate walkable plateau with cliff edge highlights.
-  addMesh(new THREE.CylinderGeometry(4.72, 4.62, 0.16, 12), "#b2dc8f", [0, 2.25, 0], {
+  const topEdge = addMesh(new THREE.CylinderGeometry(4.72, 4.62, 0.16, 12), "#92c882", [0, 2.25, 0], {
     scale: [1, 1, 0.82],
   });
+  seasonRefs.topEdgeMat = topEdge.material;
 
   // Back ridge and snow-cut peaks.
   const peaks = [
-    [-1.5, 3.08, -1.65, 1.05, "#758e83"],
-    [-0.35, 3.35, -2.05, 1.45, "#8da293"],
-    [0.85, 3.08, -1.78, 1.1, "#688779"],
-    [1.85, 2.93, -1.25, 0.8, "#779286"],
+    [-1.5, 3.08, -1.65, 1.05, "#69857d"],
+    [-0.35, 3.35, -2.05, 1.45, "#7e958d"],
+    [0.85, 3.08, -1.78, 1.1, "#5f7d73"],
+    [1.85, 2.93, -1.25, 0.8, "#6c877c"],
   ];
   peaks.forEach(([x, y, z, size, color]) => {
-    addMesh(new THREE.ConeGeometry(size * 0.62, size * 1.8, 6), color, [x, y, z]);
-    addMesh(new THREE.ConeGeometry(size * 0.28, size * 0.58, 6), "#e6efdd", [x - 0.08, y + size * 0.63, z + 0.03]);
+    const pk = addMesh(new THREE.ConeGeometry(size * 0.62, size * 1.8, 6), color, [x, y, z]);
+    seasonRefs.peakMats.push(pk.material);
+    const sc = addMesh(new THREE.ConeGeometry(size * 0.32, size * 0.64, 6), "#eef6ee", [x - 0.06, y + size * 0.61, z + 0.03]);
+    seasonRefs.snowCapMats.push(sc.material);
   });
 
-  // Central plaza clears cleanly for the player's upgradeable 3D Home!
-  // Groves on the left and right terraces.
+  // Groves on the left and right terraces (shift dynamically per season).
   [[-3.25, -0.2], [-2.78, 0.55], [-3.45, 1.1], [3.05, -0.55], [3.35, 0.35], [2.8, 1.0]].forEach(([x, z], i) => {
     addTree(x, z, i % 2 ? 0.9 : 1.15);
   });
 
-  // Short falls below the rim make the island feel suspended above clouds.
+  // Glowing turquoise central lagoon + luminous cascading waterfalls.
   const water = new THREE.MeshStandardMaterial({
-    color: "#75d2df",
-    roughness: 0.25,
+    color: "#33d6e8",
+    emissive: "#0ea5c6",
+    emissiveIntensity: 0.72,
+    roughness: 0.16,
+    metalness: 0.25,
     transparent: true,
-    opacity: 0.76,
+    opacity: 0.86,
     side: THREE.DoubleSide,
   });
-  [[-3.7, 0.2], [3.45, 0.1], [0.7, 1.7]].forEach(([x, z], index) => {
-    const fall = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 1.15 + index * 0.16), water);
-    fall.position.set(x, 1.58, z);
-    fall.rotation.x = -0.08;
+  seasonRefs.waterMat = water;
+
+  const lagoon = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.05, 0.08, 18), water);
+  lagoon.position.set(-1.62, 2.32, 0.68);
+  lagoon.scale.set(1.1, 1, 0.78);
+  lagoon.receiveShadow = true;
+  scene.add(lagoon);
+
+  const lagoonRim = new THREE.Mesh(
+    new THREE.TorusGeometry(1.18, 0.08, 6, 18),
+    material("#9cb5b0", 0.9)
+  );
+  lagoonRim.rotation.x = Math.PI / 2;
+  lagoonRim.scale.set(1.12, 0.79, 1);
+  lagoonRim.position.set(-1.62, 2.33, 0.68);
+  scene.add(lagoonRim);
+
+  const lagoonLight = new THREE.PointLight("#33e6ff", 1.5, 4.8, 1.6);
+  lagoonLight.position.set(-1.62, 2.65, 0.68);
+  scene.add(lagoonLight);
+  seasonRefs.lagoonLight = lagoonLight;
+
+  [[-3.7, 0.2], [3.45, 0.1], [-1.95, 1.65]].forEach(([x, z], index) => {
+    const fall = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 1.45 + index * 0.18), water);
+    fall.position.set(x, 1.48, z);
+    fall.rotation.x = -0.06;
+    fall.rotation.y = x < 0 ? -0.45 : 0.45;
     scene.add(fall);
+    seasonRefs.waterfalls.push({ mesh: fall, baseY: 1.48, phase: index * 1.1 });
+
+    const mist = createGlowSprite("#9af3ff", 0.95, 0.48);
+    mist.position.set(x, 0.75, z + 0.06);
+    scene.add(mist);
+    seasonRefs.mistSprites.push({ sprite: mist, phase: index * 1.4 });
   });
 }
 
@@ -344,20 +511,22 @@ function addWingsAndSails() {
   // Two cloth sails stand behind the mountain ridge on visible masts.
   addBeam([-2.7, 2.35, -2.75], [-2.7, 6.0, -2.75], 0.075, "#765f49");
   addBeam([2.5, 2.4, -2.4], [2.5, 5.1, -2.4], 0.065, "#765f49");
-  addTriangle([[-2.62, 5.86], [-0.7, 4.12], [-2.62, 4.35]], "#f4e4b9", -2.7);
-  addTriangle([[-2.78, 5.25], [-4.25, 4.08], [-2.78, 4.0]], "#d5e9db", -2.7);
-  addTriangle([[2.57, 4.98], [4.12, 3.8], [2.57, 3.72]], "#f6d394", -2.4);
+  const sA = addTriangle([[-2.62, 5.86], [-0.7, 4.12], [-2.62, 4.35]], "#f4e4b9", -2.7);
+  const sB = addTriangle([[-2.78, 5.25], [-4.25, 4.08], [-2.78, 4.0]], "#d5e9db", -2.7);
+  const sC = addTriangle([[2.57, 4.98], [4.12, 3.8], [2.57, 3.72]], "#f6d394", -2.4);
+  seasonRefs.sailMats = [sA.material, sB.material, sC.material];
   addBeam([-2.7, 4.05, -2.68], [-0.7, 4.12, -2.68], 0.035, "#765f49");
   addBeam([2.5, 3.76, -2.38], [4.1, 3.8, -2.38], 0.032, "#765f49");
 }
 
 function addClouds() {
   const cloudMaterial = new THREE.MeshStandardMaterial({
-    color: "#f5f5eb",
+    color: "#eef2ff",
     roughness: 1,
     transparent: true,
     opacity: 0.72,
   });
+  seasonRefs.cloudMat = cloudMaterial;
   const cloudSpots = [
     [-7.2, -1.6, -2.5], [-6.5, -1.8, -1.8], [-5.8, -1.55, -2.7],
     [7.0, -1.7, -2.2], [7.7, -1.9, -1.6], [6.1, -1.55, -2.8],
@@ -372,6 +541,69 @@ function addClouds() {
     cloud.position.set(x, y, z);
     scene.add(cloud);
   });
+}
+
+function addSeasonalParticles() {
+  const count = 130;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    positions[i * 3] = (Math.random() - 0.5) * 14;
+    positions[i * 3 + 1] = 1.6 + Math.random() * 5.6;
+    positions[i * 3 + 2] = (Math.random() - 0.5) * 12;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({
+    color: "#ffb8d9",
+    size: 0.14,
+    transparent: true,
+    opacity: 0.88,
+    depthWrite: false
+  });
+  const pts = new THREE.Points(geo, mat);
+  scene.add(pts);
+  seasonRefs.particles = pts;
+  seasonRefs.particleMat = mat;
+}
+
+function applySeasonTheme(seasonIdx = 0) {
+  const s = ((Number(seasonIdx) || 0) % 4 + 4) % 4;
+  if (currentSeason === s || !scene) return;
+  currentSeason = s;
+  const theme = SEASON_THEMES[s];
+
+  scene.background?.set(theme.sky);
+  if (scene.fog) scene.fog.color.set(theme.sky);
+  renderer?.setClearColor?.(theme.sky, 1);
+
+  if (seasonRefs.hemi) {
+    seasonRefs.hemi.color.set(theme.hemiSky);
+    seasonRefs.hemi.groundColor.set(theme.hemiGround);
+  }
+  if (seasonRefs.sun) {
+    seasonRefs.sun.color.set(theme.sunColor);
+    seasonRefs.sun.intensity = theme.sunIntensity;
+  }
+  if (seasonRefs.rim) {
+    seasonRefs.rim.color.set(theme.rimColor);
+  }
+  seasonRefs.grassMat?.color.set(theme.grass);
+  seasonRefs.topEdgeMat?.color.set(theme.topEdge);
+  seasonRefs.peakMats.forEach((m) => m.color.set(theme.mountain));
+  seasonRefs.snowCapMats.forEach((m) => m.color.set(theme.snowCap));
+  seasonRefs.treeCrownMats.forEach((m, i) => m.color.set(theme.treeColors[i % theme.treeColors.length]));
+  if (seasonRefs.waterMat) {
+    seasonRefs.waterMat.color.set(theme.water);
+    seasonRefs.waterMat.emissive.set(theme.waterEmissive);
+  }
+  if (seasonRefs.lagoonLight) seasonRefs.lagoonLight.color.set(theme.water);
+  seasonRefs.cloudMat?.color.set(theme.cloudColor);
+  seasonRefs.sailMats.forEach((m, i) => {
+    const col = i === 0 ? theme.sailA : i === 1 ? theme.sailB : theme.sailC;
+    m.color.set(col);
+  });
+  if (seasonRefs.particleMat) seasonRefs.particleMat.color.set(theme.particleColor);
+  seasonRefs.particleSpeedY = theme.particleSpeedY;
 }
 
 function makeTileLabel(index, kind, icon, zone) {
@@ -579,6 +811,25 @@ function animate() {
     s.mesh.position.y = s.baseY + ((nowSec * 0.45 + s.phase) % 0.8);
     s.mesh.rotation.y += 0.02;
   }
+  if (seasonRefs.waterMat) {
+    seasonRefs.waterMat.emissiveIntensity = 0.65 + Math.sin(nowSec * 2.2) * 0.14;
+  }
+  for (const m of seasonRefs.mistSprites) {
+    const pulse = 0.85 + Math.sin(nowSec * 2.6 + m.phase) * 0.18;
+    m.sprite.scale.set(pulse, pulse * 0.75, 1);
+  }
+  if (seasonRefs.particles) {
+    const pos = seasonRefs.particles.geometry.attributes.position;
+    const arr = pos.array;
+    const vy = seasonRefs.particleSpeedY * 0.016;
+    for (let i = 0; i < arr.length; i += 3) {
+      arr[i + 1] += vy;
+      arr[i] += Math.sin(nowSec + i) * 0.004;
+      if (arr[i + 1] < 1.3) arr[i + 1] = 7.0;
+      if (arr[i + 1] > 7.2) arr[i + 1] = 1.6;
+    }
+    pos.needsUpdate = true;
+  }
   if (playerTween < 1) {
     playerTween = Math.min(1, playerTween + 0.075);
     const eased = playerTween * playerTween * (3 - (2 * playerTween));
@@ -639,6 +890,7 @@ function initialize(container, kinds, icons, zoneAt) {
       alpha: false,
       antialias: true,
       powerPreference: "low-power",
+      preserveDrawingBuffer: true
     });
   } catch (error) {
     console.error("WebGL is unavailable:", error);
@@ -675,16 +927,28 @@ function initialize(container, kinds, icons, zoneAt) {
   });
   renderer.domElement.addEventListener('pointercancel',()=>{pressed=null});
 
-  scene.add(new THREE.HemisphereLight("#f8fbff", "#58746a", 2.15));
-  const sun = new THREE.DirectionalLight("#fff2cf", 3.2);
+  applyDioramaEnv(renderer, scene, { intensity: 0.72 });
+
+  const hemi = new THREE.HemisphereLight("#d7e8ff", "#3b565c", 1.55);
+  scene.add(hemi);
+  seasonRefs.hemi = hemi;
+
+  const sun = new THREE.DirectionalLight("#ffe1c4", 2.9);
   sun.position.set(-7, 13, 8);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   scene.add(sun);
+  seasonRefs.sun = sun;
+
+  const rim = new THREE.DirectionalLight("#8ec5ff", 1.15);
+  rim.position.set(8, 5, -9);
+  scene.add(rim);
+  seasonRefs.rim = rim;
 
   addIsland();
   addWingsAndSails();
   addClouds();
+  addSeasonalParticles();
   createRoute(kinds, icons, zoneAt);
   player = createExplorer();
   unsubscribeLang?.();
@@ -717,11 +981,12 @@ function initialize(container, kinds, icons, zoneAt) {
  * Create the scene lazily on the first game render call.
  * This keeps the module load independent from the page's game data boot order.
  */
-function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0 }) {
+function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, season = 0 }) {
   if (!renderer) {
     const ready = initialize(container, kinds, icons, zoneAt);
     if (ready === false) return;
   }
+  applySeasonTheme(season);
   tileNodes.forEach((node, index) => {
     node.rim.material.color.set(index === position ? "#f28c55" : node.accent);
   });
@@ -731,6 +996,7 @@ function render(container, { kinds, icons, zoneAt, position, animate: shouldAnim
   container.dataset.position = String(position);
   container.dataset.nodeCount = String(kinds.length);
   container.dataset.homeLevel = String(homeLevel);
+  container.dataset.season = String(currentSeason);
 }
 
 window.ISLAND_MAP = Object.freeze({

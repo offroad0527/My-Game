@@ -415,7 +415,7 @@ function showRest() {
   };
   $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
   $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-  import("./solar-system.js?v=cg-v5").then(module => {
+  import("./solar-system.js?v=cg-v6").then(module => {
     if (!host.isConnected || $("event-card").hidden) return;
     scene = module.mount(host); restView = scene;
     host.querySelector(".rest-loading").hidden = true;
@@ -649,6 +649,7 @@ function tickJourney() {
   }
   $("energy-count").textContent = journey.energy.value;
   renderGoal();
+  syncHomeRipeBadge();
   const rest = Math.max(0, journey.restUntil - Date.now());
   $("roll-button").disabled = isMoving || rest > 0 || journey.energy.value === 0;
   $("roll-button").textContent = rest > 0
@@ -771,7 +772,27 @@ function renderInventory() {
       '<div class="inventory-parts">' + t("零件：") + (bag.map(p => p.emoji + t(p.name)).join(t("、")) || t("尚未收集")) + '</div>';
   }
   saveGame();
+  syncHomeRipeBadge();
   renderCodex();
+}
+
+function syncHomeRipeBadge() {
+  const btn = $("home-button");
+  if (!btn) return;
+  const now = Date.now();
+  const ripeCount = (journey.garden?.plots || []).filter(p => now - p.plantedAt >= (p.cycleMs || ORCHARD_CYCLE_MS)).length;
+  let badge = btn.querySelector(".home-ripe-badge");
+  if (ripeCount > 0) {
+    if (!badge) {
+      badge = document.createElement("span");
+      badge.className = "home-ripe-badge";
+      btn.appendChild(badge);
+    }
+    badge.textContent = "🍎 " + ripeCount;
+    badge.title = t("果园有 {n} 株果实已成熟可采摘", { n: ripeCount });
+  } else if (badge) {
+    badge.remove();
+  }
 }
 
 function exploreRegion(forcedZone = null) {
@@ -883,9 +904,21 @@ function exploreRegion(forcedZone = null) {
           return;
         }
         phase = "active";
+        card.classList.add("is-fullscreen-3d");
         $("finish-event").hidden = true;
         regionView = window.REGION_EXPLORATION.mountRuins({
           container: $("event-content"),
+          energy: journey.energy.value,
+          energyCap: J.CAP,
+          energyCost: 1,
+          onExit: () => {
+            sfx("click");
+            regionView?.dispose?.(); regionView = null;
+            card.hidden = true; card.dataset.kind = "";
+            card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
+            activeEventRefresh = null;
+            sdk?.gameplayStop?.();
+          },
           onResult: () => {
             regionView = null;
             materials.齿轮 += 2;
@@ -912,8 +945,17 @@ function exploreRegion(forcedZone = null) {
           }
         });
       };
+    } else if (phase === "active" && zone === "遗迹") {
+      regionView?.refreshLang?.();
     } else if (phase === "result" && resultState) {
-      $("event-content").innerHTML = '<div class="goal-card"><b>' + t(resultState.titleKey) + '</b><p>' + t(resultState.bodyKey, resolveParams(resultState.bodyParams)) + '</p></div>';
+      $("event-content").innerHTML =
+        '<div class="result3d-backdrop">' +
+          '<div class="result3d-sheet">' +
+            '<div class="forest-season-badge">🏛️ ' + t("遗迹机关探索") + '</div>' +
+            '<h3>' + t(resultState.titleKey) + '</h3>' +
+            '<p>' + t(resultState.bodyKey, resolveParams(resultState.bodyParams)) + '</p>' +
+          '</div>' +
+        '</div>';
       $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t("返回浮岛");
     }
   };
@@ -931,8 +973,10 @@ function board() {
     kinds, icons, zoneAt, position: pos, animate,
     homeLevel: journey.homeLevel, homeStyle: journey.homeStyle,
     furniture: journey.furniture, gardenTrees: Math.max(journey.garden.planted, (journey.garden.plots || []).length),
-    islandIntegrity: journey.islandIntegrity, matureTrees
+    islandIntegrity: journey.islandIntegrity, matureTrees,
+    season: journey.forestSeason
   });
+  syncHomeRipeBadge();
   const z = zoneAt(pos);
   $("explore-button").title = t("探索{zone}，采集{item}", { zone: t(z), item: t({ 森林: "木料", 海岸: "导线", 遗迹: "齿轮" }[z]) });
 }
@@ -1052,7 +1096,7 @@ function open(k) {
       $("event-description").textContent = t("探险格到了！可直接出发前往 3D 海岸线寻宝或遗迹机关探险，玩家房屋随时点岛中央进入。");
       c.innerHTML =
         '<div class="goal-card"><b>🌊 ' + t("海岸潮汐寻宝（3D 沙滩）") + '</b><p>' + t("退潮挖宝、邂逅冒烟暴躁闹钟与 5 件海洋环保清扫任务。") + '</p><button id="explore-coast-direct" class="primary-button">🌊 ' + t("前往 3D 海岸线") + '</button></div>' +
-        '<div class="goal-card"><b>🏛️ ' + t("遗迹机关探索") + '</b><p>' + t("转动 4 座古代齿轮开启石门，带走齿轮 ×2 与稀有零件。") + '</p><button id="explore-ruins-direct" class="item-choice">🏛️ ' + t("前往遗迹机关") + '</button></div>';
+        '<div class="goal-card"><b>🏛️ ' + t("遗迹机关探索") + '</b><p>' + t("转动 5 座古代齿轮开启石门，带走齿轮 ×2 与稀有零件。") + '</p><button id="explore-ruins-direct" class="item-choice">🏛️ ' + t("前往遗迹机关") + '</button></div>';
       $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t("返回浮岛");
       $("explore-coast-direct").onclick = () => { sfx("click"); exploreRegion("海岸"); };
       $("explore-ruins-direct").onclick = () => { sfx("click"); exploreRegion("遗迹"); };
@@ -1131,7 +1175,7 @@ function open(k) {
           skipped: false,
           summaryKey: Object.keys(gained).length
             ? "收入背包：{list}（可打造飞船武器、家园家具或修复浮岛）"
-            : "暂未取出核心配件，下次多拧下同色螺栓拆掉外层护板！",
+            : "暂未取出核心配件，下次先拆除锁止部件再滑开护板！",
           summaryParams: { list: names }
         };
         renderSalvageHeader();

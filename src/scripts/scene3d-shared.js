@@ -371,17 +371,109 @@ export function createPopupSprite(text, color = "#fff9d6") {
   };
 }
 
+const glowTexCache = new Map();
+
+/**
+ * Generates a procedural miniature-diorama studio environment via PMREMGenerator
+ * so metallic, crystal, ice, and water surfaces reflect warm key + cool sky bounce.
+ */
+export function applyDioramaEnv(renderer, scene, opts = {}) {
+  if (!renderer || !scene) return () => {};
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader?.();
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(opts.bg ?? "#182844");
+
+    const addPanel = (color, pos, scale, rot = [0, 0, 0]) => {
+      const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+      const g = new THREE.PlaneGeometry(scale[0], scale[1]);
+      const mesh = new THREE.Mesh(g, m);
+      mesh.position.set(pos[0], pos[1], pos[2]);
+      mesh.rotation.set(rot[0], rot[1], rot[2]);
+      envScene.add(mesh);
+      return [g, m];
+    };
+
+    const tempItems = [
+      addPanel(opts.key ?? "#ffe3b5", [8, 7, 6], [10, 8], [0, -Math.PI * 0.35, 0]),
+      addPanel(opts.fill ?? "#4976b8", [-8, 5, -6], [11, 8], [0, Math.PI * 0.65, 0]),
+      addPanel(opts.rim ?? "#d9ecff", [0, 10, -4], [12, 12], [Math.PI * 0.5, 0, 0]),
+      addPanel(opts.bounce ?? "#223656", [0, -8, 0], [14, 14], [-Math.PI * 0.5, 0, 0])
+    ];
+
+    const rt = pmrem.fromScene(envScene, 0.04);
+    scene.environment = rt.texture;
+    if ("environmentIntensity" in scene) {
+      scene.environmentIntensity = opts.intensity ?? 0.65;
+    }
+    scene.userData._envRt?.dispose?.();
+    scene.userData._envRt = rt;
+
+    tempItems.forEach(([g, m]) => {
+      g.dispose();
+      m.dispose();
+    });
+    pmrem.dispose();
+    return () => {
+      rt.dispose();
+      if (scene.userData._envRt === rt) scene.userData._envRt = null;
+    };
+  } catch {
+    return () => {};
+  }
+}
+
+/**
+ * Shared radial-gradient halo sprite for glowing windows, fireflies, sun corona, and runes.
+ */
+export function createGlowSprite(colorHex = "#fff2c6", size = 1, opacity = 0.85) {
+  let tex = glowTexCache.get("radial");
+  if (!tex) {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.28, "rgba(255,255,255,0.72)");
+    g.addColorStop(0.62, "rgba(255,255,255,0.22)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    glowTexCache.set("radial", tex);
+  }
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    color: colorHex,
+    transparent: true,
+    opacity,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  mat.userData.sharedGlow = true;
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(size, size, 1);
+  return sprite;
+}
+
 export function disposeScene3D({ renderer, scene, controls, rafId, resizeObserver, cleanups = [] }) {
   if (rafId) cancelAnimationFrame(rafId);
   resizeObserver?.disconnect?.();
   cleanups.forEach((fn) => {
     try { fn?.(); } catch {}
   });
+  scene?.userData?._envRt?.dispose?.();
+  if (scene?.userData) scene.userData._envRt = null;
   scene?.traverse((obj) => {
     if (obj.geometry?.dispose) obj.geometry.dispose();
     const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
     mats.forEach((m) => {
-      if (m.map?.dispose) m.map.dispose();
+      if (m.map && m.map !== glowTexCache.get("radial") && m.map.dispose) m.map.dispose();
+      if (m.bumpMap?.dispose) m.bumpMap.dispose();
+      if (m.emissiveMap && m.emissiveMap !== m.map && m.emissiveMap.dispose) m.emissiveMap.dispose();
       m.dispose?.();
     });
   });

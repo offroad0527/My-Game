@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { t, onLangChange } from './i18n.js?v=cg-v5';
+import { t, onLangChange } from './i18n.js?v=cg-v6';
+import { applyDioramaEnv, createGlowSprite } from './scene3d-shared.js?v=cg-v6';
 
-// Orbital periods are NASA mean periods in Earth days; distances & sizes are illustrative.
+// Orbital periods are NASA mean periods in Earth days; distances & sizes are illustrative diorama ratios.
 const planets = [
-  { name: '水星', days: 88, radius: 2.1, size: 0.14, color: 0xaca9a1, tilt: 0.03, fact: '离太阳最近的行星，表面布满撞击坑。' },
-  { name: '金星', days: 224.7, radius: 2.9, size: 0.22, color: 0xe9c58b, tilt: 0.05, fact: '浓厚的大气使它成为太阳系最热的行星。' },
-  { name: '地球', days: 365.2, radius: 3.85, size: 0.23, color: 0x398bcc, tilt: 0.41, fact: '我们的家园，表面有大量液态水。' },
-  { name: '火星', days: 687, radius: 4.85, size: 0.18, color: 0xd36d4c, tilt: 0.44, fact: '被称为红色星球，拥有太阳系最高的火山。' },
-  { name: '木星', days: 4331, radius: 6.4, size: 0.52, color: 0xd7a778, tilt: 0.05, fact: '太阳系最大的行星，是一颗气态巨行星。' },
-  { name: '土星', days: 10747, radius: 8.1, size: 0.44, color: 0xe4d1a0, tilt: 0.46, fact: '明亮的行星环主要由冰粒和岩石碎片组成。' },
-  { name: '天王星', days: 30589, radius: 9.7, size: 0.31, color: 0x9dd8df, tilt: 1.45, fact: '自转轴大幅倾斜，像侧躺着旋转。' },
-  { name: '海王星', days: 59800, radius: 11.2, size: 0.30, color: 0x5d84db, tilt: 0.49, fact: '最远的八大行星，有强劲的高空风暴。' }
+  { name: '水星', days: 88, radius: 2.35, size: 0.17, color: 0xaca9a1, tilt: 0.03, fact: '离太阳最近的行星，表面布满撞击坑。' },
+  { name: '金星', days: 224.7, radius: 3.25, size: 0.27, color: 0xe9c58b, tilt: 0.05, fact: '浓厚的大气使它成为太阳系最热的行星。' },
+  { name: '地球', days: 365.2, radius: 4.35, size: 0.30, color: 0x398bcc, tilt: 0.41, fact: '我们的家园，表面有大量液态水。' },
+  { name: '火星', days: 687, radius: 5.5, size: 0.23, color: 0xd36d4c, tilt: 0.44, fact: '被称为红色星球，拥有太阳系最高的火山。' },
+  { name: '木星', days: 4331, radius: 7.4, size: 0.64, color: 0xd7a778, tilt: 0.05, fact: '太阳系最大的行星，是一颗气态巨行星。' },
+  { name: '土星', days: 10747, radius: 9.4, size: 0.54, color: 0xe4d1a0, tilt: 0.46, fact: '明亮的行星环主要由冰粒和岩石碎片组成。' },
+  { name: '天王星', days: 30589, radius: 11.2, size: 0.36, color: 0x9dd8df, tilt: 1.45, fact: '自转轴大幅倾斜，像侧躺着旋转。' },
+  { name: '海王星', days: 59800, radius: 12.8, size: 0.35, color: 0x5d84db, tilt: 0.49, fact: '最远的八大行星，有强劲的高空风暴。' }
 ];
 
 const period = (days) => (days < 1000
@@ -104,16 +105,20 @@ function buildCushionTexture() {
 }
 
 function makeCat(scene) {
-  scene.background = new THREE.Color(0x1b2b47);
-  scene.fog = new THREE.Fog(0x1b2b47, 8, 22);
-  scene.add(new THREE.HemisphereLight(0xd9e8ff, 0x3b4863, 1.7));
+  scene.background = new THREE.Color(0x131d33);
+  scene.fog = new THREE.FogExp2(0x131d33, 0.055);
+  scene.add(new THREE.HemisphereLight(0xd9e8ff, 0x2b364d, 1.15));
 
-  const warmLamp = new THREE.PointLight(0xffcb8c, 16, 14);
-  warmLamp.position.set(2.4, 2.3, 2.2);
+  const warmLamp = new THREE.PointLight(0xffb86c, 18, 12, 1.5);
+  warmLamp.position.set(2.35, 1.75, 1.65);
+  warmLamp.castShadow = true;
+  warmLamp.shadow.mapSize.set(512, 512);
   scene.add(warmLamp);
 
-  const moonRim = new THREE.DirectionalLight(0x9ac6ff, 1.5);
-  moonRim.position.set(-4, 5, -3);
+  const moonRim = new THREE.DirectionalLight(0x8ec2ff, 1.65);
+  moonRim.position.set(-4.2, 4.8, -3.2);
+  moonRim.castShadow = true;
+  moonRim.shadow.mapSize.set(512, 512);
   scene.add(moonRim);
 
   const { furTex, bumpTex } = buildFurTextures();
@@ -122,83 +127,125 @@ function makeCat(scene) {
   const furMat = new THREE.MeshStandardMaterial({
     map: furTex,
     bumpMap: bumpTex,
-    bumpScale: 0.025,
-    roughness: 0.92
+    bumpScale: 0.032,
+    roughness: 0.88
   });
   const creamMat = new THREE.MeshStandardMaterial({
-    color: 0xffe9ca,
+    color: 0xffe8c7,
     bumpMap: bumpTex,
     bumpScale: 0.02,
-    roughness: 0.9
+    roughness: 0.88
   });
-  const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf4a8a4, roughness: 0.85 });
+  const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf4a8a4, roughness: 0.82 });
 
-  // Plush quilted round cat bed
+  // Warm wooden floor disc + glowing bedside night-lamp diorama prop
+  const floorDisc = new THREE.Mesh(
+    new THREE.CylinderGeometry(4.8, 4.8, 0.14, 36),
+    new THREE.MeshStandardMaterial({ color: 0x3b2f35, roughness: 0.78 })
+  );
+  floorDisc.position.set(0, -1.06, 0);
+  floorDisc.receiveShadow = true;
+  scene.add(floorDisc);
+
+  const lampGroup = new THREE.Group();
+  lampGroup.position.set(2.45, -0.98, 0.95);
+  const lampStand = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.14, 0.22, 0.75, 12),
+    new THREE.MeshStandardMaterial({ color: 0x7c5b46, roughness: 0.5 })
+  );
+  lampStand.position.y = 0.37;
+  lampStand.castShadow = true;
+  const lampBulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.32, 16, 12),
+    new THREE.MeshStandardMaterial({ color: 0xffe29a, emissive: 0xffad42, emissiveIntensity: 1.5, roughness: 0.2 })
+  );
+  lampBulb.position.y = 0.86;
+  const lampGlow = createGlowSprite('#ffbe63', 1.9, 0.65);
+  lampGlow.position.y = 0.86;
+  lampGroup.add(lampStand, lampBulb, lampGlow);
+  scene.add(lampGroup);
+
+  // Plush quilted round cat bed with soft recessed center
   const bedGroup = new THREE.Group();
   bedGroup.position.set(0, -0.78, 0);
   const bedBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.95, 2.15, 0.42, 32),
-    new THREE.MeshStandardMaterial({ map: cushionTex, roughness: 0.95 })
+    new THREE.CylinderGeometry(1.98, 2.2, 0.42, 36),
+    new THREE.MeshStandardMaterial({ map: cushionTex, roughness: 0.94 })
   );
+  bedBase.receiveShadow = true;
+  const bedInner = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.56, 1.56, 0.08, 32),
+    new THREE.MeshStandardMaterial({ color: 0xa4bfd9, roughness: 0.96 })
+  );
+  bedInner.position.y = 0.2;
+  bedInner.receiveShadow = true;
   const bedRim = new THREE.Mesh(
-    new THREE.TorusGeometry(1.75, 0.24, 14, 36),
-    new THREE.MeshStandardMaterial({ color: 0x9ab8d4, roughness: 0.92 })
+    new THREE.TorusGeometry(1.78, 0.27, 16, 40),
+    new THREE.MeshStandardMaterial({ color: 0x89a9c7, roughness: 0.92 })
   );
   bedRim.rotation.x = Math.PI / 2;
-  bedRim.position.y = 0.14;
-  bedGroup.add(bedBase, bedRim);
+  bedRim.position.y = 0.16;
+  bedRim.castShadow = true;
+  bedRim.receiveShadow = true;
+  bedGroup.add(bedBase, bedInner, bedRim);
   scene.add(bedGroup);
 
-  // Cozy sleeping tabby kitten (anatomically natural upright curled posture)
+  // Cozy curled sleeping tabby kitten snugly grounded INSIDE the plush bed
   const cat = new THREE.Group();
-  cat.position.set(0, -0.15, 0);
+  cat.position.set(0, -0.32, 0.05);
   scene.add(cat);
 
   const torsoPivot = new THREE.Group();
   cat.add(torsoPivot);
 
   const body = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), furMat);
-  body.scale.set(1.18, 0.64, 0.82);
-  body.position.set(0.14, 0, -0.05);
+  body.scale.set(1.16, 0.62, 0.86);
+  body.position.set(0.14, 0.18, -0.08);
+  body.castShadow = true;
+  body.receiveShadow = true;
   torsoPivot.add(body);
 
   const belly = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), creamMat);
-  belly.scale.set(0.84, 0.42, 0.72);
-  belly.position.set(-0.08, -0.18, 0.25);
+  belly.scale.set(0.86, 0.44, 0.72);
+  belly.position.set(-0.08, 0.0, 0.22);
+  belly.receiveShadow = true;
   torsoPivot.add(belly);
 
   const bib = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), creamMat);
   bib.scale.set(0.46, 0.42, 0.36);
-  bib.position.set(-0.62, 0.02, 0.38);
+  bib.position.set(-0.62, 0.2, 0.34);
+  bib.castShadow = true;
   torsoPivot.add(bib);
 
-  // Tucked front paws resting naturally forward ON the bed + little pink pads
+  // Tucked front paws resting firmly ON the cushion under the kitten's chin
   const paws = [];
-  for (const [px, pz, side] of [[-0.86, 0.62, -1], [-0.46, 0.78, 1]]) {
+  for (const [px, pz, side] of [[-0.84, 0.56, -1], [-0.42, 0.72, 1]]) {
     const pawGroup = new THREE.Group();
-    pawGroup.position.set(px, -0.36, pz);
+    pawGroup.position.set(px, -0.14, pz);
     const paw = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), creamMat);
-    paw.scale.set(0.95, 0.58, 1.25);
-    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), pinkMat);
+    paw.scale.set(0.95, 0.55, 1.25);
+    paw.castShadow = true;
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), pinkMat);
     pad.scale.set(1, 0.4, 1);
     pad.position.set(0, -0.04, 0.16);
     pawGroup.add(paw, pad);
     pawGroup.rotation.y = side * 0.2;
     torsoPivot.add(pawGroup);
-    paws.push({ group: pawGroup, baseX: px, baseY: -0.36, baseZ: pz });
+    paws.push({ group: pawGroup, baseX: px, baseY: -0.14, baseZ: pz });
   }
 
-  // Sculpted cute kitten head
+  // Cozy sleeping head nestled softly onto front paws
   const head = new THREE.Group();
-  head.position.set(-0.68, 0.44, 0.42);
-  head.rotation.y = 0.32;
+  head.position.set(-0.66, 0.42, 0.38);
+  head.rotation.y = 0.3;
   torsoPivot.add(head);
 
-  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.62, 26, 20), furMat);
-  cranium.scale.set(1.06, 0.92, 0.96);
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.62, 28, 22), furMat);
+  cranium.scale.set(1.06, 0.91, 0.96);
+  cranium.castShadow = true;
   head.add(cranium);
 
-  // Cute round cheeks + creamy muzzle
+  const ears = [];
   for (const side of [-1, 1]) {
     const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), creamMat);
     cheek.scale.set(1.05, 0.85, 0.85);
@@ -210,18 +257,19 @@ function makeCat(scene) {
     blush.position.set(side * 0.4, -0.1, 0.45);
     head.add(blush);
 
-    // Tapered triangular cat ears pointing up cleanly
+    const earPivot = new THREE.Group();
+    earPivot.position.set(side * 0.36, 0.48, 0.04);
+    earPivot.rotation.z = -side * 0.28;
     const ear = new THREE.Mesh(new THREE.ConeGeometry(0.23, 0.44, 4), furMat);
-    ear.position.set(side * 0.38, 0.56, 0.02);
-    ear.rotation.z = -side * 0.28;
+    ear.position.y = 0.1;
     ear.rotation.y = Math.PI / 4;
-    head.add(ear);
-
+    ear.castShadow = true;
     const innerEar = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.27, 4), pinkMat);
-    innerEar.position.set(side * 0.38, 0.55, 0.14);
-    innerEar.rotation.z = -side * 0.28;
+    innerEar.position.set(0, 0.09, 0.12);
     innerEar.rotation.y = Math.PI / 4;
-    head.add(innerEar);
+    earPivot.add(ear, innerEar);
+    head.add(earPivot);
+    ears.push({ pivot: earPivot, baseZ: -side * 0.28, side });
 
     // Happy curved closed sleeping eyes
     const eyePts = [];
@@ -229,13 +277,8 @@ function makeCat(scene) {
       const k = i / 12;
       eyePts.push(new THREE.Vector3(side * 0.24 + (k - 0.5) * 0.2, 0.04 - Math.sin(k * Math.PI) * 0.06, 0.575));
     }
-    const eyeLine = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints(eyePts),
-      new THREE.LineBasicMaterial({ color: 0x4b2f24 })
-    );
-    head.add(eyeLine);
+    head.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(eyePts), new THREE.LineBasicMaterial({ color: 0x4b2f24 })));
 
-    // Delicate curved whiskers
     for (let w = 0; w < 3; w++) {
       const wPts = [
         new THREE.Vector3(side * 0.28, -0.14 - w * 0.04, 0.54),
@@ -245,7 +288,6 @@ function makeCat(scene) {
     }
   }
 
-  // Cute tiny pink nose + ":3" cat smile
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), pinkMat);
   nose.scale.set(1.25, 0.85, 0.7);
   nose.position.set(0, -0.07, 0.62);
@@ -260,70 +302,68 @@ function makeCat(scene) {
   ];
   head.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(smilePts), new THREE.LineBasicMaterial({ color: 0x5c3a2e })));
 
-  // Curled fluffy striped tail hugging the cushion
+  // Curled fluffy striped tail hugging the cushion floor
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(1.05, -0.14, 0.05);
+  tailPivot.position.set(1.02, -0.02, 0.05);
   const tailCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(0.5, -0.12, 0.35),
-    new THREE.Vector3(0.55, -0.16, 0.92),
-    new THREE.Vector3(0.05, -0.14, 1.15)
+    new THREE.Vector3(0.45, -0.1, 0.35),
+    new THREE.Vector3(0.48, -0.14, 0.88),
+    new THREE.Vector3(0.02, -0.12, 1.1)
   ]);
   const tailMesh = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 28, 0.145, 10, false), furMat);
+  tailMesh.castShadow = true;
   const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.155, 12, 10), creamMat);
-  tailTip.position.set(0.05, -0.14, 1.15);
+  tailTip.position.set(0.02, -0.12, 1.1);
   tailPivot.add(tailMesh, tailTip);
   torsoPivot.add(tailPivot);
 
-  // Soft crescent moon & drifting fireflies
   const moon = new THREE.Mesh(
-    new THREE.SphereGeometry(0.52, 20, 16),
+    new THREE.SphereGeometry(0.55, 20, 16),
     new THREE.MeshBasicMaterial({ color: 0xfff0be })
   );
-  moon.position.set(-2.9, 2.25, -4.5);
-  scene.add(moon);
+  moon.position.set(-3.1, 2.35, -4.6);
+  const moonHalo = createGlowSprite('#ffe8a3', 2.4, 0.45);
+  moonHalo.position.copy(moon.position);
+  scene.add(moon, moonHalo);
 
-  const fireflies = Array.from({ length: 28 }, (_, i) => {
-    const f = new THREE.Mesh(
-      new THREE.SphereGeometry(0.032, 6, 4),
-      new THREE.MeshBasicMaterial({ color: i % 3 ? 0xffeeb5 : 0xbad9ff })
-    );
-    f.position.set(Math.sin(i * 19.7) * 4.5, 0.4 + (i % 6) * 0.52, -3.5 + (i % 4) * 1.4);
+  const fireflies = Array.from({ length: 30 }, (_, i) => {
+    const f = createGlowSprite(i % 3 ? '#ffeeb5' : '#9ed2ff', 0.18, 0.72);
+    f.position.set(Math.sin(i * 19.7) * 4.5, 0.35 + (i % 6) * 0.48, -3.5 + (i % 4) * 1.4);
     scene.add(f);
     return { f, baseY: f.position.y, ph: i * 0.7 };
   });
 
   return {
     animate(time) {
-      const cycle = time % 18;
-      // Smooth cozy side-cuddle (max ~52 deg exposing tummy, never flipping upside down!)
-      let cuddleAngle = 0;
-      if (cycle >= 6 && cycle < 8) cuddleAngle = Math.sin(((cycle - 6) / 2) * Math.PI * 0.5) * 0.9;
-      else if (cycle >= 8 && cycle < 11) cuddleAngle = 0.9;
-      else if (cycle >= 11 && cycle < 13) cuddleAngle = Math.cos(((cycle - 11) / 2) * Math.PI * 0.5) * 0.9;
+      const cycle = time % 16;
+      // Subtle grounded cozy side-nuzzle (max ~0.22 rad so the kitten stays snugly seated inside the cushion!)
+      let nuzzleRoll = 0;
+      if (cycle >= 6 && cycle < 8) nuzzleRoll = Math.sin(((cycle - 6) / 2) * Math.PI * 0.5) * 0.2;
+      else if (cycle >= 8 && cycle < 10.5) nuzzleRoll = 0.2;
+      else if (cycle >= 10.5 && cycle < 12.5) nuzzleRoll = Math.cos(((cycle - 10.5) / 2) * Math.PI * 0.5) * 0.2;
 
-      // Big cat stretch between 14s and 17s
-      const stretch = cycle >= 14 && cycle < 17 ? Math.sin(((cycle - 14) / 3) * Math.PI) : 0;
+      const stretch = cycle >= 13 && cycle < 15.6 ? Math.sin(((cycle - 13) / 2.6) * Math.PI) : 0;
 
-      torsoPivot.rotation.z = cuddleAngle;
-      torsoPivot.position.y = Math.sin(time * 1.8) * 0.025 + stretch * 0.08;
-      body.scale.set(1.18 + stretch * 0.14, 0.64 + Math.sin(time * 1.8) * 0.035 + stretch * 0.08, 0.82);
+      torsoPivot.rotation.z = nuzzleRoll;
+      body.scale.set(1.16 + stretch * 0.12, 0.62 + Math.sin(time * 1.8) * 0.032, 0.86 + stretch * 0.04);
 
-      // Head nods lightly & purrs
-      head.rotation.z = Math.sin(time * 0.9) * 0.045 - cuddleAngle * 0.25;
-      head.position.y = 0.44 - stretch * 0.16;
+      head.rotation.z = Math.sin(time * 0.9) * 0.04 - nuzzleRoll * 0.35;
+      head.position.y = 0.42 - stretch * 0.08;
 
-      // Paws knead gently during side cuddle, stretch forward during cat-stretch
-      paws.forEach((p, idx) => {
-        const knead = cuddleAngle > 0.3 ? Math.sin(time * 4.2 + idx * Math.PI) * 0.06 : 0;
-        p.group.position.set(p.baseX - stretch * 0.34, p.baseY + knead, p.baseZ + stretch * 0.22);
+      const twitch = Math.sin(time * 3.1) > 0.93 ? Math.sin(time * 28) * 0.14 : 0;
+      ears.forEach((e) => {
+        e.pivot.rotation.z = e.baseZ + (e.side === 1 ? twitch : 0);
       });
 
-      tailPivot.rotation.y = Math.sin(time * 1.2) * 0.12;
-      tailPivot.rotation.z = stretch * 0.35;
+      paws.forEach((p, idx) => {
+        const knead = nuzzleRoll > 0.08 ? Math.sin(time * 3.8 + idx * Math.PI) * 0.035 : 0;
+        p.group.position.set(p.baseX - stretch * 0.24, p.baseY + knead, p.baseZ + stretch * 0.14);
+      });
 
+      tailPivot.rotation.y = Math.sin(time * 1.25) * 0.15;
       fireflies.forEach((m) => {
-        m.f.position.y = m.baseY + Math.sin(time * 1.5 + m.ph) * 0.18;
+        m.f.position.y = m.baseY + Math.sin(time * 1.5 + m.ph) * 0.16;
       });
     }
   };
@@ -453,68 +493,112 @@ function buildPlanetTextures(name) {
   return { map };
 }
 
+function buildOrbitRibbonTexture() {
+  return makeCanvasTexture(256, 32, (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0.0, 'rgba(130, 195, 255, 0)');
+    grad.addColorStop(0.28, 'rgba(148, 208, 255, 0.22)');
+    grad.addColorStop(0.5, 'rgba(215, 240, 255, 0.45)');
+    grad.addColorStop(0.72, 'rgba(148, 208, 255, 0.22)');
+    grad.addColorStop(1.0, 'rgba(130, 195, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
 function makeSolar(scene, onSelect) {
-  scene.background = new THREE.Color(0x091326);
+  scene.background = new THREE.Color(0x040814);
   scene.fog = null;
 
-  // Subtle cosmic Milky Way nebula dome
+  // Deep Milky Way cosmic backdrop
   const skyTex = makeCanvasTexture(512, 256, (ctx, w, h) => {
     const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#070f20');
-    bg.addColorStop(0.5, '#0d1c38');
-    bg.addColorStop(1, '#070e1d');
+    bg.addColorStop(0, '#03060f');
+    bg.addColorStop(0.5, '#091429');
+    bg.addColorStop(1, '#03060f');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
-    // Diagonal Milky Way glow
     ctx.save();
     ctx.translate(w / 2, h / 2);
-    ctx.rotate(-0.35);
-    const mw = ctx.createLinearGradient(0, -60, 0, 60);
-    mw.addColorStop(0, 'rgba(60, 100, 175, 0)');
-    mw.addColorStop(0.5, 'rgba(110, 155, 225, 0.2)');
-    mw.addColorStop(1, 'rgba(60, 100, 175, 0)');
+    ctx.rotate(-0.32);
+    const mw = ctx.createLinearGradient(0, -70, 0, 70);
+    mw.addColorStop(0, 'rgba(70, 110, 185, 0)');
+    mw.addColorStop(0.5, 'rgba(135, 175, 245, 0.25)');
+    mw.addColorStop(1, 'rgba(70, 110, 185, 0)');
     ctx.fillStyle = mw;
-    ctx.fillRect(-w, -60, w * 2, 120);
+    ctx.fillRect(-w, -70, w * 2, 140);
     ctx.restore();
   });
   const skyDome = new THREE.Mesh(
-    new THREE.SphereGeometry(52, 24, 16),
+    new THREE.SphereGeometry(62, 24, 16),
     new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide })
   );
   scene.add(skyDome);
 
-  scene.add(new THREE.AmbientLight(0x4b6a94, 0.72));
-  const sunLight = new THREE.PointLight(0xfff1d4, 280, 90);
+  // High-contrast space terminator lighting
+  scene.add(new THREE.AmbientLight(0x28406b, 0.22));
+  const sunLight = new THREE.PointLight(0xfff1d4, 420, 130, 1.45);
   scene.add(sunLight);
 
-  // Textured Sun + multi-layer volumetric corona
+  // Boiling Fiery Sun + multi-layer corona + 3D erupting solar prominence flare arcs
   const sunTex = buildPlanetTextures('太阳').map;
   const sun = new THREE.Mesh(
-    new THREE.SphereGeometry(0.76, 36, 24),
+    new THREE.SphereGeometry(1.04, 40, 28),
     new THREE.MeshBasicMaterial({ map: sunTex })
   );
   sun.userData.select = () => onSelect('太阳');
   scene.add(sun);
 
-  const glow1 = new THREE.Mesh(new THREE.SphereGeometry(0.92, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffaa38, transparent: true, opacity: 0.22 }));
-  const glow2 = new THREE.Mesh(new THREE.SphereGeometry(1.16, 24, 16), new THREE.MeshBasicMaterial({ color: 0xff7b1c, transparent: true, opacity: 0.09 }));
-  scene.add(glow1, glow2);
+  const sunCorona = createGlowSprite('#ff9f38', 4.6, 0.78);
+  const sunCoreGlow = createGlowSprite('#ffe48f', 2.9, 0.68);
+  scene.add(sunCorona, sunCoreGlow);
 
-  const line = (points, color) => {
-    const g = new THREE.BufferGeometry().setFromPoints(points.map((p) => new THREE.Vector3(...p)));
-    scene.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.55 })));
-  };
+  const flareMat = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.72 });
+  const flares = [];
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.3;
+    const elev = (i % 2 ? 0.35 : -0.25);
+    const pts = [
+      new THREE.Vector3(Math.cos(a) * 0.98, elev, Math.sin(a) * 0.98),
+      new THREE.Vector3(Math.cos(a + 0.22) * 1.48, elev + 0.32, Math.sin(a + 0.22) * 1.48),
+      new THREE.Vector3(Math.cos(a + 0.44) * 0.98, elev - 0.12, Math.sin(a + 0.44) * 0.98)
+    ];
+    const flare = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.032, 8, false),
+      flareMat
+    );
+    scene.add(flare);
+    flares.push(flare);
+  }
 
+  const ribbonTex = buildOrbitRibbonTexture();
   let earthMoon = null;
   let earthClouds = null;
+  const orbitRibbons = [];
 
   const bodies = planets.map((p, index) => {
-    const orbitPoints = [];
-    for (let i = 0; i <= 160; i++) {
-      const a = (i / 160) * Math.PI * 2;
-      orbitPoints.push([Math.cos(a) * p.radius, 0, Math.sin(a) * p.radius]);
+    // Luminous translucent concentric orbital dust ribbon (instead of flat 1px lines!)
+    const ribbonGeo = new THREE.RingGeometry(p.radius - 0.32, p.radius + 0.32, 96);
+    const rPos = ribbonGeo.attributes.position;
+    const rUv = ribbonGeo.attributes.uv;
+    for (let i = 0; i < rPos.count; i++) {
+      const d = Math.hypot(rPos.getX(i), rPos.getY(i));
+      rUv.setXY(i, (d - (p.radius - 0.32)) / 0.64, 0.5);
     }
-    line(orbitPoints, 0x4b6e94);
+    const ribbon = new THREE.Mesh(
+      ribbonGeo,
+      new THREE.MeshBasicMaterial({
+        map: ribbonTex,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    ribbon.rotation.x = Math.PI / 2;
+    scene.add(ribbon);
+    orbitRibbons.push(ribbon);
 
     const texBundle = buildPlanetTextures(p.name);
     const planetPivot = new THREE.Group();
@@ -522,47 +606,55 @@ function makeSolar(scene, onSelect) {
     scene.add(planetPivot);
 
     const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(p.size, 32, 24),
-      new THREE.MeshStandardMaterial({ map: texBundle.map, roughness: 0.78, metalness: 0.04 })
+      new THREE.SphereGeometry(p.size, 36, 26),
+      new THREE.MeshStandardMaterial({ map: texBundle.map, roughness: 0.72, metalness: 0.06 })
     );
     mesh.userData.select = () => onSelect(p.name);
     planetPivot.add(mesh);
 
+    // Subtle atmospheric Fresnel glow halo around all major planets
+    const rimColor = {
+      地球: 0x5cc4ff,
+      金星: 0xffd28a,
+      火星: 0xff8a5c,
+      木星: 0xffe0b2,
+      土星: 0xffebb8,
+      天王星: 0x8ef2ff,
+      海王星: 0x5b96ff
+    }[p.name];
+    if (rimColor) {
+      const atmo = new THREE.Mesh(
+        new THREE.SphereGeometry(p.size * 1.12, 24, 18),
+        new THREE.MeshBasicMaterial({ color: rimColor, transparent: true, opacity: 0.18, side: THREE.BackSide })
+      );
+      planetPivot.add(atmo);
+    }
+
     if (p.name === '地球') {
       earthClouds = new THREE.Mesh(
         new THREE.SphereGeometry(p.size * 1.045, 28, 20),
-        new THREE.MeshStandardMaterial({ map: texBundle.clouds, transparent: true, opacity: 0.88, depthWrite: false })
+        new THREE.MeshStandardMaterial({ map: texBundle.clouds, transparent: true, opacity: 0.9, depthWrite: false })
       );
       planetPivot.add(earthClouds);
 
-      const atmo = new THREE.Mesh(
-        new THREE.SphereGeometry(p.size * 1.11, 24, 16),
-        new THREE.MeshBasicMaterial({ color: 0x6ec3ff, transparent: true, opacity: 0.16, side: THREE.BackSide })
-      );
-      planetPivot.add(atmo);
-
       earthMoon = new THREE.Mesh(
-        new THREE.SphereGeometry(0.06, 14, 10),
-        new THREE.MeshStandardMaterial({ color: 0xd6d4cc, roughness: 0.9 })
+        new THREE.SphereGeometry(0.075, 16, 12),
+        new THREE.MeshStandardMaterial({ color: 0xd9d7cf, roughness: 0.9 })
       );
       planetPivot.add(earthMoon);
     }
 
     if (p.name === '土星') {
-      const ringGeo = new THREE.RingGeometry(p.size * 1.32, p.size * 2.25, 64);
-      // Map radial UVs cleanly across the ring texture
+      const ringGeo = new THREE.RingGeometry(p.size * 1.32, p.size * 2.35, 72);
       const pos = ringGeo.attributes.position;
       const uv = ringGeo.attributes.uv;
       for (let i = 0; i < pos.count; i++) {
-        const vx = pos.getX(i);
-        const vy = pos.getY(i);
-        const d = Math.hypot(vx, vy);
-        const tU = (d - p.size * 1.32) / (p.size * (2.25 - 1.32));
-        uv.setXY(i, tU, 0.5);
+        const d = Math.hypot(pos.getX(i), pos.getY(i));
+        uv.setXY(i, (d - p.size * 1.32) / (p.size * 1.03), 0.5);
       }
       const ring = new THREE.Mesh(
         ringGeo,
-        new THREE.MeshStandardMaterial({ map: texBundle.ringMap, side: THREE.DoubleSide, transparent: true, roughness: 0.7 })
+        new THREE.MeshStandardMaterial({ map: texBundle.ringMap, side: THREE.DoubleSide, transparent: true, roughness: 0.65 })
       );
       ring.rotation.x = Math.PI / 2;
       ring.userData.select = mesh.userData.select;
@@ -571,8 +663,8 @@ function makeSolar(scene, onSelect) {
 
     if (p.name === '天王星') {
       const uRing = new THREE.Mesh(
-        new THREE.RingGeometry(p.size * 1.3, p.size * 1.6, 40),
-        new THREE.MeshBasicMaterial({ color: 0xb7eef5, side: THREE.DoubleSide, transparent: true, opacity: 0.35 })
+        new THREE.RingGeometry(p.size * 1.32, p.size * 1.65, 44),
+        new THREE.MeshBasicMaterial({ color: 0xb7eef5, side: THREE.DoubleSide, transparent: true, opacity: 0.42 })
       );
       uRing.rotation.x = Math.PI / 2;
       planetPivot.add(uRing);
@@ -582,17 +674,17 @@ function makeSolar(scene, onSelect) {
   });
 
   // 3D Asteroid Belt InstancedMesh between Mars & Jupiter
-  const beltCount = 180;
-  const rockGeo = new THREE.DodecahedronGeometry(0.045, 0);
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x8d877f, roughness: 0.92, flatShading: true });
+  const beltCount = 260;
+  const rockGeo = new THREE.DodecahedronGeometry(0.05, 0);
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x999187, roughness: 0.9, flatShading: true });
   const belt = new THREE.InstancedMesh(rockGeo, rockMat, beltCount);
   const dummy = new THREE.Object3D();
   const beltMeta = [];
   for (let i = 0; i < beltCount; i++) {
     const a = (i / beltCount) * Math.PI * 2 + Math.random() * 0.2;
-    const r = 5.38 + (Math.random() - 0.5) * 0.58;
-    const y = (Math.random() - 0.5) * 0.24;
-    const sc = 0.6 + Math.random() * 1.25;
+    const r = 6.42 + (Math.random() - 0.5) * 0.65;
+    const y = (Math.random() - 0.5) * 0.28;
+    const sc = 0.6 + Math.random() * 1.35;
     beltMeta.push({ a, r, y, sc, spd: 0.03 + Math.random() * 0.025 });
     dummy.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
     dummy.scale.setScalar(sc);
@@ -602,32 +694,39 @@ function makeSolar(scene, onSelect) {
   }
   scene.add(belt);
 
-  // 1400 Starfield points
+  // 1800 Starfield points
   const starPos = [];
-  for (let i = 0; i < 1400; i++) {
+  for (let i = 0; i < 1800; i++) {
     const a = i * 2.39996;
-    const z = 1 - (2 * (i + 0.5)) / 1400;
+    const z = 1 - (2 * (i + 0.5)) / 1800;
     const r = Math.sqrt(1 - z * z);
-    const d = 28 + (i % 17);
+    const d = 32 + (i % 20);
     starPos.push(Math.cos(a) * r * d, z * d, Math.sin(a) * r * d);
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
-  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe3efff, size: 0.1 })));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe6f0ff, size: 0.11 })));
 
   return {
     sun,
     bodies,
     animate(time) {
-      sunTex.offset.x = (time * 0.015) % 1;
+      sunTex.offset.x = (time * 0.02) % 1;
+      sun.rotation.y = time * 0.06;
+      flares.forEach((fl, i) => {
+        fl.rotation.y = time * 0.06 + i * 0.2;
+      });
+      const pulse = 4.6 + Math.sin(time * 2.4) * 0.25;
+      sunCorona.scale.set(pulse, pulse, 1);
+
       const days = (time / 60) * 365.2;
       for (const { p, index, pivot, mesh } of bodies) {
         const angle = index * 1.91 + (days / p.days) * Math.PI * 2;
         pivot.position.set(Math.cos(angle) * p.radius, 0, -Math.sin(angle) * p.radius);
-        mesh.rotation.y = time * 0.24;
+        mesh.rotation.y = time * 0.28;
       }
-      if (earthClouds) earthClouds.rotation.y = time * 0.3;
-      if (earthMoon) earthMoon.position.set(Math.cos(time * 1.4) * 0.44, 0.05, Math.sin(time * 1.4) * 0.44);
+      if (earthClouds) earthClouds.rotation.y = time * 0.34;
+      if (earthMoon) earthMoon.position.set(Math.cos(time * 1.4) * 0.54, 0.06, Math.sin(time * 1.4) * 0.54);
 
       for (let i = 0; i < beltCount; i++) {
         const m = beltMeta[i];
@@ -648,22 +747,25 @@ export function mount(host) {
   const info = host.parentElement.querySelector('.solar-info');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   stage.append(renderer.domElement);
 
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 130);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.minDistance = 2.8;
-  controls.maxDistance = 36;
+  controls.maxDistance = 40;
   controls.enablePan = false;
   controls.maxPolarAngle = Math.PI * 0.93;
   controls.minPolarAngle = 0.12;
 
   const catScene = new THREE.Scene();
   const solarScene = new THREE.Scene();
+  applyDioramaEnv(renderer, catScene, { intensity: 0.65, bg: '#152238' });
   const cat = makeCat(catScene);
 
   let selectedKey = 'overview';
@@ -765,11 +867,12 @@ export function mount(host) {
     observer.disconnect();
     controls.dispose();
     for (const s of [catScene, solarScene]) {
+      s.userData?._envRt?.dispose?.();
       s.traverse((object) => {
         object.geometry?.dispose?.();
         const mats = Array.isArray(object.material) ? object.material : object.material ? [object.material] : [];
         mats.forEach((m) => {
-          m.map?.dispose?.();
+          if (m.map && !m.userData?.sharedGlow) m.map.dispose?.();
           m.bumpMap?.dispose?.();
           m.dispose?.();
         });

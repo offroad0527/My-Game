@@ -1,4 +1,4 @@
-import { t, onLangChange } from "./i18n.js?v=cg-v5";
+import { t, onLangChange } from "./i18n.js?v=cg-v6";
 
 const MUTE_STORAGE_KEY = "disassemble_adventure_muted";
 
@@ -166,6 +166,18 @@ export function playShield() {
   tone({ freq: 320, endFreq: 680, type: "sine", duration: 0.16, gain: 0.2 });
 }
 
+export function playUnlatch() {
+  tone({ freq: 740, endFreq: 980, type: "triangle", duration: 0.045, gain: 0.19, delay: 0 });
+  tone({ freq: 1120, endFreq: 1420, type: "sine", duration: 0.06, gain: 0.15, delay: 0.04 });
+  noiseBurst({ duration: 0.035, gain: 0.11, delay: 0.01, filterFreq: 2100 });
+}
+
+export function playHydraulic() {
+  noiseBurst({ duration: 0.16, gain: 0.16, delay: 0, filterFreq: 680 });
+  tone({ freq: 210, endFreq: 115, type: "sawtooth", duration: 0.15, gain: 0.14, delay: 0.02 });
+  tone({ freq: 145, endFreq: 90, type: "triangle", duration: 0.09, gain: 0.18, delay: 0.13 });
+}
+
 const SFX_MAP = {
   click: playClick,
   step: playStep,
@@ -175,7 +187,9 @@ const SFX_MAP = {
   victory: playVictory,
   error: playError,
   laser: playLaser,
-  shield: playShield
+  shield: playShield,
+  unlatch: playUnlatch,
+  hydraulic: playHydraulic
 };
 
 export function play(name) {
