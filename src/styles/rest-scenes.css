@@ -45,3 +45,27 @@
 .ruins-gear .gear-wheel{font-size:24px}
 .ruins-gear .gear-arrow{font-size:18px}
 .ruins-note{margin:6px 0 0;font-size:11px;color:#d6d8d0}
+
+/* Two-Layer Mashup Lab */
+.mashup-lab{border:1px solid #d5e2d2;border-radius:14px;padding:12px;margin:10px 0;background:linear-gradient(160deg,#fbfdf8,#eef5eb)}
+.mashup-lab h3{margin:0 0 6px;font-size:13px;color:#2f5945}
+.mashup-lab>p{margin:0 0 10px;font-size:11px;color:#5f6d62}
+.mashup-group{margin:8px 0}
+.mashup-group>small{display:block;font-size:10px;font-weight:700;color:#5e7464;margin-bottom:5px}
+.mashup-pills{display:flex;flex-wrap:wrap;gap:6px}
+.mashup-pill{border:1px solid #d7e1d4;border-radius:10px;background:#fff;padding:6px 8px;font:600 11px inherit;color:#3d4d42;cursor:pointer;display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px}
+.mashup-pill small{font-size:9px;font-weight:500;color:#7b877d}
+.mashup-pill.is-selected{border-color:#e0864d;background:#fff4ea;color:#8e4419;box-shadow:0 0 0 2px #f29d6333}
+.mashup-reveal{margin-top:10px;border-radius:14px;padding:12px;border:2px solid #d8e2d4;background:#fffdf6;animation:mashup-pop .36s cubic-bezier(.2,1.2,.4,1)}
+.mashup-reveal.is-egg{border-color:#e6a83a;background:linear-gradient(135deg,#fff8de,#ffecc2);box-shadow:0 6px 20px #e6a83a33}
+.mashup-reveal.is-fallback{border-color:#7db396;background:linear-gradient(135deg,#f5fbf6,#e6f4ea)}
+.mashup-badge{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:#fff;border:1px solid #e4ba67;font-size:10px;font-weight:700;color:#8a560f}
+.mashup-reveal.fx-flame{box-shadow:0 0 18px #f2743b55}
+.mashup-reveal.fx-rocket{animation:mashup-rocket .45s ease-out}
+.mashup-reveal.fx-bounce{animation:mashup-bounce .45s ease-out}
+.mashup-reveal.fx-spark{box-shadow:0 0 18px #4da1e055}
+.mashup-reveal.fx-frost{box-shadow:0 0 18px #5fcbe366}
+.mashup-reveal.fx-disco{background:linear-gradient(135deg,#f8e8ff,#dff5ff,#fff3d6)}
+@keyframes mashup-pop{0%{transform:scale(.88);opacity:.3}100%{transform:scale(1);opacity:1}}
+@keyframes mashup-rocket{0%{transform:translateY(14px) scale(.92)}50%{transform:translateY(-6px) scale(1.03)}100%{transform:translateY(0) scale(1)}}
+@keyframes mashup-bounce{0%,100%{transform:translateY(0)}35%{transform:translateY(-9px)}70%{transform:translateY(3px)}}

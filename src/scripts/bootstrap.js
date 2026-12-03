@@ -6,6 +6,7 @@ import { initI18n, t, onLangChange } from "./i18n.js?v=cg-v2";
 import { initAudio, playClick } from "./audio-manager.js?v=cg-v2";
 import { initSdk } from "./sdk-manager.js?v=cg-v2";
 import "../data/game-data.js?v=cg-v2";
+import "../data/mashup-recipes.js?v=cg-v2";
 import "./journey-rules.js?v=cg-v2";
 import "./forest-exploration.js?v=cg-v2";
 import "./region-exploration.js?v=cg-v2";

@@ -29,7 +29,12 @@ const previewMode = new URLSearchParams(location.search).get("preview") === "1";
 const SAVE_KEY = previewMode ? "拆拆奇遇试玩存档-v1" : "拆拆奇遇存档-v1";
 let guideRegions = new Set(), guideCraftedTool = false, guideUsedTool = false, isMoving = false;
 const J = window.JOURNEY_RULES;
-let journey = { routeVersion: 2, energy: J.normalizeEnergy(null), restUntil: 0, homeLevel: 0, homeStyle: "teal", furniture: [], goalId: "home", avoidRareNext: false, lastDie: 1, lastAdvance: 0, pending: null, forestVisits: 0, forestRun: null, garden: { saplings: 0, flowers: 0, fruits: 0, planted: 0 } };
+let journey = {
+  routeVersion: 2, energy: J.normalizeEnergy(null), restUntil: 0, homeLevel: 0, homeStyle: "teal",
+  furniture: [], goalId: "home", avoidRareNext: false, lastDie: 1, lastAdvance: 0, pending: null,
+  forestVisits: 0, forestRun: null, garden: { saplings: 0, flowers: 0, fruits: 0, planted: 0 },
+  mashupBadges: [], buffs: { rollBonus: 0, flameShield: false, glitchGuard: false, frostArmor: false, pendingLeap: 0 }
+};
 let restView = null, forestView = null, regionView = null;
 
 // Live-refresh state for dynamic UI
@@ -126,8 +131,14 @@ function renderCodex() {
   const tabs = $("codex-tabs"), body = $("codex-content"), count = $("codex-count");
   if (!tabs || !body) return;
   const parts = D.items.flatMap(x => x.parts), partCount = parts.filter(p => bag.some(q => q.id === p.id)).length;
-  const title = { works: "作品配方", parts: "零件收藏", modules: "飞船模块" };
-  const counts = { works: discoveries.size + "/" + recipeCatalog.length, parts: partCount + "/" + parts.length, modules: shipUnlocked.size + "/" + shipModules.length };
+  const mashupEggs = window.MASHUP_DATA?.easterEggs || [];
+  const title = { works: "作品配方", parts: "零件收藏", modules: "飞船模块", badges: "彩蛋勋章" };
+  const counts = {
+    works: discoveries.size + "/" + recipeCatalog.length,
+    parts: partCount + "/" + parts.length,
+    modules: shipUnlocked.size + "/" + shipModules.length,
+    badges: journey.mashupBadges.length + "/" + mashupEggs.length
+  };
   if (count) count.textContent = Object.values(counts).join(" · ");
   tabs.innerHTML = Object.keys(title).map(k => '<button class="codex-tab ' + (codexTab === k ? "is-active" : "") + '" data-codex-tab="' + k + '">' + t(title[k]) + ' <small>' + counts[k] + '</small></button>').join("");
   tabs.querySelectorAll("[data-codex-tab]").forEach(btn => btn.onclick = () => { sfx("click"); codexTab = btn.dataset.codexTab; renderCodex(); });
@@ -141,6 +152,11 @@ function renderCodex() {
       const yes = bag.some(q => q.id === p.id);
       const source = p.id.startsWith("radio") ? "收音机物品关" : "台灯物品关";
       return '<article class="codex-item ' + (yes ? "is-found" : "") + '"><span class="codex-art">' + (yes ? p.emoji : "🔒") + '</span><div><b>' + (yes ? t(p.name) : t("未收集零件")) + '</b><small>' + (yes ? t("已收入零件背包") : t("获取线索：{source} · 拆解收集", { source: t(source) })) + '</small></div><em>' + t(yes ? "已收集" : "未收集") + '</em></article>';
+    }).join("");
+  } else if (codexTab === "badges") {
+    body.innerHTML = mashupEggs.map(e => {
+      const yes = journey.mashupBadges.includes(e.id);
+      return '<article class="codex-item ' + (yes ? "is-found" : "") + '"><span class="codex-art">' + (yes ? e.emoji : "🔒") + '</span><div><b>' + t(yes ? e.badge : "神秘勋章") + '</b><small>' + (yes ? t(e.name) + " · " + t(e.desc) : t("工坊混搭隐藏配方解锁")) + '</small></div><em>' + t(yes ? "已解锁" : "未解锁") + '</em></article>';
     }).join("");
   } else {
     body.innerHTML = shipModules.map(m => {
@@ -159,6 +175,7 @@ function progressSnapshot() {
     shipUnlocked: [...shipUnlocked], shipLoadout: { ...shipLoadout }, battleCount,
     homeLevel: journey.homeLevel, homeStyle: journey.homeStyle, furniture: [...journey.furniture],
     garden: { ...journey.garden }, forestVisits: journey.forestVisits,
+    mashupBadges: [...journey.mashupBadges], buffs: { ...journey.buffs },
     guide: { regions: [...guideRegions], craftedTool: guideCraftedTool, usedTool: guideUsedTool }
   };
 }
@@ -174,6 +191,8 @@ function restoreDeparture(snapshot) {
   journey.furniture = Array.isArray(snapshot.furniture) ? [...snapshot.furniture] : [];
   if (snapshot.garden) journey.garden = { ...snapshot.garden };
   if (Number.isInteger(snapshot.forestVisits)) journey.forestVisits = snapshot.forestVisits;
+  if (Array.isArray(snapshot.mashupBadges)) journey.mashupBadges = [...snapshot.mashupBadges];
+  if (snapshot.buffs) journey.buffs = { ...journey.buffs, ...snapshot.buffs };
   guideRegions = new Set(snapshot.guide.regions); guideCraftedTool = snapshot.guide.craftedTool; guideUsedTool = snapshot.guide.usedTool;
 }
 
@@ -199,6 +218,14 @@ function loadJourney() {
     }
     journey.goalId = typeof data.goalId === "string" ? data.goalId : "home";
     journey.avoidRareNext = !!data.avoidRareNext;
+    journey.mashupBadges = Array.isArray(data.mashupBadges) ? [...new Set(data.mashupBadges.filter(x => typeof x === "string"))] : [];
+    if (data.buffs && typeof data.buffs === "object") {
+      journey.buffs.rollBonus = Number.isInteger(data.buffs.rollBonus) ? Math.max(0, data.buffs.rollBonus) : 0;
+      journey.buffs.flameShield = !!data.buffs.flameShield;
+      journey.buffs.glitchGuard = !!data.buffs.glitchGuard;
+      journey.buffs.frostArmor = !!data.buffs.frostArmor;
+      journey.buffs.pendingLeap = Number.isInteger(data.buffs.pendingLeap) ? Math.max(0, data.buffs.pendingLeap) : 0;
+    }
     journey.lastDie = Number.isInteger(data.lastDie) && data.lastDie >= 1 && data.lastDie <= 6 ? data.lastDie : 1;
     journey.lastAdvance = Number.isInteger(data.lastAdvance) ? Math.max(0, Math.min(6, data.lastAdvance)) : 0;
     if (data.pending && Number.isInteger(data.pending.snapshot?.pos) && data.pending.snapshot.pos >= 0 && data.pending.snapshot.pos < kinds.length && Number.isInteger(data.pending.face) && data.pending.face >= 1 && data.pending.face <= 6 && Number.isInteger(data.pending.advance) && data.pending.advance >= 1 && data.pending.advance <= 6) journey.pending = data.pending;
@@ -491,7 +518,12 @@ async function runJourney(pending) {
       await pause(window.ISLAND_MAP.stepDuration);
     }
     journey.avoidRareNext = kinds[pos] === "悠闲格" || kinds[pos] === "回退格";
-    if (kinds[pos] === "回退格") {
+    if (kinds[pos] === "回退格" && journey.buffs.glitchGuard) {
+      journey.buffs.glitchGuard = false;
+      journey.pending = null;
+      sfx("victory");
+      setBoardMessage("逃跑闹钟生效！跳过时空回退。");
+    } else if (kinds[pos] === "回退格") {
       document.querySelectorAll(".replay-levels,.challenge-skip").forEach(element => element.remove());
       sfx("error");
       setBoardMessage("时空回退，返回本次出发点…");
@@ -523,6 +555,27 @@ async function runJourney(pending) {
   } finally {
     $("dice-cube").classList.remove("is-rolling"); isMoving = false;
     $("ship-button").disabled = false; $("home-button").disabled = false; $("energy-button").disabled = false;
+    tickJourney();
+  }
+}
+
+async function runLeap(steps) {
+  if (isMoving || !steps) return;
+  isMoving = true; $("ship-button").disabled = true; $("home-button").disabled = true; $("energy-button").disabled = true; tickJourney();
+  try {
+    sfx("victory");
+    setBoardMessage("洲际吐司导弹发射！往前飞跃 {steps} 格…", { steps });
+    for (let i = 0; i < steps; i++) {
+      pos = (pos + 1) % kinds.length;
+      if (pos === 0) { lap++; visitedZones.clear(); }
+      board(); sfx("step");
+      await pause(Math.max(120, Math.round(window.ISLAND_MAP.stepDuration * 0.6)));
+    }
+    setBoardMessage("吐司着陆第 {tile} 格 · 第 {lap} 圈！", { tile: pos + 1, lap });
+    open(kinds[pos]);
+    saveGame();
+  } finally {
+    isMoving = false; $("ship-button").disabled = false; $("home-button").disabled = false; $("energy-button").disabled = false;
     tickJourney();
   }
 }
@@ -837,6 +890,83 @@ function open(k) {
     let toolStatusState = { key: "材料足够时即可制作；也可以保留材料。" };
     let scrapState = { used: false, disabled: false, key: "翻找废料：找一个尚未收集的零件", params: null };
     const craftedNow = new Set();
+    const M = window.MASHUP_DATA;
+    let mashupItemId = M?.baseItems?.[0]?.id || "fan";
+    let mashupPartId = M?.attrParts?.[0]?.id || "chili";
+    let mashupResult = null;
+    let fallbackRewardedThisVisit = false;
+
+    function applyMashupReward(res) {
+      if (res.isEasterEgg) {
+        const egg = res.egg;
+        if (!journey.mashupBadges.includes(egg.id)) journey.mashupBadges.push(egg.id);
+        discoveries.add(egg.id);
+        if (egg.buff === "flameShield") journey.buffs.flameShield = true;
+        else if (egg.buff === "leap") journey.buffs.pendingLeap = egg.leapSteps || 4;
+        else if (egg.buff === "jumpBoost") { journey.buffs.rollBonus += 2; journey.buffs.glitchGuard = true; }
+        else if (egg.buff === "stars") { stars += 4; journey.energy = J.addEnergy(journey.energy, 3); }
+        else if (egg.buff === "loot") { materials.导线 += 2; materials.齿轮 += 1; }
+        else if (egg.buff === "frostArmor") journey.buffs.frostArmor = true;
+        else if (egg.buff === "energy") { journey.energy = J.addEnergy(journey.energy, 6); stars += 2; }
+        $("star-count").textContent = stars;
+        refreshDiscoveryText();
+        renderInventory();
+        tickJourney();
+        sfx("victory");
+        sdk?.happytime?.();
+        return { grantedFallback: false };
+      }
+      const grantedFallback = !fallbackRewardedThisVisit;
+      if (grantedFallback) {
+        fallbackRewardedThisVisit = true;
+        stars += 1;
+        journey.buffs.rollBonus += 1;
+        $("star-count").textContent = stars;
+        saveGame();
+      }
+      sfx("assemble");
+      return { grantedFallback };
+    }
+
+    function mashupLabMarkup() {
+      if (!M) return "";
+      let revealHtml = "";
+      if (mashupResult) {
+        if (mashupResult.isEasterEgg) {
+          const egg = mashupResult.egg;
+          revealHtml =
+            '<div id="mashup-result" class="mashup-reveal is-egg ' + mashupResult.fx + '">' +
+              '<b>🎉 ' + t("隐藏彩蛋解锁！") + ' · ' + egg.emoji + ' ' + t(egg.name) + '</b>' +
+              '<div><span class="mashup-badge">🏅 ' + t("限定勋章：{badge}", { badge: t(egg.badge) }) + '</span></div>' +
+              '<p>' + t(egg.desc) + '</p>' +
+              (egg.buff === "leap" ? '<button id="launch-leap-btn" class="primary-button">🚀 ' + t("立即发射飞跃 {steps} 格", { steps: egg.leapSteps || 4 }) + '</button>' : "") +
+            '</div>';
+        } else {
+          const comboName = t("{adj}{item}", { adj: t(mashupResult.part.adj), item: t(mashupResult.item.name) });
+          const rewardNote = mashupResult.grantedFallback
+            ? t("奇葩脑洞正反馈：获得 +1 星，下次掷骰点数 +1！")
+            : t("脑洞能量满满！本回合混搭 Buff 已生效，可继续自由实验。");
+          revealHtml =
+            '<div id="mashup-result" class="mashup-reveal is-fallback ' + mashupResult.fx + '">' +
+              '<b>✨ ' + t("奇葩发明诞生！") + ' · ' + mashupResult.item.emoji + mashupResult.part.emoji + ' ' + comboName + '</b>' +
+              '<p>' + t("把「{action}」与「{attr}」硬凑在一起竟然意外能用！", { action: t(mashupResult.item.action), attr: t(mashupResult.part.attr) }) + '</p>' +
+              '<small>' + rewardNote + '</small>' +
+            '</div>';
+        }
+      }
+      return '<section class="mashup-lab">' +
+        '<h3>🧪 ' + t("奇葩混搭实验台") + '</h3>' +
+        '<p>' + t("选 1 件物品原型 × 1 个属性零件自由脑洞组装：命中隐藏公式开出盲盒彩蛋，任意混搭也能爆出正反馈发明！") + '</p>' +
+        '<div class="mashup-group"><small>' + t("① 物品原型（动作机制）") + '</small><div class="mashup-pills">' +
+          M.baseItems.map(it => '<button class="mashup-pill ' + (mashupItemId === it.id ? "is-selected" : "") + '" data-mashup-item="' + it.id + '"><span>' + it.emoji + ' ' + t(it.name) + '</span><small>' + t(it.action) + '</small></button>').join("") +
+        '</div></div>' +
+        '<div class="mashup-group"><small>' + t("② 属性零件（奇葩效果）") + '</small><div class="mashup-pills">' +
+          M.attrParts.map(pt => '<button class="mashup-pill ' + (mashupPartId === pt.id ? "is-selected" : "") + '" data-mashup-part="' + pt.id + '"><span>' + pt.emoji + ' ' + t(pt.name) + '</span><small>' + t(pt.attr) + '</small></button>').join("") +
+        '</div></div>' +
+        '<button id="mashup-trigger" class="primary-button">⚡ ' + t("开始混搭") + '</button>' +
+        revealHtml +
+      '</section>';
+    }
 
     function toolBench() {
       return '<div class="goal-card"><b>🧰 ' + t("制作实用工具") + '</b><p>' + t("选好要制作的工具；制作时扣除材料，工具留在背包，遇到对应关卡再决定是否使用。") + '</p><small>' + t("冬季森林关获取木料；海岸和遗迹可采集导线与齿轮。") + '</small></div>' +
@@ -848,6 +978,7 @@ function open(k) {
       applyEventHeader();
       c.innerHTML =
         '<button id="scrap-search" class="item-choice" ' + (scrapState.disabled ? "disabled" : "") + '>' + t(scrapState.key, resolveParams(scrapState.params)) + '</button>' +
+        mashupLabMarkup() +
         toolBench() +
         '<div class="goal-card"><b>' + t("零件背包") + '</b><p>' + (bag.map(p => p.emoji + " " + t(p.name)).join("　") || t("暂时没有零件，先去物品关收集。")) + '</p><small>' + t("配方材料消耗规则：发现作品会记录配方；材料暂不消耗，可继续尝试其他组合。") + '</small></div>' +
         recipes.map(r => {
@@ -861,6 +992,29 @@ function open(k) {
             : t("材料齐全，可以制作");
           return '<div class="recipe-card" data-recipe-card="' + r.id + '"><b>' + r.emoji + ' ' + t(r.name) + (done ? " · " + t("已发现") : "") + '</b><p>' + t(r.desc) + '</p><small>' + t("配方：{names}", { names }) + '</small><p class="recipe-status">' + statusText + '</p><button class="item-choice" data-craft="' + r.id + '" ' + (missing.length || done ? "disabled" : "") + '>' + t(done ? "已发现" : "制作配方") + '</button></div>';
         }).join("");
+
+      c.querySelectorAll("[data-mashup-item]").forEach(btn => btn.onclick = () => {
+        sfx("click"); mashupItemId = btn.dataset.mashupItem; renderWorkshop();
+      });
+      c.querySelectorAll("[data-mashup-part]").forEach(btn => btn.onclick = () => {
+        sfx("click"); mashupPartId = btn.dataset.mashupPart; renderWorkshop();
+      });
+      $("mashup-trigger")?.addEventListener("click", () => {
+        const res = M?.resolveMashup(mashupItemId, mashupPartId);
+        if (!res) return;
+        const { grantedFallback } = applyMashupReward(res);
+        mashupResult = { ...res, grantedFallback };
+        renderWorkshop();
+      });
+      $("launch-leap-btn")?.addEventListener("click", () => {
+        const steps = journey.buffs.pendingLeap || 4;
+        journey.buffs.pendingLeap = 0;
+        $("event-card").hidden = true; $("event-card").dataset.kind = "";
+        activeEventRefresh = null;
+        sdk?.gameplayStop?.();
+        saveGame();
+        runLeap(steps);
+      });
 
       $("scrap-search").onclick = () => {
         const all = D.items.flatMap(x => x.parts), missing = all.filter(p => !bag.some(q => q.id === p.id));
@@ -1288,8 +1442,17 @@ function open(k) {
       applyEventHeader();
       c.innerHTML =
         '<div class="goal-card"><b>⚡ ' + t("电源 → 电路 → 灯泡") + ' 💡</b><p>' + t("每点一次旋转90度。电流必须从左上格左侧进入，并从右下格右侧离开。") + '</p><div id="repair-grid" class="repair-grid">' + base.map((_, index) => '<button class="repair-wire" data-wire="' + index + '" aria-label="' + t("旋转第 {index} 段线路", { index: index + 1 }) + '" ' + (resolved ? "disabled" : "") + '>' + symbols[mask(index)] + '</button>').join("") + '</div><p id="fixmsg">' + t(fixMsgState.key, resolveParams(fixMsgState.params)) + '</p></div>' +
+        (journey.buffs.flameShield && !resolved ? '<button id="use-flame-fan" class="item-choice">🔥 ' + t("喷火扇烧穿故障（+1 星）") + '</button>' : "") +
         '<button id="use-repair-kit" class="item-choice" ' + (tools.repairKit && !resolved ? "" : "disabled") + '>🧰 ' + t("使用维修包（剩余 {count}）", { count: tools.repairKit }) + '</button>' +
         '<button id="bypass" class="item-choice" ' + (resolved ? "disabled" : "") + '>' + t("绕过：拿零件，下次少走一步") + '</button>';
+      $("use-flame-fan")?.addEventListener("click", () => {
+        if (resolved || !journey.buffs.flameShield) return;
+        sfx("victory");
+        resolved = true; journey.buffs.flameShield = false;
+        stars++; $("star-count").textContent = stars;
+        fixMsgState = { key: "喷火扇瞬间烧穿短路点，获得 +1 星！" };
+        renderFault(); finish();
+      });
       c.querySelectorAll("[data-wire]").forEach(button => button.onclick = () => {
         if (resolved) return;
         turns[Number(button.dataset.wire)]++; moves++;
@@ -1372,7 +1535,7 @@ function open(k) {
       sdk?.gameplayStart?.();
       $("finish-event").hidden = true;
       window.BATTLE_SCENE.mount({
-        container: c, modules: shipModules, loadout: shipLoadout, unlocked: [...shipUnlocked], battleNumber: battleCount + 1,
+        container: c, modules: shipModules, loadout: shipLoadout, unlocked: [...shipUnlocked], battleNumber: battleCount + 1, buffs: journey.buffs,
         onExit: () => { drawShip(); finish(); },
         onResult: result => { battleCount++; renderGuide(); if (result.won) { sdk?.happytime?.(); stars += 2; materials.齿轮++; $("star-count").textContent = stars; renderInventory(); } saveGame(); }
       });
@@ -1400,7 +1563,9 @@ $("roll-button").onclick = async () => {
   const spent = J.spendEnergy(journey.energy); journey.energy = spent.state;
   if (!spent.ok) { sfx("error"); sdk?.gameplayStop?.(); energyPanel(); $("energy-dialog").showModal(); tickJourney(); return; }
   sdk?.gameplayStart?.();
-  const snapshot = progressSnapshot(), face = J.chooseDie(pos, kinds, nextRollPenalty, Math.random, journey.avoidRareNext), advance = Math.max(1, face - nextRollPenalty);
+  const bonus = journey.buffs.rollBonus || 0;
+  journey.buffs.rollBonus = 0;
+  const snapshot = progressSnapshot(), face = J.chooseDie(pos, kinds, nextRollPenalty, Math.random, journey.avoidRareNext), advance = Math.max(1, face - nextRollPenalty + bonus);
   journey.pending = { snapshot, face, advance }; saveGame(); await runJourney(journey.pending);
 };
 $("home-button").onclick = () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); open("家园"); };

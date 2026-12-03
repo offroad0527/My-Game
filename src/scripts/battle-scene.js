@@ -27,17 +27,19 @@
     { id: "cryo", cost: 40, damage: 8, freeze: true, label: "冷凝冻结", detail: "造成伤害并冻结敌方一回合", icon: "❄️" }
   ];
 
-  function mount({ container, modules, loadout, unlocked, battleNumber, onExit, onResult }) {
+  function mount({ container, modules, loadout, unlocked, battleNumber, buffs = null, onExit, onResult }) {
     const enemy = { name: "引力侦察机", type: "gravity", hp: 30, shield: 12, attack: 9 };
     const hull = modules.find((module) => module.id === loadout.船体);
     const engine = modules.find((module) => module.id === loadout.引擎);
     let weapon = modules.find((module) => module.id === loadout.武器);
     let playerHp = hull.hp;
-    let playerShield = 0;
+    let playerShield = buffs?.frostArmor ? 10 : 0;
     let energy = 30;
     let enemyHp = enemy.hp;
     let enemyShield = enemy.shield;
-    let enemyFrozen = false;
+    let enemyFrozen = !!buffs?.frostArmor;
+    let hasFlameBuff = !!buffs?.flameShield;
+    if (buffs?.frostArmor) buffs.frostArmor = false;
     let round = 1;
     let locked = false;
     let ended = false;
@@ -53,6 +55,8 @@
     };
 
     const log = [{ key: "侦察机进入射程，正在锁定你的飞船。" }];
+    if (enemyFrozen) log.push({ key: "暴风雪空调启动！开局获得 10 点护盾并冻结敌方！" });
+    if (hasFlameBuff) log.push({ key: "喷火扇预热就绪！下次攻击追加 +6 火焰伤害。" });
     const pushLog = (key, params) => { log.push({ key, params }); };
 
     function formatLog(entry) {
@@ -194,6 +198,12 @@
 
       let absorbed = 0;
       if (damage > 0) {
+        if (hasFlameBuff) {
+          hasFlameBuff = false;
+          if (buffs) buffs.flameShield = false;
+          damage += 6;
+          pushLog("喷火扇烈焰助威，追加 6 点火焰伤害！");
+        }
         if (!ignoreShield) {
           absorbed = Math.min(enemyShield, damage);
           enemyShield -= absorbed;
