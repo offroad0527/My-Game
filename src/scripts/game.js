@@ -702,7 +702,10 @@ function board() {
 function finish() { $("finish-event").hidden = false; sdk?.gameplayStop?.(); saveGame(); }
 
 function showForest(resume = false, selectedSeason = null) {
-  $("event-card").hidden = false; $("event-card").dataset.kind = "森林关";
+  const card = $("event-card");
+  card.hidden = false; card.dataset.kind = "森林关";
+  card.classList.add("is-fullscreen-3d");
+  card.classList.remove("is-workshop-3d");
   $("finish-event").hidden = true;
   let forestResult = null;
   const refreshForestHeader = () => {
@@ -710,10 +713,19 @@ function showForest(resume = false, selectedSeason = null) {
     $("event-title").textContent = t("四季森林");
     if (forestResult) {
       $("event-description").textContent = t(forestResult.reason);
-      $("event-content").innerHTML = '<div class="goal-card"><b>' + t(forestResult.success ? "探索结束" : "已撤离") + '</b><p>' + (forestResult.success ? t("带回 {item} ×{loot}。", { item: t(window.FOREST_EXPLORATION.seasons[forestResult.season].item), loot: forestResult.loot }) : t("冬季未完成目标，未带回材料。")) + '</p></div>';
+      $("event-content").innerHTML =
+        '<div class="result3d-backdrop">' +
+          '<div class="result3d-sheet">' +
+            '<div class="forest-season-badge">' + window.FOREST_EXPLORATION.seasons[forestResult.season].icon + ' ' + t(window.FOREST_EXPLORATION.seasons[forestResult.season].title) + '</div>' +
+            '<h3>' + t(forestResult.success ? "探索结束" : "已撤离") + '</h3>' +
+            '<p>' + t(forestResult.reason) + '</p>' +
+            '<p>' + (forestResult.success ? t("带回 {item} ×{loot}。", { item: t(window.FOREST_EXPLORATION.seasons[forestResult.season].item), loot: forestResult.loot }) : t("冬季未完成目标，未带回材料。")) + '</p>' +
+          '</div>' +
+        '</div>';
       $("finish-event").textContent = t("返回浮岛");
     } else {
       $("event-description").textContent = t("小修来到森林。准备好装备，再进入季节探索。");
+      forestView?.refreshLang?.();
     }
   };
   activeEventRefresh = refreshForestHeader;
@@ -730,10 +742,15 @@ function showForest(resume = false, selectedSeason = null) {
     container: $("event-content"),
     run: journey.forestRun,
     save: saveGame,
+    onSeasonChange: nextS => {
+      journey.forestSeason = nextS;
+      saveGame();
+    },
     onEscape: () => {
       journey.forestSeason = (journey.forestSeason + 1) % 4;
       journey.forestRun = null; saveGame();
-      $("event-card").hidden = true; $("event-card").dataset.kind = "";
+      card.hidden = true; card.dataset.kind = "";
+      card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
       activeEventRefresh = null;
       setBoardMessage("已离开森林");
       forestView = null;
@@ -747,7 +764,8 @@ function showForest(resume = false, selectedSeason = null) {
       }
       saveGame(); renderInventory(); board();
       if (result.timeout) {
-        $("event-card").hidden = true; $("event-card").dataset.kind = "";
+        card.hidden = true; card.dataset.kind = "";
+        card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
         activeEventRefresh = null;
         setBoardMessage(result.reason);
         return;
@@ -1032,6 +1050,7 @@ function open(k) {
         journey.buffs.pendingLeap = 0;
         mashupStage?.dispose?.(); mashupStage = null;
         $("event-card").hidden = true; $("event-card").dataset.kind = "";
+  $("event-card").classList.remove("is-fullscreen-3d", "is-workshop-3d");
         activeEventRefresh = null;
         sdk?.gameplayStop?.();
         saveGame();
@@ -1670,6 +1689,7 @@ $("finish-event").onclick = () => {
   sfx("click");
   sdk?.gameplayStop?.();
   $("event-card").hidden = true; $("event-card").dataset.kind = "";
+  $("event-card").classList.remove("is-fullscreen-3d", "is-workshop-3d");
   activeEventRefresh = null;
   setBoardMessage("事件完成，继续掷骰");
   selected = null; saveGame(); tickJourney();

@@ -6,7 +6,7 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v3";
+import { t, onLangChange } from "./i18n.js?v=cg-v4";
 
 const ROUTE = Array.from({ length: window.GAME_DATA.boardKinds.length }, (_, index) => {
   const angle = (-Math.PI / 2) + (index / window.GAME_DATA.boardKinds.length) * Math.PI * 2;
@@ -49,6 +49,7 @@ let homeGroup;
 let renderedHomeState = '';
 let redrawExplorerTag = null;
 let unsubscribeLang = null;
+let paused = false;
 
 function drawFittedText(context, text, x, y, maxWidth, baseSize, minSize, stroke = false) {
   let size = baseSize;
@@ -504,7 +505,7 @@ function moveExplorer(position, animate) {
 
 function animate() {
   rafId = requestAnimationFrame(animate);
-  if (window.SDK_MANAGER?.isPaused?.()) return;
+  if (paused || window.SDK_MANAGER?.isPaused?.()) return;
   controls.update();
   for(const node of tileNodes){const shape=node.group.userData.floatingShape;if(shape)shape.position.y=.28+Math.sin(performance.now()*.002+node.group.position.x)*.06;}
   if (playerTween < 1) {
@@ -667,6 +668,9 @@ window.ISLAND_MAP = Object.freeze({
     if (!controls) return false;
     controls.autoRotate = !controls.autoRotate;
     return controls.autoRotate;
+  },
+  setPaused(flag) {
+    paused = !!flag;
   },
 });
 

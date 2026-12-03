@@ -77,3 +77,348 @@
 @keyframes mashup-pop{0%{transform:scale(.88);opacity:.3}100%{transform:scale(1);opacity:1}}
 @keyframes mashup-rocket{0%{transform:translateY(14px) scale(.92)}50%{transform:translateY(-6px) scale(1.03)}100%{transform:translateY(0) scale(1)}}
 @keyframes mashup-bounce{0%,100%{transform:translateY(0)}35%{transform:translateY(-9px)}70%{transform:translateY(3px)}}
+
+/* ===== Fullscreen True 3D Exploration & Workshop Modes (No White Document Card) ===== */
+.event-panel.is-fullscreen-3d:not([hidden]){
+  position:fixed;
+  z-index:120;
+  inset:0;
+  width:100vw;
+  height:100dvh;
+  max-width:none;
+  max-height:100dvh;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:#0d1a2c;
+  box-shadow:none;
+  overflow:hidden;
+}
+.event-panel.is-fullscreen-3d #event-type,
+.event-panel.is-fullscreen-3d #event-title,
+.event-panel.is-fullscreen-3d #event-description{
+  display:none;
+}
+.event-panel.is-fullscreen-3d #event-content{
+  position:relative;
+  width:100%;
+  height:100%;
+  margin:0;
+}
+.event-panel.is-fullscreen-3d #finish-event:not([hidden]){
+  position:fixed;
+  left:50%;
+  bottom:max(20px,env(safe-area-inset-bottom));
+  transform:translateX(-50%);
+  z-index:140;
+  margin:0;
+  padding:12px 24px;
+  font-size:13px;
+  box-shadow:0 10px 30px rgba(4,12,24,.55);
+}
+
+.scene3d-shell{
+  position:relative;
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  background:#0e1d30;
+  user-select:none;
+}
+.scene3d-canvas{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  display:block;
+  touch-action:none;
+  cursor:pointer;
+}
+
+.hud3d-top{
+  position:absolute;
+  top:max(10px,env(safe-area-inset-top));
+  left:10px;
+  right:10px;
+  z-index:10;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  pointer-events:none;
+}
+.hud3d-pill{
+  pointer-events:auto;
+  display:inline-flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  padding:7px 12px;
+  border-radius:14px;
+  border:1px solid rgba(186,219,245,.26);
+  background:rgba(13,26,44,.72);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  color:#f2f7ff;
+  font-size:11px;
+  box-shadow:0 6px 20px rgba(5,12,24,.35);
+}
+.hud3d-pill b{font-weight:800;color:#fff}
+.hud3d-pill small{color:#bfd7ee;font-size:10px}
+
+.season-strip{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  flex-wrap:wrap;
+}
+.season-step{
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  padding:3px 7px;
+  border-radius:999px;
+  background:rgba(255,255,255,.1);
+  color:#c8dced;
+  font-size:10px;
+  font-weight:700;
+}
+.season-step.is-active{
+  background:linear-gradient(135deg,#f8d66d,#ffaa5c);
+  color:#202b18;
+  box-shadow:0 0 12px rgba(255,204,102,.45);
+}
+.season-arrow{color:rgba(220,235,250,.55);font-size:10px}
+
+.hud3d-bottom{
+  position:absolute;
+  bottom:max(12px,env(safe-area-inset-bottom));
+  left:10px;
+  right:10px;
+  z-index:10;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+  pointer-events:none;
+}
+.hud3d-bar{
+  pointer-events:auto;
+  width:min(760px,100%);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+  padding:9px 12px;
+  border-radius:16px;
+  border:1px solid rgba(186,219,245,.26);
+  background:rgba(13,26,44,.76);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  color:#eef6ff;
+  box-shadow:0 8px 26px rgba(5,12,24,.42);
+}
+.hud3d-hint-chip{
+  pointer-events:none;
+  max-width:min(700px,94vw);
+  padding:6px 13px;
+  border-radius:999px;
+  border:1px solid rgba(255,255,255,.18);
+  background:rgba(11,22,38,.74);
+  color:#fff8dc;
+  font-size:11px;
+  text-align:center;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);
+}
+
+.scene3d-shell .forest-slot-icons span{
+  width:32px;
+  height:32px;
+  background:rgba(255,255,255,.14);
+  border:1px solid rgba(255,255,255,.22);
+  color:#fff;
+  font-size:16px;
+}
+.scene3d-shell .tide-meter{
+  width:min(240px,46vw);
+  margin:0;
+  height:7px;
+  background:rgba(255,255,255,.2);
+}
+
+.prep3d-backdrop,
+.result3d-backdrop{
+  position:absolute;
+  inset:0;
+  z-index:20;
+  display:grid;
+  place-items:center;
+  padding:14px;
+  background:radial-gradient(circle at 50% 45%,rgba(10,20,34,.36),rgba(8,16,28,.72));
+  overflow-y:auto;
+}
+.prep3d-sheet,
+.result3d-sheet{
+  width:min(460px,100%);
+  padding:18px 16px;
+  border-radius:20px;
+  border:1px solid rgba(188,224,250,.32);
+  background:rgba(16,32,52,.86);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  color:#f2f7ff;
+  box-shadow:0 18px 46px rgba(4,10,22,.56);
+}
+.prep3d-sheet h3,
+.result3d-sheet h3{
+  margin:6px 0 8px;
+  font-size:18px;
+  color:#fff;
+}
+.prep3d-sheet p,
+.result3d-sheet p{
+  margin:6px 0;
+  font-size:12px;
+  line-height:1.6;
+  color:#d6e6f7;
+}
+.prep3d-note{
+  padding:7px 10px;
+  border-radius:10px;
+  background:rgba(255,255,255,.08);
+  color:#ffe7ab;
+  font-size:11px;
+  line-height:1.5;
+  margin:8px 0;
+}
+.prep3d-sheet .forest-gear{margin:10px 0}
+.prep3d-sheet .forest-gear label{
+  background:rgba(255,255,255,.1);
+  border:1px solid rgba(255,255,255,.18);
+  color:#f4f8ff;
+  font-size:12px;
+}
+.prep3d-actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:12px;
+}
+.hud3d-ghost-btn{
+  border:1px solid rgba(188,224,250,.35);
+  border-radius:10px;
+  background:rgba(255,255,255,.1);
+  color:#eef6ff;
+  padding:9px 12px;
+  font:600 11px inherit;
+  cursor:pointer;
+}
+.hud3d-ghost-btn:hover{background:rgba(255,255,255,.18)}
+.result3d-sheet{text-align:center;margin-bottom:56px}
+
+/* Fullscreen 3D Workshop Split Layout */
+.workshop3d-layout{
+  display:flex;
+  flex-direction:column;
+  width:100%;
+  height:100%;
+  background:#111d2e;
+  color:#eef5ff;
+  overflow:hidden;
+}
+.workshop3d-stage{
+  position:relative;
+  flex:0 0 52%;
+  min-height:220px;
+  width:100%;
+  overflow:hidden;
+}
+.workshop3d-topbar{
+  position:absolute;
+  top:max(8px,env(safe-area-inset-top));
+  left:10px;
+  right:10px;
+  z-index:12;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  pointer-events:none;
+}
+.workshop3d-topbar>*{pointer-events:auto}
+.workshop3d-tabs{display:inline-flex;gap:6px;flex-wrap:wrap}
+.workshop3d-tab{
+  border:1px solid rgba(186,219,245,.28);
+  border-radius:10px;
+  background:rgba(13,26,44,.75);
+  color:#d0e2f7;
+  padding:6px 11px;
+  font:700 11px inherit;
+  cursor:pointer;
+}
+.workshop3d-tab.is-active{
+  background:linear-gradient(135deg,#f39a55,#e56f49);
+  border-color:#ffc294;
+  color:#fff;
+}
+.workshop3d-drawer{
+  flex:1 1 48%;
+  min-height:0;
+  overflow-y:auto;
+  padding:10px 14px max(16px,env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgba(19,33,53,.96),rgba(13,23,38,.99));
+  border-top:1px solid rgba(164,205,240,.22);
+}
+.workshop3d-drawer .mashup-lab{
+  margin:0;
+  padding:10px 12px;
+  background:rgba(255,255,255,.06);
+  border-color:rgba(164,205,240,.2);
+  color:#eef5ff;
+}
+.workshop3d-drawer .mashup-lab h3{color:#ffe6a7;font-size:13px;margin:0 0 4px}
+.workshop3d-drawer .mashup-lab>p{color:#bfd2e8;font-size:11px;margin:0 0 8px}
+.workshop3d-drawer .mashup-group>small{color:#9fc1e3}
+.workshop3d-drawer .mashup-pill{
+  background:rgba(255,255,255,.09);
+  border-color:rgba(176,210,242,.24);
+  color:#f0f6ff;
+  padding:5px 8px;
+}
+.workshop3d-drawer .mashup-pill small{color:#a8c1db}
+.workshop3d-drawer .mashup-pill.is-selected{
+  background:rgba(242,139,82,.26);
+  border-color:#ffab73;
+  color:#fff5e6;
+}
+.workshop3d-drawer .mashup-reveal{
+  color:#29362e;
+  padding:10px 12px;
+}
+.workshop3d-drawer .goal-card,
+.workshop3d-drawer .tool-recipe,
+.workshop3d-drawer .recipe-card{
+  background:rgba(255,255,255,.08);
+  border-color:rgba(176,210,242,.22);
+  color:#eef5ff;
+}
+.workshop3d-drawer .goal-card small,
+.workshop3d-drawer .tool-recipe small,
+.workshop3d-drawer .recipe-card p,
+.workshop3d-drawer .recipe-card small{color:#bfd2e8}
+.workshop3d-drawer .recipe-card>b,
+.workshop3d-drawer .tool-recipe b{color:#ffe8b3}
+.workshop3d-drawer .recipe-card .recipe-status{background:rgba(0,0,0,.24);color:#d7ebff}
+
+@media(max-width:600px){
+  .hud3d-top{gap:5px}
+  .hud3d-pill{padding:5px 8px;font-size:10px;gap:5px}
+  .season-step{padding:2px 5px;font-size:9px}
+  .hud3d-bar{padding:8px 10px}
+  .workshop3d-stage{flex:0 0 46%}
+  .workshop3d-drawer{flex:1 1 54%;padding:8px 10px max(12px,env(safe-area-inset-bottom))}
+  .prep3d-sheet{padding:14px 12px}
+}
