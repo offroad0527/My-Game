@@ -1,5 +1,5 @@
 /* The two quiet views in the mandatory rest event. */
-.rest-observatory{height:300px;background:radial-gradient(ellipse at 50% 110%,#657e9d,#1d3154 75%)}
+.rest-observatory{height:clamp(300px,46vh,420px);background:radial-gradient(ellipse at 50% 110%,#657e9d,#1d3154 75%)}
 .cat-view,.solar-view{position:absolute;inset:0}.cat-view{display:grid;place-items:center}.cat-window{position:absolute;right:11%;top:9%;width:56px;height:56px;border-radius:50%;background:#fff1c4;box-shadow:0 0 36px #ffe7af99}.cat-window:after{content:"";position:absolute;inset:0;transform:translate(16px,-6px);border-radius:50%;background:#263755}
 .sleepy-cat{position:relative;width:min(78%,330px);max-height:82%;object-fit:contain;margin-top:30px;filter:drop-shadow(0 9px 12px #09172a66);animation:cat-soft-breathe 3.6s ease-in-out infinite;transform-origin:50% 82%}
 .cat-view .cat-sleep{left:70%;bottom:69%;font-weight:700;letter-spacing:.16em}.solar-view{display:none}.space-only .cat-view{display:none}.space-only .solar-view{display:block}.space-only .rest-planet{display:none}
