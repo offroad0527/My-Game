@@ -1055,32 +1055,76 @@ function open(k) {
         '<p id="tool-craft-status" class="tool-status">' + t(toolStatusState.key, resolveParams(toolStatusState.params)) + '</p>';
     }
 
-    c.innerHTML = '<div id="mashup-stage-host" class="mashup-stage-host"></div><div id="workshop-body"></div>';
+    const card = $("event-card");
+    card.classList.add("is-fullscreen-3d", "is-workshop-3d");
+    $("finish-event").hidden = true;
+    let activeTab = "mashup";
+
+    c.innerHTML =
+      '<div class="workshop3d-layout">' +
+        '<div class="workshop3d-stage">' +
+          '<div class="workshop3d-topbar">' +
+            '<div class="workshop3d-tabs">' +
+              '<button id="workshop-tab-mashup" class="workshop3d-tab is-active">🧪 ' + t("混搭实验") + '</button>' +
+              '<button id="workshop-tab-tools" class="workshop3d-tab">🧰 ' + t("工具与配方") + '</button>' +
+            '</div>' +
+            '<button id="workshop-close-btn" class="hud3d-ghost-btn">✕ ' + t("返回浮岛") + '</button>' +
+          '</div>' +
+          '<div id="mashup-stage-host" class="mashup-stage-host" style="width:100%;height:100%;margin:0"></div>' +
+        '</div>' +
+        '<div class="workshop3d-drawer"><div id="workshop-body"></div></div>' +
+      '</div>';
+
     mashupStage?.dispose?.();
     mashupStage = window.MASHUP_STAGE ? window.MASHUP_STAGE.mount({ container: $("mashup-stage-host") }) : null;
     mashupStage?.setPreview(mashupItemId, mashupPartId);
 
+    const closeWorkshop = () => {
+      mashupStage?.dispose?.(); mashupStage = null;
+      card.hidden = true; card.dataset.kind = "";
+      card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
+      activeEventRefresh = null;
+      sdk?.gameplayStop?.();
+      sfx("click");
+      setBoardMessage("事件完成，继续掷骰");
+      selected = null; saveGame(); tickJourney();
+    };
+    $("workshop-close-btn").onclick = closeWorkshop;
+    $("workshop-tab-mashup").onclick = () => { sfx("click"); activeTab = "mashup"; renderWorkshop(); };
+    $("workshop-tab-tools").onclick = () => { sfx("click"); activeTab = "tools"; renderWorkshop(); };
+
     function renderWorkshop() {
       applyEventHeader();
       mashupStage?.refreshLang?.();
+      $("finish-event").hidden = true;
+      const tabMashup = $("workshop-tab-mashup");
+      const tabTools = $("workshop-tab-tools");
+      const closeBtn = $("workshop-close-btn");
+      if (tabMashup) { tabMashup.textContent = "🧪 " + t("混搭实验"); tabMashup.classList.toggle("is-active", activeTab === "mashup"); }
+      if (tabTools) { tabTools.textContent = "🧰 " + t("工具与配方"); tabTools.classList.toggle("is-active", activeTab === "tools"); }
+      if (closeBtn) closeBtn.textContent = "✕ " + t("返回浮岛");
+
       const body = $("workshop-body");
       if (!body) return;
-      body.innerHTML =
-        '<button id="scrap-search" class="item-choice" ' + (scrapState.disabled ? "disabled" : "") + '>' + t(scrapState.key, resolveParams(scrapState.params)) + '</button>' +
-        mashupLabMarkup() +
-        toolBench() +
-        '<div class="goal-card"><b>' + t("零件背包") + '</b><p>' + (bag.map(p => p.emoji + " " + t(p.name)).join("　") || t("暂时没有零件，先去物品关收集。")) + '</p><small>' + t("配方材料消耗规则：发现作品会记录配方；材料暂不消耗，可继续尝试其他组合。") + '</small></div>' +
-        recipes.map(r => {
-          const missing = r.parts.filter(id => !bag.some(p => p.id === id));
-          const names = r.parts.map(id => { const p = D.items.flatMap(x => x.parts).find(q => q.id === id); return p ? p.emoji + t(p.name) : id; }).join(" + ");
-          const done = discoveries.has(r.id);
-          const statusText = craftedNow.has(r.id)
-            ? t("制作成功！作品已加入图鉴，奖励 +3 星。")
-            : done ? t("已收入图鉴")
-            : missing.length ? t("还缺：") + missing.map(id => { const p = D.items.flatMap(x => x.parts).find(q => q.id === id); return p ? t("{partName}（到{source}拆解）", { partName: t(p.name), source: t(p.id.startsWith("radio") ? "收音机物品关" : "台灯物品关") }) : id; }).join(t("、"))
-            : t("材料齐全，可以制作");
-          return '<div class="recipe-card" data-recipe-card="' + r.id + '"><b>' + r.emoji + ' ' + t(r.name) + (done ? " · " + t("已发现") : "") + '</b><p>' + t(r.desc) + '</p><small>' + t("配方：{names}", { names }) + '</small><p class="recipe-status">' + statusText + '</p><button class="item-choice" data-craft="' + r.id + '" ' + (missing.length || done ? "disabled" : "") + '>' + t(done ? "已发现" : "制作配方") + '</button></div>';
-        }).join("");
+      if (activeTab === "mashup") {
+        body.innerHTML = mashupLabMarkup();
+      } else {
+        body.innerHTML =
+          '<button id="scrap-search" class="item-choice" ' + (scrapState.disabled ? "disabled" : "") + '>' + t(scrapState.key, resolveParams(scrapState.params)) + '</button>' +
+          toolBench() +
+          '<div class="goal-card"><b>' + t("零件背包") + '</b><p>' + (bag.map(p => p.emoji + " " + t(p.name)).join("　") || t("暂时没有零件，先去物品关收集。")) + '</p><small>' + t("配方材料消耗规则：发现作品会记录配方；材料暂不消耗，可继续尝试其他组合。") + '</small></div>' +
+          recipes.map(r => {
+            const missing = r.parts.filter(id => !bag.some(p => p.id === id));
+            const names = r.parts.map(id => { const p = D.items.flatMap(x => x.parts).find(q => q.id === id); return p ? p.emoji + t(p.name) : id; }).join(" + ");
+            const done = discoveries.has(r.id);
+            const statusText = craftedNow.has(r.id)
+              ? t("制作成功！作品已加入图鉴，奖励 +3 星。")
+              : done ? t("已收入图鉴")
+              : missing.length ? t("还缺：") + missing.map(id => { const p = D.items.flatMap(x => x.parts).find(q => q.id === id); return p ? t("{partName}（到{source}拆解）", { partName: t(p.name), source: t(p.id.startsWith("radio") ? "收音机物品关" : "台灯物品关") }) : id; }).join(t("、"))
+              : t("材料齐全，可以制作");
+            return '<div class="recipe-card" data-recipe-card="' + r.id + '"><b>' + r.emoji + ' ' + t(r.name) + (done ? " · " + t("已发现") : "") + '</b><p>' + t(r.desc) + '</p><small>' + t("配方：{names}", { names }) + '</small><p class="recipe-status">' + statusText + '</p><button class="item-choice" data-craft="' + r.id + '" ' + (missing.length || done ? "disabled" : "") + '>' + t(done ? "已发现" : "制作配方") + '</button></div>';
+          }).join("");
+      }
 
       body.querySelectorAll("[data-mashup-item]").forEach(btn => btn.onclick = () => {
         sfx("click"); mashupItemId = btn.dataset.mashupItem; mashupResult = null;
@@ -1102,23 +1146,26 @@ function open(k) {
         const steps = journey.buffs.pendingLeap || 4;
         journey.buffs.pendingLeap = 0;
         mashupStage?.dispose?.(); mashupStage = null;
-        $("event-card").hidden = true; $("event-card").dataset.kind = "";
-  $("event-card").classList.remove("is-fullscreen-3d", "is-workshop-3d");
+        card.hidden = true; card.dataset.kind = "";
+        card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
         activeEventRefresh = null;
         sdk?.gameplayStop?.();
         saveGame();
         runLeap(steps);
       });
 
-      $("scrap-search").onclick = () => {
-        const all = D.items.flatMap(x => x.parts), missing = all.filter(p => !bag.some(q => q.id === p.id));
-        if (!missing.length) { sfx("click"); scrapState = { used: true, disabled: true, key: "基础零件已收集齐，可继续尝试配方" }; renderWorkshop(); return; }
-        sfx("assemble");
-        const p = missing[Math.floor(Math.random() * missing.length)];
-        bag.push(p);
-        scrapState = { used: true, disabled: true, key: "找到：{emoji} {partName}！重新查看配方", params: { emoji: p.emoji, partName: p.name } };
-        renderWorkshop(); finish();
-      };
+      const scrapBtn = $("scrap-search");
+      if (scrapBtn) {
+        scrapBtn.onclick = () => {
+          const all = D.items.flatMap(x => x.parts), missing = all.filter(p => !bag.some(q => q.id === p.id));
+          if (!missing.length) { sfx("click"); scrapState = { used: true, disabled: true, key: "基础零件已收集齐，可继续尝试配方" }; renderWorkshop(); return; }
+          sfx("assemble");
+          const p = missing[Math.floor(Math.random() * missing.length)];
+          bag.push(p);
+          scrapState = { used: true, disabled: true, key: "找到：{emoji} {partName}！重新查看配方", params: { emoji: p.emoji, partName: p.name } };
+          renderWorkshop();
+        };
+      }
       body.querySelectorAll("[data-craft]").forEach(btn => btn.onclick = () => {
         const recipe = recipes.find(r => r.id === btn.dataset.craft);
         if (discoveries.has(recipe.id)) return;
