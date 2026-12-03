@@ -422,3 +422,9 @@
   .workshop3d-drawer{flex:1 1 54%;padding:8px 10px max(12px,env(safe-area-inset-bottom))}
   .prep3d-sheet{padding:14px 12px}
 }
+
+.orchard-plots{display:grid;gap:7px;margin:10px 0}
+.orchard-plot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:9px 11px;border:1px solid #d5e1cf;border-radius:11px;background:#fafcf7;font-size:11px;color:#345644}
+.orchard-plot.is-mature{border-color:#e5a94c;background:#fff8e6}
+.orchard-plot small{margin-left:6px;color:#687b6f;font-size:10px}
+.orchard-plot-actions{display:flex;gap:6px;flex-wrap:wrap}

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { t, onLangChange } from './i18n.js?v=cg-v4';
+import { t, onLangChange } from './i18n.js?v=cg-v5';
 
 // Orbital periods are NASA mean periods in Earth days; geometry is illustrative.
 const planets = [

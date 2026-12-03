@@ -6,7 +6,7 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v4";
+import { t, onLangChange } from "./i18n.js?v=cg-v5";
 
 const ROUTE = Array.from({ length: window.GAME_DATA.boardKinds.length }, (_, index) => {
   const angle = (-Math.PI / 2) + (index / window.GAME_DATA.boardKinds.length) * Math.PI * 2;
@@ -29,6 +29,7 @@ const TILE_COLORS = {
   "悠闲格": "#9d88c1",
   "回退格": "#b57492",
   "建筑格": "#639fad",
+  "探险格": "#2ea3b8",
   "终点": "#e9c766",
 };
 
@@ -48,6 +49,8 @@ let mobileCameraMode = null;
 let homeGroup;
 let renderedHomeState = '';
 let redrawExplorerTag = null;
+let redrawHomeTag = null;
+let homeDamageSmoke = [];
 let unsubscribeLang = null;
 let paused = false;
 
@@ -71,49 +74,117 @@ function drawFittedText(context, text, x, y, maxWidth, baseSize, minSize, stroke
   context.fillText(output, x, y);
 }
 
-function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0) {
-  const state = [level, style, [...furniture].sort().join(','), gardenTrees].join('|');
+function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0) {
+  const state = [level, style, [...furniture].sort().join(','), gardenTrees, islandIntegrity, matureTrees].join('|');
   if (renderedHomeState === state) return;
   renderedHomeState = state;
+  homeDamageSmoke = [];
   if (homeGroup) {
     scene.remove(homeGroup);
-    homeGroup.traverse(object => { if (object.isMesh) { object.geometry.dispose(); object.material.dispose(); } });
+    homeGroup.traverse(object => {
+      if (object.geometry?.dispose) object.geometry.dispose();
+      const mats = Array.isArray(object.material) ? object.material : object.material ? [object.material] : [];
+      mats.forEach(m => { if (m.map?.dispose) m.map.dispose(); m.dispose?.(); });
+    });
   }
   homeGroup = new THREE.Group();
-  homeGroup.position.set(-1.5, 2.35, 1.3);
+  // Placed right at the scenic center of the floating island so players always see and click their home!
+  homeGroup.position.set(0.05, 2.34, 0.25);
   const part = (geometry, color, x, y, z) => {
     const mesh = new THREE.Mesh(geometry, material(color));
     mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; homeGroup.add(mesh); return mesh;
   };
-  part(new THREE.CylinderGeometry(0.85, 0.88, 0.08, 8), '#c4c793', 0, 0, 0);
-  for(let index=0;index<Math.min(gardenTrees,5);index++){
-    const angle=index*Math.PI*2/5, x=Math.cos(angle)*.97,z=Math.sin(angle)*.82;
-    part(new THREE.CylinderGeometry(.035,.05,.25,6),'#8e694a',x,.15,z);
-    part(new THREE.ConeGeometry(.18,.40,7),'#70ae79',x,.46,z);
+  part(new THREE.CylinderGeometry(1.18, 1.24, 0.1, 10), '#d3d5a5', 0, 0, 0);
+  if (level === 0) {
+    // Cozy build-ready foundation pad + tent stake & flag
+    part(new THREE.BoxGeometry(0.95, 0.1, 0.78), '#ccb892', 0, 0.08, 0);
+    part(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), '#9d7858', -0.38, 0.42, -0.25);
+    part(new THREE.BoxGeometry(0.36, 0.22, 0.03), '#f2aa63', -0.2, 0.66, -0.25);
+  }
+  for (let index = 0; index < Math.min(gardenTrees, 6); index++) {
+    const angle = (index * Math.PI * 2) / 6 + 0.35, x = Math.cos(angle) * 1.15, z = Math.sin(angle) * 0.96;
+    part(new THREE.CylinderGeometry(.04, .055, .28, 6), '#8e694a', x, .16, z);
+    part(new THREE.ConeGeometry(.20, .44, 7), '#67aa72', x, .50, z);
+    if (index < matureTrees) {
+      part(new THREE.SphereGeometry(0.055, 6, 5), '#e84a3c', x + 0.1, 0.46, z + 0.1);
+      part(new THREE.SphereGeometry(0.055, 6, 5), '#e84a3c', x - 0.1, 0.56, z - 0.08);
+    }
   }
   if (level > 0) {
-    part(new THREE.BoxGeometry(1.05, 0.9, 0.85), ['','#f4dfb7','#d6e4bc','#d5c9eb'][level], 0, 0.48, 0);
-    part(new THREE.ConeGeometry(0.9, 0.52, 4), {teal:'#619aa1',rose:'#d68e81',violet:'#796b9d'}[style] || '#619aa1', 0, 1.15, 0).rotation.y = Math.PI / 4;
-    part(new THREE.BoxGeometry(0.22, 0.48, 0.04), '#9d7858', 0, 0.28, 0.45);
-    [-0.32,0.32].forEach(x => part(new THREE.BoxGeometry(0.2, 0.22, 0.04), '#ffe6a0', x, 0.6, 0.45));
-    if (level >= 2) [-0.72,0.72].forEach(x => {
-      part(new THREE.BoxGeometry(0.22, 0.2, 0.8), '#9f7653', x, 0.12, 0.2);
-      [0,0.3,0.6].forEach(z => part(new THREE.SphereGeometry(0.14, 6, 5), '#84b885', x, 0.33, z));
+    part(new THREE.BoxGeometry(1.16, 0.98, 0.94), ['', '#f4dfb7', '#d6e4bc', '#d5c9eb'][level], 0, 0.52, 0);
+    part(new THREE.ConeGeometry(0.98, 0.56, 4), { teal: '#619aa1', rose: '#d68e81', violet: '#796b9d' }[style] || '#619aa1', 0, 1.24, 0).rotation.y = Math.PI / 4;
+    part(new THREE.BoxGeometry(0.24, 0.5, 0.04), '#9d7858', 0, 0.3, 0.49);
+    [-0.35, 0.35].forEach(x => part(new THREE.BoxGeometry(0.22, 0.24, 0.04), '#ffe6a0', x, 0.65, 0.49));
+    if (level >= 2) [-0.78, 0.78].forEach(x => {
+      part(new THREE.BoxGeometry(0.24, 0.2, 0.84), '#9f7653', x, 0.12, 0.22);
+      [0, 0.32, 0.62].forEach(z => part(new THREE.SphereGeometry(0.14, 6, 5), '#84b885', x, 0.34, z));
     });
     if (level === 3) {
-      const telescope = part(new THREE.CylinderGeometry(0.12, 0.09, 0.7, 8), '#e6c97f', 0, 1.6, 0);
+      const telescope = part(new THREE.CylinderGeometry(0.13, 0.095, 0.75, 8), '#e6c97f', 0, 1.72, 0);
       telescope.rotation.z = -0.9;
-      part(new THREE.SphereGeometry(0.14, 8, 6), '#89c8de', 0.3, 1.83, 0);
+      part(new THREE.SphereGeometry(0.14, 8, 6), '#89c8de', 0.32, 1.96, 0);
     }
     if (furniture.includes('cat-bed')) {
-      part(new THREE.CylinderGeometry(0.22, 0.24, 0.08, 12), '#e5b894', -0.7, 0.11, 0.62);
-      part(new THREE.SphereGeometry(0.13, 8, 6), '#f7d8a6', -0.7, 0.2, 0.62);
+      part(new THREE.CylinderGeometry(0.24, 0.26, 0.09, 12), '#e5b894', -0.78, 0.12, 0.68);
+      part(new THREE.SphereGeometry(0.13, 8, 6), '#f7d8a6', -0.78, 0.22, 0.68);
     }
     if (furniture.includes('reading-chair')) {
-      part(new THREE.BoxGeometry(0.25, 0.08, 0.25), '#b88e67', 0.72, 0.2, 0.63);
-      part(new THREE.BoxGeometry(0.25, 0.26, 0.07), '#b88e67', 0.72, 0.35, 0.74);
+      part(new THREE.BoxGeometry(0.26, 0.08, 0.26), '#b88e67', 0.78, 0.2, 0.68);
+      part(new THREE.BoxGeometry(0.26, 0.26, 0.07), '#b88e67', 0.78, 0.36, 0.79);
+    }
+    if (furniture.includes('ship-lamp')) {
+      part(new THREE.CylinderGeometry(0.06, 0.1, 0.42, 7), '#7ca2c9', -0.68, 0.24, -0.52);
+      part(new THREE.SphereGeometry(0.13, 8, 6), '#7be3ff', -0.68, 0.52, -0.52);
+    }
+    if (furniture.includes('hull-sofa')) {
+      part(new THREE.BoxGeometry(0.44, 0.16, 0.24), '#879cb0', 0.72, 0.14, -0.48);
     }
   }
+  if (islandIntegrity < 100) {
+    // Damage crack & dark smoke puffs when aliens damaged the island
+    part(new THREE.BoxGeometry(0.55, 0.05, 0.14), '#3d373f', 0.3, 0.06, 0.72);
+    for (let s = 0; s < 3; s++) {
+      const puff = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.15, 0),
+        new THREE.MeshStandardMaterial({ color: '#5c636e', transparent: true, opacity: 0.78, roughness: 0.9 })
+      );
+      puff.position.set(0.25 + (s - 1) * 0.18, 1.3 + s * 0.25, 0.25);
+      homeGroup.add(puff);
+      homeDamageSmoke.push({ mesh: puff, baseY: 1.2 + s * 0.2, phase: s * 1.4 });
+    }
+  }
+
+  // Clickable home hit area + floating label sprite
+  const hitCyl = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.15, 1.15, 1.9, 10),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  hitCyl.position.y = 0.95;
+  hitCyl.userData.isHome = true;
+  homeGroup.add(hitCyl);
+
+  const hCanvas = document.createElement('canvas');
+  hCanvas.width = 240; hCanvas.height = 56;
+  const hCtx = hCanvas.getContext('2d');
+  const hTex = new THREE.CanvasTexture(hCanvas);
+  hTex.colorSpace = THREE.SRGBColorSpace;
+  redrawHomeTag = () => {
+    hCtx.clearRect(0, 0, hCanvas.width, hCanvas.height);
+    hCtx.fillStyle = islandIntegrity < 100 ? '#fff0ec' : '#fffbea';
+    hCtx.strokeStyle = islandIntegrity < 100 ? '#d96b59' : '#85a889';
+    hCtx.lineWidth = 4;
+    hCtx.beginPath(); hCtx.roundRect(4, 4, 232, 48, 20); hCtx.fill(); hCtx.stroke();
+    hCtx.fillStyle = islandIntegrity < 100 ? '#9e382b' : '#2d5745';
+    hCtx.textAlign = 'center'; hCtx.textBaseline = 'middle';
+    drawFittedText(hCtx, (islandIntegrity < 100 ? '🔧 ' : '🏡 ') + t('小修的家'), 120, 29, 208, 24, 14, false);
+    hTex.needsUpdate = true;
+  };
+  redrawHomeTag();
+  const hTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: hTex, transparent: true, depthTest: true, depthWrite: false }));
+  hTag.scale.set(1.22, 0.29, 1);
+  hTag.position.y = level === 3 ? 2.15 : level > 0 ? 1.85 : 1.08;
+  homeGroup.add(hTag);
+
   scene.add(homeGroup);
 }
 
@@ -237,14 +308,7 @@ function addIsland() {
     addMesh(new THREE.ConeGeometry(size * 0.28, size * 0.58, 6), "#e6efdd", [x - 0.08, y + size * 0.63, z + 0.03]);
   });
 
-  // A small central workshop gives the island a recognizable landmark.
-  addMesh(new THREE.BoxGeometry(0.92, 0.95, 0.82), "#a87959", [0.12, 2.8, 0.08]);
-  addMesh(new THREE.ConeGeometry(0.78, 0.42, 4), "#e9bd6e", [0.12, 3.47, 0.08], {
-    rotation: [0, Math.PI / 4, 0],
-  });
-  addMesh(new THREE.BoxGeometry(0.14, 0.25, 0.04), "#bde6db", [-0.16, 2.78, 0.51]);
-  addMesh(new THREE.BoxGeometry(0.14, 0.25, 0.04), "#bde6db", [0.36, 2.78, 0.51]);
-
+  // Central plaza clears cleanly for the player's upgradeable 3D Home!
   // Groves on the left and right terraces.
   [[-3.25, -0.2], [-2.78, 0.55], [-3.45, 1.1], [3.05, -0.55], [3.35, 0.35], [2.8, 1.0]].forEach(([x, z], i) => {
     addTree(x, z, i % 2 ? 0.9 : 1.15);
@@ -360,6 +424,8 @@ function tileShape(group,kind){
     part(new THREE.SphereGeometry(.10,10,8),'#e3d8bc',0,.43,.09);
   }else if(kind==='建筑格'){
     part(new THREE.BoxGeometry(.48,.4,.38),'#f1d5ae',0,.22,0);const roof=part(new THREE.ConeGeometry(.43,.3,4),'#729da0',0,.58,0);roof.rotation.y=Math.PI/4;part(new THREE.BoxGeometry(.12,.23,.03),'#8e6954',0,.16,.2);
+  }else if(kind==='探险格'){
+    part(new THREE.CylinderGeometry(.32,.36,.1,8),'#eed495',0,.08,0);part(new THREE.CylinderGeometry(.04,.06,.45,6),'#8a5f3b',-.1,.32,0);part(new THREE.ConeGeometry(.24,.22,6),'#56ab68',-.1,.62,0);part(new THREE.OctahedronGeometry(.14,0),'#4dc3e0',.16,.34,.06);
   }else if(kind==='解答关'){
     const book=part(new THREE.BoxGeometry(.58,.38,.13),'#80b8bd',0,.38,0);book.rotation.z=-.15;part(new THREE.BoxGeometry(.47,.05,.14),'#fff3d7',0,.38,.08);
   }else if(kind==='挑战关'){
@@ -508,6 +574,11 @@ function animate() {
   if (paused || window.SDK_MANAGER?.isPaused?.()) return;
   controls.update();
   for(const node of tileNodes){const shape=node.group.userData.floatingShape;if(shape)shape.position.y=.28+Math.sin(performance.now()*.002+node.group.position.x)*.06;}
+  const nowSec = performance.now() * 0.001;
+  for (const s of homeDamageSmoke) {
+    s.mesh.position.y = s.baseY + ((nowSec * 0.45 + s.phase) % 0.8);
+    s.mesh.rotation.y += 0.02;
+  }
   if (playerTween < 1) {
     playerTween = Math.min(1, playerTween + 0.075);
     const eased = playerTween * playerTween * (3 - (2 * playerTween));
@@ -594,6 +665,10 @@ function initialize(container, kinds, icons, zoneAt) {
   renderer.domElement.addEventListener('pointerup',event=>{
     if(!pressed||Math.hypot(event.clientX-pressed.x,event.clientY-pressed.y)>8){pressed=null;return}
     pressed=null;const rect=renderer.domElement.getBoundingClientRect();pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);
+    if (homeGroup) {
+      const homeHits = raycaster.intersectObject(homeGroup, true);
+      if (homeHits.length) { window.dispatchEvent(new CustomEvent('island-home-selected')); return; }
+    }
     const hits=raycaster.intersectObjects(tileNodes.map(node=>node.group),true);if(!hits.length)return;
     let target=hits[0].object;while(target.parent&&!tileNodes.some(node=>node.group===target))target=target.parent;
     const index=tileNodes.findIndex(node=>node.group===target);if(index>=0)window.dispatchEvent(new CustomEvent('map-tile-selected',{detail:{index}}));
@@ -616,6 +691,7 @@ function initialize(container, kinds, icons, zoneAt) {
   unsubscribeLang = onLangChange(() => {
     tileNodes.forEach((node) => node.redrawLabel?.());
     redrawExplorerTag?.();
+    redrawHomeTag?.();
   });
 
   controls = new OrbitControls(camera, renderer.domElement);
@@ -641,7 +717,7 @@ function initialize(container, kinds, icons, zoneAt) {
  * Create the scene lazily on the first game render call.
  * This keeps the module load independent from the page's game data boot order.
  */
-function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [], gardenTrees = 0 }) {
+function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0 }) {
   if (!renderer) {
     const ready = initialize(container, kinds, icons, zoneAt);
     if (ready === false) return;
@@ -650,7 +726,7 @@ function render(container, { kinds, icons, zoneAt, position, animate: shouldAnim
     node.rim.material.color.set(index === position ? "#f28c55" : node.accent);
   });
   moveExplorer(position, shouldAnimate);
-  updateHome(homeLevel, homeStyle, furniture, gardenTrees);
+  updateHome(homeLevel, homeStyle, furniture, gardenTrees, islandIntegrity, matureTrees);
   container.dataset.ready = "1";
   container.dataset.position = String(position);
   container.dataset.nodeCount = String(kinds.length);
