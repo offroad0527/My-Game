@@ -43,7 +43,7 @@ function resolveParams(params) {
   if (!params) return undefined;
   const out = {};
   for (const [k, v] of Object.entries(params)) {
-    out[k] = typeof v === "string" && (k === "kind" || k === "zone" || k === "item" || k === "name" || k === "partName" || k === "toolName" || k === "seasonItem" || k === "source" || k === "where" || k === "slot" || k === "feature")
+    out[k] = typeof v === "string" && (k === "kind" || k === "zone" || k === "item" || k === "name" || k === "partName" || k === "toolName" || k === "seasonItem" || k === "source" || k === "where" || k === "slot" || k === "feature" || k === "title")
       ? t(v)
       : v;
   }
@@ -318,7 +318,7 @@ function showRest() {
   };
   $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
   $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-  import("./solar-system.js?v=cg-v1").then(module => {
+  import("./solar-system.js?v=cg-v2").then(module => {
     if (!host.isConnected || $("event-card").hidden) return;
     scene = module.mount(host); restView = scene;
     host.querySelector(".rest-loading").hidden = true;
@@ -870,22 +870,40 @@ function open(k) {
 
   } else if (k === "解答关") {
     titleState = { key: "知识小挑战" };
-    descState = { key: "题目涵盖古诗、成语、猜谜、科普、简单数学、世界历史和生活常识。历史题可查看资料来源；题目已随游戏打包，可花 3 星跳过。" };
-    const bank = window.GAME_QUIZ_BANK || [];
+    const allBank = window.GAME_QUIZ_BANK || [];
+    const zhOnlyTypes = new Set(window.GAME_QUIZ_ZH_ONLY_TYPES || ["古诗", "成语接龙"]);
+    const isEnQuiz = () => window.I18N?.getLang?.() === "en";
+    const getActiveBank = () => (isEnQuiz() ? allBank.filter(item => !zhOnlyTypes.has(item.type)) : allBank);
+    const buildOrder = (bank, totalCount) => {
+      const categories = [...new Set(bank.map(item => item.type))];
+      const startCategory = (lap + pos + challengeCount) % categories.length;
+      return Array.from({ length: totalCount }, (_, offset) => {
+        const type = categories[(startCategory + offset) % categories.length];
+        const pool = bank.filter(item => item.type === type);
+        return pool[(lap + challengeCount + offset) % pool.length];
+      });
+    };
     const total = Math.min(2 + Math.floor((lap - 1) / 2), 4);
     let qindex = 0, score = 0, finished = false, skipped = false, quizFeedbackKey = "选一个答案";
-    const categories = [...new Set(bank.map(item => item.type))];
-    const startCategory = (lap + pos + challengeCount) % categories.length;
-    const order = Array.from({ length: total }, (_, offset) => {
-      const type = categories[(startCategory + offset) % categories.length];
-      const pool = bank.filter(item => item.type === type);
-      return pool[(lap + challengeCount + offset) % pool.length];
-    });
+    let order = buildOrder(getActiveBank(), total);
+    descState = { key: isEnQuiz() ? "题目涵盖猜谜、科普、简单数学、世界历史和生活常识。历史题可查看资料来源；题目已随游戏打包，可花 3 星跳过。" : "题目涵盖古诗、成语、猜谜、科普、简单数学、世界历史和生活常识。历史题可查看资料来源；题目已随游戏打包，可花 3 星跳过。" };
     const skip = document.createElement("button");
     skip.className = "item-choice challenge-skip";
     $("event-card").appendChild(skip);
 
     function showQuestion() {
+      if (isEnQuiz()) {
+        const enPool = getActiveBank();
+        const enFallback = buildOrder(enPool, total);
+        for (let i = qindex; i < order.length; i++) {
+          if (zhOnlyTypes.has(order[i]?.type)) order[i] = enFallback[i];
+        }
+        if (descState.key.includes("古诗")) {
+          descState = { key: "题目涵盖猜谜、科普、简单数学、世界历史和生活常识。历史题可查看资料来源；题目已随游戏打包，可花 3 星跳过。" };
+        }
+      } else if (descState.key === "题目涵盖猜谜、科普、简单数学、世界历史和生活常识。历史题可查看资料来源；题目已随游戏打包，可花 3 星跳过。") {
+        descState = { key: "题目涵盖古诗、成语、猜谜、科普、简单数学、世界历史和生活常识。历史题可查看资料来源；题目已随游戏打包，可花 3 星跳过。" };
+      }
       applyEventHeader();
       skip.textContent = t("用 3 颗星兑换通过");
       skip.disabled = finished;
@@ -933,7 +951,7 @@ function open(k) {
     let level = lap;
     const labels = ["找不同", "收纳整理", "零件消除", "点亮电路"];
     const titleKey = labels[mode];
-    titleState = { key: "{title} · Lv.{level}", params: { title: t(titleKey), level } };
+    titleState = { key: "{title} · Lv.{level}", params: { title: titleKey, level } };
     descState = { key: "挑战随圈数升级。已到达第 {lap} 圈；可以重玩旧等级，也可以花 3 星跳过且不领取通关奖励。", params: { lap } };
     const skip = document.createElement("button");
     skip.className = "item-choice challenge-skip";
@@ -941,7 +959,7 @@ function open(k) {
     let completed = false, skippedChallenge = false, winReward = 0, renderModeUI = () => {};
 
     function refreshChallengeChrome() {
-      titleState = { key: "{title} · Lv.{level}", params: { title: t(titleKey), level } };
+      titleState = { key: "{title} · Lv.{level}", params: { title: titleKey, level } };
       skip.textContent = t("用 3 颗星跳过（不领奖励）");
       skip.disabled = completed;
       applyEventHeader();

@@ -6,7 +6,7 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=lang-v1";
+import { t, onLangChange } from "./i18n.js?v=cg-v2";
 
 const ROUTE = Array.from({ length: window.GAME_DATA.boardKinds.length }, (_, index) => {
   const angle = (-Math.PI / 2) + (index / window.GAME_DATA.boardKinds.length) * Math.PI * 2;

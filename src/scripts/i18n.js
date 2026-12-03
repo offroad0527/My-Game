@@ -2,10 +2,14 @@ const STORAGE_KEY = 'disassemble_adventure_lang';
 const SUPPORTED_LANGS = ['zh', 'en'];
 const FALLBACK_LANG = 'en';
 const LANG_LABELS = { zh: '中文', en: 'EN' };
-const listeners = new Set();
-let currentLang = 'zh';
-let dictionary = {};
-let initialized = false;
+
+const state = (globalThis.__I18N_STATE__ ||= {
+  currentLang: 'zh',
+  dictionary: {},
+  listeners: new Set(),
+  initialized: false,
+  applyingPromise: null
+});
 
 function normalizeLang(value) {
   const base = String(value || '').toLowerCase().split('-')[0];
@@ -45,7 +49,8 @@ async function loadDictionary(lang) {
     return {};
   }
   try {
-    const response = await fetch(`./locales/${lang}.json?v=cg-v1`);
+    const url = new URL(`../../locales/${lang}.json?v=cg-v2`, import.meta.url);
+    const response = await fetch(url);
     return response.ok ? await response.json() : {};
   } catch {
     return {};
@@ -72,28 +77,33 @@ function applyStaticText() {
   });
   const langLabel = document.querySelector('#lang-label');
   if (langLabel) {
-    langLabel.textContent = LANG_LABELS[currentLang];
+    langLabel.textContent = LANG_LABELS[state.currentLang];
   }
-  document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : currentLang;
+  document.documentElement.lang = state.currentLang === 'zh' ? 'zh-CN' : state.currentLang;
 }
 
 async function applyLang(lang) {
-  dictionary = await loadDictionary(lang);
-  currentLang = lang;
-  applyStaticText();
-  listeners.forEach((listener) => {
-    try {
-      listener(currentLang);
-    } catch (error) {
-      console.error('i18n listener error:', error);
-    }
-  });
-  window.dispatchEvent(new CustomEvent('i18n:change', { detail: { lang: currentLang } }));
+  const pending = (async () => {
+    const dict = await loadDictionary(lang);
+    state.dictionary = dict;
+    state.currentLang = lang;
+    applyStaticText();
+    state.listeners.forEach((listener) => {
+      try {
+        listener(state.currentLang);
+      } catch (error) {
+        console.error('i18n listener error:', error);
+      }
+    });
+    window.dispatchEvent(new CustomEvent('i18n:change', { detail: { lang: state.currentLang } }));
+  })();
+  state.applyingPromise = pending;
+  await pending;
 }
 
 function bindLangToggle() {
   document.querySelector('#lang-toggle')?.addEventListener('click', () => {
-    const index = SUPPORTED_LANGS.indexOf(currentLang);
+    const index = SUPPORTED_LANGS.indexOf(state.currentLang);
     setLang(SUPPORTED_LANGS[(index + 1) % SUPPORTED_LANGS.length]);
   });
 }
@@ -103,22 +113,22 @@ export function t(text, params) {
     return '';
   }
   const key = String(text);
-  const template = currentLang === 'zh'
+  const template = state.currentLang === 'zh'
     ? key
-    : (Object.hasOwn(dictionary, key) ? dictionary[key] : key);
+    : (Object.hasOwn(state.dictionary, key) ? state.dictionary[key] : key);
   return interpolate(template, params);
 }
 
 export function getLang() {
-  return currentLang;
+  return state.currentLang;
 }
 
 export function onLangChange(listener) {
   if (typeof listener !== 'function') {
     return () => {};
   }
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  state.listeners.add(listener);
+  return () => state.listeners.delete(listener);
 }
 
 export async function setLang(lang) {
@@ -128,8 +138,8 @@ export async function setLang(lang) {
 }
 
 export async function initI18n() {
-  if (!initialized) {
-    initialized = true;
+  if (!state.initialized) {
+    state.initialized = true;
     bindLangToggle();
   }
   await applyLang(detectLang());
