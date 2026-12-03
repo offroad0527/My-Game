@@ -318,7 +318,7 @@ function showRest() {
   };
   $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
   $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-  import("./solar-system.js?v=explore-v3").then(module => {
+  import("./solar-system.js?v=cg-v1").then(module => {
     if (!host.isConnected || $("event-card").hidden) return;
     scene = module.mount(host); restView = scene;
     host.querySelector(".rest-loading").hidden = true;

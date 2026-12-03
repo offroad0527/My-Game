@@ -2,14 +2,14 @@
  * Loads i18n, audio, data, battle and quiz features before launching the 3D map and game UI.
  * If WebGL or Three.js fails to load, the map shows a clear fallback.
  */
-import { initI18n, t, onLangChange } from "./i18n.js?v=lang-v1";
-import { initAudio, playClick } from "./audio-manager.js?v=audio-v1";
-import { initSdk } from "./sdk-manager.js?v=sdk-v1";
-import "../data/game-data.js?v=forest-v1";
-import "./journey-rules.js?v=explore-v3";
-import "./forest-exploration.js?v=forest-v1";
-import "./battle-scene.js?v=20261202";
-import "../data/quiz-bank.js";
+import { initI18n, t, onLangChange } from "./i18n.js?v=cg-v1";
+import { initAudio, playClick } from "./audio-manager.js?v=cg-v1";
+import { initSdk } from "./sdk-manager.js?v=cg-v1";
+import "../data/game-data.js?v=cg-v1";
+import "./journey-rules.js?v=cg-v1";
+import "./forest-exploration.js?v=cg-v1";
+import "./battle-scene.js?v=cg-v1";
+import "../data/quiz-bank.js?v=cg-v1";
 
 await initI18n();
 initAudio();
@@ -22,7 +22,7 @@ function renderFallback(container) {
 }
 
 try {
-  await import("./island-scene-3d.js?v=forest-v1");
+  await import("./island-scene-3d.js?v=cg-v1");
 } catch (error) {
   console.error("3D island scene failed to load:", error);
   window.ISLAND_MAP = {
@@ -36,7 +36,7 @@ try {
   };
 }
 
-await import("./game.js?v=forest-v1");
+await import("./game.js?v=cg-v1");
 
 const rotateButton = document.getElementById("rotate-toggle");
 const cameraButton = document.getElementById("camera-reset");

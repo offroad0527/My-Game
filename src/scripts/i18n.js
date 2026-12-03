@@ -45,7 +45,7 @@ async function loadDictionary(lang) {
     return {};
   }
   try {
-    const response = await fetch(`./locales/${lang}.json`);
+    const response = await fetch(`./locales/${lang}.json?v=cg-v1`);
     return response.ok ? await response.json() : {};
   } catch {
     return {};
