@@ -13,6 +13,7 @@
     let timer = 0;
     let closed = false;
     let hintState = null;
+    let bugFlash = false;
     let unsubscribeLang = null;
 
     const slots = () => 5 - run.gear.length;
@@ -57,7 +58,7 @@
       container.querySelector('#forest-start').onclick = () => {
         sfx('click');
         run.phase = 'active';
-        run.deadline = run.season === 3 ? Date.now() + (run.gear.includes('blanket') ? 90000 : 60000) : 0;
+        run.deadline = run.season === 3 ? Date.now() + (run.gear.includes('blanket') ? 90000 : 50000) : 0;
         run.nextBug = Date.now() + 10000;
         persist();
         show();
@@ -66,11 +67,12 @@
 
     function show() {
       const tree = run.season === 0 ? '🌳' : run.season === 1 ? '🌼' : run.season === 2 ? '🍎' : '🌲';
+      const leaveText = run.season === 3 ? t('安全撤离') : t('返回浮岛');
       container.innerHTML =
-        '<div class="forest-scene ' + season.background + '"><div class="forest-sky">' + season.icon + ' ' + t(season.name) + (run.season === 1 ? '　🦋 🐛' : '') + '</div><div class="forest-art"><button class="forest-tree" aria-label="' + t(season.verb) + '">' + tree + '</button><span class="forest-player">' + (run.season === 3 ? '<span id="cold-bar" class="cold-bar"></span>' : '') + '🧑‍🚀<i class="forest-axe">🪓</i></span><button class="forest-tree" aria-label="' + t(season.verb) + '">' + tree + '</button></div><div class="forest-ground"></div></div><div class="forest-hud"><b id="forest-status"></b><span id="forest-bag"></span><div id="forest-slot-icons" class="forest-slot-icons" aria-label="' + t('副本背包') + '"></div></div><p id="forest-hint"></p><div class="forest-actions"><button id="forest-gather" class="primary-button">' + t(season.verb) + '</button><button id="forest-leave" class="item-choice">' + t('返回浮岛') + '</button></div>';
+        '<div class="forest-scene ' + season.background + (bugFlash ? ' is-bugged' : '') + '"><div class="forest-sky">' + season.icon + ' ' + t(season.name) + (run.season === 1 ? (run.gear.includes('spray') ? '　🛡️ 🧴' : '　🦋 🐛') : '') + '</div><div class="forest-art"><button class="forest-tree" aria-label="' + t(season.verb) + '">' + tree + '</button><span class="forest-player">' + (run.season === 3 ? '<span id="cold-bar" class="cold-bar"></span>' : '') + '🧑‍🚀<i class="forest-axe">🪓</i></span><button class="forest-tree" aria-label="' + t(season.verb) + '">' + tree + '</button></div><div class="forest-ground"></div></div><div class="forest-hud"><b id="forest-status"></b><span id="forest-bag"></span><div id="forest-slot-icons" class="forest-slot-icons" aria-label="' + t('副本背包') + '"></div></div><p id="forest-hint"></p><div class="forest-actions"><button id="forest-gather" class="primary-button">' + t(season.verb) + '</button><button id="forest-leave" class="item-choice">' + leaveText + '</button></div>';
 
       container.querySelector('#forest-gather').onclick = () => {
-        if (closed || !advance()) return;
+        if (closed || window.SDK_MANAGER?.isPaused?.() || !advance()) return;
         if (run.loot >= slots()) {
           sfx('error');
           setHint('背包已满，返回浮岛带走收获。');
@@ -103,8 +105,14 @@
       };
 
       container.querySelector('#forest-leave').onclick = () => {
-        if (run.season === 3 && run.loot < 3) { sfx('error'); complete(false, '冬季未完成砍伐，已撤离；本次收获未带回'); }
-        else { sfx(run.loot > 0 ? 'victory' : 'click'); complete(true, '已安全返回'); }
+        if (window.SDK_MANAGER?.isPaused?.()) return;
+        if (run.season === 3 && run.loot === 0) {
+          sfx('error');
+          complete(false, '冬季未完成砍伐，已撤离；本次收获未带回');
+        } else {
+          sfx(run.loot > 0 ? 'victory' : 'click');
+          complete(true, '已安全返回');
+        }
       };
 
       container.querySelectorAll('.forest-tree').forEach((treeButton) => {
@@ -115,12 +123,14 @@
       clearInterval(timer);
       if (!closed) {
         timer = setInterval(() => {
+          if (window.SDK_MANAGER?.isPaused?.()) return;
           if (advance()) updateView();
         }, 1000);
       }
     }
 
     function advance() {
+      if (window.SDK_MANAGER?.isPaused?.()) return true;
       if (run.season === 3 && Date.now() >= run.deadline) {
         sfx('error');
         close();
@@ -132,6 +142,13 @@
         const attacks = Math.floor((Date.now() - run.nextBug) / 10000) + 1;
         run.loot = Math.max(0, run.loot - attacks);
         run.nextBug += attacks * 10000;
+        bugFlash = true;
+        const sceneEl = container.querySelector('.forest-scene');
+        if (sceneEl) {
+          sceneEl.classList.remove('is-bugged');
+          void sceneEl.offsetWidth;
+          sceneEl.classList.add('is-bugged');
+        }
         persist();
         setHint('虫子来了！没有喷雾，采到的花可能被吃掉。');
       }
@@ -156,7 +173,7 @@
         : t('收集 {item} · 安全返回后带回家', { item: t(season.item) });
       if (run.season === 3) {
         const remaining = Math.max(0, run.deadline - Date.now());
-        const total = run.gear.includes('blanket') ? 90000 : 60000;
+        const total = run.gear.includes('blanket') ? 90000 : 50000;
         const bar = container.querySelector('#cold-bar');
         bar.textContent = t('体温 {sec}秒', { sec: Math.ceil(remaining / 1000) });
         bar.style.setProperty('--warmth', Math.max(0, (remaining / total) * 100) + '%');

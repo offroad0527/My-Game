@@ -20,3 +20,28 @@
 .preview-panel{display:grid;gap:6px;padding:9px;border-top:1px solid #d2dfd2;font-size:10px}.preview-panel p{margin:0;color:#69796c}.preview-panel label{display:grid;gap:3px}.preview-panel select{max-width:100%;font:inherit}
 .forest-intro{padding:16px;border-radius:14px;background:#eff6ea;color:#3c5b48}.forest-intro p{font-size:12px;line-height:1.7}.forest-gear{display:grid;gap:8px;margin:12px 0}.forest-gear label{padding:9px;border-radius:9px;background:#fff}.forest-scene{height:240px;position:relative;overflow:hidden;border-radius:18px;background:linear-gradient(#b8dff3 0%,#e5efdc 75%)}.forest-scene.summer{background:linear-gradient(#98cdeb,#e3efb1)}.forest-scene.autumn{background:linear-gradient(#e8c9a1,#d7ab74)}.forest-scene.winter{background:linear-gradient(#a9c8e2,#f1f7fc)}.forest-sky{position:absolute;top:15px;left:18px;color:#44667a;font-weight:700}.forest-art{position:absolute;z-index:1;inset:auto 5% 24px;display:flex;align-items:end;justify-content:space-around}.forest-tree{font-size:74px;filter:drop-shadow(0 4px 3px #36533144)}.forest-player{position:relative;font-size:45px}.forest-axe{display:none;position:absolute;right:-24px;top:2px;font-size:25px;font-style:normal;transform-origin:bottom left}.winter .forest-axe{display:block}.forest-player.is-chopping .forest-axe{animation:axe-swing .35s ease-out}@keyframes axe-swing{50%{transform:rotate(-70deg)}}.forest-ground{position:absolute;bottom:-45px;left:-5%;width:110%;height:100px;border-radius:50%;background:#8ab77b}.winter .forest-ground{background:#e7f2f6}.autumn .forest-ground{background:#be9162}.cold-bar{position:absolute;bottom:56px;left:50%;transform:translateX(-50%);min-width:90px;padding:5px;border:1px solid #77a3c5;border-radius:8px;background:linear-gradient(to right,#8bc9eb var(--warmth),#e7f0f5 var(--warmth));font-size:10px;text-align:center;color:#204866;white-space:nowrap}.forest-hud{display:grid;gap:7px;margin:12px 0;color:#405f50;font-size:12px}.forest-slot-icons{display:flex;gap:6px}.forest-slot-icons span{display:grid;place-items:center;width:38px;height:38px;border:1px solid #d3ddce;border-radius:9px;background:#f4f8ef;font-size:20px}.forest-actions{display:flex;flex-wrap:wrap;gap:8px}.bolt-grid{display:grid;grid-template-columns:repeat(2,minmax(80px,1fr));gap:7px}.bolt{padding:10px;border:1px solid #bfcfbd;border-radius:10px;background:#f5f8f1;color:#385c49}.bolt.removed{opacity:.5}.repair-grid{display:grid;grid-template-columns:repeat(3,55px);gap:6px;justify-content:center;margin:12px 0}.repair-wire{width:55px;height:55px;border:1px solid #aabcb4;border-radius:10px;background:#e5eee8;color:#3f7868;font-size:40px;line-height:1}
 .forest-tree{border:0;background:transparent;padding:0;cursor:pointer;line-height:1.1}
+.forest-scene.is-bugged{animation:bug-shake .38s ease}
+@keyframes bug-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+
+/* Coastal Tide Hunt */
+.coast-scene{position:relative;overflow:hidden;border-radius:18px;padding:14px;background:linear-gradient(180deg,#a6def2 0%,#f7e7bf 54%,#edd49c 100%);color:#294957}
+.coast-water{position:absolute;left:0;right:0;bottom:0;height:var(--tide,0%);background:linear-gradient(180deg,rgba(63,167,209,.72),rgba(33,115,163,.88));transition:height .45s linear;pointer-events:none;display:flex;justify-content:center;align-items:flex-start}
+.coast-water span{font-size:18px;letter-spacing:6px;margin-top:-12px;opacity:.85}
+.coast-hud{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:8px;gap:8px}
+.tide-meter{position:relative;z-index:2;height:8px;border-radius:999px;background:rgba(255,255,255,.65);overflow:hidden;margin-bottom:12px}
+.tide-meter i{display:block;height:100%;background:linear-gradient(90deg,#3ea3c7,#216592);transition:width .45s linear}
+.coast-grid{position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:260px;margin:0 auto}
+.coast-spot{height:60px;border:1px solid #d9c48d;border-radius:12px;background:rgba(255,252,240,.92);font-size:26px;cursor:pointer;display:grid;place-items:center;transition:transform .12s}
+.coast-spot:active:not(:disabled){transform:scale(.95)}
+.coast-spot.is-opened{background:rgba(225,241,246,.8);border-color:#93bac8;cursor:default}
+
+/* Ruins Mechanism */
+.ruins-gate{padding:16px;border-radius:18px;background:linear-gradient(180deg,#525d6b,#38424f);color:#f3eedb;text-align:center;transition:box-shadow .35s,background .35s}
+.ruins-gate.is-unlocked{background:linear-gradient(180deg,#4a7a69,#2d5549);box-shadow:0 0 24px rgba(124,224,183,.45)}
+.ruins-arch{font-size:15px;font-weight:800;margin-bottom:14px}
+.ruins-gears{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:300px;margin:0 auto 10px}
+.ruins-gear{border:1px solid #8a96a6;border-radius:14px;background:#262e39;color:#fff7dc;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+.ruins-gear:active:not(:disabled){transform:scale(.95)}
+.ruins-gear .gear-wheel{font-size:24px}
+.ruins-gear .gear-arrow{font-size:18px}
+.ruins-note{margin:6px 0 0;font-size:11px;color:#d6d8d0}

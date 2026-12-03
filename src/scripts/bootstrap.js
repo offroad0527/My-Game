@@ -8,6 +8,7 @@ import { initSdk } from "./sdk-manager.js?v=cg-v2";
 import "../data/game-data.js?v=cg-v2";
 import "./journey-rules.js?v=cg-v2";
 import "./forest-exploration.js?v=cg-v2";
+import "./region-exploration.js?v=cg-v2";
 import "./battle-scene.js?v=cg-v2";
 import "../data/quiz-bank.js?v=cg-v2";
 

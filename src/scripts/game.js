@@ -30,7 +30,7 @@ const SAVE_KEY = previewMode ? "拆拆奇遇试玩存档-v1" : "拆拆奇遇存�
 let guideRegions = new Set(), guideCraftedTool = false, guideUsedTool = false, isMoving = false;
 const J = window.JOURNEY_RULES;
 let journey = { routeVersion: 2, energy: J.normalizeEnergy(null), restUntil: 0, homeLevel: 0, homeStyle: "teal", furniture: [], goalId: "home", avoidRareNext: false, lastDie: 1, lastAdvance: 0, pending: null, forestVisits: 0, forestRun: null, garden: { saplings: 0, flowers: 0, fruits: 0, planted: 0 } };
-let restView = null, forestView = null;
+let restView = null, forestView = null, regionView = null;
 
 // Live-refresh state for dynamic UI
 let boardMessageState = { key: "掷骰子开始冒险" };
@@ -214,17 +214,29 @@ const timeLabel = milliseconds => {
 function energyPanel(adStatusKey = null) {
   journey.energy = J.normalizeEnergy(journey.energy);
   const energy = journey.energy, amount = Math.min(5, J.CAP - energy.value), adRoom = energy.value < J.CAP;
+  const fruitGain = Math.min(2, J.CAP - energy.value);
   $("energy-content").innerHTML =
     '<div class="energy-total">⚡ <b>' + energy.value + '</b><span>/ ' + J.CAP + '</span></div>' +
     '<p>' + t("每天首次进入补满30体力。未满时每5分钟恢复1点，离线也会恢复。") + '</p>' +
     '<p id="recovery-clock"></p>' +
     '<section class="supply-option"><b>' + t("🎬 补给空投") + '</b><small>' + t("观看一段短视频，立即补充 5 点体力（不会超过上限 30）。") + '</small><button id="watch-ad-energy" class="item-choice" ' + (!adRoom ? "disabled" : "") + '>' + (adRoom ? t("🎬 观看广告领取 5 体力") : t("体力已满")) + '</button><small id="ad-energy-status">' + (adStatusKey ? t(adStatusKey) : "") + '</small></section>' +
+    '<section class="supply-option"><b>' + t("🍎 秋季果实补给") + '</b><small>' + t("库存果实 ×{fruits}，食用 1 颗可恢复 2 点体力。", { fruits: journey.garden.fruits }) + '</small><button id="eat-fruit-energy" class="item-choice" ' + (!journey.garden.fruits || !fruitGain ? "disabled" : "") + '>' + (!journey.garden.fruits ? t("暂无果实（秋季森林可采摘）") : !fruitGain ? t("体力已满") : t("吃 1 颗果实 · +{gain} 体力", { gain: fruitGain })) + '</button></section>' +
     '<section class="supply-option"><b>' + t("✦ 星币兑换") + '</b><small>' + t("沿用背包中的星星余额，目前有 {stars}。每1星币兑换1体力。", { stars }) + '</small><button id="buy-energy" class="item-choice" ' + (!amount || stars < amount ? "disabled" : "") + '>' + (amount ? t("用 {amount} 星币换 {amount} 体力", { amount }) : t("体力已满")) + '</button></section>' +
     [{ id: "walk-5", goal: 5, reward: 3 }, { id: "walk-10", goal: 10, reward: 5 }].map(task => {
       const claimed = energy.claimed.includes(task.id), ready = energy.rolls >= task.goal, room = J.CAP - energy.value >= task.reward;
       const btnText = claimed ? t("今日已领取") : !ready ? t("继续探索") : !room ? t("体力空位不足，稍后领取") : t("领取 {reward} 体力", { reward: task.reward });
       return '<section class="supply-option"><b>' + t("每日探索 {goal} 次", { goal: task.goal }) + ' <span>' + Math.min(energy.rolls, task.goal) + '/' + task.goal + '</span></b><small>' + t("奖励 {reward} 体力；每日限领一次。", { reward: task.reward }) + '</small><button class="item-choice" data-energy-task="' + task.id + '" ' + (claimed || !ready || !room ? "disabled" : "") + '>' + btnText + '</button></section>';
     }).join("");
+
+  $("eat-fruit-energy").onclick = () => {
+    journey.energy = J.normalizeEnergy(journey.energy);
+    const gain = Math.min(2, J.CAP - journey.energy.value);
+    if (!journey.garden.fruits || !gain) return;
+    sfx("assemble");
+    journey.garden.fruits--;
+    journey.energy = J.addEnergy(journey.energy, gain);
+    saveGame(); energyPanel(); tickJourney();
+  };
 
   $("watch-ad-energy").onclick = async () => {
     const btn = $("watch-ad-energy");
@@ -370,8 +382,10 @@ function showHome(canBuild, homeFb = null, decorFb = null) {
     $("event-type").textContent = t(canBuild ? "建筑格" : "家园");
     $("event-title").textContent = t("小修的家");
     $("event-description").textContent = t(canBuild ? "建筑格到了。用沿途收集的材料，给小修留一个自己的角落。" : "家园进度会自动保存。下次走到建筑格，就能继续建造。");
+    const plantedIcons = "🌲".repeat(Math.min(journey.garden.planted, 6));
+    const gardenIcons = [lv >= 2 ? "🌿 🌷 🌿" : "", plantedIcons].filter(Boolean).join(" ");
     $("event-content").innerHTML =
-      '<div class="home-preview level-' + lv + ' style-' + journey.homeStyle + '"><div class="home-moon">☾</div><div class="home-art">' + ["🌱", "🏠", "🏡", "🏰"][lv] + '</div><div class="home-furniture">' + furnitureCatalog.filter(item => journey.furniture.includes(item.id)).map(item => '<span title="' + t(item.name) + '">' + item.icon + '</span>').join("") + '</div><div class="home-garden">' + (lv >= 2 ? "🌿 🌷 🌿" : "") + '</div></div>' +
+      '<div class="home-preview level-' + lv + ' style-' + journey.homeStyle + '"><div class="home-moon">☾</div><div class="home-art">' + ["🌱", "🏠", "🏡", "🏰"][lv] + '</div><div class="home-furniture">' + furnitureCatalog.filter(item => journey.furniture.includes(item.id)).map(item => '<span title="' + t(item.name) + '">' + item.icon + '</span>').join("") + '</div><div class="home-garden">' + gardenIcons + '</div></div>' +
       '<div class="goal-card"><b>' + t(cur.name) + '</b><p>' + t("家园等级 {level}/3", { level: lv }) + '</p><small>' + t("建好的房屋也会出现在浮岛上。") + '</small></div>' +
       (nxt ? '<div class="recipe-card"><b>' + t(lv ? "升级为{name}" : "建造{name}", { name: t(nxt.name) }) + '</b><p>' + formatCost(nxt.cost) + ' + ' + t("星币 ×{count}", { count: nxt.stars }) + '</p><button id="build-home" class="item-choice" ' + (!canBuild ? "disabled" : "") + '>' + t(canBuild ? "开始建造" : "到建筑格后可建造") + '</button><p id="home-feedback">' + (curHomeFb ? t(curHomeFb.key, curHomeFb.params) : "") + '</p></div>' : '<p class="home-complete">' + t("家园已建成，欢迎小修回家。") + '</p>') +
       (lv ? '<div class="home-decor"><b>' + t("给家添点颜色") + '</b><p>' + t("外观随时可换，家具建成后会留在家里。") + '</p><div class="home-style-options">' + [["teal", "湖蓝屋顶"], ["rose", "珊瑚屋顶"], ["violet", "星夜屋顶"]].map(([id, name]) => '<button class="item-choice ' + (journey.homeStyle === id ? "is-active" : "") + '" data-home-style="' + id + '">' + t(name) + '</button>').join("") + '</div><div class="home-furniture-options">' + furnitureCatalog.map(item => '<button class="item-choice" data-furniture="' + item.id + '" ' + (journey.furniture.includes(item.id) ? "disabled" : "") + '>' + item.icon + ' ' + t(item.name) + ' · ' + formatCost(item.cost) + ' + ' + t("星币 ×{count}", { count: item.stars }) + (journey.furniture.includes(item.id) ? " · " + t("已拥有") : "") + '</button>').join("") + '</div><p id="decor-feedback">' + (curDecorFb ? t(curDecorFb.key, curDecorFb.params) : "") + '</p></div>' : "");
@@ -528,20 +542,19 @@ function renderInventory() {
 
 function exploreRegion() {
   const zone = zoneAt(pos), map = {
-    森林: { item: "木料", icon: "🌲", label: "整理倒木", prompt: "选择三根长度之和为 10 的木料" },
-    海岸: { item: "导线", icon: "🌊", label: "修复信号", prompt: "选择三段阻值之和为 10 的导线" },
-    遗迹: { item: "齿轮", icon: "🏛️", label: "开启机关", prompt: "选择三个数字之和为 10 的齿轮" }
+    森林: { item: "木料", icon: "🌲", label: "四季森林探索", desc: "消耗 1 体力进入四季森林：春采树苗、夏防虫采花、秋收果实、冬限时机砍木。" },
+    海岸: { item: "导线", icon: "🌊", label: "海岸潮汐寻宝", desc: "消耗 1 体力趁退潮翻找导线与漂流零件，务必在涨潮淹没前携带战利品撤离。" },
+    遗迹: { item: "齿轮", icon: "🏛️", label: "遗迹机关探索", desc: "消耗 1 体力转动古代齿轮对齐方向，开启石门即可带走齿轮 ×2 与稀有零件。" }
   };
-  if (zone === "森林") { setBoardMessage("森林探索请掷骰停在第1格 🌲 森林关。"); return; }
-  const puzzles = [{ numbers: [1, 2, 4, 7, 9], solution: [1, 2, 7] }, { numbers: [1, 3, 4, 6, 8], solution: [1, 3, 6] }, { numbers: [2, 3, 4, 5, 8], solution: [2, 3, 5] }];
-  const task = { ...map[zone], ...puzzles[Math.floor(Math.random() * puzzles.length)] };
+  const task = map[zone];
   $("event-card").hidden = false; $("event-card").dataset.kind = "区域探索";
+  regionView?.dispose?.(); regionView = null;
 
-  let phase = "intro", statusState = null, selectedIdx = [], attempts = 0, resolved = false;
+  let phase = "intro", statusState = null, resultState = null;
   const renderRegion = () => {
     $("event-type").textContent = t("{zone} · 区域探索", { zone: t(zone) });
     $("event-title").textContent = task.icon + " " + t(task.label);
-    $("event-description").textContent = t("消耗 1 体力开始，完成小谜题获得 {item} ×2。可以在当前区域重复探索。", { item: t(task.item) });
+    $("event-description").textContent = t(task.desc);
     if (phase === "intro") {
       $("event-content").innerHTML = '<div class="goal-card"><b>' + t("准备探索 {zone}", { zone: t(zone) }) + '</b><p>' + t("每圈首次落点仍额外获得 1 个区域材料。") + '</p><button id="start-region" class="item-choice">' + t("开始探索 · ⚡1") + '</button><p id="region-status">' + (statusState ? t(statusState.key, resolveParams(statusState.params)) : "") + '</p></div>';
       $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t("返回浮岛");
@@ -550,43 +563,68 @@ function exploreRegion() {
         if (!spent.ok) { sfx("error"); statusState = { key: "体力不足，可在补给站恢复或兑换。" }; $("region-status").textContent = t(statusState.key); tickJourney(); return; }
         sfx("click");
         saveGame(); tickJourney();
-        phase = "puzzle"; statusState = { key: "选择三张卡片。" }; selectedIdx = []; attempts = 0; resolved = false;
-        renderRegion();
-      };
-    } else {
-      $("finish-event").hidden = !resolved;
-      $("finish-event").textContent = t("返回浮岛");
-      $("event-content").innerHTML = '<div class="goal-card"><b>' + t(task.prompt) + '</b><p>' + t("选三张卡片，每次探索有两次尝试机会；再点已选卡片可取消。") + '</p><div class="region-puzzle">' + task.numbers.map((n, idx) => '<button class="item-choice ' + (selectedIdx.includes(idx) ? "is-active" : "") + '" data-region-idx="' + idx + '" data-region-number="' + n + '" ' + (resolved ? "disabled" : "") + '>' + n + '</button>').join("") + '</div><p id="region-status">' + (statusState ? t(statusState.key, resolveParams(statusState.params)) : "") + '</p></div>';
-      $("event-content").querySelectorAll("[data-region-idx]").forEach(button => button.onclick = () => {
-        if (resolved) return;
-        const idx = Number(button.dataset.regionIdx);
-        if (selectedIdx.includes(idx)) { sfx("click"); selectedIdx = selectedIdx.filter(i => i !== idx); button.classList.remove("is-active"); return; }
-        selectedIdx.push(idx); button.classList.add("is-active");
-        if (selectedIdx.length < 3) { sfx("click"); statusState = { key: "已选 {count}/3 张。", params: { count: selectedIdx.length } }; $("region-status").textContent = t(statusState.key, statusState.params); return; }
-        attempts++;
-        const values = selectedIdx.map(i => task.numbers[i]).sort((a, b) => a - b);
-        if (values.every((n, i) => n === task.solution[i])) {
-          sfx("victory");
-          resolved = true; materials[task.item] += 2;
-          statusState = { key: "探索成功！获得 {item} ×2。", params: { item: task.item } };
-          $("region-status").textContent = t(statusState.key, resolveParams(statusState.params));
-          $("event-content").querySelectorAll("button").forEach(b => b.disabled = true);
-          renderInventory(); finish(); $("finish-event").textContent = t("返回浮岛");
-        } else if (attempts >= 2) {
-          sfx("error");
-          resolved = true;
-          statusState = { key: "这次没找到合适的组合，可以回到浮岛再试。" };
-          $("region-status").textContent = t(statusState.key);
-          $("event-content").querySelectorAll("button").forEach(b => b.disabled = true);
-          finish(); $("finish-event").textContent = t("返回浮岛");
-        } else {
-          sfx("error");
-          selectedIdx = [];
-          $("event-content").querySelectorAll("[data-region-idx]").forEach(b => b.classList.remove("is-active"));
-          statusState = { key: "组合不对，还有一次机会。" };
-          $("region-status").textContent = t(statusState.key);
+        if (zone === "森林") {
+          showForest();
+          renderGuide();
+          return;
         }
-      });
+        phase = "active";
+        $("finish-event").hidden = true;
+        if (zone === "海岸") {
+          regionView = window.REGION_EXPLORATION.mountCoast({
+            container: $("event-content"),
+            partsPool: D.items.flatMap(x => x.parts),
+            onResult: res => {
+              regionView = null;
+              materials.导线 += res.wires || 0;
+              if (Array.isArray(res.parts)) {
+                res.parts.forEach(p => { if (!bag.some(b => b.id === p.id)) bag.push(p); });
+              }
+              guideRegions.add("海岸");
+              renderInventory(); renderGuide();
+              phase = "result";
+              resultState = {
+                titleKey: res.success ? "退潮寻宝满载而归！" : "被海浪拍回岸边",
+                bodyKey: res.reasonKey,
+                bodyParams: res.reasonParams
+              };
+              renderRegion();
+              finish();
+            }
+          });
+        } else {
+          regionView = window.REGION_EXPLORATION.mountRuins({
+            container: $("event-content"),
+            onResult: () => {
+              regionView = null;
+              materials.齿轮 += 2;
+              const all = D.items.flatMap(x => x.parts), unowned = all.filter(p => !bag.some(b => b.id === p.id));
+              let bonusKey = "已拥有全部基础零件，额外获得 +2 星！", bonusParams = {};
+              if (unowned.length) {
+                const picked = unowned[Math.floor(Math.random() * unowned.length)];
+                bag.push(picked);
+                bonusKey = "并从遗迹宝箱带出零件：{emoji} {partName}！";
+                bonusParams = { emoji: picked.emoji, partName: picked.name };
+              } else {
+                stars += 2; $("star-count").textContent = stars;
+              }
+              guideRegions.add("遗迹");
+              renderInventory(); renderGuide();
+              phase = "result";
+              resultState = {
+                titleKey: "遗迹石门开启！",
+                bodyKey: "带走齿轮 ×2！{bonus}",
+                bodyParams: { bonus: t(bonusKey, resolveParams(bonusParams)) }
+              };
+              renderRegion();
+              finish();
+            }
+          });
+        }
+      };
+    } else if (phase === "result" && resultState) {
+      $("event-content").innerHTML = '<div class="goal-card"><b>' + t(resultState.titleKey) + '</b><p>' + t(resultState.bodyKey, resolveParams(resultState.bodyParams)) + '</p></div>';
+      $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t("返回浮岛");
     }
   };
   activeEventRefresh = renderRegion;
@@ -599,9 +637,7 @@ function board() {
   const animate = map.dataset.ready === "1";
   window.ISLAND_MAP.render(map, { kinds, icons, zoneAt, position: pos, animate, homeLevel: journey.homeLevel, homeStyle: journey.homeStyle, furniture: journey.furniture, gardenTrees: journey.garden.planted });
   const z = zoneAt(pos);
-  $("explore-button").title = z === "森林"
-    ? t("森林请前往第1格探索")
-    : t("探索{zone}，采集{item}", { zone: t(z), item: t({ 海岸: "导线", 遗迹: "齿轮" }[z]) });
+  $("explore-button").title = t("探索{zone}，采集{item}", { zone: t(z), item: t({ 森林: "木料", 海岸: "导线", 遗迹: "齿轮" }[z]) });
 }
 
 function finish() { $("finish-event").hidden = false; sdk?.gameplayStop?.(); saveGame(); }
@@ -1438,6 +1474,8 @@ $("finish-event").onclick = () => {
     if (journey.restUntil > Date.now()) return;
     journey.restUntil = 0; restView?.dispose(); restView = null;
   }
+  regionView?.dispose?.(); regionView = null;
+  forestView?.dispose?.(); forestView = null;
   sfx("click");
   sdk?.gameplayStop?.();
   $("event-card").hidden = true; $("event-card").dataset.kind = "";
