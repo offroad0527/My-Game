@@ -226,7 +226,9 @@
             window.SDK_MANAGER?.happytime?.();
             statusState = { key: "咔哒！齿轮全部对齐，遗迹石门轰然开启！" };
             render();
-            onResult({ success: true, moves });
+            setTimeout(() => {
+              if (!closed) onResult({ success: true, moves });
+            }, 550);
           } else {
             sfx("click");
             statusState = { key: "齿轮啮合转动，继续对齐剩余箭头。" };
