@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { t, onLangChange } from "./i18n.js?v=lang-v1";
 
 const ROUTE = Array.from({ length: window.GAME_DATA.boardKinds.length }, (_, index) => {
   const angle = (-Math.PI / 2) + (index / window.GAME_DATA.boardKinds.length) * Math.PI * 2;
@@ -46,6 +47,28 @@ let resizeObserver;
 let mobileCameraMode = null;
 let homeGroup;
 let renderedHomeState = '';
+let redrawExplorerTag = null;
+let unsubscribeLang = null;
+
+function drawFittedText(context, text, x, y, maxWidth, baseSize, minSize, stroke = false) {
+  let size = baseSize;
+  context.font = `700 ${size}px sans-serif`;
+  while (size > minSize && context.measureText(text).width > maxWidth) {
+    size -= 1;
+    context.font = `700 ${size}px sans-serif`;
+  }
+  let output = text;
+  if (context.measureText(output).width > maxWidth) {
+    while (output.length > 1 && context.measureText(`${output}…`).width > maxWidth) {
+      output = output.slice(0, -1);
+    }
+    output = `${output}…`;
+  }
+  if (stroke) {
+    context.strokeText(output, x, y);
+  }
+  context.fillText(output, x, y);
+}
 
 function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0) {
   const state = [level, style, [...furniture].sort().join(','), gardenTrees].join('|');
@@ -289,24 +312,33 @@ function addClouds() {
 function makeTileLabel(index, kind, icon, zone) {
   // Canvas sprites are rendered inside the 3D depth buffer, so rear tiles hide naturally.
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
+  canvas.width = 300;
   canvas.height = 64;
   const context = canvas.getContext("2d");
-  context.textAlign = "center";context.textBaseline="middle";context.font="700 29px sans-serif";
-  context.lineWidth=7;context.strokeStyle="#fffbea";context.strokeText((index+1)+' '+kind,128,32);
-  context.fillStyle="#294a42";context.fillText((index+1)+' '+kind,128,32);
-
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+
+  const redrawLabel = () => {
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.lineWidth = 7;
+    context.strokeStyle = "#fffbea";
+    context.fillStyle = "#294a42";
+    drawFittedText(context, `${index + 1} ${t(kind)}`, 150, 32, 276, 28, 16, true);
+    texture.needsUpdate = true;
+  };
+  redrawLabel();
+
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
     map: texture,
     transparent: true,
     depthTest: true,
     depthWrite: false,
   }));
-  sprite.scale.set(1.13, 0.28, 1);
+  sprite.scale.set(1.32, 0.28, 1);
   sprite.position.y = 1.18;
-  return sprite;
+  return { sprite, redrawLabel };
 }
 
 function tileShape(group,kind){
@@ -375,11 +407,11 @@ function createPlatform(index, kind, icon, zoneAt) {
   group.add(rim);
 
   tileShape(group,kind);
-  const label = makeTileLabel(index, kind, icon, zoneAt(index));
+  const { sprite: label, redrawLabel } = makeTileLabel(index, kind, icon, zoneAt(index));
   group.add(label);
   scene.add(group);
 
-  return { group, rim, label, accent };
+  return { group, rim, label, accent, redrawLabel };
 }
 
 function createExplorer() {
@@ -414,20 +446,24 @@ function createExplorer() {
   tagCanvas.width = 180;
   tagCanvas.height = 72;
   const ctx = tagCanvas.getContext("2d");
-  ctx.fillStyle = "#fffde9";
-  ctx.strokeStyle = "#d4dfc4";
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.roundRect(4, 4, 172, 64, 22);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#315e49";
-  ctx.font = "700 38px sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("小修", 90, 37);
   const tagTexture = new THREE.CanvasTexture(tagCanvas);
   tagTexture.colorSpace = THREE.SRGBColorSpace;
+  redrawExplorerTag = () => {
+    ctx.clearRect(0, 0, tagCanvas.width, tagCanvas.height);
+    ctx.fillStyle = "#fffde9";
+    ctx.strokeStyle = "#d4dfc4";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(4, 4, 172, 64, 22);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#315e49";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    drawFittedText(ctx, t("小修"), 90, 37, 152, 36, 20, false);
+    tagTexture.needsUpdate = true;
+  };
+  redrawExplorerTag();
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({
     map: tagTexture,
     transparent: true,
@@ -468,6 +504,7 @@ function moveExplorer(position, animate) {
 
 function animate() {
   rafId = requestAnimationFrame(animate);
+  if (window.SDK_MANAGER?.isPaused?.()) return;
   controls.update();
   for(const node of tileNodes){const shape=node.group.userData.floatingShape;if(shape)shape.position.y=.28+Math.sin(performance.now()*.002+node.group.position.x)*.06;}
   if (playerTween < 1) {
@@ -534,7 +571,13 @@ function initialize(container, kinds, icons, zoneAt) {
   } catch (error) {
     console.error("WebGL is unavailable:", error);
     container.classList.add("scene-fallback");
-    container.textContent = "当前浏览器未开启 WebGL，暂时无法显示 3D 飞行岛。";
+    container.textContent = t("当前浏览器未开启 WebGL，暂时无法显示 3D 飞行岛。");
+    unsubscribeLang?.();
+    unsubscribeLang = onLangChange(() => {
+      if (container.classList.contains("scene-fallback")) {
+        container.textContent = t("当前浏览器未开启 WebGL，暂时无法显示 3D 飞行岛。");
+      }
+    });
     return false;
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -568,6 +611,11 @@ function initialize(container, kinds, icons, zoneAt) {
   addClouds();
   createRoute(kinds, icons, zoneAt);
   player = createExplorer();
+  unsubscribeLang?.();
+  unsubscribeLang = onLangChange(() => {
+    tileNodes.forEach((node) => node.redrawLabel?.());
+    redrawExplorerTag?.();
+  });
 
   controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 0.65, 0);
@@ -625,6 +673,7 @@ window.ISLAND_MAP = Object.freeze({
 window.addEventListener("pagehide", () => {
   cancelAnimationFrame(rafId);
   resizeObserver?.disconnect();
+  unsubscribeLang?.();
   controls?.dispose();
   renderer?.dispose();
 });

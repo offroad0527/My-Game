@@ -35,14 +35,14 @@ window.GAME_QUIZ_BANK = [
   { type: "简单数学", q: "24 ÷ 6 = ？", opts: ["3", "4", "6"], ans: 1 },
   { type: "简单数学", q: "35 + 27 = ？", opts: ["52", "62", "72"], ans: 1 },
 
-  // 世界历史：每题附可查的机构来源；链接仅供核对，不参与运行时取题。
-  { type: "世界历史", q: "人类首次成功载人登月是哪一次任务？", opts: ["阿波罗 11 号", "阿波罗 8 号", "双子星 4 号"], ans: 0, source: "NASA：阿波罗计划", sourceUrl: "https://www.nasa.gov/the-apollo-program/" },
-  { type: "世界历史", q: "英国《大宪章》最初颁布于哪一年？", opts: ["1066 年", "1215 年", "1492 年"], ans: 1, source: "英国议会：Magna Carta", sourceUrl: "https://www.parliament.uk/about/living-heritage/evolutionofparliament/originsofparliament/birthofparliament/overview/magnacarta/" },
-  { type: "世界历史", q: "柏林墙开放、开始倒塌的重要日期是哪一天？", opts: ["1989 年 11 月 9 日", "1945 年 5 月 8 日", "1961 年 8 月 13 日"], ans: 0, source: "美国国务院历史办公室：东欧剧变", sourceUrl: "https://history.state.gov/milestones/1989-1992/fall-of-communism" },
-  { type: "世界历史", q: "文艺复兴时期，佛罗伦萨位于今天的哪个国家？", opts: ["意大利", "法国", "希腊"], ans: 0, source: "大都会艺术博物馆：佛罗伦萨与文艺复兴", sourceUrl: "https://www.metmuseum.org/toah/ht/08/eustc.html" },
-  { type: "世界历史", q: "莱特兄弟完成著名的动力飞行是在什么年份？", opts: ["1803 年", "1903 年", "2003 年"], ans: 1, source: "美国国会图书馆：首次飞行", sourceUrl: "https://www.loc.gov/exhibits/dreamofflight/dream-timeline.html" },
-  { type: "世界历史", q: "吉萨金字塔群属于哪个古代文明？", opts: ["古埃及文明", "古罗马文明", "玛雅文明"], ans: 0, source: "联合国教科文组织：孟菲斯及其墓地", sourceUrl: "https://whc.unesco.org/en/list/86/" },
-  { type: "世界历史", q: "第二次世界大战于哪一年结束？", opts: ["1918 年", "1939 年", "1945 年"], ans: 2, source: "美国国家档案馆：二战结束", sourceUrl: "https://visit.archives.gov/whats-on/explore-exhibits/victory-japan-75th-anniversary-end-wwii" },
+  // 世界历史：每题附可查的机构来源（纯文本，无外链）。
+  { type: "世界历史", q: "人类首次成功载人登月是哪一次任务？", opts: ["阿波罗 11 号", "阿波罗 8 号", "双子星 4 号"], ans: 0, source: "NASA：阿波罗计划" },
+  { type: "世界历史", q: "英国《大宪章》最初颁布于哪一年？", opts: ["1066 年", "1215 年", "1492 年"], ans: 1, source: "英国议会：Magna Carta" },
+  { type: "世界历史", q: "柏林墙开放、开始倒塌的重要日期是哪一天？", opts: ["1989 年 11 月 9 日", "1945 年 5 月 8 日", "1961 年 8 月 13 日"], ans: 0, source: "美国国务院历史办公室：东欧剧变" },
+  { type: "世界历史", q: "文艺复兴时期，佛罗伦萨位于今天的哪个国家？", opts: ["意大利", "法国", "希腊"], ans: 0, source: "大都会艺术博物馆：佛罗伦萨与文艺复兴" },
+  { type: "世界历史", q: "莱特兄弟完成著名的动力飞行是在什么年份？", opts: ["1803 年", "1903 年", "2003 年"], ans: 1, source: "美国国会图书馆：首次飞行" },
+  { type: "世界历史", q: "吉萨金字塔群属于哪个古代文明？", opts: ["古埃及文明", "古罗马文明", "玛雅文明"], ans: 0, source: "联合国教科文组织：孟菲斯及其墓地" },
+  { type: "世界历史", q: "第二次世界大战于哪一年结束？", opts: ["1918 年", "1939 年", "1945 年"], ans: 2, source: "美国国家档案馆：二战结束" },
 
   // 生活常识：采用跨地区、低风险的日常规则。
   { type: "生活常识", q: "离开没有人的房间时，哪种做法通常更省电？", opts: ["关掉不需要的灯", "把灯全开着", "反复开关所有电器"], ans: 0 },
