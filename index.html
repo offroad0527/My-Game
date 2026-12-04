@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#142239">
     <title data-i18n>飞船工坊：拆装奇遇</title>
     <link rel="icon" type="image/svg+xml" href="assets/flying-workshop-icon-clean.svg">
-    <link rel="stylesheet" href="src/styles/main.css?v=cg-v8">
-    <link rel="stylesheet" href="src/styles/journey.css?v=cg-v8">
-    <link rel="stylesheet" href="src/styles/rest-scenes.css?v=cg-v8">
-    <link rel="stylesheet" href="src/styles/i18n.css?v=cg-v8">
+    <link rel="stylesheet" href="src/styles/main.css?v=cg-v9">
+    <link rel="stylesheet" href="src/styles/journey.css?v=cg-v9">
+    <link rel="stylesheet" href="src/styles/rest-scenes.css?v=cg-v9">
+    <link rel="stylesheet" href="src/styles/i18n.css?v=cg-v9">
     <script type="importmap">
       {
         "imports": {
@@ -20,11 +20,11 @@
     </script>
     <link rel="modulepreload" href="./vendor/three/build/three.module.js">
     <link rel="modulepreload" href="./vendor/three/examples/jsm/controls/OrbitControls.js">
-    <link rel="modulepreload" href="src/scripts/i18n.js?v=cg-v8">
-    <link rel="modulepreload" href="src/scripts/scene3d-shared.js?v=cg-v8">
-    <link rel="modulepreload" href="src/scripts/island-scene-3d.js?v=cg-v8">
-    <link rel="modulepreload" href="src/scripts/game.js?v=cg-v8">
-    <script type="module" src="src/scripts/bootstrap.js?v=cg-v8"></script>
+    <link rel="modulepreload" href="src/scripts/i18n.js?v=cg-v9">
+    <link rel="modulepreload" href="src/scripts/scene3d-shared.js?v=cg-v9">
+    <link rel="modulepreload" href="src/scripts/island-scene-3d.js?v=cg-v9">
+    <link rel="modulepreload" href="src/scripts/game.js?v=cg-v9">
+    <script type="module" src="src/scripts/bootstrap.js?v=cg-v9"></script>
   </head>
   <body>
     <main class="app-shell">
@@ -57,17 +57,22 @@
         <section class="panel map-panel">
           <div id="boot-loader" class="boot-loader"><span class="boot-spinner"></span><b data-i18n>正在展开漂流浮岛…</b></div>
           <div id="board" class="board island-3d-host" aria-label="可拖动旋转的浮空岛地图" data-i18n-aria></div>
+          <div id="threat-bar" class="threat-bar" role="status" aria-live="polite"></div>
           <div id="tile-tip" class="tile-tip" role="status" hidden></div>
-          <div class="board-controls">
-            <div class="roll-copy"><span id="board-message" data-i18n>掷骰子开始冒险</span><small id="dice-result" aria-live="polite" data-i18n>等待掷骰</small></div>
-            <div class="dice-stage" aria-label="实体骰子" data-i18n-aria role="img">
-              <div id="dice-cube" class="dice-cube" data-face="1">
-                <div class="dice-face face-1" data-pips="1">●</div><div class="dice-face face-2" data-pips="2">●<br>●</div>
-                <div class="dice-face face-3" data-pips="3">●<br>●<br>●</div><div class="dice-face face-4" data-pips="4">● ●<br>● ●</div>
-                <div class="dice-face face-5" data-pips="5">● ●<br>●<br>● ●</div><div class="dice-face face-6" data-pips="6">● ●<br>● ●<br>● ●</div>
+          <div class="board-dock">
+            <div id="remote-picker" class="remote-picker" hidden></div>
+            <div id="tactical-cards" class="tactical-cards" aria-label="策略控步卡" data-i18n-aria></div>
+            <div class="board-controls">
+              <div class="roll-copy"><span id="board-message" data-i18n>掷骰子开始冒险</span><small id="dice-result" aria-live="polite" data-i18n>等待掷骰</small></div>
+              <div class="dice-stage" aria-label="实体骰子" data-i18n-aria role="img">
+                <div id="dice-cube" class="dice-cube" data-face="1">
+                  <div class="dice-face face-1" data-pips="1">●</div><div class="dice-face face-2" data-pips="2">●<br>●</div>
+                  <div class="dice-face face-3" data-pips="3">●<br>●<br>●</div><div class="dice-face face-4" data-pips="4">● ●<br>● ●</div>
+                  <div class="dice-face face-5" data-pips="5">● ●<br>●<br>● ●</div><div class="dice-face face-6" data-pips="6">● ●<br>● ●<br>● ●</div>
+                </div>
               </div>
+              <button id="roll-button" class="primary-button" data-i18n>掷骰 · ⚡1</button>
             </div>
-            <button id="roll-button" class="primary-button" data-i18n>掷骰 · ⚡1</button>
           </div>
         </section>
 

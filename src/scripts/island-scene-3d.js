@@ -6,8 +6,8 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v8";
-import { applyDioramaEnv, createGlowSprite } from "./scene3d-shared.js?v=cg-v8";
+import { t, onLangChange } from "./i18n.js?v=cg-v9";
+import { applyDioramaEnv, createGlowSprite } from "./scene3d-shared.js?v=cg-v9";
 
 const TOTAL_TILES = window.GAME_DATA.boardKinds.length;
 const ROUTE = Array.from({ length: TOTAL_TILES }, (_, index) => {
@@ -144,6 +144,8 @@ let homeDamageSmoke = [];
 let unsubscribeLang = null;
 let paused = false;
 let currentSeason = -1;
+let alienThreat = null;
+const threatState = { wave: 1, ratio: 0, alert: false, color: "#a855f7" };
 const seasonRefs = {
   hemi: null,
   sun: null,
@@ -857,12 +859,79 @@ function moveExplorer(position, animate) {
   if (!animate) player.position.copy(targetPlayer);
 }
 
+function createAlienThreat() {
+  const group = new THREE.Group();
+  const saucer = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.46, 0.62, 0.19, 14),
+    material("#566b85", 0.35)
+  );
+  saucer.castShadow = true;
+  group.add(saucer);
+
+  const domeMat = new THREE.MeshStandardMaterial({
+    color: "#a855f7",
+    emissive: "#a855f7",
+    emissiveIntensity: 0.55,
+    roughness: 0.2,
+    transparent: true,
+    opacity: 0.88
+  });
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(0.32, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    domeMat
+  );
+  dome.position.y = 0.08;
+  group.add(dome);
+
+  const bulbMats = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const bMat = new THREE.MeshStandardMaterial({
+      color: "#f43f5e",
+      emissive: "#f43f5e",
+      emissiveIntensity: 0.9
+    });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), bMat);
+    bulb.position.set(Math.cos(a) * 0.52, 0, Math.sin(a) * 0.52);
+    group.add(bulb);
+    bulbMats.push(bMat);
+  }
+
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: "#f43f5e",
+    transparent: true,
+    opacity: 0.18,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const beamMesh = new THREE.Mesh(new THREE.ConeGeometry(0.85, 2.3, 14, 1, true), beamMat);
+  beamMesh.position.y = -1.25;
+  beamMesh.visible = false;
+  group.add(beamMesh);
+
+  group.position.set(5.4, 6.2, 0);
+  scene.add(group);
+  return { group, domeMat, bulbMats, beamMesh, beamMat };
+}
+
 function animate() {
   rafId = requestAnimationFrame(animate);
   if (paused || window.SDK_MANAGER?.isPaused?.()) return;
   controls.update();
   for(const node of tileNodes){const shape=node.group.userData.floatingShape;if(shape)shape.position.y=.28+Math.sin(performance.now()*.002+node.group.position.x)*.06;}
   const nowSec = performance.now() * 0.001;
+  if (alienThreat) {
+    const r = 5.6 - threatState.ratio * 3.8;
+    const y = 6.3 - threatState.ratio * 1.95 + Math.sin(nowSec * 2.1) * 0.18;
+    const speed = threatState.alert ? 0.65 : 0.28 + threatState.ratio * 0.2;
+    const theta = nowSec * speed;
+    alienThreat.group.position.set(Math.cos(theta) * r, y, Math.sin(theta) * r * 0.85);
+    alienThreat.group.rotation.y = nowSec * (threatState.alert ? 2.4 : 0.9);
+    const pulse = 0.55 + Math.sin(nowSec * 5.2) * 0.45;
+    alienThreat.bulbMats.forEach(m => { m.emissiveIntensity = threatState.alert ? 0.8 + pulse * 1.1 : 0.65; });
+    alienThreat.beamMesh.visible = !!threatState.alert;
+    if (threatState.alert) alienThreat.beamMat.opacity = 0.12 + pulse * 0.15;
+  }
   for (const s of homeDamageSmoke) {
     s.mesh.position.y = s.baseY + ((nowSec * 0.45 + s.phase) % 0.8);
     s.mesh.rotation.y += 0.02;
@@ -978,6 +1047,10 @@ function initialize(container, kinds, icons, zoneAt) {
       const homeHits = raycaster.intersectObject(homeGroup, true);
       if (homeHits.length) { window.dispatchEvent(new CustomEvent('island-home-selected')); return; }
     }
+    if (alienThreat) {
+      const threatHits = raycaster.intersectObject(alienThreat.group, true);
+      if (threatHits.length) { window.dispatchEvent(new CustomEvent('island-threat-selected')); return; }
+    }
     const hits=raycaster.intersectObjects(tileNodes.map(node=>node.group),true);if(!hits.length)return;
     let target=hits[0].object;while(target.parent&&!tileNodes.some(node=>node.group===target))target=target.parent;
     const index=tileNodes.findIndex(node=>node.group===target);if(index>=0)window.dispatchEvent(new CustomEvent('map-tile-selected',{detail:{index}}));
@@ -1008,6 +1081,7 @@ function initialize(container, kinds, icons, zoneAt) {
   addSeasonalParticles();
   createRoute(kinds, icons, zoneAt);
   player = createExplorer();
+  alienThreat = createAlienThreat();
   unsubscribeLang?.();
   unsubscribeLang = onLangChange(() => {
     tileNodes.forEach((node) => node.redrawLabel?.());
@@ -1038,12 +1112,20 @@ function initialize(container, kinds, icons, zoneAt) {
  * Create the scene lazily on the first game render call.
  * This keeps the module load independent from the page's game data boot order.
  */
-function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, season = 0 }) {
+function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, season = 0, threatWave = 1, threatRatio = 0, threatAlert = false, threatColor = "#a855f7" }) {
   if (!renderer) {
     const ready = initialize(container, kinds, icons, zoneAt);
     if (ready === false) return;
   }
   applySeasonTheme(season);
+  threatState.wave = threatWave;
+  threatState.ratio = Math.max(0, Math.min(1, threatRatio));
+  threatState.alert = !!threatAlert;
+  threatState.color = threatColor || "#a855f7";
+  if (alienThreat?.domeMat) {
+    alienThreat.domeMat.color.set(threatState.color);
+    alienThreat.domeMat.emissive.set(threatState.color);
+  }
   tileNodes.forEach((node, index) => {
     node.rim.material.color.set(index === position ? "#f28c55" : node.accent);
   });
@@ -1054,6 +1136,8 @@ function render(container, { kinds, icons, zoneAt, position, animate: shouldAnim
   container.dataset.nodeCount = String(kinds.length);
   container.dataset.homeLevel = String(homeLevel);
   container.dataset.season = String(currentSeason);
+  container.dataset.threatWave = String(threatWave);
+  container.dataset.threatAlert = threatAlert ? "1" : "0";
 }
 
 window.ISLAND_MAP = Object.freeze({
