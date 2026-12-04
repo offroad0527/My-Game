@@ -415,7 +415,7 @@ function showRest() {
   };
   $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
   $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-  import("./solar-system.js?v=cg-v7").then(module => {
+  import("./solar-system.js?v=cg-v8").then(module => {
     if (!host.isConnected || $("event-card").hidden) return;
     scene = module.mount(host); restView = scene;
     host.querySelector(".rest-loading").hidden = true;
@@ -796,6 +796,9 @@ function syncHomeRipeBadge() {
 }
 
 function exploreRegion(forcedZone = null) {
+  if (!(window.FOREST_EXPLORATION && window.COAST_EXPLORATION && window.REGION_EXPLORATION) && window.__SUBSCENES_READY__) {
+    return window.__SUBSCENES_READY__.then(() => exploreRegion(forcedZone));
+  }
   const zone = forcedZone || zoneAt(pos), map = {
     森林: { item: "木料", icon: "🌲", label: "四季森林探索", desc: "消耗 1 体力进入四季森林：春采树苗、夏防虫采花、秋收果实、冬限时机砍木。" },
     海岸: { item: "导线", icon: "🌊", label: "海岸潮汐寻宝", desc: "消耗 1 体力趁退潮翻找导线与漂流零件，务必在涨潮淹没前携带战利品撤离。" },
@@ -984,6 +987,9 @@ function board() {
 function finish() { $("finish-event").hidden = false; sdk?.gameplayStop?.(); saveGame(); }
 
 function showForest(resume = false, selectedSeason = null) {
+  if (!window.FOREST_EXPLORATION && window.__SUBSCENES_READY__) {
+    return window.__SUBSCENES_READY__.then(() => showForest(resume, selectedSeason));
+  }
   const card = $("event-card");
   card.hidden = false; card.dataset.kind = "森林关";
   card.classList.add("is-fullscreen-3d");
@@ -1060,6 +1066,9 @@ function showForest(resume = false, selectedSeason = null) {
 }
 
 function open(k) {
+  if (!(window.SHIP_SALVAGE_3D && window.MASHUP_STAGE && window.BATTLE_SCENE && window.GAME_QUIZ_BANK) && window.__SUBSCENES_READY__) {
+    return window.__SUBSCENES_READY__.then(() => open(k));
+  }
   salvageView?.dispose?.(); salvageView = null;
   regionView?.dispose?.(); regionView = null;
   forestView?.dispose?.(); forestView = null;

@@ -1106,5 +1106,7 @@
   "防虫绿色护盾弹开了虫群！": "Green spray shield bounced the bug swarm away!",
   "🐙 拔起章鱼触手——竟然拽出个冒烟暴躁闹钟！": "🐙 Pulled octopus tentacles—and popped out a fuming Grumpy Alarm Clock!",
   "旋转飞船，查看各面工程结构并按顺序拆解。": "Rotate ship to inspect all sides and dismantle subsystems in order.",
-  "已进入四季森林！点击林地或方向键移动，靠近发光资源点采集。": "Entered the Four-Season Forest! Tap the glade or use Arrow/WASD keys to gather."
+  "已进入四季森林！点击林地或方向键移动，靠近发光资源点采集。": "Entered the Four-Season Forest! Tap the glade or use Arrow/WASD keys to gather.",
+  "正在展开漂流浮岛…": "Unfolding Floating Island…",
+  "当前浏览器未开启 WebGL，暂时无法显示浮空岛。": "WebGL is disabled in this browser, so the floating island cannot render."
 }

@@ -1,4 +1,4 @@
-import { t, onLangChange } from "./i18n.js?v=cg-v7";
+import { t, onLangChange } from "./i18n.js?v=cg-v8";
 
 const MUTE_STORAGE_KEY = "disassemble_adventure_muted";
 

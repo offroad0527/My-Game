@@ -1,9 +1,20 @@
 /**
  * Region Exploration Modules:
- * - mountCoast: fallback grid coast collector (active coast uses coast-exploration.js)
- * - mountRuins: Fullscreen HD Miniature-Diorama Ancient Temple Vault with 5 meshed bronze/jade gears,
- *   3 glowing crystal energy conduits, visible Energy HUD, and stone vault treasure reveal.
+ * - mountCoast: fallback grid coast collector (kept for compatibility; active coast uses 3D coast-exploration.js)
+ * - mountRuins: Fullscreen Three.js 3D Ancient Temple Vault with 5 meshed bronze gears,
+ *   3 glowing energy conduit circuits, visible Energy HUD, and sliding stone treasure vault doors.
  */
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import {
+  makeMat,
+  createRenderer,
+  applyDioramaEnv,
+  createGlowSprite,
+  createPopupSprite,
+  disposeScene3D
+} from "./scene3d-shared.js?v=cg-v8";
+
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play(name);
 
@@ -119,7 +130,9 @@ function mountCoast({ container, partsPool, onResult }) {
           sfx("click");
           statusState = { key: "只有湿漉漉的海沙，继续翻找！" };
         }
-        if (spots.every((s) => s.opened)) refillSpots();
+        if (spots.every((s) => s.opened)) {
+          refillSpots();
+        }
         render();
       };
     });
@@ -131,6 +144,7 @@ function mountCoast({ container, partsPool, onResult }) {
       statusState = { key: "跑到下一段退潮沙滩继续搜寻！" };
       render();
     };
+
     container.querySelector("#coast-evac").onclick = () => {
       if (closed || window.SDK_MANAGER?.isPaused?.()) return;
       finishCoast(true, false);
@@ -138,8 +152,9 @@ function mountCoast({ container, partsPool, onResult }) {
   }
 
   unsubPause = window.SDK_MANAGER?.onPauseChange?.((paused) => {
-    if (paused) pauseBegin = Date.now();
-    else if (pauseBegin) {
+    if (paused) {
+      pauseBegin = Date.now();
+    } else if (pauseBegin) {
       pausedAccum += Date.now() - pauseBegin;
       pauseBegin = 0;
     }
@@ -167,74 +182,52 @@ const RUINS_COUPLED = [
   [3, 4]
 ];
 
-function drawBronzeGear(ctx, cx, cy, r, angle, aligned, color) {
-  ctx.save();
-  ctx.translate(cx, cy);
+function createRuinsGearMesh(idx, gearColor) {
+  const group = new THREE.Group();
+  const baseMat = makeMat(gearColor, { roughness: 0.36, metalness: 0.62 });
+  const innerMat = makeMat("#223244", { roughness: 0.55, metalness: 0.45 });
 
-  // Subtle ambient socket shadow + alignment halo
-  ctx.fillStyle = "rgba(8, 14, 24, 0.72)";
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 1.18, 0, Math.PI * 2);
-  ctx.fill();
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.14, 18), baseMat);
+  disc.rotation.x = Math.PI * 0.5;
+  disc.castShadow = true;
+  disc.receiveShadow = true;
+  group.add(disc);
 
-  if (aligned) {
-    ctx.strokeStyle = "rgba(103, 232, 249, 0.88)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 1.16, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  // 12 o'clock keystone marker above gear
-  ctx.fillStyle = aligned ? "#67e8f9" : "#94a3b8";
-  ctx.beginPath();
-  ctx.moveTo(0, -r * 1.24);
-  ctx.lineTo(-6, -r * 1.42);
-  ctx.lineTo(6, -r * 1.42);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.rotate(angle);
-
-  // Cog teeth
-  ctx.fillStyle = color;
+  // 10 crisp mechanical cog teeth around circumference
   for (let i = 0; i < 10; i++) {
-    ctx.save();
-    ctx.rotate((i * Math.PI * 2) / 10);
-    ctx.fillRect(-r * 0.14, -r * 1.08, r * 0.28, r * 0.22);
-    ctx.restore();
+    const angle = (i / 10) * Math.PI * 2;
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 0.12), baseMat);
+    tooth.position.set(Math.cos(angle) * 0.45, Math.sin(angle) * 0.45, 0);
+    tooth.rotation.z = angle;
+    tooth.castShadow = true;
+    group.add(tooth);
   }
 
-  // Metallic rim gradient
-  const grad = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r);
-  grad.addColorStop(0, "#fff2c6");
-  grad.addColorStop(0.45, color);
-  grad.addColorStop(1, "#2a3140");
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
-  ctx.fill();
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.17, 12), innerMat);
+  hub.rotation.x = Math.PI * 0.5;
+  group.add(hub);
 
-  // Inner stone hub
-  ctx.fillStyle = "#1c2738";
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
-  ctx.fill();
+  // Rotating pointer dial inside the gear (points UP at dial === 0)
+  const rotor = new THREE.Group();
+  const arrowMat = makeMat("#fde047", { emissive: "#f59e0b", emissiveIntensity: 0.5, roughness: 0.25 });
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.08), arrowMat);
+  shaft.position.set(0, 0.08, 0.08);
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.18, 4), arrowMat);
+  head.position.set(0, 0.27, 0.08);
+  head.rotation.y = Math.PI * 0.25;
+  rotor.add(shaft, head);
+  group.add(rotor);
 
-  // Glowing inlaid directional arrow pointing UP at angle === 0
-  ctx.fillStyle = aligned ? "#67e8f9" : "#fde047";
-  ctx.beginPath();
-  ctx.moveTo(0, -r * 0.44);
-  ctx.lineTo(r * 0.26, -r * 0.08);
-  ctx.lineTo(r * 0.1, -r * 0.08);
-  ctx.lineTo(r * 0.1, r * 0.36);
-  ctx.lineTo(-r * 0.1, r * 0.36);
-  ctx.lineTo(-r * 0.1, -r * 0.08);
-  ctx.lineTo(-r * 0.26, -r * 0.08);
-  ctx.closePath();
-  ctx.fill();
+  // Outer alignment notch above each gear at 12 o'clock
+  const hitMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.56, 0.56, 0.28, 12),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  hitMesh.rotation.x = Math.PI * 0.5;
+  hitMesh.userData = { gearIndex: idx };
+  group.add(hitMesh);
 
-  ctx.restore();
+  return { group, rotor, arrowMat, hitMesh, curRot: 0, targetRot: 0 };
 }
 
 function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, onResult, onExit }) {
@@ -261,7 +254,9 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
     do {
       dials = [0, 0, 0, 0, 0];
       const steps = 4 + Math.floor(Math.random() * 2);
-      for (let s = 0; s < steps; s++) rotateAt(dials, Math.floor(Math.random() * 5));
+      for (let s = 0; s < steps; s++) {
+        rotateAt(dials, Math.floor(Math.random() * 5));
+      }
     } while (dials.every((d) => d === 0));
     initialDials = [...dials];
     moves = 0;
@@ -269,9 +264,7 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
   generatePuzzle();
 
   container.innerHTML =
-    '<div class="scene3d-shell" style="background:#0e1622">' +
-      '<img src="assets/diorama/ruins-vault.webp" class="diorama-bg-art" alt="" draggable="false">' +
-      '<canvas class="scene3d-canvas" style="position:relative;z-index:2;width:100%;height:100%;display:block;touch-action:none"></canvas>' +
+    '<div class="scene3d-shell">' +
       '<div class="hud3d-top">' +
         '<div class="hud3d-pill">' +
           '<b>🏛️ <span id="ruins-title"></span></b>' +
@@ -293,8 +286,6 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
     '</div>';
 
   const shell = container.querySelector(".scene3d-shell");
-  const canvasEl = shell.querySelector("canvas.scene3d-canvas");
-  const ctx = canvasEl.getContext("2d");
   const titleEl = shell.querySelector("#ruins-title");
   const energyEl = shell.querySelector("#ruins-energy-badge");
   const conduitsEl = shell.querySelector("#ruins-conduits");
@@ -304,55 +295,201 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
   const shortTipEl = shell.querySelector("#ruins-tip-short");
   const exitBtn = shell.querySelector("#ruins-exit");
 
-  let viewW = 800;
-  let viewH = 600;
-  let dpr = 1;
-  let rafId = 0;
-  let ro = null;
+  let renderer, scene, camera, controls = null, rafId = 0, ro = null;
   let unsubLang = null;
-
-  const gearAngles = dials.map((d) => d * (Math.PI * 0.5));
-  const targetAngles = [...gearAngles];
-  const gearColors = ["#d69e50", "#5aa88f", "#ecc05e", "#5aa88f", "#d69e50"];
   const popups = [];
-  const embers = Array.from({ length: 28 }, (_, i) => ({
-    x: i % 2 ? 0.16 + Math.random() * 0.08 : 0.76 + Math.random() * 0.08,
-    y: 0.45 + Math.random() * 0.25,
-    vy: 0.08 + Math.random() * 0.08,
-    phase: i
-  }));
 
-  function gearLayout() {
-    const cx = viewW * 0.5;
-    const cy = viewH * 0.54;
-    const spread = Math.min(viewW * 0.36, viewH * 0.48, 280);
-    const r = Math.max(24, Math.min(44, spread * 0.175));
-    const offsets = [
-      [-1.0, 0.28],
-      [-0.52, -0.06],
-      [0, -0.22],
-      [0.52, -0.06],
-      [1.0, 0.28]
-    ];
-    return {
-      cx,
-      cy,
-      r,
-      points: offsets.map(([ox, oy]) => ({ x: cx + ox * spread, y: cy + oy * spread }))
-    };
+  try {
+    renderer = createRenderer(shell, "scene3d-canvas");
+    renderer.domElement.style.touchAction = "none";
+  } catch {
+    renderer = null;
   }
 
-  function resize() {
-    if (closed) return;
-    viewW = Math.max(1, shell.clientWidth);
-    viewH = Math.max(1, shell.clientHeight);
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvasEl.width = Math.round(viewW * dpr);
-    canvasEl.height = Math.round(viewH * dpr);
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color("#111b28");
+  scene.fog = new THREE.FogExp2("#111b28", 0.045);
+  if (renderer) applyDioramaEnv(renderer, scene, { intensity: 0.68, bg: "#142235" });
+
+  camera = new THREE.PerspectiveCamera(44, 1, 0.1, 50);
+  camera.position.set(0, 1.35, 6.4);
+  camera.lookAt(0, 0.65, 0);
+
+  if (renderer) {
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.65, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = false;
+    controls.enableRotate = true;
+    controls.enableZoom = true;
+    controls.minDistance = 4.6;
+    controls.maxDistance = 10.5;
+    controls.minAzimuthAngle = -0.68;
+    controls.maxAzimuthAngle = 0.68;
+    controls.minPolarAngle = 0.85;
+    controls.maxPolarAngle = 1.45;
+    controls.update();
   }
-  ro = new ResizeObserver(resize);
-  ro.observe(shell);
-  resize();
+
+  scene.add(new THREE.HemisphereLight("#9cc3e6", "#2a2b34", 1.1));
+  const moonKey = new THREE.DirectionalLight("#c9e4ff", 2.0);
+  moonKey.position.set(4, 7, 6);
+  moonKey.castShadow = true;
+  scene.add(moonKey);
+
+  // Warm flickering temple braziers on left and right
+  const brazierLights = [];
+  [-2.75, 2.75].forEach((bx) => {
+    const pillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.34, 2.8, 7),
+      makeMat("#4a5565", { roughness: 0.92 })
+    );
+    pillar.position.set(bx, 0.4, 0.55);
+    pillar.castShadow = true;
+    pillar.receiveShadow = true;
+    scene.add(pillar);
+
+    const bowl = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.18, 0.2, 8),
+      makeMat("#855b3c", { roughness: 0.5, metalness: 0.4 })
+    );
+    bowl.position.set(bx, 1.85, 0.55);
+    scene.add(bowl);
+
+    const flame = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.18, 0),
+      makeMat("#ff9f43", { emissive: "#ff6b1a", emissiveIntensity: 1.5 })
+    );
+    flame.position.set(bx, 2.08, 0.55);
+    scene.add(flame);
+
+    const glow = createGlowSprite("#ffaa4c", 1.5, 0.68);
+    glow.position.set(bx, 2.1, 0.55);
+    scene.add(glow);
+
+    const pt = new THREE.PointLight("#ff9b42", 2.8, 7, 1.4);
+    pt.position.set(bx, 2.25, 0.75);
+    scene.add(pt);
+    brazierLights.push({ pt, flame, glow, phase: bx });
+  });
+
+  // Stone temple floor & mossy archway frame
+  const floor = new THREE.Mesh(
+    new THREE.BoxGeometry(9.5, 0.4, 6),
+    makeMat("#374252", { roughness: 0.95 })
+  );
+  floor.position.set(0, -1.1, 0.5);
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  const archFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(4.9, 3.65, 0.7),
+    makeMat("#485569", { roughness: 0.9 })
+  );
+  archFrame.position.set(0, 0.85, -0.45);
+  archFrame.receiveShadow = true;
+  scene.add(archFrame);
+
+  // Recessed glowing inner treasure vault revealed when stone doors slide open
+  const treasureChamber = new THREE.Group();
+  treasureChamber.position.set(0, 0.25, -0.2);
+  scene.add(treasureChamber);
+
+  const chamberGlow = new THREE.PointLight("#ffd65c", 0, 5.5, 1.5);
+  chamberGlow.position.set(0, 0.8, 0.5);
+  treasureChamber.add(chamberGlow);
+
+  const chestBody = new THREE.Mesh(
+    new THREE.BoxGeometry(1.1, 0.62, 0.72),
+    makeMat("#b4763c", { roughness: 0.45, metalness: 0.3 })
+  );
+  chestBody.position.y = -0.3;
+  const chestGold = new THREE.Mesh(
+    new THREE.BoxGeometry(1.16, 0.16, 0.76),
+    makeMat("#ffd54f", { emissive: "#b45309", emissiveIntensity: 0.5, metalness: 0.65, roughness: 0.25 })
+  );
+  chestGold.position.y = 0.05;
+  const relicOrb = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.28, 1),
+    makeMat("#38bdf8", { emissive: "#22d3ee", emissiveIntensity: 1.1, roughness: 0.15, metalness: 0.4 })
+  );
+  relicOrb.position.set(0, 0.45, 0.1);
+  treasureChamber.add(chestBody, chestGold, relicOrb);
+
+  // Twin sliding heavy stone vault doors
+  const leftDoor = new THREE.Mesh(
+    new THREE.BoxGeometry(2.1, 2.9, 0.34),
+    makeMat("#566375", { roughness: 0.86 })
+  );
+  leftDoor.position.set(-1.05, 0.55, 0.15);
+  leftDoor.receiveShadow = true;
+  const rightDoor = new THREE.Mesh(
+    new THREE.BoxGeometry(2.1, 2.9, 0.34),
+    makeMat("#566375", { roughness: 0.86 })
+  );
+  rightDoor.position.set(1.05, 0.55, 0.15);
+  rightDoor.receiveShadow = true;
+  scene.add(leftDoor, rightDoor);
+
+  // 3 Ancient Energy Conduits & Keystone crystal on vault
+  const conduitMats = [0, 1, 2].map(() =>
+    makeMat("#264459", { emissive: "#0f2e3f", emissiveIntensity: 0.2, roughness: 0.25, metalness: 0.3 })
+  );
+  const conduitSpecs = [
+    { pos: [-1.45, 1.35, 0.36], rotZ: 0.42, len: 1.45 },
+    { pos: [0, 1.72, 0.36], rotZ: 0, len: 0.85 },
+    { pos: [1.45, 1.35, 0.36], rotZ: -0.42, len: 1.45 }
+  ];
+  conduitSpecs.forEach((cs, i) => {
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, cs.len, 8), conduitMats[i]);
+    bar.position.set(...cs.pos);
+    bar.rotation.z = cs.rotZ;
+    scene.add(bar);
+  });
+
+  const keystoneMat = makeMat("#38bdf8", { emissive: "#0284c7", emissiveIntensity: 0.3, roughness: 0.2 });
+  const keystone = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), keystoneMat);
+  keystone.position.set(0, 2.22, 0.42);
+  scene.add(keystone);
+
+  // 5 Meshed Bronze/Jade Gears arranged in an arched pentad
+  const gearCoords = [
+    [-1.72, 0.05, 0.42, "#c28d48"],
+    [-0.9, 0.72, 0.42, "#5ba88f"],
+    [0, 1.05, 0.44, "#e0b354"],
+    [0.9, 0.72, 0.42, "#5ba88f"],
+    [1.72, 0.05, 0.42, "#c28d48"]
+  ];
+  const gears = gearCoords.map(([gx, gy, gz, col], i) => {
+    const g = createRuinsGearMesh(i, col);
+    g.group.position.set(gx, gy, gz);
+    g.targetRot = -(dials[i] * Math.PI) / 2;
+    g.curRot = g.targetRot;
+    g.rotor.rotation.z = g.curRot;
+
+    // 12 o'clock alignment crown stone marker
+    const notch = new THREE.Mesh(
+      new THREE.ConeGeometry(0.09, 0.14, 4),
+      makeMat("#7dd3fc", { emissive: "#0ea5e9", emissiveIntensity: 0.65 })
+    );
+    notch.position.set(gx, gy + 0.62, gz + 0.04);
+    notch.rotation.z = Math.PI;
+    scene.add(g.group, notch);
+    return g;
+  });
+
+  // Drifting golden temple dust motes
+  const moteArr = new Float32Array(120 * 3);
+  for (let i = 0; i < moteArr.length; i += 3) {
+    moteArr[i] = (Math.random() - 0.5) * 7.5;
+    moteArr[i + 1] = -0.5 + Math.random() * 4.2;
+    moteArr[i + 2] = Math.random() * 2.5;
+  }
+  const moteGeo = new THREE.BufferGeometry();
+  moteGeo.setAttribute("position", new THREE.BufferAttribute(moteArr, 3));
+  const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: "#fde68a", size: 0.06, transparent: true, opacity: 0.6 }));
+  scene.add(motes);
 
   function getLitConduits() {
     return [
@@ -362,9 +499,35 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
     ];
   }
 
+  function syncGearVisuals() {
+    const lit = getLitConduits();
+    gears.forEach((g, i) => {
+      g.targetRot = -(dials[i] * Math.PI) / 2;
+      const aligned = dials[i] === 0;
+      g.arrowMat.color.set(aligned ? "#67e8f9" : "#fde047");
+      g.arrowMat.emissive.set(aligned ? "#06b6d4" : "#f59e0b");
+      g.arrowMat.emissiveIntensity = aligned ? 1.15 : 0.45;
+    });
+    conduitMats.forEach((m, i) => {
+      m.color.set(lit[i] ? "#67e8f9" : "#264459");
+      m.emissive.set(lit[i] ? "#22d3ee" : "#0f2e3f");
+      m.emissiveIntensity = lit[i] ? 1.3 : 0.2;
+    });
+    const litCount = lit.filter(Boolean).length;
+    keystoneMat.emissiveIntensity = 0.3 + litCount * 0.45;
+    return litCount;
+  }
+
+  function spawnPopup(worldPos, text, color) {
+    const pop = createPopupSprite(text, color);
+    pop.sprite.position.copy(worldPos).add(new THREE.Vector3(0, 0.55, 0.2));
+    scene.add(pop.sprite);
+    popups.push({ pop, life: 0.9 });
+  }
+
   function refreshHud() {
     if (closed) return;
-    const litCount = getLitConduits().filter(Boolean).length;
+    const litCount = syncGearVisuals();
     titleEl.textContent = t(unlocked ? "遗迹石门已开启！" : "古代齿轮封印门");
     energyEl.textContent = t("⚡ 体力 {cur}/{cap}（已消耗 ⚡{cost}）", {
       cur: energy,
@@ -383,17 +546,14 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
   function clickGear(idx) {
     if (closed || unlocked || window.SDK_MANAGER?.isPaused?.()) return;
     rotateAt(dials, idx);
-    for (const k of RUINS_COUPLED[idx] || [idx]) targetAngles[k] += Math.PI * 0.5;
     moves++;
-    const lay = gearLayout();
-    const gp = lay.points[idx];
-
+    const worldPos = gears[idx].group.position;
     if (dials.every((d) => d === 0)) {
       unlocked = true;
       sfx("hydraulic");
       setTimeout(() => { if (!closed) sfx("victory"); }, 220);
       window.SDK_MANAGER?.happytime?.();
-      popups.push({ x: gp.x, y: gp.y, text: t("🏛️ 封印解除！"), color: "#86efac", life: 1.0 });
+      spawnPopup(worldPos, t("🏛️ 封印解除！"), "#86efac");
       statusState = { key: "咔哒！齿轮全部对齐，遗迹石门轰然开启！", params: null };
       refreshHud();
       setTimeout(() => {
@@ -404,7 +564,7 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
       }, 1150);
     } else {
       sfx("unlatch");
-      popups.push({ x: gp.x, y: gp.y, text: t("⚙ 齿轮联动"), color: "#fde68a", life: 0.85 });
+      spawnPopup(worldPos, t("⚙ 齿轮联动"), "#fde68a");
       statusState = { key: "齿轮啮合转动，继续对齐剩余箭头。", params: null };
       refreshHud();
     }
@@ -414,7 +574,6 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
     if (closed || unlocked) return;
     sfx("click");
     dials = [...initialDials];
-    dials.forEach((d, i) => { targetAngles[i] = d * Math.PI * 0.5; gearAngles[i] = targetAngles[i]; });
     moves = 0;
     statusState = { key: "机关已复原，重新尝试对齐 5 个齿轮。", params: null };
     refreshHud();
@@ -426,17 +585,47 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
     onExit?.();
   };
 
-  const onPointerUp = (e) => {
-    if (closed || unlocked) return;
-    const rect = canvasEl.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
-    const lay = gearLayout();
-    lay.points.forEach((pt, idx) => {
-      if (Math.hypot(px - pt.x, py - pt.y) <= lay.r * 1.25) clickGear(idx);
-    });
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const hitMeshes = gears.map((g) => g.hitMesh);
+  let downPos = null;
+  const onPointerDown = (e) => {
+    downPos = { x: e.clientX, y: e.clientY };
   };
-  canvasEl.addEventListener("pointerup", onPointerUp);
+  const onPointerUp = (e) => {
+    if (!downPos || closed || unlocked || !renderer) return;
+    const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+    downPos = null;
+    if (dist > 8) return; // Dragging orbited temple camera
+    const rect = renderer.domElement.getBoundingClientRect();
+    ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    const hits = raycaster.intersectObjects(hitMeshes, false);
+    if (hits.length) {
+      clickGear(hits[0].object.userData.gearIndex);
+    }
+  };
+  renderer?.domElement.addEventListener("pointerdown", onPointerDown);
+  renderer?.domElement.addEventListener("pointerup", onPointerUp);
+
+  let initialMobile = null;
+  function resize() {
+    if (!renderer || closed) return;
+    const w = Math.max(1, shell.clientWidth);
+    const h = Math.max(1, shell.clientHeight);
+    const isMobile = w < 600;
+    camera.aspect = w / h;
+    if (initialMobile !== isMobile) {
+      initialMobile = isMobile;
+      camera.position.set(0, 1.35, isMobile ? 7.9 : 6.4);
+      controls?.update();
+    }
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+  }
+  ro = new ResizeObserver(resize);
+  ro.observe(shell);
+  resize();
 
   let prev = performance.now();
   function animate(now) {
@@ -446,111 +635,47 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
     prev = now;
     const sec = now * 0.001;
 
-    for (let i = 0; i < 5; i++) {
-      gearAngles[i] += (targetAngles[i] - gearAngles[i]) * Math.min(1, dt * 14);
-    }
-    if (unlocked && doorOpen < 1) {
-      doorOpen = Math.min(1, doorOpen + dt * 1.35);
-    }
-
-    ctx.save();
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, viewW, viewH);
-
-    // Rising glowing brazier embers
-    ctx.fillStyle = "#ffae42";
-    for (const emb of embers) {
-      emb.y -= emb.vy * dt;
-      if (emb.y < 0.15) emb.y = 0.62;
-      ctx.globalAlpha = 0.5 + 0.4 * Math.sin(sec * 4 + emb.phase);
-      ctx.beginPath();
-      ctx.arc(emb.x * viewW + Math.sin(sec * 2 + emb.phase) * 6, emb.y * viewH, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-
-    const lay = gearLayout();
-    const lit = getLitConduits();
-
-    // Inner glowing golden treasure revealed when vault doors part
-    if (doorOpen > 0.02) {
-      const g = ctx.createRadialGradient(lay.cx, lay.cy, 8, lay.cx, lay.cy, lay.r * 3.8 * doorOpen);
-      g.addColorStop(0, "rgba(255, 244, 179, 0.95)");
-      g.addColorStop(0.45, "rgba(245, 158, 11, 0.55)");
-      g.addColorStop(1, "rgba(245, 158, 11, 0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(lay.cx, lay.cy, lay.r * 3.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.font = `${Math.round(lay.r * 1.4)}px sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("💎👑⚙️", lay.cx, lay.cy);
-    }
-
-    // 3 glowing energy conduit beam lines linking gears to the upper keystone
-    const keystone = { x: lay.cx, y: lay.cy - lay.r * 2.55 };
-    const drawConduit = (from, to, isOn) => {
-      ctx.save();
-      ctx.strokeStyle = isOn ? "#22d3ee" : "rgba(56, 189, 248, 0.2)";
-      ctx.lineWidth = isOn ? 5 : 2.5;
-      ctx.shadowColor = isOn ? "#22d3ee" : "transparent";
-      ctx.shadowBlur = isOn ? 14 : 0;
-      ctx.beginPath();
-      ctx.moveTo(from.x, from.y);
-      ctx.lineTo(to.x, to.y);
-      ctx.stroke();
-      ctx.restore();
-    };
-    drawConduit(lay.points[0], lay.points[1], lit[0]);
-    drawConduit(lay.points[1], keystone, lit[0]);
-    drawConduit(lay.points[2], keystone, lit[1]);
-    drawConduit(lay.points[3], keystone, lit[2]);
-    drawConduit(lay.points[4], lay.points[3], lit[2]);
-
-    // Keystone crystal orb
-    const litTotal = lit.filter(Boolean).length;
-    ctx.save();
-    ctx.fillStyle = litTotal >= 3 ? "#67e8f9" : "#38bdf8";
-    ctx.shadowColor = "#22d3ee";
-    ctx.shadowBlur = 6 + litTotal * 8;
-    ctx.beginPath();
-    ctx.arc(keystone.x, keystone.y, 12 + litTotal * 2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // 5 interactive Bronze/Jade Gears (slide outward subtly as vault opens)
-    const splitX = doorOpen * viewW * 0.22;
-    lay.points.forEach((pt, idx) => {
-      const dx = idx < 2 ? -splitX : idx > 2 ? splitX : 0;
-      drawBronzeGear(ctx, pt.x + dx, pt.y, lay.r, gearAngles[idx], dials[idx] === 0, gearColors[idx]);
+    gears.forEach((g) => {
+      let diff = g.targetRot - g.curRot;
+      // Always step smoothly clockwise visually when target increments
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      g.curRot += diff * Math.min(1, dt * 14);
+      g.rotor.rotation.z = g.curRot;
     });
 
-    // Popups
-    for (let i = popups.length - 1; i >= 0; i--) {
-      const pop = popups[i];
-      pop.life -= dt;
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, pop.life);
-      ctx.font = "800 13px sans-serif";
-      const tw = ctx.measureText(pop.text).width + 18;
-      const py = pop.y - (1.0 - pop.life) * 42;
-      ctx.fillStyle = "rgba(11, 22, 38, 0.88)";
-      ctx.strokeStyle = pop.color;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(pop.x - tw / 2, py - 12, tw, 24, 12);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = pop.color;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(pop.text, pop.x, py);
-      ctx.restore();
-      if (pop.life <= 0) popups.splice(i, 1);
+    keystone.rotation.y += dt * 1.1;
+    relicOrb.rotation.y += dt * 1.8;
+    relicOrb.position.y = 0.45 + Math.sin(sec * 2.4) * 0.06;
+
+    brazierLights.forEach((b) => {
+      const flicker = 2.5 + Math.sin(sec * 9 + b.phase) * 0.45;
+      b.pt.intensity = flicker;
+      b.flame.scale.setScalar(0.9 + Math.sin(sec * 12 + b.phase) * 0.14);
+    });
+
+    if (unlocked && doorOpen < 1) {
+      doorOpen = Math.min(1, doorOpen + dt * 1.3);
+      leftDoor.position.x = -1.05 - doorOpen * 1.45;
+      rightDoor.position.x = 1.05 + doorOpen * 1.45;
+      chamberGlow.intensity = doorOpen * 4.5;
+      controls?.target.set(Math.sin(sec * 42) * (1 - doorOpen) * 0.05, 0.65, 0);
     }
 
-    ctx.restore();
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const p = popups[i];
+      p.life -= dt;
+      p.pop.sprite.position.y += dt * 0.5;
+      p.pop.sprite.material.opacity = Math.max(0, p.life);
+      if (p.life <= 0) {
+        scene.remove(p.pop.sprite);
+        p.pop.dispose();
+        popups.splice(i, 1);
+      }
+    }
+
+    controls?.update();
+    renderer?.render(scene, camera);
   }
   rafId = requestAnimationFrame(animate);
 
@@ -561,11 +686,12 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
     if (closed) return;
     closed = true;
     unsubLang?.();
-    if (rafId) cancelAnimationFrame(rafId);
-    ro?.disconnect();
-    canvasEl.removeEventListener("pointerup", onPointerUp);
+    renderer?.domElement.removeEventListener("pointerdown", onPointerDown);
+    renderer?.domElement.removeEventListener("pointerup", onPointerUp);
+    popups.forEach((p) => { scene.remove(p.pop.sprite); p.pop.dispose(); });
+    popups.length = 0;
     delete container._ruinsApi;
-    window.ISLAND_MAP?.setPaused?.(false);
+    disposeScene3D({ renderer, scene, controls, rafId, resizeObserver: ro });
   }
 
   container._ruinsApi = {
@@ -577,11 +703,13 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
       litCount: getLitConduits().filter(Boolean).length
     }),
     getGearScreenPos: (i) => {
-      const rect = canvasEl.getBoundingClientRect();
-      const lay = gearLayout();
-      const pt = lay.points[i];
-      if (!pt) return null;
-      return { x: rect.left + pt.x, y: rect.top + pt.y };
+      if (!renderer || !gears[i]) return null;
+      const rect = renderer.domElement.getBoundingClientRect();
+      const v = gears[i].group.position.clone().project(camera);
+      return {
+        x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
+        y: rect.top + (-v.y * 0.5 + 0.5) * rect.height
+      };
     },
     clickGear
   };

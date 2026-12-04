@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { t, onLangChange } from './i18n.js?v=cg-v7';
-import { applyDioramaEnv, createGlowSprite } from './scene3d-shared.js?v=cg-v7';
+import { t, onLangChange } from './i18n.js?v=cg-v8';
+import { applyDioramaEnv, createGlowSprite } from './scene3d-shared.js?v=cg-v8';
 
 // Orbital periods are NASA mean periods in Earth days; distances & sizes are illustrative diorama ratios.
 const planets = [
@@ -745,23 +745,28 @@ function makeSolar(scene, onSelect) {
 export function mount(host) {
   const stage = host.querySelector('.rest-3d');
   const info = host.parentElement.querySelector('.solar-info');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  stage.append(renderer.domElement);
 
-  // HD Miniature Diorama Canvas for Sleeping Cat + Interactive Purr Hearts & Breathing Glow
-  const catCanvas = document.createElement('canvas');
-  catCanvas.className = 'rest-cat-canvas';
-  catCanvas.style.cssText = 'width:100%;height:100%;display:block;border-radius:inherit;cursor:pointer;';
-  const catCtx = catCanvas.getContext('2d');
-  const catImg = new Image();
-  catImg.src = 'assets/diorama/rest-cat.webp';
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 130);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.minDistance = 2.8;
+  controls.maxDistance = 40;
+  controls.enablePan = false;
+  controls.maxPolarAngle = Math.PI * 0.93;
+  controls.minPolarAngle = 0.12;
 
-  // WebGL Solar System Canvas (initialized lazily when switching to Solar System mode!)
-  let renderer = null;
-  let camera = null;
-  let controls = null;
-  let solarScene = null;
-  let solar = null;
-
-  stage.append(catCanvas);
+  const catScene = new THREE.Scene();
+  const solarScene = new THREE.Scene();
+  applyDioramaEnv(renderer, catScene, { intensity: 0.65, bg: '#152238' });
+  const cat = makeCat(catScene);
 
   let selectedKey = 'overview';
   const renderInfo = () => {
@@ -783,7 +788,7 @@ export function mount(host) {
     if (key === '太阳' || key === 'overview') targetFocus.set(0, 0, 0);
     renderInfo();
   };
-
+  const solar = makeSolar(solarScene, select);
   let mode = 'cat';
   renderInfo();
 
@@ -798,81 +803,33 @@ export function mount(host) {
 
   buttons.addEventListener('click', (e) => {
     const name = e.target.dataset.planet;
-    if (!name || !solar) return;
+    if (!name) return;
     if (name === '太阳') solar.sun.userData.select();
     else solar.bodies.find((x) => x.p.name === name)?.mesh.userData.select();
-  });
-
-  const catHearts = [];
-  const catZzz = [
-    { off: 0, x: 0.44, y: 0.36 },
-    { off: 1.4, x: 0.47, y: 0.32 },
-    { off: 2.8, x: 0.50, y: 0.28 }
-  ];
-  catCanvas.addEventListener('pointerup', (e) => {
-    if (mode !== 'cat') return;
-    const rect = catCanvas.getBoundingClientRect();
-    catHearts.push({
-      x: (e.clientX - rect.left) / Math.max(1, rect.width),
-      y: (e.clientY - rect.top) / Math.max(1, rect.height),
-      life: 1.1
-    });
   });
 
   const raycaster = new THREE.Raycaster();
   const point = new THREE.Vector2();
   let press = null;
-
-  function ensureSolar() {
-    if (renderer) return;
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
-    renderer.domElement.style.cssText = 'width:100%;height:100%;display:none;border-radius:inherit;';
-    stage.append(renderer.domElement);
-
-    camera = new THREE.PerspectiveCamera(42, 1, 0.1, 130);
-    controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.minDistance = 3.0;
-    controls.maxDistance = 40;
-    controls.enablePan = false;
-    controls.maxPolarAngle = Math.PI * 0.93;
-    controls.minPolarAngle = 0.12;
-    camera.position.set(0, 12.5, 16.5);
-    controls.target.set(0, 0, 0);
-    controls.update();
-
-    solarScene = new THREE.Scene();
-    solar = makeSolar(solarScene, select);
-
-    renderer.domElement.addEventListener('pointerdown', (e) => { press = { x: e.clientX, y: e.clientY }; });
-    renderer.domElement.addEventListener('pointerup', (e) => {
-      if (mode !== 'solar' || !press || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 7) return;
-      const rect = renderer.domElement.getBoundingClientRect();
-      point.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-      raycaster.setFromCamera(point, camera);
-      const hit = raycaster.intersectObjects([solar.sun, ...solar.bodies.map((x) => x.pivot)], true)
-        .find((o) => o.object.userData.select || o.object.parent?.userData.select);
-      (hit?.object.userData.select || hit?.object.parent?.userData.select)?.();
-      press = null;
-    });
-  }
+  renderer.domElement.addEventListener('pointerdown', (e) => { press = { x: e.clientX, y: e.clientY }; });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (mode !== 'solar' || !press || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 7) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    point.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(point, camera);
+    const hit = raycaster.intersectObjects([solar.sun, ...solar.bodies.map((x) => x.pivot)], true)
+      .find((o) => o.object.userData.select || o.object.parent?.userData.select);
+    (hit?.object.userData.select || hit?.object.parent?.userData.select)?.();
+    press = null;
+  });
 
   const resize = () => {
     const w = stage.clientWidth;
     const h = stage.clientHeight;
     if (!w || !h) return;
-    const dpr = Math.min(devicePixelRatio, 2);
-    catCanvas.width = Math.round(w * dpr);
-    catCanvas.height = Math.round(h * dpr);
-    if (renderer && camera) {
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-    }
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
   };
   const observer = new ResizeObserver(resize);
   observer.observe(stage);
@@ -880,101 +837,38 @@ export function mount(host) {
 
   const modeChange = (next) => {
     mode = next;
-    if (mode === 'solar') {
-      ensureSolar();
-      resize();
-      catCanvas.style.display = 'none';
-      renderer.domElement.style.display = 'block';
-      controls.target.set(0, 0, 0);
-      camera.position.set(0, 12.5, 16.5);
-      controls.update();
+    controls.enabled = true;
+    controls.target.set(0, mode === 'cat' ? 0.05 : 0, 0);
+    if (mode === 'cat') {
+      controls.minDistance = 2.8;
+      controls.maxDistance = 8.2;
+      camera.position.set(0.3, 2.2, 4.9);
     } else {
-      catCanvas.style.display = 'block';
-      if (renderer) renderer.domElement.style.display = 'none';
+      controls.minDistance = 3.0;
+      controls.maxDistance = 36;
+      camera.position.set(0, 12.5, 16.5);
     }
+    controls.update();
   };
 
   host.parentElement.querySelector('#solar-zoom-in').onclick = () => {
-    if (mode === 'solar' && camera && controls) { camera.position.multiplyScalar(0.78); controls.update(); }
+    if (mode === 'solar') { camera.position.multiplyScalar(0.78); controls.update(); }
   };
   host.parentElement.querySelector('#solar-zoom-out').onclick = () => {
-    if (mode === 'solar' && camera && controls) { camera.position.multiplyScalar(1.28); controls.update(); }
+    if (mode === 'solar') { camera.position.multiplyScalar(1.28); controls.update(); }
   };
 
   modeChange('cat');
   const start = performance.now();
-  let lastFrame = start;
   let raf = 0;
-
-  function drawCatFrame(time, dt) {
-    const w = catCanvas.width;
-    const h = catCanvas.height;
-    if (!w || !h) return;
-    catCtx.clearRect(0, 0, w, h);
-
-    // Subtle warm sleeping-kitten canvas fill (covers even before image decode completes)
-    const bg = catCtx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#131d33');
-    bg.addColorStop(1, '#1d273b');
-    catCtx.fillStyle = bg;
-    catCtx.fillRect(0, 0, w, h);
-
-    if (catImg.complete && catImg.naturalWidth > 0) {
-      const imgAspect = catImg.naturalWidth / catImg.naturalHeight;
-      const boxAspect = w / h;
-      const breath = 1.0 + Math.sin(time * 1.7) * 0.012;
-      let dw, dh;
-      if (boxAspect > imgAspect) {
-        dw = w * breath;
-        dh = dw / imgAspect;
-      } else {
-        dh = h * breath;
-        dw = dh * imgAspect;
-      }
-      catCtx.drawImage(catImg, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
-    }
-
-    // Subtle bedside warm lamp ambient pulse on right
-    const lampAlpha = 0.08 + Math.sin(time * 2.2) * 0.04;
-    const lg = catCtx.createRadialGradient(w * 0.88, h * 0.55, 4, w * 0.88, h * 0.55, w * 0.36);
-    lg.addColorStop(0, `rgba(255, 200, 108, ${lampAlpha})`);
-    lg.addColorStop(1, 'rgba(255, 200, 108, 0)');
-    catCtx.fillStyle = lg;
-    catCtx.fillRect(0, 0, w, h);
-
-    // Floating cozy "Zzz"
-    catCtx.save();
-    catCtx.textAlign = 'center';
-    catCtx.textBaseline = 'middle';
-    for (const z of catZzz) {
-      const p = ((time * 0.28 + z.off) % 1);
-      catCtx.globalAlpha = Math.sin(p * Math.PI) * 0.85;
-      catCtx.fillStyle = '#fff1c2';
-      catCtx.font = `800 ${Math.round(w * (0.025 + p * 0.014))}px system-ui, sans-serif`;
-      catCtx.fillText('Z', w * (z.x + Math.sin(p * 4) * 0.015), h * (z.y - p * 0.14));
-    }
-    catCtx.restore();
-
-    // Tap purr hearts
-    for (let i = catHearts.length - 1; i >= 0; i--) {
-      const ht = catHearts[i];
-      ht.life -= dt;
-      catCtx.save();
-      catCtx.globalAlpha = Math.max(0, ht.life);
-      catCtx.font = `${Math.round(w * 0.045)}px sans-serif`;
-      catCtx.fillText('💛', ht.x * w, (ht.y - (1.1 - ht.life) * 0.14) * h);
-      catCtx.restore();
-      if (ht.life <= 0) catHearts.splice(i, 1);
-    }
-  }
 
   function cleanup() {
     unsubscribeLang();
     observer.disconnect();
-    controls?.dispose();
-    if (solarScene) {
-      solarScene.userData?._envRt?.dispose?.();
-      solarScene.traverse((object) => {
+    controls.dispose();
+    for (const s of [catScene, solarScene]) {
+      s.userData?._envRt?.dispose?.();
+      s.traverse((object) => {
         object.geometry?.dispose?.();
         const mats = Array.isArray(object.material) ? object.material : object.material ? [object.material] : [];
         mats.forEach((m) => {
@@ -984,31 +878,26 @@ export function mount(host) {
         });
       });
     }
-    if (renderer) {
-      renderer.dispose();
-      try { renderer.forceContextLoss?.(); } catch {}
-      renderer.domElement.remove();
-    }
-    catCanvas.remove();
+    renderer.dispose();
+    try { renderer.forceContextLoss?.(); } catch {}
+    renderer.domElement.remove();
   }
 
   function animate(now) {
     if (!host.isConnected) { cleanup(); return; }
     raf = requestAnimationFrame(animate);
     const time = (now - start) / 1000;
-    const dt = Math.min(0.05, (now - lastFrame) / 1000);
-    lastFrame = now;
     if (mode === 'cat') {
-      drawCatFrame(time, dt);
-    } else if (solar && renderer) {
+      cat.animate(time);
+    } else {
       solar.animate(time);
       const selectedBody = solar.bodies.find((b) => b.p.name === selectedKey);
       if (selectedBody) targetFocus.copy(selectedBody.pivot.position);
       else targetFocus.set(0, 0, 0);
       controls.target.lerp(targetFocus, 0.08);
-      controls.update();
-      renderer.render(solarScene, camera);
     }
+    controls.update();
+    renderer.render(mode === 'cat' ? catScene : solarScene, camera);
   }
 
   raf = requestAnimationFrame(animate);

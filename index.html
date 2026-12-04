@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#142239">
     <title data-i18n>飞船工坊：拆装奇遇</title>
     <link rel="icon" type="image/svg+xml" href="assets/flying-workshop-icon-clean.svg">
-    <link rel="stylesheet" href="src/styles/main.css?v=cg-v7">
-    <link rel="stylesheet" href="src/styles/journey.css?v=cg-v7">
-    <link rel="stylesheet" href="src/styles/rest-scenes.css?v=cg-v7">
-    <link rel="stylesheet" href="src/styles/i18n.css?v=cg-v7">
+    <link rel="stylesheet" href="src/styles/main.css?v=cg-v8">
+    <link rel="stylesheet" href="src/styles/journey.css?v=cg-v8">
+    <link rel="stylesheet" href="src/styles/rest-scenes.css?v=cg-v8">
+    <link rel="stylesheet" href="src/styles/i18n.css?v=cg-v8">
     <script type="importmap">
       {
         "imports": {
@@ -18,7 +18,13 @@
         }
       }
     </script>
-    <script type="module" src="src/scripts/bootstrap.js?v=cg-v7"></script>
+    <link rel="modulepreload" href="./vendor/three/build/three.module.js">
+    <link rel="modulepreload" href="./vendor/three/examples/jsm/controls/OrbitControls.js">
+    <link rel="modulepreload" href="src/scripts/i18n.js?v=cg-v8">
+    <link rel="modulepreload" href="src/scripts/scene3d-shared.js?v=cg-v8">
+    <link rel="modulepreload" href="src/scripts/island-scene-3d.js?v=cg-v8">
+    <link rel="modulepreload" href="src/scripts/game.js?v=cg-v8">
+    <script type="module" src="src/scripts/bootstrap.js?v=cg-v8"></script>
   </head>
   <body>
     <main class="app-shell">
@@ -49,6 +55,7 @@
         </aside>
 
         <section class="panel map-panel">
+          <div id="boot-loader" class="boot-loader"><span class="boot-spinner"></span><b data-i18n>正在展开漂流浮岛…</b></div>
           <div id="board" class="board island-3d-host" aria-label="可拖动旋转的浮空岛地图" data-i18n-aria></div>
           <div id="tile-tip" class="tile-tip" role="status" hidden></div>
           <div class="board-controls">
