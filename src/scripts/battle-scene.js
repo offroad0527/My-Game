@@ -6,7 +6,7 @@ import {
   applyDioramaEnv,
   createGlowSprite,
   disposeScene3D
-} from "./scene3d-shared.js?v=cg-v9";
+} from "./scene3d-shared.js?v=cg-v10";
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
@@ -230,7 +230,7 @@ function createBattleStage3D(host, { hull, engine, initialWeapon, enemy }) {
   playerGroup.add(weaponTurret);
 
   function syncWeaponLook(w) {
-    const col = w.id === "weapon-plasma" ? "#ff5733" : w.id === "weapon-arc" ? "#38bdf8" : "#fde047";
+    const col = w.type === "thermal" ? "#ff5733" : w.type === "magnetic" ? "#38bdf8" : w.type === "gravity" ? "#c084fc" : "#fde047";
     weaponTurretMat.color.set(col);
     weaponTurretMat.emissive.set(col);
   }
@@ -438,20 +438,32 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   const hull = modules.find((module) => module.id === loadout.船体);
   const engine = modules.find((module) => module.id === loadout.引擎);
   let weapon = modules.find((module) => module.id === loadout.武器);
+  const gadget = loadout.外挂 ? modules.find((module) => module.id === loadout.外挂) : null;
+  let gadgetUsed = false;
+
   const bonusHp = homePerks?.bonusHp || 0;
   const bonusShield = homePerks?.bonusShield || 0;
-  const bonusDamage = homePerks?.bonusDamage || 0;
+  const overchargeAtk = buffs?.overchargeAtk || 0;
+  if (buffs?.overchargeAtk) buffs.overchargeAtk = 0;
+  const bonusDamage = (homePerks?.bonusDamage || 0) + overchargeAtk;
   const bonusEnergy = homePerks?.bonusEnergy || 0;
+  const challengeShield = buffs?.challengeShield || 0;
+  if (buffs?.challengeShield) buffs.challengeShield = 0;
+  const bossShieldBreak = buffs?.bossShieldBreak || 0;
+  if (buffs?.bossShieldBreak) buffs.bossShieldBreak = 0;
+  let hasFirstCrit = !!buffs?.firstStrikeCrit;
+  if (buffs?.firstStrikeCrit) buffs.firstStrikeCrit = false;
+
   const maxPlayerHp = hull.hp + bonusHp;
-  const maxPlayerShield = Math.max(1, 8 + engine.speed + bonusShield);
+  const maxPlayerShield = Math.max(1, 8 + engine.speed + bonusShield + challengeShield);
   const hasFruitPower = !!buffs?.fruitPower;
   if (buffs?.fruitPower) buffs.fruitPower = false;
 
   let playerHp = maxPlayerHp;
-  let playerShield = Math.min(maxPlayerShield, (buffs?.frostArmor ? 10 : 0) + (hasFruitPower ? 6 : 0) + bonusShield);
+  let playerShield = Math.min(maxPlayerShield, (buffs?.frostArmor ? 10 : 0) + (hasFruitPower ? 6 : 0) + bonusShield + challengeShield);
   let energy = Math.min(100, 30 + bonusEnergy);
   let enemyHp = enemy.hp;
-  let enemyShield = enemy.shield;
+  let enemyShield = Math.max(0, Math.round(enemy.shield * (1 - bossShieldBreak)));
   let enemyFrozen = !!buffs?.frostArmor;
   let hasFlameBuff = !!buffs?.flameShield;
   if (buffs?.frostArmor) buffs.frostArmor = false;
@@ -477,9 +489,13 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   };
 
   const log = [{ key: "第 {wave} 波「{boss}」进入射程，正在锁定你的飞船。", params: { wave: enemy.wave || 1, boss: enemy.name } }];
-  if (bonusHp > 0 || bonusDamage > 0 || bonusShield > 0) {
-    log.push({ key: "家园加成生效：船体 +{hp}、火力 +{dmg}、初始护盾 +{shield}。", params: { hp: bonusHp, dmg: bonusDamage, shield: bonusShield } });
+  if (bonusHp > 0 || (homePerks?.bonusDamage || 0) > 0 || bonusShield > 0) {
+    log.push({ key: "家园加成生效：船体 +{hp}、火力 +{dmg}、初始护盾 +{shield}。", params: { hp: bonusHp, dmg: homePerks?.bonusDamage || 0, shield: bonusShield } });
   }
+  if (bossShieldBreak > 0) log.push({ key: "📡 信号破译生效！开局直接瓦解敌舰 {pct}% 护盾。", params: { pct: Math.round(bossShieldBreak * 100) } });
+  if (challengeShield > 0) log.push({ key: "⏱️ 战前校准护盾就绪！开局获得 +{shield} 临时护盾。", params: { shield: challengeShield } });
+  if (hasFirstCrit) log.push({ key: "⚡ 战前火力校准就绪！首击造成 1.5 倍暴击伤害。" });
+  if (overchargeAtk > 0) log.push({ key: "🔥 武器过载充能生效！本战火力 +{atk}。", params: { atk: overchargeAtk } });
   if (hasFruitPower) log.push({ key: "饱食果园果实！本战攻击 +4 且开局获得 +6 护盾。" });
   if (enemyFrozen) log.push({ key: "暴风雪空调启动！开局获得 10 点护盾并冻结敌方！" });
   if (hasFlameBuff) log.push({ key: "喷火扇预热就绪！下次攻击追加 +6 火焰伤害。" });
@@ -515,10 +531,15 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     const weaponButtons = modules
       .filter((module) => module.slot === "武器" && unlocked.includes(module.id))
       .map((module) => {
-        const weaponTypeLabel = t(module.type === "magnetic" ? "磁能" : module.type === "thermal" ? "热能" : "脉冲");
+        const typeKeyMap = { magnetic: "磁能", thermal: "热能", gravity: "引力", cryo: "冷凝", bio: "生物能", pulse: "脉冲" };
+        const weaponTypeLabel = t(typeKeyMap[module.type] || "脉冲");
         return '<button type="button" aria-pressed="' + (module.id === weapon.id) + '" class="combat-weapon ' + (module.id === weapon.id ? "is-selected" : "") + '" data-weapon="' + module.id + '"><b>' + module.emoji + ' ' + t(module.name) + '</b><small>' + t("火力 {damage} · {kind}", { damage: module.damage + bonusDamage + (hasFruitPower ? 4 : 0), kind: weaponTypeLabel }) + '</small><em>' + t(module.id === weapon.id ? "已选中 · 用下方攻击按钮开火" : "点击切换为本回合武器") + '</em></button>';
       })
       .join("");
+
+    const gadgetButton = gadget
+      ? '<button class="combat-action energy-skill" data-action="gadget" ' + (gadgetUsed ? "disabled" : "") + '><b>' + gadget.emoji + ' ' + t(gadget.name) + '</b><small>' + t(gadget.gadgetDesc) + '</small><em>' + t(gadgetUsed ? "本战已使用" : "外挂绝技 · 限1次") + '</em></button>'
+      : "";
 
     const skillButtons = energySkills.map((skill) => {
       const countered = counters[skill.id] === enemy.type;
@@ -538,7 +559,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       '</div>' +
       '<div class="combat-hud"><section><b>' + t("我方状态") + '</b>' + bar(t("船体"), playerHp, maxPlayerHp, "#56bfda") + bar(t("护盾"), playerShield, maxPlayerShield, "#8e9cf0") + bar(t("能量"), energy, 100, "#e7a64d") + '</section><section><b>' + t("敌方状态") + '</b>' + bar(t(enemy.name), enemyHp, enemy.hp, "#e38a78") + bar(t("护盾"), enemyShield, enemy.shield, "#8e9cf0") + '<div class="enemy-element">' + elements[enemy.type].icon + ' ' + t("{element} · 弱点：{weak}", { element: enemyTypeName, weak: enemyWeakName }) + '</div></section></div>' +
       (lastResult ? '<div class="goal-card combat-result"><b>' + (lastResult.won ? (lastResult.rewardHeadline || t("🏆 战斗胜利 · 击退第 {wave} 波外星舰！", { wave: enemy.wave || 1 })) : t("飞船受损 · 本次没有战利品")) + '</b><p>' + (lastResult.won ? (lastResult.rewardDetail || t("战利品已带回工坊，浮岛迎来新一波备战周期。")) : t("浮岛护盾受冲击并争取到 3 步重整时间，可改装后再战。")) + '</p></div>' :
-      '<div class="combat-controls"><div class="combat-turn"><b>' + t("第 {round} 回合", { round }) + '</b><small>' + (enemyFrozen ? t("{boss} 被冻结，趁机行动！", { boss: t(enemy.name) }) : t("{boss} 准备发动主炮齐射。", { boss: t(enemy.name) })) + '　' + t("引擎机动 {speed}", { speed: engine.speed }) + '</small></div><div class="counter-wheel">' + t("五行相克：生物 ＞ 引力 ＞ 冷凝 ＞ 热能 ＞ 磁能 ＞ 生物") + '</div><div class="combat-weapon-list"><div class="weapon-selection-note">' + t("先选武器，再点下方攻击按钮开火") + '</div>' + weaponButtons + '</div><div class="combat-actions"><button class="combat-action basic-attack" data-action="basic"><b>' + weapon.emoji + ' ' + t("{name}攻击", { name: t(weapon.name) }) + '</b><small>' + t("造成 {damage} 点伤害；攻击后回复 25 能量", { damage: weaponTotalDmg }) + '</small><em>' + t("已装备武器 · 无需能量") + '</em></button><button class="combat-action evade-action" data-action="evade"><b>🌀 ' + t("机动规避") + '</b><small>' + t("不造成伤害，生成护盾并回复能量") + '</small><em>' + t("回复 18 能量") + '</em></button>' + skillButtons + '</div></div>') +
+      '<div class="combat-controls"><div class="combat-turn"><b>' + t("第 {round} 回合", { round }) + '</b><small>' + (enemyFrozen ? t("{boss} 被冻结，趁机行动！", { boss: t(enemy.name) }) : t("{boss} 准备发动主炮齐射。", { boss: t(enemy.name) })) + '　' + t("引擎机动 {speed}", { speed: engine.speed }) + '</small></div><div class="counter-wheel">' + t("五行相克：生物 ＞ 引力 ＞ 冷凝 ＞ 热能 ＞ 磁能 ＞ 生物") + '</div><div class="combat-weapon-list"><div class="weapon-selection-note">' + t("先选武器，再点下方攻击按钮开火") + '</div>' + weaponButtons + '</div><div class="combat-actions"><button class="combat-action basic-attack" data-action="basic"><b>' + weapon.emoji + ' ' + t("{name}攻击", { name: t(weapon.name) }) + '</b><small>' + t("造成 {damage} 点伤害；攻击后回复 25 能量", { damage: weaponTotalDmg }) + '</small><em>' + t("已装备武器 · 无需能量") + '</em></button><button class="combat-action evade-action" data-action="evade"><b>🌀 ' + t("机动规避") + '</b><small>' + t("不造成伤害，生成护盾并回复能量") + '</small><em>' + t("回复 18 能量") + '</em></button>' + gadgetButton + skillButtons + '</div></div>') +
       '<div class="combat-log"><b>' + t("交战记录") + '</b>' + log.slice(-4).map((line) => '<p>' + formatLog(line) + '</p>').join("") + '</div>' +
       (lastResult ? '<button class="primary-button" id="combat-finish">' + t("返回飞船配置") + '</button>' : '') +
       '</div>';
@@ -569,18 +590,23 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
 
   async function takeTurn(action) {
     if (!active || locked || ended) return;
+    if (action === "gadget" && (!gadget || gadgetUsed)) return;
     const skill = energySkills.find((item) => item.id === action);
     if (skill && energy < skill.cost) return;
     locked = true;
     container.querySelectorAll("[data-action], [data-weapon]").forEach((button) => { button.disabled = true; });
 
-    if (action === "evade") {
+    if (action === "evade" || (action === "gadget" && gadget?.gadgetSkill === "overclock")) {
       sfx("shield");
       stage3d?.playVfx("player-shield");
     } else {
       sfx(action === "gravity" ? "shield" : "laser");
-      if (action === "gravity") stage3d?.playVfx("player-shield");
-      const boltColor = skill ? elements[skill.id].style : (weapon.type === "thermal" ? "#ff7043" : weapon.type === "magnetic" ? "#38bdf8" : "#fde047");
+      if (action === "gravity" || (action === "gadget" && gadget?.gadgetSkill === "blizzard")) stage3d?.playVfx("player-shield");
+      const boltColor = skill
+        ? elements[skill.id].style
+        : action === "gadget"
+        ? "#7dd3fc"
+        : (weapon.type === "thermal" ? "#ff7043" : weapon.type === "magnetic" ? "#38bdf8" : weapon.type === "gravity" ? "#c084fc" : "#fde047");
       stage3d?.playVfx("player-attack", boltColor);
     }
     await wait(360);
@@ -588,7 +614,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
 
     const frozenBeforeAction = enemyFrozen;
     let damage = 0;
-    let attackType = weapon.type === "magnetic" || weapon.type === "thermal" ? weapon.type : null;
+    let attackType = weapon.type && elements[weapon.type] ? weapon.type : null;
     let energyGain = 0;
     let skipEnemyAttack = false;
     let ignoreShield = false;
@@ -598,8 +624,26 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
 
     if (action === "basic") {
       damage = weapon.damage + bonusDamage + (hasFruitPower ? 4 : 0);
-      attackType = weapon.type === "magnetic" || weapon.type === "thermal" ? weapon.type : null;
+      attackType = weapon.type && elements[weapon.type] ? weapon.type : null;
       energyGain = 25;
+    } else if (action === "gadget") {
+      gadgetUsed = true;
+      if (gadget.gadgetSkill === "blizzard") {
+        damage = 6;
+        attackType = "cryo";
+        shieldGain = 10;
+        skipEnemyAttack = true;
+        enemyFrozen = true;
+        pushLog("🌀❄️ 暴风雪空调全功率冷吹！护盾 +10 并冻结敌舰。");
+      } else if (gadget.gadgetSkill === "overclock") {
+        energyGain = 35;
+        shieldGain = 8;
+        pushLog("⏰ 逃跑闹钟超频！回复 35 能量并生成 8 点护盾。");
+      } else {
+        heal = 10;
+        shieldGain = 6;
+        pushLog("💡 深夜冰箱灯制冷修复！船体 +10、护盾 +6。");
+      }
     } else if (action === "evade") {
       const gain = 6 + engine.speed;
       playerShield = Math.min(maxPlayerShield, playerShield + gain);
@@ -636,6 +680,11 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
 
     let absorbed = 0;
     if (damage > 0) {
+      if (hasFirstCrit) {
+        hasFirstCrit = false;
+        damage = Math.round(damage * 1.5);
+        pushLog("⚡ 战前暴击校准触发！本次伤害提升至 1.5 倍！");
+      }
       if (hasFlameBuff) {
         hasFlameBuff = false;
         if (buffs) buffs.flameShield = false;
@@ -649,7 +698,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       enemyHp = Math.max(0, enemyHp - (damage - absorbed));
       pushLog("第 {round} 回合：用{actionName}造成 {damage} 点伤害，敌方护盾吸收 {absorbed}。", {
         round,
-        actionName: skill ? skill.label : weapon.name,
+        actionName: action === "gadget" ? gadget.name : skill ? skill.label : weapon.name,
         damage,
         absorbed
       });

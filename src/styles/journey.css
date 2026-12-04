@@ -36,6 +36,13 @@
 .threat-fight-btn{border:1px solid rgba(255,255,255,.25);border-radius:999px;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;padding:5px 10px;font:700 10px inherit;cursor:pointer;white-space:nowrap;flex-shrink:0}
 .threat-bar.is-alert .threat-fight-btn{background:linear-gradient(135deg,#f43f5e,#e11d48)}
 .threat-fight-btn:hover{filter:brightness(1.1)}
+.threat-pwr{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;white-space:nowrap}
+.threat-pwr.is-strong{background:rgba(16,185,129,.22);color:#6ee7b7}
+.threat-pwr.is-warn{background:rgba(245,158,11,.25);color:#fde68a}
+.craft-quota-bar{display:flex;align-items:center;justify-content:space-between;padding:7px 11px;margin:8px 0;border-radius:10px;background:#eef5eb;border:1px solid #d1e2cb;color:#2f5542;font-size:11px}
+.craft-extra-box{margin-top:10px;padding:10px 12px;border-radius:12px;background:#fff8eb;border:1px solid #ebd7a7;color:#6c521b;display:grid;gap:8px;font-size:11px}
+.craft-extra-actions{display:flex;flex-wrap:wrap;gap:6px}
+.ship-buff-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .tactical-cards{display:flex;gap:6px;justify-content:center;overflow-x:auto;scrollbar-width:none;padding:1px 0}
 .tactical-cards::-webkit-scrollbar{display:none}
 .tactical-card-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid #d5e3d1;border-radius:999px;background:rgba(255,253,242,.93);backdrop-filter:blur(8px);color:#2f5242;padding:5px 10px;font:700 11px inherit;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px rgba(16,32,54,.25);transition:transform .12s ease}
