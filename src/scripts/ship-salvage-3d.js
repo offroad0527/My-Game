@@ -13,7 +13,7 @@ import {
   createGlowSprite,
   createPopupSprite,
   disposeScene3D
-} from "./scene3d-shared.js?v=cg-v10";
+} from "./scene3d-shared.js?v=cg-v11";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play(name);
@@ -28,6 +28,8 @@ const CHAIN_SPECS = [
   {
     id: "plasmaCore",
     side: "前舷",
+    dependsOn: "alloyBeam",
+    depHint: "⚡ 前舷反应堆通着高压电！先转到「左舷」拉断电源总闸！",
     azimuth: 0.45,
     polar: 1.08,
     pos: [0, 0.25, 1.52],
@@ -44,12 +46,14 @@ const CHAIN_SPECS = [
   {
     id: "titaniumPlate",
     side: "右舷",
+    dependsOn: null,
+    pressures: 3,
     azimuth: Math.PI * 0.5,
     polar: 1.05,
     pos: [1.56, 0.18, 0],
     rotY: Math.PI * 0.5,
     lockType: "clamps",
-    lockName: "液压锁臂",
+    lockName: "液压泄压阀",
     lockColor: "#eab308",
     bulkName: "外层整流罩",
     bulkColor: "#5e758f",
@@ -60,6 +64,8 @@ const CHAIN_SPECS = [
   {
     id: "warpCoil",
     side: "舰尾",
+    dependsOn: "titaniumPlate",
+    depHint: "💨 舰尾被高压油管锁死！先转到「右舷」拧松泄压阀！",
     azimuth: Math.PI,
     polar: 1.06,
     pos: [0, 0.22, -1.56],
@@ -76,12 +82,13 @@ const CHAIN_SPECS = [
   {
     id: "alloyBeam",
     side: "左舷",
+    dependsOn: null,
     azimuth: -Math.PI * 0.5,
     polar: 1.02,
     pos: [-1.56, 0.2, 0],
     rotY: -Math.PI * 0.5,
     lockType: "radome",
-    lockName: "雷达传感罩",
+    lockName: "电源总闸",
     lockColor: "#a855f7",
     bulkName: "船体脊背舱盖",
     bulkColor: "#63738c",
@@ -236,41 +243,70 @@ function createCoreModuleMesh(spec) {
 
 function buildDerelictShipHull(shipType) {
   const ship = new THREE.Group();
-  const hullMat = makeMat(shipType.hullColor, { roughness: 0.45, metalness: 0.42 });
-  const trimMat = makeMat(shipType.accentColor, { roughness: 0.35, metalness: 0.5 });
+  const hullMat = makeMat(shipType.hullColor, { roughness: 0.42, metalness: 0.45 });
+  const trimMat = makeMat(shipType.accentColor, { roughness: 0.32, metalness: 0.52 });
+  const darkMat = makeMat("#22324a", { roughness: 0.55, metalness: 0.55 });
 
   if (shipType.id === "star-scout") {
-    const fuselage = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.25, 2.55), hullMat);
-    fuselage.castShadow = true;
-    ship.add(fuselage);
-    const wingL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.18, 1.5), trimMat);
-    wingL.position.set(-1.35, -0.25, 0);
-    const wingR = wingL.clone();
-    wingR.position.x = 1.35;
-    ship.add(wingL, wingR);
+    const coreHull = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.38, 2.55, 8), hullMat);
+    coreHull.rotation.x = Math.PI * 0.5;
+    coreHull.scale.set(1.15, 1, 0.58);
+    coreHull.castShadow = true;
+    ship.add(coreHull);
+
+    const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.1, 6), trimMat);
+    noseCone.rotation.x = Math.PI * 0.5;
+    noseCone.scale.set(1.1, 1, 0.52);
+    noseCone.position.set(0, 0, 1.72);
+    ship.add(noseCone);
+
+    [-1, 1].forEach((s) => {
+      const deltaWing = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.14, 1.65), trimMat);
+      deltaWing.position.set(s * 1.48, -0.18, -0.2);
+      deltaWing.rotation.y = s * -0.32;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.65, 0.72), darkMat);
+      fin.position.set(s * 1.1, 0.46, -0.95);
+      fin.rotation.z = s * -0.22;
+      ship.add(deltaWing, fin);
+    });
+
     const canopy = new THREE.Mesh(
-      new THREE.SphereGeometry(0.68, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      makeMat("#7dd3fc", { roughness: 0.14, metalness: 0.25, transparent: true, opacity: 0.78 })
+      new THREE.SphereGeometry(0.62, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      makeMat("#7dd3fc", { roughness: 0.14, metalness: 0.25, transparent: true, opacity: 0.82 })
     );
-    canopy.position.set(0, 0.6, 0.15);
+    canopy.scale.set(0.95, 0.85, 1.35);
+    canopy.position.set(0, 0.58, 0.28);
     ship.add(canopy);
   } else if (shipType.id === "cargo-hauler") {
-    const hull = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.5, 2.3, 8), hullMat);
+    const hull = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.44, 2.7, 10), hullMat);
     hull.rotation.x = Math.PI * 0.5;
+    hull.scale.set(1.05, 1, 0.78);
     hull.castShadow = true;
     ship.add(hull);
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.65, 0.95), trimMat);
-    bridge.position.set(0, 0.95, 0.25);
+    [-1.42, 1.42].forEach((x) => {
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.9, 8), trimMat);
+      pod.rotation.x = Math.PI * 0.5;
+      pod.position.set(x, -0.1, 0);
+      ship.add(pod);
+    });
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.65, 0.92), trimMat);
+    bridge.position.set(0, 0.92, 0.42);
     ship.add(bridge);
   } else {
-    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.85, 0.92, 14), hullMat);
+    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.88, 0.76, 18), hullMat);
     saucer.castShadow = true;
     ship.add(saucer);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.65, 0.08, 8, 28),
+      makeMat(shipType.glow, { emissive: shipType.glow, emissiveIntensity: 0.7 })
+    );
+    ring.rotation.x = Math.PI * 0.5;
+    ship.add(ring);
     const dome = new THREE.Mesh(
       new THREE.SphereGeometry(0.92, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
-      makeMat("#80f2d0", { roughness: 0.18, metalness: 0.2, transparent: true, opacity: 0.76 })
+      makeMat("#80f2d0", { roughness: 0.18, metalness: 0.2, transparent: true, opacity: 0.78 })
     );
-    dome.position.y = 0.44;
+    dome.position.y = 0.36;
     ship.add(dome);
   }
   return ship;
@@ -318,15 +354,17 @@ function mount({ container, shipIndex = 0, starsCount = 0, onResult, onSkip }) {
   let renderer, scene, camera, controls, rafId = 0, ro = null;
   let closed = false, stepsCount = 0;
   let hintState = {
-    key: "拖动飞船或点左/右旋转 90°，按「锁止部件 → 装甲护板 → 核心配件」顺序拆解！",
+    key: "拖动旋转飞船！先找「左舷电源闸」断电、「右舷泄压阀」连点3下泄压，再拆解前舷与舰尾！",
     params: null
   };
   let targetCamSpherical = null;
+  let secretFound = false;
   const collectedIds = [];
   const chains = [];
   const clickableTargets = [];
   const popups = [];
   const flyoffs = [];
+  const conduits = [];
   let unsubLang = null;
 
   try {
@@ -427,6 +465,7 @@ function mount({ container, shipIndex = 0, starsCount = 0, onResult, onSkip }) {
       spec,
       mountRoot,
       lockDetached: false,
+      pressureLeft: spec.pressures || 1,
       bulkOpened: false,
       coreCollected: false,
       lock,
@@ -442,6 +481,31 @@ function mount({ container, shipIndex = 0, starsCount = 0, onResult, onSkip }) {
     clickableTargets.push(lock.hitMesh, bulkhead.hitMesh, core.hitMesh);
   });
 
+  // Cross-side glowing conduit pipes linking左舷->前舷 and 右舷->舰尾
+  const makeConduitPipe = (pts, colorHex, fromId) => {
+    const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    const mat = makeMat(colorHex, { emissive: colorHex, emissiveIntensity: 0.85, roughness: 0.25 });
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.048, 8, false), mat);
+    shipGroup.add(mesh);
+    conduits.push({ mat, fromId });
+  };
+  makeConduitPipe([[-1.72, 0.42, 0.1], [-1.52, 0.78, 0.88], [-0.85, 0.72, 1.56], [0, 0.48, 1.72]], "#f43f5e", "alloyBeam");
+  makeConduitPipe([[1.72, 0.4, -0.1], [1.52, 0.76, -0.92], [0.85, 0.7, -1.56], [0, 0.48, -1.72]], "#f59e0b", "titaniumPlate");
+
+  // Dorsal Secret Hatch on top deck (pops open after >= 2 cores extracted)
+  const secretGroup = new THREE.Group();
+  secretGroup.position.set(0, 0.86, -0.45);
+  const secretLid = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.36, 0.14, 12),
+    makeMat("#facc15", { emissive: "#eab308", emissiveIntensity: 0.7, metalness: 0.5 })
+  );
+  const secretHit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.7), new THREE.MeshBasicMaterial({ visible: false }));
+  secretGroup.add(secretLid, secretHit);
+  secretGroup.visible = false;
+  secretHit.userData = { kind: "secret" };
+  shipGroup.add(secretGroup);
+  clickableTargets.push(secretHit);
+
   function spawnPopup(worldPos, text, color) {
     const pop = createPopupSprite(text, color);
     pop.sprite.position.copy(worldPos).add(new THREE.Vector3(0, 0.45, 0));
@@ -449,8 +513,14 @@ function mount({ container, shipIndex = 0, starsCount = 0, onResult, onSkip }) {
     popups.push({ pop, life: 1.05 });
   }
 
+  function isChainReady(chain) {
+    if (!chain.spec.dependsOn) return true;
+    const dep = chains.find(x => x.spec.id === chain.spec.dependsOn);
+    return !!dep?.lockDetached;
+  }
+
   function updateGuideRing() {
-    const nextChain = chains.find((c) => !c.coreCollected);
+    const nextChain = chains.find((c) => !c.coreCollected && isChainReady(c)) || chains.find((c) => !c.coreCollected);
     if (!nextChain) {
       guideRing.visible = false;
       return;
@@ -538,17 +608,61 @@ function mount({ container, shipIndex = 0, starsCount = 0, onResult, onSkip }) {
     const { kind, chain } = hitUserData;
     const worldPos = new THREE.Vector3();
 
+    if (kind === "secret") {
+      if (secretFound || collectedIds.length < 2) return;
+      secretFound = true;
+      secretGroup.visible = false;
+      sfx("victory");
+      secretGroup.getWorldPosition(worldPos);
+      spawnPopup(worldPos, t("🎁 发现暗格秘宝！+2 星 +1 策略卡"), "#fde047");
+      hintState = { key: "🎁 顶舱秘密暗格已回收！额外获 +2 星与 +1 策略卡！", params: null };
+      refreshHud();
+      return;
+    }
+
     if (kind === "lock") {
       if (chain.lockDetached) return;
+      if (!isChainReady(chain)) {
+        sfx("error");
+        chain.shakeTimer = 0.4;
+        chain.lock.group.getWorldPosition(worldPos);
+        spawnPopup(worldPos, t("⚡ 请先解除他侧联动！"), "#f43f5e");
+        hintState = { key: chain.spec.depHint, params: null };
+        const depChain = chains.find(x => x.spec.id === chain.spec.dependsOn);
+        if (depChain) setTimeout(() => { if (!closed) focusChain(depChain.idx); }, 420);
+        refreshHud();
+        return;
+      }
+      if (chain.pressureLeft > 1) {
+        chain.pressureLeft--;
+        stepsCount++;
+        sfx("hydraulic");
+        chain.lock.group.rotation.z += Math.PI * 0.65;
+        chain.lock.group.getWorldPosition(worldPos);
+        spawnPopup(worldPos, t("💨 泄压中 ({done}/3)", { done: (chain.spec.pressures || 3) - chain.pressureLeft }), "#fde68a");
+        hintState = {
+          key: "💨 正在释放右舷高压蒸汽（还需点 {left} 下）…",
+          params: { left: chain.pressureLeft }
+        };
+        refreshHud();
+        return;
+      }
       chain.lockDetached = true;
       stepsCount++;
       sfx("unlatch");
+      conduits.forEach(cd => {
+        if (cd.fromId === chain.spec.id) {
+          cd.mat.color.set("#34d399");
+          cd.mat.emissive.set("#10b981");
+          cd.mat.emissiveIntensity = 0.9;
+        }
+      });
       chain.lock.group.getWorldPosition(worldPos);
       spawnPopup(worldPos, t("✓ 已拆除{part}", { part: t(chain.spec.lockName) }), "#7dd3fc");
       const outDir = new THREE.Vector3(0, 0.5, 1.8).applyAxisAngle(new THREE.Vector3(0, 1, 0), chain.spec.rotY);
       flyoffs.push({ mesh: chain.lock.group, vel: outDir, rotVel: 0.12, life: 0.55 });
       hintState = {
-        key: "「{lock}」已解除锁定！现在可滑开「{bulk}」。",
+        key: "「{lock}」已解除锁定！联动管路转绿，现在可滑开「{bulk}」。",
         params: { lock: t(chain.spec.lockName), bulk: t(chain.spec.bulkName) }
       };
       refreshHud();
@@ -603,14 +717,21 @@ function mount({ container, shipIndex = 0, starsCount = 0, onResult, onSkip }) {
       chain.core.group.getWorldPosition(worldPos);
       spawnPopup(worldPos, `+1 ${chain.spec.coreEmoji} ${t(chain.spec.coreName)}`, "#86efac");
       chain.core.group.visible = false;
+      if (collectedIds.length >= 2 && !secretFound && !secretGroup.visible) {
+        secretGroup.visible = true;
+        secretGroup.getWorldPosition(worldPos);
+        spawnPopup(worldPos, t("🎁 顶舱暗格弹开！"), "#fde047");
+      }
       hintState = collectedIds.length >= 4
         ? { key: "4 个核心配件全部拆解完成！点击右下角按钮带回工坊！", params: null }
+        : secretGroup.visible && !secretFound
+        ? { key: "🎁 顶舱秘密暗格已弹开！转动到船顶点击拾取，或继续拆解其余部位。", params: null }
         : {
             key: "已回收「{core}」({n}/4)！旋转飞船继续拆解其余部位。",
             params: { core: t(chain.spec.coreName), n: collectedIds.length }
           };
       refreshHud();
-      if (collectedIds.length >= 4) {
+      if (collectedIds.length >= 4 && (!secretGroup.visible || secretFound)) {
         window.SDK_MANAGER?.happytime?.();
         setTimeout(() => {
           if (!closed) finishSalvage();
@@ -621,13 +742,14 @@ function mount({ container, shipIndex = 0, starsCount = 0, onResult, onSkip }) {
 
   function finishSalvage() {
     if (closed) return;
-    const bonusStars = collectedIds.length >= 4 ? 1 : 0;
+    const bonusStars = (collectedIds.length >= 4 ? 1 : 0) + (secretFound ? 2 : 0);
     cleanup();
     onResult?.({
       shipId: shipType.id,
       shipName: shipType.name,
       parts: [...collectedIds],
       bonusStars,
+      secretBonus: secretFound,
       stepsCount
     });
   }
@@ -668,6 +790,7 @@ function mount({ container, shipIndex = 0, starsCount = 0, onResult, onSkip }) {
     const hits = raycaster.intersectObjects(clickableTargets, false);
     for (const h of hits) {
       const ud = h.object.userData;
+      if (ud.kind === "secret" && secretGroup.visible && !secretFound) { handlePartClick(ud); return; }
       if (ud.kind === "lock" && !ud.chain.lockDetached) { handlePartClick(ud); return; }
       if (ud.kind === "bulkhead" && !ud.chain.bulkOpened) { handlePartClick(ud); return; }
       if (ud.kind === "core" && ud.chain.bulkOpened && !ud.chain.coreCollected) { handlePartClick(ud); return; }

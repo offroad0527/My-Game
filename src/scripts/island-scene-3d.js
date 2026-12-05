@@ -6,8 +6,8 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v10";
-import { applyDioramaEnv, createGlowSprite } from "./scene3d-shared.js?v=cg-v10";
+import { t, onLangChange } from "./i18n.js?v=cg-v11";
+import { applyDioramaEnv, createGlowSprite } from "./scene3d-shared.js?v=cg-v11";
 
 const TOTAL_TILES = window.GAME_DATA.boardKinds.length;
 const ROUTE = Array.from({ length: TOTAL_TILES }, (_, index) => {

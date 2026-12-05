@@ -502,7 +502,7 @@ function showRest() {
   };
   $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
   $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-  import("./solar-system.js?v=cg-v10").then(module => {
+  import("./solar-system.js?v=cg-v11").then(module => {
     if (!host.isConnected || $("event-card").hidden) return;
     scene = module.mount(host); restView = scene;
     host.querySelector(".rest-loading").hidden = true;
@@ -560,6 +560,19 @@ function grantTacticalCard(preferredId = null) {
   return card;
 }
 
+const getIslandMaxHp = () => 100 + (journey.homeLevel || 0) * 30;
+const getIslandArmor = () => (journey.homeLevel || 0) * 2;
+const getIslandCurHp = () => {
+  const maxHp = getIslandMaxHp();
+  return Math.max(0, Math.min(maxHp, Math.round((journey.islandIntegrity / 100) * maxHp)));
+};
+const getSiegeDamage = () => Math.max(8, ((journey.threat?.wave || 1) <= 1 ? 15 : 20) - getIslandArmor());
+const getUnlockStage = () => {
+  if (previewMode || (journey.threat?.wins || 0) >= 2 || lap >= 3) return 3;
+  if ((journey.threat?.wins || 0) >= 1 || lap >= 2 || (journey.homeLevel || 0) >= 1) return 2;
+  return 1;
+};
+
 function getPlayerCombatPower() {
   const hull = shipModules.find(m => m.id === shipLoadout.船体) || shipModules[0];
   const engine = shipModules.find(m => m.id === shipLoadout.引擎) || shipModules[3];
@@ -615,7 +628,10 @@ function getIdleBoardHint() {
   const myPwr = getPlayerCombatPower();
   const bossPwr = getBossCombatPower(boss);
   if (th.alertActive) {
-    return { key: "🚨 第 {wave} 波「{boss}」已抵近浮岛！点击顶部迎战按钮或飞船工坊出击", params: { wave: th.wave, boss: boss.name } };
+    return { key: "🚨 第 {wave} 波「{boss}」正在围攻！继续掷骰将扣 {dmg} 血，可强闯整备或立即迎战", params: { wave: th.wave, boss: boss.name, dmg: getSiegeDamage() } };
+  }
+  if (getUnlockStage() === 1) {
+    return { key: "新手第 {wave} 波备战（还剩 {steps} 步）· 先踩森林/物品关收零件，准备好了点顶部迎战", params: { wave: th.wave, steps: th.stepsLeft } };
   }
   if (myPwr < bossPwr) {
     return { key: "战力 {myPwr}/{bossPwr} 偏弱 · 建议踩解答关破盾、工坊造混搭武器或拆船升级", params: { myPwr, bossPwr } };
@@ -634,25 +650,41 @@ function renderThreatBar() {
   const boss = getCurrentBoss();
   const myPwr = getPlayerCombatPower();
   const bossPwr = getBossCombatPower(boss);
+  const curHp = getIslandCurHp();
+  const maxHp = getIslandMaxHp();
+  const hpPct = Math.max(0, Math.min(100, Math.round((curHp / maxHp) * 100)));
   const lang = window.I18N?.getLang?.() || "zh";
-  const sig = `${lang}|${th.wave}|${th.stepsLeft}|${th.maxSteps}|${th.alertActive ? 1 : 0}|${myPwr}|${bossPwr}`;
+  const sig = `${lang}|${th.wave}|${th.stepsLeft}|${th.maxSteps}|${th.alertActive ? 1 : 0}|${myPwr}|${bossPwr}|${curHp}|${maxHp}|${journey.homeLevel}`;
   if (sig === lastThreatRenderSig) return;
   lastThreatRenderSig = sig;
   const ratio = th.alertActive ? 1 : Math.max(0, Math.min(1, (th.maxSteps - th.stepsLeft) / Math.max(1, th.maxSteps)));
   const pct = Math.round(ratio * 100);
   const elemIcon = { bio: "🌱", thermal: "🔥", gravity: "🪨", magnetic: "🧲", cryo: "❄️" }[boss.type] || "🛸";
   const pwrCls = myPwr >= bossPwr ? "is-strong" : "is-warn";
+  const hpCls = hpPct > 55 ? "is-ok" : hpPct > 25 ? "is-mid" : "is-low";
   bar.classList.toggle("is-alert", !!th.alertActive);
   bar.innerHTML =
-    '<div class="threat-info">' +
-      '<div class="threat-head"><span>' + elemIcon + '</span><b>' + t("第 {wave} 波 · {boss}", { wave: th.wave, boss: t(boss.name) }) + '</b><span class="threat-pwr ' + pwrCls + '">⚔️' + myPwr + '/' + bossPwr + '</span><span class="threat-steps">' + (th.alertActive ? t("🚨 已抵近！") : t("还剩 {steps} 步", { steps: th.stepsLeft })) + '</span></div>' +
-      '<div class="threat-meter"><span style="width:' + pct + '%"></span></div>' +
+    '<div class="threat-top">' +
+      '<div class="threat-info">' +
+        '<div class="threat-head"><span>' + elemIcon + '</span><b>' + t("第{wave}波·{boss}", { wave: th.wave, boss: t(boss.name) }) + '</b><span class="threat-pwr ' + pwrCls + '">⚔️' + myPwr + '/' + bossPwr + '</span><span class="threat-steps">' + (th.alertActive ? t("🚨 围攻中!") : t("剩{steps}步", { steps: th.stepsLeft })) + '</span></div>' +
+        '<div class="threat-meter"><span style="width:' + pct + '%"></span></div>' +
+      '</div>' +
+      '<button type="button" id="threat-fight-btn" class="threat-fight-btn">⚔️ ' + t(th.alertActive ? "迎战" : "出击") + '</button>' +
     '</div>' +
-    '<button type="button" id="threat-fight-btn" class="threat-fight-btn">⚔️ ' + t(th.alertActive ? "立即迎战" : "备战出击") + '</button>';
+    '<button type="button" id="island-hp-row" class="island-hp-row" title="' + t("点击前往家园修补或升级浮岛") + '">' +
+      '<span class="island-hp-label">🏝️ Lv.' + (journey.homeLevel || 0) + ' ' + curHp + '/' + maxHp + '</span>' +
+      '<span class="island-hp-track"><span class="island-hp-fill ' + hpCls + '" style="width:' + hpPct + '%"></span></span>' +
+      '<span class="island-hp-fix">🔧</span>' +
+    '</button>';
   $("threat-fight-btn").onclick = () => {
     if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return;
     sfx("click");
     open("飞船工坊");
+  };
+  $("island-hp-row").onclick = () => {
+    if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return;
+    sfx("click");
+    open("家园");
   };
 }
 
@@ -684,11 +716,18 @@ function renderRemotePicker() {
 function renderTacticalCards() {
   const host = $("tactical-cards");
   if (!host) return;
+  const unlocked = getUnlockStage() >= 2;
   const blocked = sdk?.isPaused?.() || isMoving || journey.restUntil > Date.now();
   const lang = window.I18N?.getLang?.() || "zh";
-  const sig = `${lang}|${blocked ? 1 : 0}|${journey.buffs.glitchGuard ? 1 : 0}|` + TACTICAL_CARDS.map(c => journey.cards?.[c.id] || 0).join(",");
+  const sig = `${lang}|${unlocked ? 1 : 0}|${blocked ? 1 : 0}|${journey.buffs.glitchGuard ? 1 : 0}|` + TACTICAL_CARDS.map(c => journey.cards?.[c.id] || 0).join(",");
   if (sig !== lastCardsRenderSig) {
     lastCardsRenderSig = sig;
+    if (!unlocked) {
+      host.innerHTML = '<span class="tactical-unlock-hint">🔒 ' + t("击退第 1 波后解锁「策略控步手牌」") + '</span>';
+      remotePickerOpen = false;
+      renderRemotePicker();
+      return;
+    }
     host.innerHTML = TACTICAL_CARDS.map(card => {
       const count = journey.cards?.[card.id] || 0;
       const isShieldActive = card.id === "shield" && journey.buffs.glitchGuard;
@@ -749,15 +788,18 @@ function advanceThreatAfterTurn() {
       th.alertActive = true;
       th.overdueRolls = 0;
       sfx("error");
-      setBoardMessage("🚨 第 {wave} 波「{boss}」已抵近浮岛！点击顶部迎战按钮击退它！", { wave: th.wave, boss: boss.name });
+      setBoardMessage("🚨 第 {wave} 波「{boss}」已抵近浮岛！现在继续掷骰将受围攻扣血，也可立即迎战！", { wave: th.wave, boss: boss.name });
     }
   } else {
     th.overdueRolls = (th.overdueRolls || 0) + 1;
-    if (th.overdueRolls % 2 === 0) {
-      journey.islandIntegrity = Math.max(0, journey.islandIntegrity - 20);
-      sfx("error");
-      setBoardMessage("💥 「{boss}」在浮岛上空炮击骚扰！完好度降至 {pct}%，快点击顶部迎战！", { boss: boss.name, pct: journey.islandIntegrity });
-    }
+    const dmg = getSiegeDamage();
+    const maxHp = getIslandMaxHp();
+    const lossPct = Math.max(5, Math.ceil((dmg / maxHp) * 100));
+    journey.islandIntegrity = Math.max(0, journey.islandIntegrity - lossPct);
+    const bar = $("threat-bar");
+    if (bar) { bar.classList.remove("is-hit"); void bar.offsetWidth; bar.classList.add("is-hit"); }
+    sfx("error");
+    setBoardMessage("💥 「{boss}」登岛围攻！浮岛受损 -{dmg} 血（{cur}/{max}），可继续强闯或立即反击！", { boss: boss.name, dmg, cur: getIslandCurHp(), max: maxHp });
   }
   renderThreatBar();
 }
@@ -827,6 +869,7 @@ function showHome(_canBuild = true, homeFb = null, decorFb = null, orchardFb = n
 
     const homePerks = getHomePerks();
     const perkBadges = [
+      '<span class="perk-chip">🏝️ ' + t("浮岛血量 {cur}/{max} · 护甲 {armor}", { cur: getIslandCurHp(), max: getIslandMaxHp(), armor: getIslandArmor() }) + '</span>',
       homePerks.bonusHp ? '<span class="perk-chip">🛡️ ' + t("飞船耐久 +{n}", { n: homePerks.bonusHp }) + '</span>' : "",
       homePerks.bonusDamage ? '<span class="perk-chip">⚔️ ' + t("武器火力 +{n}", { n: homePerks.bonusDamage }) + '</span>' : "",
       homePerks.bonusShield ? '<span class="perk-chip">💠 ' + t("开局护盾 +{n}", { n: homePerks.bonusShield }) + '</span>' : "",
@@ -837,7 +880,7 @@ function showHome(_canBuild = true, homeFb = null, decorFb = null, orchardFb = n
 
     $("event-content").innerHTML =
       '<div class="home-preview level-' + lv + ' style-' + journey.homeStyle + '"><div class="home-moon">☾</div><div class="home-art">' + ["🌱", "🏠", "🏡", "🏰"][lv] + '</div><div class="home-furniture">' + furnitureCatalog.filter(item => journey.furniture.includes(item.id)).map(item => '<span title="' + t(item.name) + '">' + item.icon + '</span>').join("") + '</div><div class="home-garden">' + gardenIcons + '</div></div>' +
-      '<div class="goal-card"><b>' + t(cur.name) + '</b><p>' + t("家园等级 {level}/3 · 浮岛完好度 {integrity}%", { level: lv, integrity: journey.islandIntegrity }) + '</p><small>' + t("浮岛中央随时点击小屋即可进入；房屋与家具直接为飞船提供出战增益。") + '</small>' + (perkBadges ? '<div class="perk-chip-row">' + perkBadges + '</div>' : "") + '</div>' +
+      '<div class="goal-card"><b>' + t(cur.name) + '</b><p>' + t("家园等级 {level}/3 · 浮岛生命 {cur}/{max} ({integrity}%)", { level: lv, cur: getIslandCurHp(), max: getIslandMaxHp(), integrity: journey.islandIntegrity }) + '</p><small>' + t("升级家园可永久提升浮岛生命上限 (+30/级) 与抗围攻护甲 (+2/级)！") + '</small>' + (perkBadges ? '<div class="perk-chip-row">' + perkBadges + '</div>' : "") + '</div>' +
       (damaged
         ? '<div class="recipe-card"><b>🔧 ' + t("浮岛受损修复") + '</b><p>' + t("外星突袭造成浮岛破损（当前完好度 {integrity}%），使用拆解合金梁或材料即可修复 +25% 并获 +2 星。", { integrity: journey.islandIntegrity }) + '</p>' +
           '<button id="repair-island-alloy" class="item-choice" ' + (journey.shipParts.alloyBeam < 1 ? "disabled" : "") + '>🪵 ' + t("合金梁修复 (+25%)") + '</button> ' +
@@ -992,10 +1035,15 @@ function tickJourney() {
   renderTacticalCards();
   syncHomeRipeBadge();
   const rest = Math.max(0, journey.restUntil - Date.now());
-  $("roll-button").disabled = isMoving || rest > 0 || journey.energy.value === 0;
-  $("roll-button").textContent = rest > 0
+  const rollBtn = $("roll-button");
+  rollBtn.disabled = isMoving || rest > 0 || journey.energy.value === 0;
+  const inSiege = !!journey.threat?.alertActive && rest <= 0 && journey.energy.value > 0;
+  rollBtn.classList.toggle("is-siege", inSiege);
+  rollBtn.textContent = rest > 0
     ? t("休息 {time}", { time: timeLabel(rest) })
-    : journey.energy.value === 0 ? t("体力不足") : t("掷骰 · ⚡1");
+    : journey.energy.value === 0 ? t("体力不足")
+    : inSiege ? t("掷骰 · ⚠扣{dmg}血", { dmg: getSiegeDamage() })
+    : t("掷骰 · ⚡1");
   if ($("energy-dialog").open) {
     const clock = $("recovery-clock");
     if (clock) clock.textContent = journey.energy.value >= J.CAP ? t("体力已满") : t("下一点体力：{time}", { time: timeLabel(J.remaining(journey.energy)) });
@@ -1444,7 +1492,7 @@ function showForest(resume = false, selectedSeason = null) {
 }
 
 function open(k) {
-  if (!(window.SHIP_SALVAGE_3D && window.MASHUP_STAGE && window.BATTLE_SCENE && window.GAME_QUIZ_BANK) && window.__SUBSCENES_READY__) {
+  if (!(window.SHIP_SALVAGE_3D && window.CHALLENGE_GAMES && window.MASHUP_STAGE && window.BATTLE_SCENE && window.GAME_QUIZ_BANK) && window.__SUBSCENES_READY__) {
     return window.__SUBSCENES_READY__.then(() => open(k));
   }
   remotePickerOpen = false;
@@ -1480,15 +1528,16 @@ function open(k) {
   if (k === "建筑格" || k === "家园") { showHome(true); return; }
   if (k === "探险格") {
     const renderExploreHub = () => {
+      const ruinsOpen = getUnlockStage() >= 3;
       $("event-type").textContent = t("探险格");
       $("event-title").textContent = "🧭 " + t("海湾与遗迹探险入口");
       $("event-description").textContent = t("探险格到了！可直接出发前往海岸线寻宝或遗迹机关探险，玩家房屋随时点岛中央进入。");
       c.innerHTML =
         '<div class="goal-card"><b>🌊 ' + t("海岸潮汐寻宝") + '</b><p>' + t("退潮挖宝、邂逅冒烟暴躁闹钟与 5 件海洋环保清扫任务。") + '</p><button id="explore-coast-direct" class="primary-button">🌊 ' + t("前往海岸线") + '</button></div>' +
-        '<div class="goal-card"><b>🏛️ ' + t("遗迹机关探索") + '</b><p>' + t("转动 5 座古代齿轮开启石门，带走齿轮 ×2 与稀有零件。") + '</p><button id="explore-ruins-direct" class="item-choice">🏛️ ' + t("前往遗迹机关") + '</button></div>';
+        '<div class="goal-card"><b>🏛️ ' + t("遗迹机关探索") + '</b><p>' + t(ruinsOpen ? "转动 5 座古代齿轮开启石门，带走齿轮 ×2 与稀有零件。" : "击退第 2 波外星舰后解锁遗迹机关深层探险！") + '</p><button id="explore-ruins-direct" class="item-choice" ' + (ruinsOpen ? "" : "disabled") + '>🏛️ ' + t(ruinsOpen ? "前往遗迹机关" : "需击退第 2 波解锁") + '</button></div>';
       $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t("返回浮岛");
       $("explore-coast-direct").onclick = () => { sfx("click"); exploreRegion("海岸"); };
-      $("explore-ruins-direct").onclick = () => { sfx("click"); exploreRegion("遗迹"); };
+      $("explore-ruins-direct")?.addEventListener("click", () => { if (ruinsOpen) { sfx("click"); exploreRegion("遗迹"); } });
     };
     activeEventRefresh = renderExploreHub;
     renderExploreHub();
@@ -1557,7 +1606,7 @@ function open(k) {
           bag.push(classicUnowned[0]);
         }
         let bonusCardName = null;
-        if ((res.parts || []).length >= 2) bonusCardName = grantTacticalCard().name;
+        if ((res.parts || []).length >= 2 || res.secretBonus) bonusCardName = grantTacticalCard().name;
         if ((res.parts || []).length >= 4) { stars += 1; sdk?.happytime?.(); }
         $("star-count").textContent = stars;
         renderInventory(); saveGame();
@@ -1565,7 +1614,7 @@ function open(k) {
         salvageResult = {
           skipped: false,
           summaryKey: Object.keys(gained).length
-            ? (bonusCardName ? "收入背包：{list}；并获策略卡「{card}」×1" : "收入背包：{list}（可打造武器、家具或修复浮岛）")
+            ? (res.secretBonus ? "收入背包：{list}；暗格奖励 +2 星与策略卡「{card}」×1！" : bonusCardName ? "收入背包：{list}；并获策略卡「{card}」×1" : "收入背包：{list}（可打造武器、家具或修复浮岛）")
             : "暂未取出核心配件，下次先拆除锁止部件再滑开护板！",
           summaryParams: { list: names, card: bonusCardName }
         };
@@ -1710,7 +1759,8 @@ function open(k) {
     const card = $("event-card");
     card.classList.add("is-fullscreen-3d", "is-workshop-3d");
     $("finish-event").hidden = true;
-    let activeTab = "mashup";
+    const mashupOpen = getUnlockStage() >= 2;
+    let activeTab = mashupOpen ? "mashup" : "tools";
 
     c.innerHTML =
       '<div class="workshop3d-layout">' +
@@ -1760,7 +1810,9 @@ function open(k) {
       const body = $("workshop-body");
       if (!body) return;
       if (activeTab === "mashup") {
-        body.innerHTML = mashupLabMarkup();
+        body.innerHTML = mashupOpen
+          ? mashupLabMarkup()
+          : '<div class="goal-card"><b>🔒 ' + t("击退第 1 波外星侦察舰后解锁「奇葩混搭武器台」") + '</b><p>' + t("新手期先去「工具与配方」制作实用道具，或去森林/物品关准备第 1 波反击！") + '</p></div>';
       } else {
         body.innerHTML =
           '<button id="scrap-search" class="item-choice" ' + (scrapState.disabled ? "disabled" : "") + '>' + t(scrapState.key, resolveParams(scrapState.params)) + '</button>' +
@@ -1991,12 +2043,13 @@ function open(k) {
       applyEventHeader();
     }
     function lockChallenge() { $("event-content").querySelectorAll("button").forEach(button => button.disabled = true); }
-    function win(reward) {
+    function win(reward, extraOpts = null) {
       if (completed) return;
       sfx("victory");
       sdk?.happytime?.();
       completed = true; winReward = reward; stars += reward;
       const cardMeta = grantTacticalCard(mode % 2 === 0 ? "dash3" : "shield");
+      if (extraOpts?.synergyBonus) grantTacticalCard();
       let buffNote = "";
       if (mode % 2 === 0) {
         journey.buffs.challengeShield = Math.min(16, (journey.buffs.challengeShield || 0) + 8);
@@ -2006,7 +2059,7 @@ function open(k) {
         buffNote = t("下战首击必暴击 1.5 倍");
       }
       $("star-count").textContent = stars; skip.disabled = true; lockChallenge();
-      $("event-content").insertAdjacentHTML("beforeend", '<p class="progress-copy">' + t("战舰校准完成！+{reward} 星 · {buff} · 策略卡「{card}」×1", { reward, buff: buffNote, card: t(cardMeta.name) }) + '</p>');
+      $("event-content").insertAdjacentHTML("beforeend", '<p class="progress-copy">' + t("战舰校准完成！+{reward} 星 · {buff} · 策略卡「{card}」×1", { reward, buff: buffNote, card: t(cardMeta.name) }) + (extraOpts?.synergyBonus ? ' · ✨ ' + t("联动额外 +1 策略卡") : "") + '</p>');
       finish();
     }
     skip.onclick = () => {
@@ -2017,120 +2070,48 @@ function open(k) {
       $("event-content").insertAdjacentHTML("afterbegin", '<p class="progress-copy">' + t("已花费 3 星跳过，本关不领取挑战奖励。") + '</p>');
       saveGame(); finish();
     };
-    function oldLevels() {
-      let h = '<div class="replay-levels"><b>' + t("重玩等级：") + '</b>';
-      for (let n = 1; n <= lap; n++) h += '<button class="item-choice" data-level="' + n + '">' + (n === level ? t("Lv.{n}（重试）", { n }) : "Lv." + n) + '</button>';
-      return h + '</div>';
-    }
-    function appendOldLevels() {
+    function appendRetryBar() {
       $("event-card").querySelectorAll(".replay-levels").forEach(element => element.remove());
-      $("event-card").insertAdjacentHTML("beforeend", oldLevels());
-      $("event-card").querySelectorAll("[data-level]").forEach(btn => btn.onclick = () => { level = Number(btn.dataset.level); completed = false; skippedChallenge = false; winReward = 0; startGame(); });
+      $("event-card").insertAdjacentHTML("beforeend", '<div class="replay-levels"><button class="item-choice" id="retry-challenge-btn">🔄 ' + t("重试本关") + '</button></div>');
+      $("retry-challenge-btn")?.addEventListener("click", () => { completed = false; skippedChallenge = false; winReward = 0; startGame(); });
     }
 
     function startGame() {
       completed = false; skippedChallenge = false; winReward = 0; skip.disabled = false; $("finish-event").hidden = true;
-      descState = { key: "挑战随圈数升级。已到达第 {lap} 圈；可以重玩旧等级，也可以花 3 星跳过且不领取通关奖励。", params: { lap } };
+      descState = { key: "挑战随圈数升级（第 {lap} 圈）；通关强化战前校准增益，也可花 3 星跳过。", params: { lap } };
       if (mode === 0) {
-        const n = Math.min(4 + level, 9), base = ["🔧", "💡", "📻", "📡", "🔋", "⚙️", "🪵", "🦾", "✨"], left = base.slice(0, n), right = left.slice(), diffs = Math.min(1 + Math.floor((level - 1) / 2), n - 1), targets = new Set();
-        while (targets.size < diffs) { targets.add(Math.floor(Math.random() * n)); }
-        const alts = ["🧩", "🎈", "🔩", "🧲", "🪛"];
-        [...targets].forEach((idx, j) => right[idx] = alts[j % alts.length]);
-        let found = new Set(), tries = 0, limit = n + level;
-        let diffStatusState = { key: "已找到 {found}/{diffs}", params: { found: 0, diffs } };
-
+        let diffCtrl = null;
         renderModeUI = () => {
           refreshChallengeChrome();
-          $("event-content").innerHTML =
-            (skippedChallenge ? '<p class="progress-copy">' + t("已花费 3 星跳过，本关不领取挑战奖励。") + '</p>' : "") +
-            '<div class="goal-card"><b>' + t("找出两排零件中的不同处") + '</b><p>' + t("找出 {diffs} 处不同；点第二排对应零件。最多点 {limit} 次。", { diffs, limit }) + '</p></div>' +
-            '<button id="use-magnifier" class="item-choice" ' + (tools.magnifier && !completed && tries < limit ? "" : "disabled") + '>🔍 ' + t("使用放大镜（剩余 {count}）", { count: tools.magnifier }) + '</button>' +
-            '<div class="diff-row">' + left.map(x => '<span class="diff-tile">' + x + '</span>').join("") + '</div>' +
-            '<div class="diff-row">' + right.map((x, i) => '<button class="diff-tile ' + (found.has(i) ? "found" : "") + '" data-diff="' + i + '" ' + (found.has(i) || completed || tries >= limit ? "disabled" : "") + '>' + x + '</button>').join("") + '</div>' +
-            '<p id="diff-status">' + t(diffStatusState.key, diffStatusState.params) + '</p>' +
-            (winReward ? '<p class="progress-copy">' + t("挑战完成，获得 +{reward} 星！", { reward: winReward }) + '</p>' : "");
-          $("event-content").querySelectorAll("[data-diff]").forEach(btn => btn.onclick = () => {
-            if (completed || tries >= limit || found.has(Number(btn.dataset.diff))) return;
-            tries++;
-            const idx = Number(btn.dataset.diff);
-            if (targets.has(idx)) {
-              sfx("assemble");
-              found.add(idx); btn.disabled = true; btn.classList.add("found");
-              diffStatusState = { key: "找到了 {found}/{diffs}", params: { found: found.size, diffs } };
-            } else {
-              sfx("error");
-              diffStatusState = { key: "这处相同，再仔细看看（{tries}/{limit}）", params: { tries, limit } };
-            }
-            $("diff-status").textContent = t(diffStatusState.key, diffStatusState.params);
-            if (found.size === diffs) win(2 + Math.floor(level / 2));
-            else if (tries >= limit) {
-              sfx("error");
-              diffStatusState = { key: "次数用完，可以重玩这个等级或用星兑换" };
-              $("diff-status").textContent = t(diffStatusState.key);
-              lockChallenge();
-            }
-          });
-          $("use-magnifier").onclick = () => {
-            if (completed || tries >= limit || !tools.magnifier) return;
-            const idx = [...targets].find(x => !found.has(x)); if (idx === undefined) return;
-            sfx("assemble");
-            tools.magnifier--; guideUsedTool = true; renderInventory(); renderGuide(); found.add(idx);
-            const target = $("event-content").querySelector('[data-diff="' + idx + '"]');
-            target.disabled = true; target.classList.add("found");
-            diffStatusState = { key: "放大镜指出了第 {index} 个零件的差异（{found}/{diffs}）", params: { index: idx + 1, found: found.size, diffs } };
-            $("diff-status").textContent = t(diffStatusState.key, diffStatusState.params);
-            $("use-magnifier").textContent = "🔍 " + t("使用放大镜（剩余 {count}）", { count: tools.magnifier });
-            $("use-magnifier").disabled = tools.magnifier === 0;
-            if (found.size === diffs) win(2 + Math.floor(level / 2));
-          };
-          appendOldLevels();
+          if (diffCtrl) diffCtrl.refreshLang();
         };
+        refreshChallengeChrome();
+        diffCtrl = window.CHALLENGE_GAMES?.mountSpotDiff({
+          container: $("event-content"),
+          level,
+          getMagnifiers: () => tools.magnifier,
+          onUseMagnifier: () => {
+            if (tools.magnifier <= 0) return false;
+            tools.magnifier--; guideUsedTool = true; renderInventory(); renderGuide();
+            return true;
+          },
+          onWin: (rw) => win(rw),
+          onFail: () => lockChallenge()
+        });
+        appendRetryBar();
       } else if (mode === 1) {
-        const size = level === 1 ? 3 : level === 2 ? 4 : 5, blocked = level === 1 ? [4] : level === 2 ? [0, 3, 12, 15] : [12], total = size * size - blocked.length, pieces = total / 2;
-        const openCells = size * size - blocked.length;
-        let used = new Set(blocked), orient = "h", placed = 0, moveCount = 0, anchor = null;
-        let packStatusState = null;
-
+        let packCtrl = null;
         renderModeUI = () => {
           refreshChallengeChrome();
-          const cellMarkup = Array.from({ length: size * size }, (_, i) => {
-            if (blocked.includes(i)) return '<span class="pack-cell blocked">×</span>';
-            return '<button class="pack-cell ' + (used.has(i) ? "packed" : "") + '" data-cell="' + i + '" ' + (completed ? "disabled" : "") + '>' + (used.has(i) ? "🧩" : "") + '</button>';
-          }).join("");
-          const pieceMarkup = Array.from({ length: pieces - placed }, (_, i) =>
-            '<button class="tray-part ' + (anchor === i ? "is-selected" : "") + '" data-piece="' + i + '" ' + (completed ? "disabled" : "") + '>🧩 ' + t("零件 {index}", { index: i + 1 }) + '</button>'
-          ).join("");
-          $("event-content").innerHTML =
-            (skippedChallenge ? '<p class="progress-copy">' + t("已花费 3 星跳过，本关不领取挑战奖励。") + '</p>' : "") +
-            '<div class="goal-card"><b>' + t("把零件整齐放进工具箱") + '</b><p>' + t("选择一个零件，再点空格；方向可切换。工具箱 {size}×{size}，需放好 {pieces} 个长零件。", { size, pieces }) + '</p><button id="orient" class="item-choice" ' + (completed ? "disabled" : "") + '>' + t("方向：{dir}（切换）", { dir: t(orient === "h" ? "横向" : "纵向") }) + '</button></div>' +
-            '<div class="pack-grid" style="grid-template-columns:repeat(' + size + ',1fr)">' + cellMarkup + '</div>' +
-            '<div class="part-tray">' + pieceMarkup + '</div>' +
-            '<p id="pack-status">' + (packStatusState ? t(packStatusState.key, packStatusState.params) : t("已放好 {placed}/{pieces} · 操作 {moves}", { placed, pieces, moves: moveCount })) + '</p>' +
-            (winReward ? '<p class="progress-copy">' + t("挑战完成，获得 +{reward} 星！", { reward: winReward }) + '</p>' : "");
-
-          $("orient").onpointerup = event => { if (completed) return; sfx("click"); event.preventDefault(); orient = orient === "h" ? "v" : "h"; renderModeUI(); };
-          $("event-content").querySelectorAll("[data-piece]").forEach(button => { button.onclick = () => { if (completed) return; sfx("click"); anchor = Number(button.dataset.piece); renderModeUI(); }; });
-          $("event-content").querySelectorAll("[data-cell]").forEach(button => {
-            button.onclick = () => {
-              if (completed) return;
-              if (anchor === null) { sfx("error"); packStatusState = { key: "先选一个零件" }; $("pack-status").textContent = t(packStatusState.key); return; }
-              const index = Number(button.dataset.cell);
-              const next = orient === "h" ? (index % size < size - 1 ? index + 1 : -1) : index + size;
-              if (next < 0 || next >= size * size || blocked.includes(next) || used.has(index) || used.has(next)) {
-                sfx("error"); packStatusState = { key: "这里放不下，请换位置或旋转方向" }; $("pack-status").textContent = t(packStatusState.key); return;
-              }
-              sfx("assemble");
-              used.add(index); used.add(next); placed++; moveCount++; anchor = null; packStatusState = null; renderModeUI();
-              const filledCellCount = [...used].filter(cell => !blocked.includes(cell)).length;
-              if (placed === pieces && filledCellCount === openCells) {
-                win(2 + Math.floor(level / 2));
-              } else if (placed >= pieces) {
-                packStatusState = { key: "还有空格没有放满，请继续调整" }; $("pack-status").textContent = t(packStatusState.key);
-              }
-            };
-          });
-          appendOldLevels();
+          if (packCtrl) packCtrl.refreshLang();
         };
+        refreshChallengeChrome();
+        packCtrl = window.CHALLENGE_GAMES?.mountPackingPuzzle({
+          container: $("event-content"),
+          level,
+          onWin: (res) => win(res.reward, { synergyBonus: res.synergyBonus })
+        });
+        appendRetryBar();
       } else if (mode === 2) {
         const size = 5, matchIcons = ["🔋", "💡", "📻", "⚙️"], goal = 3 + Math.floor(level / 2), limit = Math.max(5, 8 - level), g = Array.from({ length: size * size }, () => matchIcons[Math.floor(Math.random() * matchIcons.length)]);
         let first = null, turns = 0, cleared = 0, matchState = null;
@@ -2184,11 +2165,11 @@ function open(k) {
             const set = matches();
             if (!set.size) { sfx("error"); const tmp = g[a]; g[a] = g[b]; g[b] = tmp; matchState = { key: "没有连成三个，交换已还原，再试试" }; }
             else { sfx("assemble"); cleared += set.size; set.forEach(idx => g[idx] = matchIcons[Math.floor(Math.random() * matchIcons.length)]); fill(); matchState = { key: "已消除 {cleared}/{goal} · 剩余 {left} 步", params: { cleared, goal, left: Math.max(0, limit - turns) } }; }
-            if (turns >= limit && cleared < goal) { sfx("error"); matchState = { key: "步数用完，可重玩这个等级或用星兑换" }; }
+            if (turns >= limit && cleared < goal) { sfx("error"); matchState = { key: "步数用完，可点击重试或用星跳过" }; }
             renderModeUI();
             if (cleared >= goal) win(3 + Math.floor(level / 2));
           });
-          appendOldLevels();
+          appendRetryBar();
         };
       } else {
         const count = 5, switches = Array.from({ length: count }, (_, i) => i).sort(() => Math.random() - .5).slice(0, Math.min(2 + Math.floor(level / 2), 4));
@@ -2207,7 +2188,7 @@ function open(k) {
             toggle(Number(button.dataset.circuit)); moves++; renderModeUI();
             if (lights.every(x => !x)) win(3 + Math.floor(level / 2));
           });
-          appendOldLevels();
+          appendRetryBar();
         };
       }
       activeEventRefresh = renderModeUI;
@@ -2548,15 +2529,20 @@ function open(k) {
             $("star-count").textContent = stars;
             const nextWave = (journey.threat.wave || 1) + 1;
             const nextSteps = getWaveMaxSteps(nextWave);
+            const stageBefore = getUnlockStage();
             journey.threat.wins = (journey.threat.wins || 0) + 1;
             journey.threat.wave = nextWave;
             journey.threat.maxSteps = nextSteps;
             journey.threat.stepsLeft = nextSteps;
             journey.threat.alertActive = false;
             journey.threat.overdueRolls = 0;
-            const rewardSummary = waveBoss.rewardPart
+            const stageAfter = getUnlockStage();
+            const unlockNotice = stageAfter > stageBefore
+              ? (stageAfter === 2 ? " · 🎉 " + t("新解锁：策略控步手牌、奇葩混搭武器台与家园升级！") : " · 🎉 " + t("新解锁：遗迹机关、第4外挂槽与星际黑市！"))
+              : "";
+            const rewardSummary = (waveBoss.rewardPart
               ? t("获得 +{stars} 星、{mat} ×{cnt}、{part} 与策略卡「{card}」", { stars: (waveBoss.rewardStars || 4) + extraClearStars, mat: t(waveBoss.rewardMat), cnt: waveBoss.rewardMatCount, part: t(getResName(waveBoss.rewardPart)), card: t(cardMeta.name) })
-              : t("获得 +{stars} 星、{mat} ×{cnt} 与策略卡「{card}」", { stars: (waveBoss.rewardStars || 4) + extraClearStars, mat: t(waveBoss.rewardMat), cnt: waveBoss.rewardMatCount, card: t(cardMeta.name) });
+              : t("获得 +{stars} 星、{mat} ×{cnt} 与策略卡「{card}」", { stars: (waveBoss.rewardStars || 4) + extraClearStars, mat: t(waveBoss.rewardMat), cnt: waveBoss.rewardMatCount, card: t(cardMeta.name) })) + unlockNotice;
             result.rewardHeadline = justClearedCampaign
               ? "🏆 " + t("浮岛守护大通关！击退第 4 波外星主力（已开启无尽防卫挑战）")
               : "🏆 " + t("击退第 {wave} 波「{boss}」！", { wave: waveBoss.wave, boss: t(waveBoss.name) });
