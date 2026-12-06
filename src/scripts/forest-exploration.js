@@ -13,7 +13,7 @@ import {
   createWarmthBarSprite,
   createPopupSprite,
   disposeScene3D
-} from "./scene3d-shared.js?v=cg-v13";
+} from "./scene3d-shared.js?v=cg-v14";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play(name);
@@ -579,8 +579,9 @@ function mount({ container, run, save, onResult, onEscape }) {
     if (closed || run.frozen || run.phase !== "active") return;
     if (run.season === 3 && run.gear.includes("blanket")) {
       if (blanketUses <= 0) {
-        sfx("error");
-        setHint("保温毯备用热袋已用完，注意头顶体温并适时撤离！");
+        run.gear = run.gear.filter((g) => g !== "blanket");
+        tinker.setScarf(false);
+        updateHudDom();
         return;
       }
       blanketUses--;
@@ -589,15 +590,22 @@ function mount({ container, run, save, onResult, onEscape }) {
       sfx("assemble");
       emitBurst3D(player.x, 0.9, player.z, "#ffaa52", 16);
       addPopup3D(player.x, 1.8, player.z, "🧣 +35%🌡️", "#ffe4a8");
-      setHint("裹紧保温毯！体温迅速回升至 {warmth}%。", { warmth: Math.round(run.warmth) });
+      if (blanketUses <= 0) {
+        run.gear = run.gear.filter((g) => g !== "blanket");
+        tinker.setScarf(false);
+        setHint("裹紧保温毯回暖至 {warmth}%！围脖已用尽并移出背包，腾出 1 格装木料。", { warmth: Math.round(run.warmth) });
+      } else {
+        setHint("裹紧保温毯！体温迅速回升至 {warmth}%。", { warmth: Math.round(run.warmth) });
+      }
       persist();
       updateHudDom();
       return;
     }
     if (run.season === 1 && run.gear.includes("spray")) {
       if (sprayUses <= 0) {
-        sfx("error");
-        setHint("防虫喷雾罐已喷空！依靠绿色防护罩小心移动。");
+        run.gear = run.gear.filter((g) => g !== "spray");
+        tinker.setShield(false);
+        updateHudDom();
         return;
       }
       sprayUses--;
@@ -612,7 +620,14 @@ function mount({ container, run, save, onResult, onEscape }) {
         sw.cooldownUntil = performance.now() + 3500;
       });
       addPopup3D(player.x, 1.8, player.z, "🧴💨", "#a8ffcb");
-      setHint("喷洒强效驱虫雾！周围虫群被全部逼退。");
+      if (sprayUses <= 0) {
+        run.gear = run.gear.filter((g) => g !== "spray");
+        tinker.setShield(false);
+        setHint("喷洒驱虫雾逼退虫群！喷雾已用尽并腾出 1 格背包。");
+      } else {
+        setHint("喷洒强效驱虫雾！周围虫群被全部逼退。");
+      }
+      persist();
       updateHudDom();
       return;
     }

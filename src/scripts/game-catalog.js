@@ -47,17 +47,24 @@
   ];
 
   const FALLBACK_BOSSES = [
-    { wave: 1, name: "引力侦察舰", type: "gravity", weak: "bio", hp: 28, shield: 10, attack: 8, domeColor: "#a855f7", rewardStars: 4, rewardMat: "齿轮", rewardMatCount: 2, rewardCard: "remote" },
+    { wave: 1, name: "引力侦察舰", type: "gravity", weak: "bio", hp: 28, shield: 10, attack: 8, domeColor: "#a855f7", rewardStars: 4, rewardMat: "齿轮", rewardMatCount: 2, rewardPart: "alloyBeam", rewardCard: "remote" },
     { wave: 2, name: "磁暴突击舰", type: "magnetic", weak: "thermal", hp: 38, shield: 16, attack: 10, domeColor: "#38bdf8", rewardStars: 5, rewardMat: "导线", rewardMatCount: 2, rewardPart: "titaniumPlate", rewardCard: "dash3" },
     { wave: 3, name: "烈焰重装母舰", type: "thermal", weak: "cryo", hp: 48, shield: 20, attack: 12, domeColor: "#f97316", rewardStars: 6, rewardMat: "木料", rewardMatCount: 2, rewardPart: "plasmaCore", rewardCard: "shield" },
     { wave: 4, name: "极地霜核旗舰", type: "cryo", weak: "gravity", hp: 58, shield: 24, attack: 14, domeColor: "#7dd3fc", rewardStars: 8, rewardMat: "齿轮", rewardMatCount: 3, rewardPart: "warpCoil", rewardCard: "remote" }
   ];
 
+  const ALIEN_PART_EFFECTS = {
+    plasmaCore: { atk: 3, siege: 3, shield: 0, hp: 0, stepCut: 0, label: "火力+3 · 攻岛+3" },
+    titaniumPlate: { atk: 0, siege: 0, shield: 8, hp: 0, stepCut: 0, label: "护盾+8" },
+    warpCoil: { atk: 1, siege: 2, shield: 0, hp: 0, stepCut: 1, label: "迫近提速 · 攻岛+2" },
+    alloyBeam: { atk: 0, siege: 2, shield: 0, hp: 12, stepCut: 0, label: "耐久+12 · 攻岛+2" }
+  };
+
   const TACTICAL_CARDS = [
     { id: "step1", icon: "🎯", name: "精准1步", desc: "精确前进 1 格" },
     { id: "dash3", icon: "⚡", name: "冲刺+3", desc: "精确前进 3 格" },
     { id: "remote", icon: "🎲", name: "遥控骰", desc: "自选 1~6 点精准落格" },
-    { id: "shield", icon: "🛡️", name: "护盾卡", desc: "免疫下次故障/回退" }
+    { id: "shield", icon: "🛡️", name: "护盾卡", desc: "围攻轰击减伤70% · 迎战+10盾 · 免疫故障/回退" }
   ];
 
   const CHAPTERS = [
@@ -84,14 +91,14 @@
   ];
 
   const RESOURCE_SOURCES = {
-    木料: { hint: "森林关（冬季砍伐）", tileKinds: ["森林关"] },
-    导线: { hint: "探险格（海岸潮汐）或路过海岸区域", tileKinds: ["探险格", "森林关"] },
-    齿轮: { hint: "探险格（遗迹机关）或击退外星波次", tileKinds: ["探险格"] },
-    plasmaCore: { hint: "物品关（拆解废弃飞船）或黑市奇遇", tileKinds: ["物品关", "奇遇格"] },
-    titaniumPlate: { hint: "物品关（拆解废弃飞船）或黑市奇遇", tileKinds: ["物品关", "奇遇格"] },
-    warpCoil: { hint: "物品关（拆解废弃飞船）或黑市奇遇", tileKinds: ["物品关", "奇遇格"] },
-    alloyBeam: { hint: "物品关（拆解废弃飞船）或黑市奇遇", tileKinds: ["物品关", "奇遇格"] },
-    stars: { hint: "挑战关、解答关或升级地块过路收租", tileKinds: ["挑战关", "解答关"] }
+    木料: { hint: "森林关（冬季砍伐）或击退外星星舰", tileKinds: ["森林关"] },
+    导线: { hint: "探险格（海岸潮汐）、森林区域或击退外星星舰", tileKinds: ["探险格", "森林关"] },
+    齿轮: { hint: "探险格（遗迹机关）或击退外星星舰", tileKinds: ["探险格"] },
+    plasmaCore: { hint: "物品关（拆解飞船）、击退外星星舰或黑市奇遇", tileKinds: ["物品关", "奇遇格"] },
+    titaniumPlate: { hint: "物品关（拆解飞船）、击退外星星舰或黑市奇遇", tileKinds: ["物品关", "奇遇格"] },
+    warpCoil: { hint: "物品关（拆解飞船）、击退外星星舰或黑市奇遇", tileKinds: ["物品关", "奇遇格"] },
+    alloyBeam: { hint: "物品关（拆解飞船）、击退外星星舰或黑市奇遇", tileKinds: ["物品关", "奇遇格"] },
+    stars: { hint: "挑战关、解答关、击退星舰或升级地块收租", tileKinds: ["挑战关", "解答关"] }
   };
 
   const YARD_DECORS = [
@@ -106,8 +113,8 @@
   ];
 
   const TILE_UPGRADES = {
-    2: { stars: 3, matCount: 0, rent: 1, bonusStars: 1, label: "星辉据点" },
-    3: { stars: 6, matCount: 1, rent: 2, bonusStars: 2, label: "黄金地标" }
+    2: { stars: 8, matCount: 2, partCount: 0, reqHomeLevel: 1, rent: 1, bonusStars: 1, label: "星辉据点" },
+    3: { stars: 16, matCount: 3, partCount: 1, reqHomeLevel: 3, rent: 2, bonusStars: 2, label: "黄金地标" }
   };
 
   const TILE_DESCRIPTIONS = {
@@ -131,6 +138,7 @@
     SHIP_MODULES,
     RECIPE_CATALOG,
     FALLBACK_BOSSES,
+    ALIEN_PART_EFFECTS,
     TACTICAL_CARDS,
     CHAPTERS,
     HOMES,

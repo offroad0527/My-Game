@@ -4,8 +4,14 @@
 
   function getYardProsperity(journey) {
     const C = window.GAME_CATALOG;
-    const grid = Array.isArray(journey.yardGrid) ? journey.yardGrid : [];
     const decors = C?.YARD_DECORS || [];
+    if (Array.isArray(journey.yardPlacements)) {
+      return journey.yardPlacements.reduce((score, item) => {
+        const d = decors.find((x) => x.id === item?.id);
+        return score + (d ? d.prosperity || 0 : 0);
+      }, 0);
+    }
+    const grid = Array.isArray(journey.yardGrid) ? journey.yardGrid : [];
     let score = 0;
     grid.forEach((id) => {
       const d = decors.find((x) => x.id === id);
@@ -173,31 +179,22 @@
 
       const nextMissingHtml = nxt ? renderMissingSourceChips(nxt.cost, nxt.stars, ctx) : "";
 
+      const placements = Array.isArray(journey.yardPlacements) ? journey.yardPlacements : [];
+      const stockTotal = Object.values(journey.decorStock || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+      const placedSummaryIcons = placements.slice(0, 10).map((p) => {
+        const dec = yardDecors.find((d) => d.id === p.id);
+        return dec ? '<span class="perk-chip">' + dec.icon + ' ' + t(dec.name) + '</span>' : "";
+      }).join("");
+
       const yardHtml =
         '<div class="home-decor">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-            '<b>🏡 ' + t("庭院自由装扮 (3×5 空地 · 繁荣度 {p})", { p: prosperity }) + '</b>' +
-            '<button id="yard-ad-gift" class="item-choice" ' + (adBoxClaimed ? "disabled" : "") + '>🎬 ' + t(adBoxClaimed ? "本轮装饰盲盒已领" : "看广告领装饰礼盒") + '</button>' +
+            '<b>🏡 ' + t("庭院立体装扮（繁荣度 {p}）", { p: prosperity }) + '</b>' +
+            '<span class="perk-chip">' + t("已摆 {placed} 件 · 仓库余 {stock} 件", { placed: placements.length, stock: stockTotal }) + '</span>' +
           '</div>' +
-          '<p>' + t("先在下方选中装饰，再点击空地摆放；点击已摆放的装饰可收回重摆。") + '</p>' +
-          '<div class="yard-grid">' +
-            journey.yardGrid.map((did, idx) => {
-              const dec = did ? yardDecors.find((d) => d.id === did) : null;
-              return '<button type="button" class="yard-cell ' + (dec ? "is-occupied" : "") + '" data-yard-cell="' + idx + '" title="' + (dec ? t(dec.name) : t("空地")) + '">' + (dec ? dec.icon : '＋') + '</button>';
-            }).join("") +
-          '</div>' +
-          '<div class="yard-palette">' +
-            yardDecors.map((d) => {
-              const owned = journey.ownedDecors.includes(d.id);
-              const costDesc = d.costMat
-                ? formatCost(d.costMat) + ' + ' + t("星币 ×{count}", { count: d.costStars })
-                : t("星币 ×{count}", { count: d.costStars });
-              if (owned) {
-                return '<button type="button" class="item-choice ' + (selectedYardDecor === d.id ? "is-active" : "") + '" data-select-decor="' + d.id + '">' + d.icon + ' ' + t(d.name) + ' (+' + d.prosperity + ')</button>';
-              }
-              return '<button type="button" class="item-choice" data-buy-decor="' + d.id + '">🔒 ' + d.icon + ' ' + t(d.name) + ' · ' + costDesc + '</button>';
-            }).join("") +
-          '</div>' +
+          '<p>' + t("进入独立立体庭院空间，从真实仓库拖放家具、旋转朝向或打造新装饰，保存后将同步呈现在浮岛中央！") + '</p>' +
+          (placedSummaryIcons ? '<div class="perk-chip-row" style="margin:8px 0">' + placedSummaryIcons + '</div>' : '') +
+          '<div style="margin-top:8px"><button type="button" id="open-decor-3d" class="primary-button">🏡 ' + t("进入立体庭院装扮") + '</button></div>' +
         '</div>';
 
       $("event-content").innerHTML =
@@ -224,63 +221,9 @@
 
       bindLocateButtons($("event-content"), ctx);
 
-      // Yard placement & purchase events
-      $("event-content").querySelectorAll("[data-select-decor]").forEach((btn) => {
-        btn.onclick = () => { sfx("click"); selectedYardDecor = btn.dataset.selectDecor; renderHomeBody(); };
-      });
-      $("event-content").querySelectorAll("[data-buy-decor]").forEach((btn) => {
-        btn.onclick = () => {
-          const d = yardDecors.find((x) => x.id === btn.dataset.buyDecor);
-          if (!d || journey.ownedDecors.includes(d.id)) return;
-          const missing = d.costMat ? Object.entries(d.costMat).filter(([k, n]) => getResCount(k) < n) : [];
-          if (missing.length || getStars() < d.costStars) {
-            sfx("error");
-            curDecorFb = { key: "还缺：{items}", params: { items: formatMissingItems(missing, d.costStars - getStars()) } };
-            renderHomeBody();
-            return;
-          }
-          sfx("victory");
-          if (d.costMat) spendResCost(d.costMat);
-          addStars(-d.costStars);
-          journey.ownedDecors.push(d.id);
-          selectedYardDecor = d.id;
-          curDecorFb = { key: "已解锁庭院装饰「{name}」！点击空地即可摆放。", params: { name: d.name } };
-          renderInventory(); board(); renderHomeBody(); saveGame();
-        };
-      });
-      $("event-content").querySelectorAll("[data-yard-cell]").forEach((btn) => {
-        btn.onclick = () => {
-          const idx = Number(btn.dataset.yardCell);
-          if (journey.yardGrid[idx]) {
-            sfx("click");
-            selectedYardDecor = journey.yardGrid[idx];
-            journey.yardGrid[idx] = null;
-          } else if (selectedYardDecor && journey.ownedDecors.includes(selectedYardDecor)) {
-            sfx("assemble");
-            journey.yardGrid[idx] = selectedYardDecor;
-          } else {
-            return;
-          }
-          board(); renderHomeBody(); saveGame();
-        };
-      });
-      $("yard-ad-gift")?.addEventListener("click", async () => {
-        if (adBoxClaimed) return;
-        const res = await sdk?.requestRewardedAd?.();
-        if (!res?.rewarded) return;
-        adBoxClaimed = true;
-        const locked = yardDecors.filter((d) => !journey.ownedDecors.includes(d.id));
-        if (locked.length) {
-          const pick = locked[Math.floor(Math.random() * locked.length)];
-          journey.ownedDecors.push(pick.id);
-          selectedYardDecor = pick.id;
-          curDecorFb = { key: "🎁 广告礼盒开出庭院装饰「{name}」！", params: { name: pick.name } };
-        } else {
-          addStars(3);
-          curDecorFb = { key: "🎁 装饰全收集！礼盒转为 +3 星币。" };
-        }
-        sfx("victory"); sdk?.happytime?.();
-        board(); renderHomeBody(); saveGame();
+      $("open-decor-3d")?.addEventListener("click", () => {
+        sfx("click");
+        ctx.openHomeDecor3D?.(true);
       });
 
       $("repair-island-alloy")?.addEventListener("click", () => {

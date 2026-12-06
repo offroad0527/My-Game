@@ -337,7 +337,8 @@
     const {
       $, t, sfx, sdk, C, getJourney, getMaterials, getShipUnlocked, getShipLoadout,
       getStars, addStars, getResName, getResCount, spendResCost, formatCost, formatMissingCost,
-      getHomePerks, getCurrentBoss, getPlayerCombatPower, getBossCombatPower,
+      getHomePerks, getCurrentBoss, getAlienPartBonus, grantAlienVictoryPart,
+      getPlayerCombatPower, getBossCombatPower,
       getUnlockStage, getCurrentChapter, getActiveTileCount, getWaveMaxSteps,
       getBattleCount, incBattleCount, grantTacticalCard, renderInventory, renderGuide, board,
       saveGame, finish, setActiveEventRefresh, setPendingIslandEffect, setBoardMessage, showIslandCrash
@@ -390,6 +391,7 @@
         : t("提示：升级岛中央家园并添置家具，可解锁永久战斗加成！");
 
       const activeBuffChips = [
+        journey.buffs.glitchGuard ? '<span class="perk-chip">🛡️ ' + t("护盾卡：开局+10护盾") + '</span>' : "",
         journey.buffs.bossShieldBreak ? '<span class="perk-chip">📡 ' + t("敌盾 -{pct}%", { pct: Math.round(journey.buffs.bossShieldBreak * 100) }) + '</span>' : "",
         journey.buffs.challengeShield ? '<span class="perk-chip">⏱️ ' + t("校准盾 +{n}", { n: journey.buffs.challengeShield }) + '</span>' : "",
         journey.buffs.firstStrikeCrit ? '<span class="perk-chip">⚡ ' + t("首击1.5倍暴击") + '</span>' : "",
@@ -397,8 +399,16 @@
         journey.buffs.fruitPower ? '<span class="perk-chip">🍎 ' + t("果实 +4攻+6盾") + '</span>' : ""
       ].filter(Boolean).join("");
 
+      const alienPartsList = boss.alienParts || [];
+      const alienBonus = getAlienPartBonus?.() || { atk: 0, siege: 0, shield: 0, hp: 0 };
+      const alienPartsHtml = alienPartsList.length
+        ? '<div class="missing-source-row" style="margin-top:6px"><span>🛸 <b>' + t("外星舰已装配缴获配件（{n}件）", { n: alienPartsList.length }) + '</b>：' +
+          alienPartsList.map(pk => (C.SHIP_PARTS_META?.[pk]?.emoji || "") + t(getResName(pk))).join(t("、")) +
+          '（' + t("耐久+{hp} 护盾+{shield} 火力+{atk} 攻岛+{siege} · 击退可全额夺回！", { hp: alienBonus.hp, shield: alienBonus.shield, atk: alienBonus.atk, siege: alienBonus.siege }) + '）</span></div>'
+        : "";
+
       c.innerHTML =
-        '<div class="goal-card"><b>🛸 ' + t("第 {wave} 波目标：{boss}", { wave: th.wave, boss: t(boss.name) }) + (th.alertActive ? " · " + t("🚨 已抵近！") : " · " + t("还剩 {steps} 步抵达", { steps: th.stepsLeft })) + ' · ' + t("我方战力 {myPwr} vs 敌舰 {bossPwr}", { myPwr, bossPwr }) + '</b><p>' + t("特性：{element} · 推荐弱点：{weak}", { element: t({ bio: "生物能", thermal: "热能", gravity: "引力", magnetic: "磁能", cryo: "冷凝" }[boss.type]), weak: t({ bio: "生物能", thermal: "热能", gravity: "引力", magnetic: "磁能", cryo: "冷凝" }[boss.weak]) }) + '</p><small>' + t("首胜击退战利品：{reward}", { reward: rewardPreview }) + '</small><br><small>' + perkNote + '</small>' + (activeBuffChips ? '<div class="ship-buff-row">' + activeBuffChips + '</div>' : "") + '</div>' +
+        '<div class="goal-card"><b>🛸 ' + t("第 {wave} 波目标：{boss}", { wave: th.wave, boss: t(boss.name) }) + (th.alertActive ? " · " + t("🚨 已抵近！") : " · " + t("还剩 {steps} 步抵达", { steps: th.stepsLeft })) + ' · ' + t("我方战力 {myPwr} vs 敌舰 {bossPwr}", { myPwr, bossPwr }) + '</b><p>' + t("特性：{element} · 推荐弱点：{weak}", { element: t({ bio: "生物能", thermal: "热能", gravity: "引力", magnetic: "磁能", cryo: "冷凝" }[boss.type]), weak: t({ bio: "生物能", thermal: "热能", gravity: "引力", magnetic: "磁能", cryo: "冷凝" }[boss.weak]) }) + '</p><small>' + t("击退战利品（可用于家园、地块与武器升级）：{reward}", { reward: rewardPreview }) + '</small><br><small>' + perkNote + '</small>' + alienPartsHtml + (activeBuffChips ? '<div class="ship-buff-row">' + activeBuffChips + '</div>' : "") + '</div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">' +
           '<button id="ship-eat-fruit" class="item-choice" ' + (!journey.garden.fruits || journey.buffs.fruitPower ? "disabled" : "") + '>🍎 ' + t(journey.buffs.fruitPower ? "战前果实增益已激活 (+4攻 +6盾)" : "吃果备战 (下战攻+4 盾+6 · 余 {n})", { n: journey.garden.fruits }) + '</button>' +
           '<button id="ship-star-overcharge" class="item-choice" ' + (getStars() < 4 || journey.buffs.overchargeAtk ? "disabled" : "") + '>⚡ ' + t(journey.buffs.overchargeAtk ? "过载火力已就绪" : "4 星购买武器过载 (+4攻)") + '</button>' +
@@ -477,6 +487,11 @@
             addStars((waveBoss.rewardStars || 4) + extraClearStars);
             if (waveBoss.rewardMat && waveBoss.rewardMatCount) materials[waveBoss.rewardMat] += waveBoss.rewardMatCount;
             if (waveBoss.rewardPart && waveBoss.rewardPart in journey.shipParts) journey.shipParts[waveBoss.rewardPart]++;
+            const reclaimed = [...(journey.threat.alienParts || [])];
+            reclaimed.forEach((pk) => {
+              if (pk in journey.shipParts) journey.shipParts[pk]++;
+            });
+            journey.threat.alienParts = [];
             const cardMeta = grantTacticalCard(waveBoss.rewardCard || null);
             const nextWave = (journey.threat.wave || 1) + 1;
             const nextSteps = getWaveMaxSteps(nextWave);
@@ -499,9 +514,12 @@
             const unlockNotice = (stageAfter > stageBefore
               ? (stageAfter === 2 ? " · 🎉 " + t("新解锁：策略控步手牌、奇葩混搭武器台与家园升级！") : " · 🎉 " + t("新解锁：遗迹机关、第4外挂槽与星际黑市！"))
               : "") + expandNotice;
+            const reclaimNotice = reclaimed.length
+              ? " · 🧲 " + t("夺回外星缴获配件：{list}", { list: reclaimed.map(pk => (C.SHIP_PARTS_META?.[pk]?.emoji || "") + t(getResName(pk))).join(t("、")) })
+              : "";
             const rewardSummary = (waveBoss.rewardPart
               ? t("获得 +{stars} 星、{mat} ×{cnt}、{part} 与策略卡「{card}」", { stars: (waveBoss.rewardStars || 4) + extraClearStars, mat: t(waveBoss.rewardMat), cnt: waveBoss.rewardMatCount, part: t(getResName(waveBoss.rewardPart)), card: t(cardMeta.name) })
-              : t("获得 +{stars} 星、{mat} ×{cnt} 与策略卡「{card}」", { stars: (waveBoss.rewardStars || 4) + extraClearStars, mat: t(waveBoss.rewardMat), cnt: waveBoss.rewardMatCount, card: t(cardMeta.name) })) + unlockNotice;
+              : t("获得 +{stars} 星、{mat} ×{cnt} 与策略卡「{card}」", { stars: (waveBoss.rewardStars || 4) + extraClearStars, mat: t(waveBoss.rewardMat), cnt: waveBoss.rewardMatCount, card: t(cardMeta.name) })) + reclaimNotice + unlockNotice;
             result.rewardHeadline = justClearedCampaign
               ? "🏆 " + t("浮岛守护大通关！击退第 4 波外星主力（已开启无尽防卫挑战）")
               : "🏆 " + t("击退第 {wave} 波「{boss}」！", { wave: waveBoss.wave, boss: t(waveBoss.name) });
@@ -509,13 +527,24 @@
             renderInventory(); board();
             setBoardMessage("🎉 击退第 {wave} 波「{boss}」！第 {nextWave} 波将在 {steps} 步后抵达。", { wave: waveBoss.wave, boss: waveBoss.name, nextWave, steps: nextSteps });
           } else {
+            const alienGain = grantAlienVictoryPart?.();
             journey.islandIntegrity = Math.max(0, journey.islandIntegrity - 30);
             journey.threat.alertActive = false;
             journey.threat.stepsLeft = 3;
             journey.threat.overdueRolls = 0;
-            board();
+            renderInventory(); board();
+            if (alienGain) {
+              const pName = t(getResName(alienGain.partKey));
+              const efName = t(alienGain.effect.label);
+              result.rewardHeadline = "⚠️ " + t("撤离休整 · 外星舰缴获配件强化！");
+              result.rewardDetail = alienGain.stolenFromPlayer
+                ? t("外星舰抢走了你 1 件「{part}」并立即装配（{effect}）！浮岛完好度降至 {pct}%。", { part: pName, effect: efName, pct: journey.islandIntegrity })
+                : t("外星舰搜刮战利品「{part}」强化自身（{effect}）！浮岛完好度降至 {pct}%。", { part: pName, effect: efName, pct: journey.islandIntegrity });
+            }
             if (journey.islandIntegrity <= 0) {
-              setBoardMessage("🚨 浮岛完好度归零！返回浮岛将执行迫降急救。");
+              setBoardMessage("🚨 浮岛完好度归零！返回浮岛将面临失守抉择。");
+            } else if (alienGain) {
+              setBoardMessage("外星突袭获胜并装配「{part}」（{effect}）！浮岛降至 {pct}%，回岛整备后再夺回！", { part: getResName(alienGain.partKey), effect: alienGain.effect.label, pct: journey.islandIntegrity });
             } else {
               setBoardMessage("外星突袭造成浮岛完好度降至 {pct}%！争取到 3 步重整时间，回中央家园修复或改船再战。", { pct: journey.islandIntegrity });
             }

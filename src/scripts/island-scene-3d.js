@@ -6,8 +6,8 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v13";
-import { applyDioramaEnv, createGlowSprite } from "./scene3d-shared.js?v=cg-v13";
+import { t, onLangChange } from "./i18n.js?v=cg-v14";
+import { applyDioramaEnv, createGlowSprite } from "./scene3d-shared.js?v=cg-v14";
 
 const TOTAL_TILES = window.GAME_DATA.boardKinds.length;
 const ROUTE = Array.from({ length: TOTAL_TILES }, (_, index) => {
@@ -190,9 +190,12 @@ function drawFittedText(context, text, x, y, maxWidth, baseSize, minSize, stroke
   context.fillText(output, x, y);
 }
 
-function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, yardDecors = []) {
+function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, yardDecors = [], yardPlacements = null) {
   const uniqueDecors = [...new Set((yardDecors || []).filter(Boolean))].sort();
-  const state = [level, style, [...furniture].sort().join(','), gardenTrees, islandIntegrity, matureTrees, uniqueDecors.join(',')].join('|');
+  const decorSig = Array.isArray(yardPlacements)
+    ? yardPlacements.map(p => `${p.id}@${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(';')
+    : uniqueDecors.join(',');
+  const state = [level, style, [...furniture].sort().join(','), gardenTrees, islandIntegrity, matureTrees, decorSig].join('|');
   if (renderedHomeState === state) return;
   renderedHomeState = state;
   homeDamageSmoke = [];
@@ -308,8 +311,24 @@ function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, isla
     [-1.08, 0.25], [1.08, 0.25], [-0.92, -0.82], [0.92, -0.82],
     [-0.45, 0.92], [0.45, 0.92], [-1.18, -0.25], [1.18, -0.25]
   ];
-  uniqueDecors.slice(0, 8).forEach((id, i) => {
-    const [yx, yz] = yardSpots[i];
+  const mirrorItems = Array.isArray(yardPlacements) && yardPlacements.length
+    ? yardPlacements.slice(0, 12).map((p) => {
+        let sx = (p.x / 3.6) * 1.18;
+        let sz = (p.z / 2.7) * 0.95;
+        if (Math.hypot(sx, sz) < 0.72) {
+          const ang = Math.atan2(sz || 0.5, sx || 0.5);
+          sx = Math.cos(ang) * 0.88;
+          sz = Math.sin(ang) * 0.88;
+        }
+        return { id: p.id, x: sx, z: sz };
+      })
+    : (yardDecors || []).filter(Boolean).slice(0, 8).map((id, i) => ({
+        id,
+        x: yardSpots[i][0],
+        z: yardSpots[i][1]
+      }));
+
+  mirrorItems.forEach(({ id, x: yx, z: yz }) => {
     if (id === 'sakura') {
       part(new THREE.CylinderGeometry(0.035, 0.045, 0.24, 6), '#7c563a', yx, 0.14, yz);
       part(new THREE.SphereGeometry(0.18, 8, 6), '#f9a8d4', yx, 0.34, yz);
@@ -322,6 +341,14 @@ function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, isla
     } else if (id === 'stargazer') {
       part(new THREE.CylinderGeometry(0.04, 0.08, 0.24, 6), '#eab308', yx, 0.15, yz);
       part(new THREE.OctahedronGeometry(0.11, 0), '#7dd3fc', yx, 0.33, yz);
+    } else if (id === 'swing') {
+      part(new THREE.BoxGeometry(0.24, 0.26, 0.08), '#92400e', yx, 0.16, yz);
+      part(new THREE.BoxGeometry(0.16, 0.05, 0.1), '#fbbf24', yx, 0.1, yz);
+    } else if (id === 'catnest') {
+      part(new THREE.CylinderGeometry(0.12, 0.14, 0.24, 8), '#d6b084', yx, 0.14, yz);
+      part(new THREE.SphereGeometry(0.07, 6, 5), '#f59e0b', yx, 0.28, yz);
+    } else if (id === 'bench') {
+      part(new THREE.BoxGeometry(0.26, 0.08, 0.14), '#c08956', yx, 0.1, yz);
     } else {
       part(new THREE.CylinderGeometry(0.14, 0.16, 0.08, 8), id === 'flowerbed' ? '#fb7185' : '#eab308', yx, 0.08, yz);
     }
@@ -1312,7 +1339,7 @@ function initialize(container, kinds, icons, zoneAt) {
  * Create the scene lazily on the first game render call.
  * This keeps the module load independent from the page's game data boot order.
  */
-function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, yardDecors = [], tileLevels = [], season = 0, activeTileCount = TOTAL_TILES, threatWave = 1, threatRatio = 0, threatAlert = false, threatColor = "#a855f7" }) {
+function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, yardDecors = [], yardPlacements = null, tileLevels = [], season = 0, activeTileCount = TOTAL_TILES, threatWave = 1, threatRatio = 0, threatAlert = false, threatColor = "#a855f7" }) {
   if (!renderer) {
     const ready = initialize(container, kinds, icons, zoneAt);
     if (ready === false) return;
@@ -1350,7 +1377,7 @@ function render(container, { kinds, icons, zoneAt, position, animate: shouldAnim
     node.rim.material.color.set(isLocked ? "#526382" : index === position ? "#f28c55" : tLv >= 3 ? "#f59e0b" : node.accent);
   });
   moveExplorer(position, shouldAnimate);
-  updateHome(homeLevel, homeStyle, furniture, gardenTrees, islandIntegrity, matureTrees, yardDecors);
+  updateHome(homeLevel, homeStyle, furniture, gardenTrees, islandIntegrity, matureTrees, yardDecors, yardPlacements);
   container.dataset.ready = "1";
   container.dataset.position = String(position);
   container.dataset.nodeCount = String(kinds.length);

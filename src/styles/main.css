@@ -498,6 +498,10 @@ body:has(.event-panel:not([hidden])){overflow:hidden}
 
 
 /* Immersive 3D exploration cockpit with information on both sides of the island. */
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
 body {
   min-width: 320px;
   min-height: 100vh;
@@ -509,6 +513,7 @@ body {
 .app-shell {
   max-width: 1600px;
   padding: 0 18px 20px;
+  overflow-x: hidden;
 }
 
 .topbar {
@@ -847,11 +852,74 @@ body {
   max-height: 94vh;
   overflow-y: auto;
   margin: 0;
-  padding: 22px;
+  padding: 20px;
+  border: 1px solid rgba(125, 211, 252, 0.28);
   border-radius: 22px;
-  box-shadow: 0 20px 80px #071428c9;
-  background: #fffefa;
-  color: #262b26;
+  box-shadow: 0 24px 80px rgba(4, 12, 26, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: linear-gradient(165deg, rgba(18, 33, 56, 0.95), rgba(11, 22, 40, 0.97));
+  backdrop-filter: blur(18px);
+  color: #e8f1fb;
+}
+.event-panel:not(.is-fullscreen-3d) > h2 { color: #fef3c7; }
+.event-panel:not(.is-fullscreen-3d) > p { color: #b7cae0; }
+.event-panel:not(.is-fullscreen-3d) .step-label { color: #7dd3fc; }
+.event-panel:not(.is-fullscreen-3d) .progress-copy { color: #b7cae0; }
+.event-panel:not(.is-fullscreen-3d) .goal-card {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(125, 211, 252, 0.22);
+  color: #eaf3fc;
+}
+.event-panel:not(.is-fullscreen-3d) .goal-card small { color: #a9bfd6; }
+.event-panel:not(.is-fullscreen-3d) .recipe-card,
+.event-panel:not(.is-fullscreen-3d) .ship-slot,
+.event-panel:not(.is-fullscreen-3d) .tool-recipe,
+.event-panel:not(.is-fullscreen-3d) .dismantle-step,
+.event-panel:not(.is-fullscreen-3d) .combat-hud section,
+.event-panel:not(.is-fullscreen-3d) .combat-controls,
+.event-panel:not(.is-fullscreen-3d) .combat-log {
+  background: rgba(15, 29, 50, 0.82);
+  border-color: rgba(148, 163, 184, 0.22);
+  color: #e6effa;
+}
+.event-panel:not(.is-fullscreen-3d) .recipe-card > b,
+.event-panel:not(.is-fullscreen-3d) .ship-slot h3,
+.event-panel:not(.is-fullscreen-3d) .tool-recipe b,
+.event-panel:not(.is-fullscreen-3d) .combat-header h2,
+.event-panel:not(.is-fullscreen-3d) .combat-turn { color: #fde68a; }
+.event-panel:not(.is-fullscreen-3d) .recipe-card p,
+.event-panel:not(.is-fullscreen-3d) .recipe-card small,
+.event-panel:not(.is-fullscreen-3d) .ship-module small,
+.event-panel:not(.is-fullscreen-3d) .tool-recipe small,
+.event-panel:not(.is-fullscreen-3d) .combat-turn small,
+.event-panel:not(.is-fullscreen-3d) .combat-meter > div { color: #a8bdd4; }
+.event-panel:not(.is-fullscreen-3d) .item-choice {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #eef5fc;
+}
+.event-panel:not(.is-fullscreen-3d) .item-choice:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: #7dd3fc;
+}
+.event-panel:not(.is-fullscreen-3d) .item-choice.is-active {
+  background: rgba(16, 185, 129, 0.26);
+  border-color: #34d399;
+  color: #d1fae5;
+}
+.event-panel:not(.is-fullscreen-3d) .combat-weapon,
+.event-panel:not(.is-fullscreen-3d) .combat-action,
+.event-panel:not(.is-fullscreen-3d) .tactic-card,
+.event-panel:not(.is-fullscreen-3d) .mashup-pill {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #eef5fc;
+}
+.event-panel:not(.is-fullscreen-3d) .combat-weapon small,
+.event-panel:not(.is-fullscreen-3d) .combat-action small,
+.event-panel:not(.is-fullscreen-3d) .combat-action em { color: #b7cae0; }
+.event-panel:not(.is-fullscreen-3d) .combat-weapon.is-selected {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #34d399;
 }
 
 body:has(.event-panel:not([hidden])) { overflow: hidden; }

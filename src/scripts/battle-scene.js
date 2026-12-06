@@ -6,7 +6,7 @@ import {
   applyDioramaEnv,
   createGlowSprite,
   disposeScene3D
-} from "./scene3d-shared.js?v=cg-v13";
+} from "./scene3d-shared.js?v=cg-v14";
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
@@ -43,6 +43,7 @@ const WAVE_BOSSES = [
     rewardStars: 4,
     rewardMat: "齿轮",
     rewardMatCount: 2,
+    rewardPart: "alloyBeam",
     rewardCard: "remote"
   },
   {
@@ -453,14 +454,16 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   if (buffs?.bossShieldBreak) buffs.bossShieldBreak = 0;
   let hasFirstCrit = !!buffs?.firstStrikeCrit;
   if (buffs?.firstStrikeCrit) buffs.firstStrikeCrit = false;
+  const shieldCardBonus = buffs?.glitchGuard ? 10 : 0;
+  if (buffs?.glitchGuard) buffs.glitchGuard = false;
 
   const maxPlayerHp = hull.hp + bonusHp;
-  const maxPlayerShield = Math.max(1, 8 + engine.speed + bonusShield + challengeShield);
+  const maxPlayerShield = Math.max(1, 8 + engine.speed + bonusShield + challengeShield + shieldCardBonus);
   const hasFruitPower = !!buffs?.fruitPower;
   if (buffs?.fruitPower) buffs.fruitPower = false;
 
   let playerHp = maxPlayerHp;
-  let playerShield = Math.min(maxPlayerShield, (buffs?.frostArmor ? 10 : 0) + (hasFruitPower ? 6 : 0) + bonusShield + challengeShield);
+  let playerShield = Math.min(maxPlayerShield, (buffs?.frostArmor ? 10 : 0) + (hasFruitPower ? 6 : 0) + bonusShield + challengeShield + shieldCardBonus);
   let energy = Math.min(100, 30 + bonusEnergy);
   let enemyHp = enemy.hp;
   let enemyShield = Math.max(0, Math.round(enemy.shield * (1 - bossShieldBreak)));
@@ -489,6 +492,10 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   };
 
   const log = [{ key: "第 {wave} 波「{boss}」进入射程，正在锁定你的飞船。", params: { wave: enemy.wave || 1, boss: enemy.name } }];
+  if (enemy.alienParts?.length) {
+    log.push({ key: "⚠️ 外星舰已装配 {n} 件缴获配件，攻防已强化！击败可全额夺回。", params: { n: enemy.alienParts.length } });
+  }
+  if (shieldCardBonus > 0) log.push({ key: "🛡️ 护盾卡生效！开局转化为 +{shield} 飞船护盾。", params: { shield: shieldCardBonus } });
   if (bonusHp > 0 || (homePerks?.bonusDamage || 0) > 0 || bonusShield > 0) {
     log.push({ key: "家园加成生效：船体 +{hp}、火力 +{dmg}、初始护盾 +{shield}。", params: { hp: bonusHp, dmg: homePerks?.bonusDamage || 0, shield: bonusShield } });
   }
