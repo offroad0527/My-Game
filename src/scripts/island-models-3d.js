@@ -210,7 +210,7 @@ export function buildHomePlazaGroup({
     hCtx.beginPath(); hCtx.roundRect(4, 4, 232, 48, 20); hCtx.fill(); hCtx.stroke();
     hCtx.fillStyle = islandIntegrity < 100 ? "#9e382b" : "#2d5745";
     hCtx.textAlign = "center"; hCtx.textBaseline = "middle";
-    drawFittedText(hCtx, (islandIntegrity < 100 ? "🔧 " : "🏡 ") + t("小修的家"), 120, 29, 208, 24, 14, false);
+    drawFittedText(hCtx, (islandIntegrity < 100 ? "🔧 " : "🏛️ ") + t("星际基地"), 120, 29, 208, 24, 14, false);
     hTex.needsUpdate = true;
   };
   redrawHomeTag();
@@ -220,4 +220,68 @@ export function buildHomePlazaGroup({
   homeGroup.add(hTag);
 
   return { homeGroup, homeDamageSmoke, redrawHomeTag };
+}
+
+export function buildFloorUpgradeDecor(level = 1, accent = "#38bdf8") {
+  const g = new THREE.Group();
+  if (level <= 1) return g;
+
+  const isGold = level >= 3;
+  const collarMat = new THREE.MeshStandardMaterial({
+    color: isGold ? "#fbbf24" : "#94a3b8",
+    emissive: isGold ? "#b45309" : "#0284c7",
+    emissiveIntensity: isGold ? 0.45 : 0.25,
+    metalness: 0.55,
+    roughness: 0.3
+  });
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.88, 0.14, 8), collarMat);
+  collar.position.y = 0.08;
+  g.add(collar);
+
+  if (level === 2) {
+    const pylonMat = new THREE.MeshStandardMaterial({ color: "#e0f2fe", emissive: "#38bdf8", emissiveIntensity: 0.9, roughness: 0.25 });
+    [[-0.58, 0.24], [0.58, -0.24]].forEach(([px, pz]) => {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.52, 6), flatMat("#475569", 0.5));
+      base.position.set(px, 0.32, pz);
+      const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), pylonMat);
+      tip.position.set(px, 0.64, pz);
+      g.add(base, tip);
+    });
+    const dish = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.12, 8, 1, true), flatMat("#bae6fd", 0.35));
+    dish.position.set(0, 0.56, -0.52);
+    dish.rotation.x = 0.7;
+    g.add(dish);
+    return g;
+  }
+
+  const crystalMat = new THREE.MeshStandardMaterial({
+    color: "#fef08a",
+    emissive: "#f59e0b",
+    emissiveIntensity: 1.05,
+    roughness: 0.18
+  });
+  [[-0.56, -0.34], [0.56, -0.34], [-0.56, 0.34], [0.56, 0.34]].forEach(([bx, bz]) => {
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.085, 0.68, 6), collarMat);
+    pillar.position.set(bx, 0.4, bz);
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), crystalMat);
+    orb.position.set(bx, 0.82, bz);
+    g.add(pillar, orb);
+  });
+
+  const orbitHalo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.92, 0.036, 8, 28),
+    new THREE.MeshStandardMaterial({ color: "#fde047", emissive: accent || "#f59e0b", emissiveIntensity: 0.95, roughness: 0.2 })
+  );
+  orbitHalo.rotation.x = Math.PI / 2 - 0.22;
+  orbitHalo.position.y = 0.56;
+  g.userData.orbitHalo = orbitHalo;
+  g.add(orbitHalo);
+
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.34, 1.5, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: "#fde047", transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+  );
+  beam.position.y = 0.92;
+  g.add(beam);
+  return g;
 }

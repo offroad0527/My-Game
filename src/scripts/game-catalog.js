@@ -97,12 +97,139 @@
   ];
 
   const HOMES = [
-    { name: "一块等着开工的空地", cost: null, stars: 0, maxHp: 100, armor: 0, perk: "初始营地" },
-    { name: "小修小屋", cost: { 木料: 2 }, stars: 3, maxHp: 130, armor: 2, perk: "飞船耐久 +4" },
-    { name: "花园小屋", cost: { 木料: 4, 导线: 2 }, stars: 5, maxHp: 160, armor: 4, perk: "耐久 +6 · 武器火力 +2" },
-    { name: "观星阁", cost: { 木料: 5, 导线: 2, 齿轮: 3 }, stars: 8, maxHp: 190, armor: 6, perk: "耐久 +10 · 火力 +4 · 战前能量 +15" },
-    { name: "浮空堡垒", cost: { 齿轮: 4, titaniumPlate: 1, alloyBeam: 1 }, stars: 12, maxHp: 220, armor: 8, perk: "耐久 +14 · 火力 +6 · 开局护盾 +4" },
-    { name: "星际要塞", cost: { 木料: 6, 导线: 6, plasmaCore: 1, warpCoil: 1 }, stars: 18, maxHp: 260, armor: 10, perk: "耐久 +18 · 火力 +8 · 护盾 +8 · 能量 +20" }
+    { name: "星核营地空地", cost: null, stars: 0, maxHp: 100, armor: 0, perk: "初始基地" },
+    { name: "初级星际基地", cost: { 木料: 2 }, stars: 3, maxHp: 130, armor: 2, perk: "飞船耐久 +4" },
+    { name: "标准拓荒基地", cost: { 木料: 4, 导线: 2 }, stars: 5, maxHp: 160, armor: 4, perk: "耐久 +6 · 武器火力 +2" },
+    { name: "星穹总控基地", cost: { 木料: 5, 导线: 2, 齿轮: 3 }, stars: 8, maxHp: 190, armor: 6, perk: "耐久 +10 · 火力 +4 · 战前能量 +15" },
+    { name: "浮空星核堡垒", cost: { 齿轮: 4, titaniumPlate: 1, alloyBeam: 1 }, stars: 12, maxHp: 220, armor: 8, perk: "耐久 +14 · 火力 +6 · 开局护盾 +4" },
+    { name: "星际帝国总控塔", cost: { 木料: 6, 导线: 6, plasmaCore: 1, warpCoil: 1 }, stars: 18, maxHp: 260, armor: 10, perk: "耐久 +18 · 火力 +8 · 护盾 +8 · 能量 +20" }
+  ];
+
+  const PLANETS = [
+    {
+      id: 1,
+      name: "漂流樱云母星",
+      floors: 15,
+      season: 0,
+      emoji: "🌸",
+      color: "#f472b6",
+      desc: "故事起点！修复破损母岛与飞船，击退先遣舰与困难母舰后正式起航。",
+      bonusType: "hp",
+      bonusVal: 10,
+      bonusDesc: "全星系浮岛生命 +10"
+    },
+    {
+      id: 2,
+      name: "碧蓝潮汐星",
+      floors: 20,
+      season: 1,
+      emoji: "🌊",
+      color: "#38bdf8",
+      desc: "珊瑚浮礁与电磁潮汐覆盖的海洋星，收集高能导线并攻破磁暴舰队。",
+      bonusType: "mat",
+      bonusVal: 1,
+      bonusDesc: "全星系补给岛材料 +1"
+    },
+    {
+      id: 3,
+      name: "金秋机械星",
+      floors: 25,
+      season: 2,
+      emoji: "⚙️",
+      color: "#f59e0b",
+      desc: "齿轮古迹与夕阳熔炉交织的机械星，锻造进阶武器迎战重装军团。",
+      bonusType: "atk",
+      bonusVal: 2,
+      bonusDesc: "全星系武器火力 +2"
+    },
+    {
+      id: 4,
+      name: "极地霜核星",
+      floors: 30,
+      season: 3,
+      emoji: "❄️",
+      color: "#7dd3fc",
+      desc: "极光冰原深处的外星霜核要塞，包含普通、困难与超难旗舰完整试炼！",
+      bonusType: "shield",
+      bonusVal: 6,
+      bonusDesc: "全星系护盾上限 +6"
+    }
+  ];
+
+  function getPlanetSpec(planetId = 1) {
+    const id = Math.max(1, Math.floor(Number(planetId) || 1));
+    if (id <= PLANETS.length) return PLANETS[id - 1];
+    const season = (id - 1) % 4;
+    const lengths = [20, 25, 30];
+    const bonusCycle = [
+      { bonusType: "hp", bonusVal: 8, bonusDesc: "全星系浮岛生命 +8" },
+      { bonusType: "atk", bonusVal: 2, bonusDesc: "全星系武器火力 +2" },
+      { bonusType: "shield", bonusVal: 5, bonusDesc: "全星系护盾上限 +5" }
+    ][(id - 5) % 3];
+    return {
+      id,
+      name: "深空星域 {n} 号",
+      nameParams: { n: id },
+      floors: lengths[(id - 5) % lengths.length],
+      season,
+      emoji: ["🌸", "🌊", "⚙️", "❄️"][season],
+      color: ["#f472b6", "#38bdf8", "#f59e0b", "#7dd3fc"][season],
+      desc: "未知深空拓荒星域，完成全部星舰试炼即可扩充星际帝国版图。",
+      ...bonusCycle
+    };
+  }
+
+  const BOSS_TIERS = {
+    normal: { id: "normal", icon: "🟢", label: "普通星舰", badge: "普通", hpMult: 1.0, shieldMult: 1.0, atkMult: 1.0, rewardStars: 5, rewardParts: 1 },
+    hard: { id: "hard", icon: "🟠", label: "困难母舰", badge: "困难", hpMult: 1.45, shieldMult: 1.4, atkMult: 1.25, rewardStars: 9, rewardParts: 1 },
+    extreme: { id: "extreme", icon: "🔴", label: "超难旗舰", badge: "超难", hpMult: 1.95, shieldMult: 1.85, atkMult: 1.48, rewardStars: 14, rewardParts: 2 }
+  };
+
+  function getBossTierForFloor(floor = 1) {
+    const f = Math.max(1, Math.floor(Number(floor) || 1));
+    if (f % 30 === 0) return "extreme";
+    if (f % 15 === 0) return "hard";
+    if (f % 5 === 0) return "normal";
+    return null;
+  }
+
+  const BASE_FACILITIES = [
+    {
+      id: "forge",
+      name: "武器制造工坊",
+      icon: "🛠️",
+      desc: "亲手拼装武器与混搭外挂，升级可强化全武器火力！",
+      levels: [
+        null,
+        { cost: { 木料: 2, 齿轮: 1 }, stars: 3, perkDesc: "武器火力 +1", bonusDamage: 1 },
+        { cost: { 导线: 2, 齿轮: 3, alloyBeam: 1 }, stars: 6, perkDesc: "武器火力 +2", bonusDamage: 2 },
+        { cost: { 齿轮: 4, plasmaCore: 1, warpCoil: 1 }, stars: 10, perkDesc: "武器火力 +4 · 开局能量 +10", bonusDamage: 4, bonusEnergy: 10 }
+      ]
+    },
+    {
+      id: "hangar",
+      name: "飞船停机坪",
+      icon: "🚀",
+      desc: "泊船、整备与出击枢纽，升级永久提升战舰装甲与护盾！",
+      levels: [
+        null,
+        { cost: { 木料: 2, 导线: 1 }, stars: 3, perkDesc: "飞船耐久 +4 · 护盾 +2", bonusHp: 4, bonusShield: 2 },
+        { cost: { 导线: 3, 齿轮: 2, titaniumPlate: 1 }, stars: 6, perkDesc: "耐久 +8 · 护盾 +4", bonusHp: 8, bonusShield: 4 },
+        { cost: { titaniumPlate: 1, alloyBeam: 1, warpCoil: 1 }, stars: 10, perkDesc: "耐久 +14 · 护盾 +8", bonusHp: 14, bonusShield: 8 }
+      ]
+    },
+    {
+      id: "greenhouse",
+      name: "生态温室舱",
+      icon: "🌱",
+      desc: "培育来自各星球的果树与花卉，升级加快生长并强化果实！",
+      levels: [
+        null,
+        { cost: { 木料: 2 }, stars: 2, perkDesc: "开局能量 +5 · 果实更易成熟", bonusEnergy: 5 },
+        { cost: { 木料: 3, 导线: 2 }, stars: 5, perkDesc: "开局能量 +10 · 浮岛生命 +6", bonusEnergy: 10, bonusHp: 6 },
+        { cost: { 木料: 4, 齿轮: 3, warpCoil: 1 }, stars: 8, perkDesc: "能量 +15 · 浮岛生命 +12", bonusEnergy: 15, bonusHp: 12 }
+      ]
+    }
   ];
 
   const FURNITURE_CATALOG = [
@@ -135,42 +262,48 @@
   ];
 
   const TILE_UPGRADES = {
-    2: { stars: 8, matCount: 2, partCount: 0, reqHomeLevel: 1, bonusStars: 2, bonusMat: 1, label: "星辉据点" },
-    3: { stars: 16, matCount: 3, partCount: 1, reqHomeLevel: 3, bonusStars: 4, bonusMat: 2, label: "黄金地标" }
+    2: { stars: 8, matCount: 2, partCount: 0, reqHomeLevel: 1, bonusStars: 2, bonusMat: 1, label: "银蓝前哨站" },
+    3: { stars: 16, matCount: 3, partCount: 1, reqHomeLevel: 3, bonusStars: 4, bonusMat: 2, label: "鎏金星际奇观" }
   };
 
-  function getFloorSpec(floor = 1) {
-    const f = Math.max(1, Math.floor(Number(floor) || 1));
+  function getFloorSpec(floor = 1, planetId = 1) {
+    const planet = getPlanetSpec(planetId);
+    const f = Math.max(1, Math.min(planet.floors, Math.floor(Number(floor) || 1)));
     const tier = Math.ceil(f / 5);
     const step = ((f - 1) % 5) + 1;
-    const season = (tier - 1) % 4;
+    const season = planet.season;
     const sky = SKY_LAYERS[season];
+    const bossTier = getBossTierForFloor(f) || (f === planet.floors ? "hard" : null);
     let kind = "补给岛";
-    let zone = ["森林", "海岸", "遗迹"][(tier + step) % 3];
-    if (step === 1) {
-      kind = tier % 2 === 1 ? "森林关" : "探险格";
-      zone = tier % 2 === 1 ? "森林" : (tier % 4 === 2 ? "海岸" : "遗迹");
+    let zone = ["森林", "海岸", "遗迹"][(planet.id + tier + step) % 3];
+    if (f === planet.floors || f % 5 === 0) {
+      kind = "星舰首领";
+      zone = "遗迹";
+    } else if (step === 1) {
+      kind = (tier + planet.id) % 2 === 0 ? "森林关" : "探险格";
+      zone = kind === "森林关" ? "森林" : ((planet.id + tier) % 2 === 0 ? "海岸" : "遗迹");
     } else if (step === 2) {
-      kind = tier % 2 === 1 ? "补给岛" : "炮台岛";
+      kind = (tier + planet.id) % 2 === 0 ? "补给岛" : "炮台岛";
     } else if (step === 3) {
       kind = tier % 3 === 0 ? "工坊关" : "物品关";
     } else if (step === 4) {
-      kind = tier % 2 === 1 ? "故障格" : "星门机关";
-    } else {
-      kind = "星舰首领";
-      zone = "遗迹";
+      kind = (tier + planet.id) % 2 === 0 ? "故障格" : "星门机关";
     }
     return {
+      planetId: planet.id,
+      maxFloors: planet.floors,
       floor: f,
       tier,
       step,
       season,
-      skyName: sky.name,
+      skyName: planet.name,
       kind,
       zone,
       icon: ICONS[kind] || "🏝️",
       isInstant: kind === "补给岛" || kind === "炮台岛",
-      isBoss: kind === "星舰首领"
+      isBoss: kind === "星舰首领",
+      bossTier,
+      isPlanetFinale: f === planet.floors
     };
   }
 
@@ -210,6 +343,11 @@
     YARD_DECORS,
     TILE_UPGRADES,
     TILE_DESCRIPTIONS,
+    PLANETS,
+    getPlanetSpec,
+    BOSS_TIERS,
+    getBossTierForFloor,
+    BASE_FACILITIES,
     getFloorSpec
   });
 })();

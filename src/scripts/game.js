@@ -69,6 +69,11 @@ let journey = {
   islandIntegrity: 100,
   threat: { wave: 1, stepsLeft: 8, maxSteps: 8, alertActive: false, wins: 0, overdueRolls: 0, alienParts: [] },
   campaignCleared: false,
+  activePlanetId: 1,
+  unlockedPlanets: [1],
+  conqueredPlanets: {},
+  planetProgress: { 1: { highestFloor: 1, currentFloor: 1, focusFloor: 1, floorLevels: {}, clearedBossFloors: [] } },
+  baseBuildings: { forge: 0, hangar: 0, greenhouse: 0 },
   highestFloor: 1,
   currentFloor: 1,
   focusFloor: 1,
@@ -83,7 +88,7 @@ let journey = {
   cards: { step1: 1, dash3: 1, remote: 1, shield: 1 },
   mashupBadges: [], buffs: { rollBonus: 0, flameShield: false, glitchGuard: false, frostArmor: false, fruitPower: false, bossShieldBreak: 0, challengeShield: 0, firstStrikeCrit: false, overchargeAtk: 0, pendingLeap: 0 }
 };
-let restView = null, forestView = null, regionView = null, mashupStage = null, salvageView = null, faultView = null, decorView = null;
+let restView = null, forestView = null, regionView = null, mashupStage = null, salvageView = null, faultView = null, decorView = null, baseHubView = null;
 let remotePickerOpen = false;
 let teleportMode = false;
 let pendingIslandEffect = null;
@@ -196,44 +201,8 @@ function progressSnapshot() {
     pos, stars, bag: bag.map(p => p.id), challengeCount, discoveries: [...discoveries], nextRollPenalty, lap,
     visitedZones: [...visitedZones], materials: { ...materials }, tools: { ...tools },
     shipUnlocked: [...shipUnlocked], shipLoadout: { ...shipLoadout }, battleCount,
-    homeLevel: journey.homeLevel, homeStyle: journey.homeStyle, furniture: [...journey.furniture],
-    garden: { ...journey.garden, plots: (journey.garden.plots || []).map(p => ({ ...p })) },
-    shipParts: { ...journey.shipParts }, islandIntegrity: journey.islandIntegrity,
-    forestVisits: journey.forestVisits, forestSeason: journey.forestSeason,
-    mashupBadges: [...journey.mashupBadges], buffs: { ...journey.buffs },
-    cards: { ...journey.cards },
-    tileLevels: [...(journey.tileLevels || Array(kinds.length).fill(1))],
-    yardGrid: [...(journey.yardGrid || Array(15).fill(null))],
-    ownedDecors: [...(journey.ownedDecors || ["flowerbed", "sakura"])],
-    decorStock: { ...(journey.decorStock || {}) },
-    yardPlacements: (journey.yardPlacements || []).map(p => ({ ...p })),
     guide: { regions: [...guideRegions], craftedTool: guideCraftedTool, usedTool: guideUsedTool }
   };
-}
-
-function restoreDeparture(snapshot) {
-  pos = snapshot.pos; lap = snapshot.lap; stars = snapshot.stars;
-  bag = snapshot.bag.map(id => D.items.flatMap(item => item.parts).find(part => part.id === id)).filter(Boolean);
-  discoveries = new Set(snapshot.discoveries); visitedZones = new Set(snapshot.visitedZones);
-  Object.assign(materials, snapshot.materials); Object.assign(tools, snapshot.tools);
-  shipUnlocked.clear(); snapshot.shipUnlocked.forEach(id => shipUnlocked.add(id)); Object.assign(shipLoadout, snapshot.shipLoadout);
-  challengeCount = snapshot.challengeCount; battleCount = snapshot.battleCount; nextRollPenalty = 0;
-  journey.homeLevel = snapshot.homeLevel; journey.homeStyle = snapshot.homeStyle || "teal";
-  journey.furniture = Array.isArray(snapshot.furniture) ? [...snapshot.furniture] : [];
-  if (Array.isArray(snapshot.tileLevels) && snapshot.tileLevels.length === kinds.length) journey.tileLevels = [...snapshot.tileLevels];
-  if (Array.isArray(snapshot.yardGrid) && snapshot.yardGrid.length === 15) journey.yardGrid = [...snapshot.yardGrid];
-  if (Array.isArray(snapshot.ownedDecors)) journey.ownedDecors = [...snapshot.ownedDecors];
-  if (snapshot.decorStock && typeof snapshot.decorStock === "object") journey.decorStock = { ...snapshot.decorStock };
-  if (Array.isArray(snapshot.yardPlacements)) journey.yardPlacements = snapshot.yardPlacements.map(p => ({ ...p }));
-  if (snapshot.garden) journey.garden = { saplings: 0, flowers: 0, fruits: 0, planted: 0, plots: [], ...snapshot.garden, plots: Array.isArray(snapshot.garden.plots) ? snapshot.garden.plots.map(p => ({ ...p })) : [] };
-  if (snapshot.shipParts) Object.assign(journey.shipParts, snapshot.shipParts);
-  if (Number.isInteger(snapshot.islandIntegrity)) journey.islandIntegrity = Math.max(0, Math.min(100, snapshot.islandIntegrity));
-  if (Number.isInteger(snapshot.forestVisits)) journey.forestVisits = snapshot.forestVisits;
-  if (Number.isInteger(snapshot.forestSeason)) journey.forestSeason = snapshot.forestSeason;
-  if (Array.isArray(snapshot.mashupBadges)) journey.mashupBadges = [...snapshot.mashupBadges];
-  if (snapshot.buffs) journey.buffs = { ...journey.buffs, ...snapshot.buffs };
-  if (snapshot.cards) Object.assign(journey.cards, snapshot.cards);
-  guideRegions = new Set(snapshot.guide.regions); guideCraftedTool = snapshot.guide.craftedTool; guideUsedTool = snapshot.guide.usedTool;
 }
 
 function loadJourney() {
@@ -388,6 +357,54 @@ function loadJourney() {
         if (lv > 1) journey.floorLevels[i + 1] = lv;
       });
     }
+    if (data.baseBuildings && typeof data.baseBuildings === "object") {
+      ["forge", "hangar", "greenhouse"].forEach((k) => {
+        if (Number.isInteger(data.baseBuildings[k])) journey.baseBuildings[k] = Math.max(0, Math.min(3, data.baseBuildings[k]));
+      });
+    }
+    if (data.conqueredPlanets && typeof data.conqueredPlanets === "object") {
+      journey.conqueredPlanets = { ...data.conqueredPlanets };
+    }
+    if (Array.isArray(data.unlockedPlanets) && data.unlockedPlanets.length) {
+      journey.unlockedPlanets = [...new Set(data.unlockedPlanets.map(Number).filter((n) => Number.isInteger(n) && n >= 1))];
+    }
+    if (data.planetProgress && typeof data.planetProgress === "object") {
+      journey.planetProgress = {};
+      Object.entries(data.planetProgress).forEach(([k, st]) => {
+        const pid = Number(k);
+        if (!Number.isInteger(pid) || pid < 1 || !st || typeof st !== "object") return;
+        const pSpec = C.getPlanetSpec ? C.getPlanetSpec(pid) : { floors: 15 };
+        journey.planetProgress[pid] = {
+          highestFloor: Math.max(1, Math.min(pSpec.floors, Number(st.highestFloor) || 1)),
+          currentFloor: Math.max(1, Math.min(pSpec.floors, Number(st.currentFloor) || 1)),
+          focusFloor: Math.max(0, Math.min(pSpec.floors, Number(st.focusFloor) || 1)),
+          floorLevels: (st.floorLevels && typeof st.floorLevels === "object") ? { ...st.floorLevels } : {},
+          clearedBossFloors: Array.isArray(st.clearedBossFloors) ? [...new Set(st.clearedBossFloors.map(Number))] : []
+        };
+      });
+      journey.activePlanetId = Number.isInteger(data.activePlanetId) && data.activePlanetId >= 1 ? data.activePlanetId : 1;
+    } else {
+      const p1 = C.getPlanetSpec ? C.getPlanetSpec(1) : { floors: 15 };
+      const clearedP1 = journey.highestFloor > p1.floors;
+      journey.planetProgress = {
+        1: {
+          highestFloor: Math.min(p1.floors, journey.highestFloor || 1),
+          currentFloor: Math.min(p1.floors, journey.currentFloor || 1),
+          focusFloor: Math.min(p1.floors, journey.focusFloor || 1),
+          floorLevels: { ...(journey.floorLevels || {}) },
+          clearedBossFloors: clearedP1 ? [5, 10, 15] : []
+        }
+      };
+      if (clearedP1) {
+        journey.conqueredPlanets[1] = { conqueredAt: Date.now() };
+        if (!journey.unlockedPlanets.includes(2)) journey.unlockedPlanets.push(2);
+        journey.activePlanetId = 2;
+        journey.planetProgress[2] = { highestFloor: 1, currentFloor: 1, focusFloor: 1, floorLevels: {}, clearedBossFloors: [] };
+      } else {
+        journey.activePlanetId = 1;
+      }
+    }
+    syncActivePlanetMirrors();
     pos = Math.max(0, (journey.currentFloor - 1) % kinds.length);
   } catch (e) {}
 }
@@ -410,14 +427,113 @@ function setDie(face) {
 
 function showRest() { window.TILE_EVENTS?.showRest(getSystemCtx()); }
 
+function getActivePlanet() {
+  return C.getPlanetSpec ? C.getPlanetSpec(journey.activePlanetId || 1) : { id: 1, name: "漂流樱云母星", floors: 15, season: 0, emoji: "🌸", color: "#f472b6" };
+}
+
+function getPlanetState(pid = journey.activePlanetId || 1) {
+  if (!journey.planetProgress || typeof journey.planetProgress !== "object") journey.planetProgress = {};
+  if (!journey.planetProgress[pid]) {
+    journey.planetProgress[pid] = { highestFloor: 1, currentFloor: 1, focusFloor: 1, floorLevels: {}, clearedBossFloors: [] };
+  }
+  return journey.planetProgress[pid];
+}
+
+function syncActivePlanetMirrors() {
+  const p = getActivePlanet();
+  const st = getPlanetState(p.id);
+  st.highestFloor = Math.max(1, Math.min(p.floors, st.highestFloor || 1));
+  st.currentFloor = Math.max(1, Math.min(p.floors, st.currentFloor || 1));
+  st.focusFloor = Math.max(0, Math.min(p.floors, st.focusFloor ?? st.currentFloor));
+  journey.highestFloor = st.highestFloor;
+  journey.currentFloor = st.currentFloor;
+  journey.focusFloor = st.focusFloor;
+  journey.floorLevels = st.floorLevels;
+  journey.forestSeason = p.season;
+}
+
+function getNextBossFloorForPlanet(pid = journey.activePlanetId || 1) {
+  const p = C.getPlanetSpec ? C.getPlanetSpec(pid) : { floors: 15 };
+  const st = getPlanetState(pid);
+  const f = Math.min(p.floors, Math.max(1, st.highestFloor || 1));
+  return Math.min(p.floors, Math.ceil(f / 5) * 5);
+}
+
+function getGalaxyBonuses() {
+  const out = { hp: 0, mat: 0, atk: 0, shield: 0 };
+  Object.keys(journey.conqueredPlanets || {}).forEach((k) => {
+    const p = C.getPlanetSpec?.(Number(k));
+    if (p?.bonusType && p.bonusType in out) out[p.bonusType] += p.bonusVal || 0;
+  });
+  return out;
+}
+
+function getBaseFacilityBonus() {
+  const out = { bonusHp: 0, bonusDamage: 0, bonusShield: 0, bonusEnergy: 0 };
+  const b = journey.baseBuildings || {};
+  (C.BASE_FACILITIES || []).forEach((fac) => {
+    const lv = b[fac.id] || 0;
+    const spec = fac.levels?.[lv];
+    if (!spec) return;
+    out.bonusHp += spec.bonusHp || 0;
+    out.bonusDamage += spec.bonusDamage || 0;
+    out.bonusShield += spec.bonusShield || 0;
+    out.bonusEnergy += spec.bonusEnergy || 0;
+  });
+  return out;
+}
+
+function switchPlanet(pid) {
+  const targetId = Math.max(1, Number(pid) || 1);
+  if (!journey.unlockedPlanets.includes(targetId)) journey.unlockedPlanets.push(targetId);
+  journey.activePlanetId = targetId;
+  getPlanetState(targetId);
+  syncActivePlanetMirrors();
+  const p = getActivePlanet();
+  const pName = p.nameParams ? t(p.name, p.nameParams) : t(p.name);
+  board();
+  renderThreatBar();
+  tickJourney();
+  saveGame();
+  setBoardMessage("🛸 已抵达「{planet}」第 {floor}/{max} 关！", { planet: pName, floor: journey.highestFloor, max: p.floors });
+}
+
+function onBossVictory(waveBoss) {
+  const p = getActivePlanet();
+  const st = getPlanetState(p.id);
+  const bFloor = waveBoss?.bossFloor || getNextBossFloorForPlanet(p.id);
+  if (!Array.isArray(st.clearedBossFloors)) st.clearedBossFloors = [];
+  if (!st.clearedBossFloors.includes(bFloor)) st.clearedBossFloors.push(bFloor);
+  let conqueredPlanet = null;
+  if (bFloor >= p.floors) {
+    st.highestFloor = p.floors;
+    st.currentFloor = p.floors;
+    st.focusFloor = p.floors;
+    if (!journey.conqueredPlanets[p.id]) {
+      journey.conqueredPlanets[p.id] = { conqueredAt: Date.now() };
+      conqueredPlanet = p;
+    }
+    const nextId = p.id + 1;
+    if (!journey.unlockedPlanets.includes(nextId)) journey.unlockedPlanets.push(nextId);
+  } else {
+    st.highestFloor = Math.min(p.floors, Math.max(st.highestFloor || 1, bFloor + 1));
+    st.currentFloor = st.highestFloor;
+    st.focusFloor = st.highestFloor;
+  }
+  syncActivePlanetMirrors();
+  return { conqueredPlanet, unlockedPlanetId: p.id + 1, nextFloor: st.highestFloor, bossFloor: bFloor };
+}
+
 function getHomePerks() {
   const lv = journey.homeLevel || 0;
   const f = new Set(journey.furniture || []);
+  const fac = getBaseFacilityBonus();
+  const gal = getGalaxyBonuses();
   return {
-    bonusHp: lv >= 5 ? 18 : lv >= 4 ? 14 : lv >= 3 ? 10 : lv >= 2 ? 6 : lv >= 1 ? 4 : 0,
-    bonusDamage: lv >= 5 ? 8 : lv >= 4 ? 6 : lv >= 3 ? 4 : lv >= 2 ? 2 : 0,
-    bonusShield: (lv >= 5 ? 8 : lv >= 4 ? 4 : 0) + (f.has("hull-sofa") ? 6 : 0),
-    bonusEnergy: (lv >= 5 ? 20 : lv >= 3 ? 15 : 0) + (f.has("ship-lamp") ? 15 : 0),
+    bonusHp: (lv >= 5 ? 18 : lv >= 4 ? 14 : lv >= 3 ? 10 : lv >= 2 ? 6 : lv >= 1 ? 4 : 0) + fac.bonusHp,
+    bonusDamage: (lv >= 5 ? 8 : lv >= 4 ? 6 : lv >= 3 ? 4 : lv >= 2 ? 2 : 0) + fac.bonusDamage + gal.atk,
+    bonusShield: (lv >= 5 ? 8 : lv >= 4 ? 4 : 0) + (f.has("hull-sofa") ? 6 : 0) + fac.bonusShield + gal.shield,
+    bonusEnergy: (lv >= 5 ? 20 : lv >= 3 ? 15 : 0) + (f.has("ship-lamp") ? 15 : 0) + fac.bonusEnergy,
     fastWake: f.has("cat-bed"),
     lapBonusCard: f.has("reading-chair"),
     bossIntel: f.has("ship-lamp")
@@ -425,13 +541,14 @@ function getHomePerks() {
 }
 
 function getCurrentBoss() {
-  const w = journey.threat?.wave || 1;
-  const base = window.BATTLE_SCENE?.getBossForWave
-    ? window.BATTLE_SCENE.getBossForWave(w)
+  const p = getActivePlanet();
+  const bossFloor = getNextBossFloorForPlanet(p.id);
+  const base = window.BATTLE_SCENE?.getBossForPlanetFloor
+    ? window.BATTLE_SCENE.getBossForPlanetFloor(p.id, bossFloor)
     : (() => {
-        const b = FALLBACK_BOSSES[(w - 1) % FALLBACK_BOSSES.length];
-        const cycle = Math.floor((w - 1) / FALLBACK_BOSSES.length);
-        return { ...b, wave: w, hp: b.hp + cycle * 12, shield: b.shield + cycle * 4, attack: b.attack + cycle * 2 };
+        const w = Math.ceil(bossFloor / 5);
+        const b = FALLBACK_BOSSES[(p.id + w - 2) % FALLBACK_BOSSES.length];
+        return { ...b, wave: w, bossFloor, difficulty: "normal", difficultyLabel: "普通星舰", difficultyIcon: "🟢", rewardParts: 1 };
       })();
   const alienParts = [...(journey.threat?.alienParts || [])];
   const bonus = getAlienPartBonus();
@@ -473,9 +590,11 @@ function grantTacticalCard(preferredId = null) {
 }
 
 const getProsperityBonus = () => Math.floor((window.HOME_SYSTEM?.getYardProsperity(journey) || 0) / 20);
-const getIslandMaxHp = () => (homes[journey.homeLevel || 0]?.maxHp || 100) + getProsperityBonus() * 5;
+const getIslandMaxHp = () => (homes[journey.homeLevel || 0]?.maxHp || 100) + getProsperityBonus() * 5 + getGalaxyBonuses().hp;
 const getIslandArmor = () => (journey.homeLevel || 0) * 2 + getProsperityBonus();
-const getFloorSpec = (floor = journey.currentFloor || 1) => C.getFloorSpec ? C.getFloorSpec(floor) : { floor, tier: 1, step: 1, season: 0, skyName: "春日樱云", kind: "补给岛", zone: "森林", icon: "💎", isInstant: true, isBoss: false };
+const getFloorSpec = (floor = journey.currentFloor || 1, planetId = journey.activePlanetId || 1) => C.getFloorSpec
+  ? C.getFloorSpec(floor, planetId)
+  : { planetId, maxFloors: 15, floor, tier: 1, step: 1, season: 0, skyName: "漂流樱云母星", kind: "补给岛", zone: "森林", icon: "💎", isInstant: true, isBoss: false };
 const getFloorZone = (floor = journey.currentFloor || 1) => getFloorSpec(floor).zone;
 const getTileLevel = (floorOrIdx) => {
   const f = Math.max(1, Number(floorOrIdx) || 1);
@@ -609,23 +728,6 @@ function playShieldCard() {
   saveGame();
 }
 
-async function playTacticalMove(cardId, chosenSteps) {
-  if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return;
-  if ((journey.cards?.[cardId] || 0) <= 0) return;
-  const spent = J.spendEnergy(journey.energy);
-  journey.energy = spent.state;
-  if (!spent.ok) { sfx("error"); sdk?.gameplayStop?.(); energyPanel(); $("energy-dialog").showModal(); tickJourney(); return; }
-  if (getHomePerks().fastWake && journey.energy.rolls % 3 === 0) journey.energy = J.addEnergy(journey.energy, 1);
-  journey.cards[cardId]--;
-  remotePickerOpen = false;
-  sdk?.gameplayStart?.();
-  const snapshot = progressSnapshot();
-  journey.pending = { snapshot, face: chosenSteps, advance: chosenSteps };
-  renderTacticalCards();
-  saveGame();
-  await runJourney(journey.pending);
-}
-
 function advanceThreatAfterTurn() {
   const th = journey.threat;
   const boss = getCurrentBoss();
@@ -669,6 +771,7 @@ function closeEventOverlay() {
   mashupStage?.dispose?.(); mashupStage = null;
   faultView?.dispose?.(); faultView = null;
   decorView?.dispose?.(); decorView = null;
+  baseHubView?.dispose?.(); baseHubView = null;
   sdk?.gameplayStop?.();
   $("event-card").hidden = true; $("event-card").dataset.kind = "";
   $("event-card").classList.remove("is-fullscreen-3d", "is-workshop-3d");
@@ -742,23 +845,26 @@ function getSystemCtx() {
     getResName, getResCount, spendResCost, formatCost, formatMissingCost, formatMissingItems,
     getHomePerks, getIslandMaxHp, getIslandCurHp, getIslandArmor, getCurrentBoss,
     getAlienPartBonus, grantAlienVictoryPart, openHomeDecor3D, syncHomeRipeBadge,
+    getActivePlanet,
+    getPlanetState,
+    getNextBossFloorForPlanet,
+    switchPlanet,
+    onBossVictory,
+    getGalaxyBonuses,
+    openBaseHub3D,
+    openWorkshopForModule,
+    showPlanetConqueredModal: (planet) => window.HUD_PANELS?.showPlanetConqueredModal?.(getSystemCtx(), planet),
     getTileLevel, getTileNextUpgrade, formatTileUpgradeCost, canAffordTileUpgrade, upgradeTileAt,
     getPlayerCombatPower, getBossCombatPower, getUnlockStage, getCurrentChapter, getActiveTileCount, getWaveMaxSteps,
     grantTacticalCard, renderInventory, renderGuide, renderCodex, renderTacticalCards, board, tickJourney, saveGame,
-    finish, closeEventOverlay, advanceThreatAfterTurn, playTacticalMove, playShieldCard, open,
-    setActiveEventRefresh: (fn) => { activeEventRefresh = fn; },
-    setPendingIslandEffect: (fx) => { pendingIslandEffect = fx; },
+    finish, closeEventOverlay, advanceThreatAfterTurn, playShieldCard, open,
+    setActiveEventRefresh: (fn) => { activeEventRefresh = fn; }, setPendingIslandEffect: (fx) => { pendingIslandEffect = fx; },
     locateResource, setBoardMessage, getIdleBoardHint, showIslandCrash, runLeap,
-    setMashupStage: (s) => { mashupStage = s; },
-    getMashupStage: () => mashupStage,
-    getRestView: () => restView,
-    setRestView: (v) => { restView = v; },
-    getForestView: () => forestView,
-    setForestView: (v) => { forestView = v; },
-    getRegionView: () => regionView,
-    setRegionView: (v) => { regionView = v; },
-    getSalvageView: () => salvageView,
-    setSalvageView: (v) => { salvageView = v; },
+    setMashupStage: (s) => { mashupStage = s; }, getMashupStage: () => mashupStage,
+    getRestView: () => restView, setRestView: (v) => { restView = v; },
+    getForestView: () => forestView, setForestView: (v) => { forestView = v; },
+    getRegionView: () => regionView, setRegionView: (v) => { regionView = v; },
+    getSalvageView: () => salvageView, setSalvageView: (v) => { salvageView = v; },
     setFaultView: (v) => { faultView = v; }
   };
 }
@@ -814,6 +920,49 @@ function openHomeDecor3D(returnToHome = true) {
   });
 }
 
+function openBaseHub3D(initialTab = "command") {
+  if (!window.BASE_HUB_3D && window.__SUBSCENES_READY__) {
+    return window.__SUBSCENES_READY__.then(() => openBaseHub3D(initialTab));
+  }
+  if (!window.BASE_HUB_3D) {
+    showHome(true);
+    return;
+  }
+  const card = $("event-card");
+  baseHubView?.dispose?.(); baseHubView = null;
+  decorView?.dispose?.(); decorView = null;
+  card.hidden = false;
+  card.dataset.kind = "家园";
+  card.classList.add("is-fullscreen-3d");
+  card.classList.remove("is-workshop-3d");
+  $("event-type").textContent = t("星际基地");
+  $("event-title").textContent = t("星际基地");
+  $("event-description").textContent = "";
+  $("finish-event").hidden = true;
+  document.querySelectorAll(".replay-levels,.challenge-skip,.tile-upgrade-bar").forEach(x => x.remove());
+  sdk?.gameplayStop?.();
+  activeEventRefresh = () => baseHubView?.refreshLang?.();
+  baseHubView = window.BASE_HUB_3D.mount({
+    container: $("event-content"),
+    ctx: getSystemCtx(),
+    initialTab,
+    onClose: (res) => {
+      baseHubView?.dispose?.(); baseHubView = null;
+      card.classList.remove("is-fullscreen-3d");
+      closeEventOverlay();
+      board(); saveGame();
+      if (res?.nextAction) res.nextAction();
+    }
+  });
+}
+
+function openWorkshopForModule(moduleId = null) {
+  if (!window.SHIP_WORKSHOP && window.__SUBSCENES_READY__) {
+    return window.__SUBSCENES_READY__.then(() => openWorkshopForModule(moduleId));
+  }
+  open("工坊关", 0, { focusModuleId: moduleId });
+}
+
 function showHome(_canBuild = true, homeFb = null, decorFb = null, orchardFb = null) {
   window.HOME_SYSTEM?.showHome(getSystemCtx(), homeFb, decorFb, orchardFb);
 }
@@ -839,8 +988,9 @@ function tickJourney() {
   rollBtn.disabled = isMoving || rest > 0 || journey.energy.value === 0;
   const inSiege = !!journey.threat?.alertActive && rest <= 0 && journey.energy.value > 0;
   const effSiege = getEffectiveSiegeDamage();
+  const p = getActivePlanet();
   const hFloor = journey.highestFloor || 1;
-  const hSpec = getFloorSpec(hFloor);
+  const hSpec = getFloorSpec(hFloor, p.id);
   rollBtn.classList.toggle("is-siege", inSiege && !effSiege.shielded);
   rollBtn.classList.toggle("is-shielded", inSiege && effSiege.shielded);
   rollBtn.textContent = rest > 0
@@ -850,7 +1000,7 @@ function tickJourney() {
     : inSiege ? t("攀登第{floor}层 · ⚠-{dmg}血", { floor: hFloor, dmg: effSiege.dmg })
     : hSpec.isBoss ? t("🛸 迎战第{floor}层首领", { floor: hFloor })
     : t("🚀 攀登第 {floor} 层 · ⚡1", { floor: hFloor });
-  setDiceResult("第 {tier} 天域「{sky}」· 第 {floor} 层 ({kind})", { tier: hSpec.tier, sky: hSpec.skyName, floor: hFloor, kind: hSpec.kind });
+  setDiceResult("{emoji} {sky} · 第 {floor}/{max} 关 ({kind})", { emoji: p.emoji, sky: p.nameParams ? t(p.name, p.nameParams) : p.name, floor: hFloor, max: p.floors, kind: hSpec.kind });
   if ($("energy-dialog").open) {
     const clock = $("recovery-clock");
     if (clock) clock.textContent = journey.energy.value >= J.CAP ? t("体力已满") : t("下一点体力：{time}", { time: timeLabel(J.remaining(journey.energy)) });
@@ -894,8 +1044,9 @@ function triggerInstantFloor(fSpec) {
     window.ISLAND_MAP?.playFloorBurst?.(f, `⚡ +${gainStars}★ 敌盾-25%`, "#38bdf8");
     setBoardMessage("⚡ 第 {floor} 层炮台发威！下战敌盾 -25%，收获 +{stars} 星！", { floor: f, stars: gainStars });
   } else {
+    const galMat = getGalaxyBonuses().mat || 0;
     const gainStars = 2 + Math.floor(fSpec.tier / 2) + upBonusStars;
-    const gainMats = 2 + upBonusMat;
+    const gainMats = 2 + upBonusMat + galMat;
     stars += gainStars;
     materials[matName] += gainMats;
     $("star-count").textContent = stars;
@@ -905,13 +1056,15 @@ function triggerInstantFloor(fSpec) {
     window.ISLAND_MAP?.playFloorBurst?.(f, `💎 +${gainStars}★ +${gainMats}${t(matName)}`, "#fde047");
     setBoardMessage("💎 第 {floor} 层补给直收！获得 +{stars} 星与 {item} ×{cnt}。", { floor: f, stars: gainStars, item: matName, cnt: gainMats });
   }
-  if (f === journey.highestFloor) {
-    journey.highestFloor = f + 1;
-    journey.focusFloor = journey.highestFloor;
-    journey.forestSeason = getFloorSpec(journey.highestFloor).season;
-    if (journey.highestFloor % 3 === 1 && journey.highestFloor > 1) {
+  const p = getActivePlanet();
+  const st = getPlanetState(p.id);
+  if (f >= st.highestFloor && f < p.floors) {
+    st.highestFloor = f + 1;
+    st.focusFloor = st.highestFloor;
+    if (st.highestFloor % 3 === 1 && st.highestFloor > 1) {
       journey.freeDiceRolls = Math.min(5, (journey.freeDiceRolls || 0) + 1);
     }
+    syncActivePlanetMirrors();
   }
   renderInventory();
   board();
@@ -921,8 +1074,10 @@ function triggerInstantFloor(fSpec) {
 
 async function climbFloor(floorNum, { useTeleport = false } = {}) {
   if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return;
-  const f = Math.max(1, Math.floor(Number(floorNum) || 1));
-  const fSpec = getFloorSpec(f);
+  const p = getActivePlanet();
+  const st = getPlanetState(p.id);
+  const f = Math.max(1, Math.min(p.floors, Math.floor(Number(floorNum) || 1)));
+  const fSpec = getFloorSpec(f, p.id);
   if (useTeleport) {
     if ((journey.teleportTickets || 0) <= 0) { sfx("error"); return; }
     journey.teleportTickets--;
@@ -930,7 +1085,7 @@ async function climbFloor(floorNum, { useTeleport = false } = {}) {
     remotePickerOpen = false;
     sfx("shield");
   } else {
-    if (f > (journey.highestFloor || 1)) return;
+    if (f > (st.highestFloor || 1)) return;
     if (!fSpec.isBoss) {
       const spent = J.spendEnergy(journey.energy); journey.energy = spent.state;
       if (!spent.ok) { sfx("error"); sdk?.gameplayStop?.(); energyPanel(); $("energy-dialog").showModal(); tickJourney(); return; }
@@ -941,9 +1096,9 @@ async function climbFloor(floorNum, { useTeleport = false } = {}) {
   isMoving = true;
   sdk?.gameplayStart?.();
   try {
-    journey.currentFloor = f;
-    journey.focusFloor = f;
-    journey.forestSeason = fSpec.season;
+    st.currentFloor = f;
+    st.focusFloor = f;
+    syncActivePlanetMirrors();
     activeFloorNum = f;
     pos = (f - 1) % kinds.length;
     board();
@@ -971,8 +1126,10 @@ async function climbFloor(floorNum, { useTeleport = false } = {}) {
 }
 
 function panTower(deltaFloors) {
-  const maxView = (journey.highestFloor || 1) + 5;
-  journey.focusFloor = Math.max(0, Math.min(maxView, (journey.focusFloor ?? journey.currentFloor ?? 1) + deltaFloors));
+  const p = getActivePlanet();
+  const st = getPlanetState(p.id);
+  st.focusFloor = Math.max(0, Math.min(p.floors, (st.focusFloor ?? st.currentFloor ?? 1) + deltaFloors));
+  syncActivePlanetMirrors();
   window.ISLAND_MAP?.focusFloor?.(journey.focusFloor);
   saveGame();
 }
@@ -1020,14 +1177,18 @@ function board() {
   const th = journey.threat;
   const boss = getCurrentBoss();
   const threatRatio = th.alertActive ? 1 : Math.max(0, Math.min(1, (th.maxSteps - th.stepsLeft) / Math.max(1, th.maxSteps)));
-  const curF = journey.currentFloor || 1;
-  const fSpec = getFloorSpec(journey.highestFloor || 1);
+  const p = getActivePlanet();
+  const st = getPlanetState(p.id);
+  const curF = st.currentFloor || 1;
+  const fSpec = getFloorSpec(st.highestFloor || 1, p.id);
   window.ISLAND_MAP.render(map, {
     kinds, icons, zoneAt,
+    planetId: p.id,
+    maxFloors: p.floors,
     currentFloor: curF,
-    highestFloor: journey.highestFloor || 1,
-    focusFloor: journey.focusFloor ?? curF,
-    floorLevels: journey.floorLevels || {},
+    highestFloor: st.highestFloor || 1,
+    focusFloor: st.focusFloor ?? curF,
+    floorLevels: st.floorLevels || {},
     getFloorSpec,
     teleportMode,
     animate,
@@ -1036,7 +1197,7 @@ function board() {
     islandIntegrity: journey.islandIntegrity, matureTrees,
     yardDecors: journey.yardGrid,
     yardPlacements: journey.yardPlacements,
-    season: fSpec.season,
+    season: p.season ?? fSpec.season,
     threatWave: th.wave, threatRatio, threatAlert: !!th.alertActive, threatColor: boss.domeColor || "#a855f7"
   });
   renderThreatBar();
@@ -1072,15 +1233,17 @@ function finish(earnedStars = 0, opts = {}) {
   const isFloorEvent = cleared && floorNum > 0 && !["家园", "家园装扮", "飞船工坊", "幸运骰子", "急救", "悠闲格"].includes(cardKind);
   let bonusStars = 0;
   if (isFloorEvent) {
-    const fSpec = getFloorSpec(floorNum);
+    const p = getActivePlanet();
+    const st = getPlanetState(p.id);
+    const fSpec = getFloorSpec(floorNum, p.id);
     const curLv = getTileLevel(floorNum);
-    if (floorNum >= (journey.highestFloor || 1) && !fSpec.isBoss) {
-      journey.highestFloor = floorNum + 1;
-      journey.focusFloor = journey.highestFloor;
-      journey.forestSeason = getFloorSpec(journey.highestFloor).season;
-      if (journey.highestFloor % 3 === 1 && journey.highestFloor > 1) {
+    if (floorNum >= (st.highestFloor || 1) && floorNum < p.floors && !fSpec.isBoss) {
+      st.highestFloor = floorNum + 1;
+      st.focusFloor = st.highestFloor;
+      if (st.highestFloor % 3 === 1 && st.highestFloor > 1) {
         journey.freeDiceRolls = Math.min(5, (journey.freeDiceRolls || 0) + 1);
       }
+      syncActivePlanetMirrors();
     }
     if (curLv >= 2) {
       const upSpec = tileUpgrades[curLv] || {};
@@ -1107,12 +1270,12 @@ function showForest(resume = false, selectedSeason = null) {
   return window.TILE_EVENTS?.showForest(getSystemCtx(), resume, selectedSeason);
 }
 
-function open(k, floorOverride = null) {
+function open(k, floorOverride = null, openOpts = {}) {
   if (!(window.SHIP_SALVAGE_3D && window.CHALLENGE_GAMES && window.MASHUP_STAGE && window.BATTLE_SCENE && window.GAME_QUIZ_BANK) && window.__SUBSCENES_READY__) {
-    return window.__SUBSCENES_READY__.then(() => open(k, floorOverride));
+    return window.__SUBSCENES_READY__.then(() => open(k, floorOverride, openOpts));
   }
   if (floorOverride !== null) activeFloorNum = floorOverride;
-  else if (["家园", "建筑格", "飞船工坊", "幸运骰子"].includes(k)) activeFloorNum = 0;
+  else if (["家园", "建筑格", "飞船工坊", "幸运骰子", "工坊关"].includes(k)) activeFloorNum = 0;
   else activeFloorNum = journey.currentFloor || 1;
   remotePickerOpen = false;
   renderRemotePicker();
@@ -1123,6 +1286,7 @@ function open(k, floorOverride = null) {
   restView?.dispose?.(); restView = null;
   faultView?.dispose?.(); faultView = null;
   decorView?.dispose?.(); decorView = null;
+  baseHubView?.dispose?.(); baseHubView = null;
   $("event-card").hidden = false; $("event-card").dataset.kind = k;
   $("event-card").classList.remove("is-fullscreen-3d", "is-workshop-3d");
   $("event-content").innerHTML = "";
@@ -1134,7 +1298,7 @@ function open(k, floorOverride = null) {
   const sysCtx = getSystemCtx();
   if (k === "森林关") { showForest(false, getFloorSpec(activeFloorNum).season); renderGuide(); return; }
   if (k === "悠闲格") { journey.restUntil = Date.now() + J.REST_MS; journey.restPetted = false; showRest(); return; }
-  if (k === "建筑格" || k === "家园") { showHome(true); return; }
+  if (k === "建筑格" || k === "家园") { openBaseHub3D(openOpts.baseTab || "command"); return; }
   if (k === "探险格") { window.TILE_EVENTS?.showExploreHub(sysCtx); return; }
 
   let titleState = { key: k };
@@ -1157,7 +1321,7 @@ function open(k, floorOverride = null) {
   if (k === "物品关") {
     window.TILE_EVENTS?.showSalvageEvent(sysCtx);
   } else if (k === "工坊关") {
-    window.SHIP_WORKSHOP?.showWorkshop(sysCtx, applyEventHeader, descState, (next) => { descState = next; });
+    window.SHIP_WORKSHOP?.showWorkshop(sysCtx, applyEventHeader, descState, (next) => { descState = next; }, openOpts);
   } else if (k === "解答关") {
     window.TILE_EVENTS?.showQuizEvent(sysCtx, hooks);
   } else if (k === "挑战关" || k === "星门机关") {
@@ -1274,9 +1438,10 @@ renderInventory(); board(); renderGuide(); setDie(journey.lastDie);
   const idleHint = getIdleBoardHint();
   setBoardMessage(idleHint.key, idleHint.params);
 }
+const activeP = getActivePlanet();
 const highest = Math.max(1, journey.highestFloor || 1);
-const nextBossFloor = Math.ceil(highest / 5) * 5;
-setDiceResult("最高第 {highest} 层 · 下个首领第 {bossFloor} 层", { highest, bossFloor: nextBossFloor });
+const nextBossFloor = getNextBossFloorForPlanet(activeP.id);
+setDiceResult("{emoji} {sky} · 第 {highest}/{max} 关 · 首领第 {bossFloor} 关", { emoji: activeP.emoji, sky: activeP.nameParams ? t(activeP.name, activeP.nameParams) : activeP.name, highest, max: activeP.floors, bossFloor: nextBossFloor });
 refreshDiscoveryText();
 if (journey.forestRun) showForest(true);
 else if (journey.restUntil) showRest();

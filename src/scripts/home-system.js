@@ -126,9 +126,9 @@
 
     const renderHomeBody = () => {
       const lv = journey.homeLevel, cur = homes[lv], nxt = homes[lv + 1], maxLv = homes.length - 1;
-      $("event-type").textContent = t("小修的家");
-      $("event-title").textContent = t("小修的家");
-      $("event-description").textContent = t("建造宏伟家园、在庭院自由摆设装饰，并可直接定位缺少建材的地图格子。");
+      $("event-type").textContent = t("星际基地");
+      $("event-title").textContent = t("星际基地");
+      $("event-description").textContent = t("建造星核总控台与基地设施、管理星球帝国图鉴，或装扮基地广场。");
 
       const now = Date.now();
       const plots = journey.garden.plots || [];
@@ -354,10 +354,273 @@
         renderInventory(); board(); renderHomeBody(); saveGame();
       });
       finish();
-      $("finish-event").textContent = t("返回浮岛");
+      $("finish-event").textContent = t("返回星图");
     };
     setActiveEventRefresh(renderHomeBody);
     renderHomeBody();
+  }
+
+  function renderBaseDrawer(drawerEl, tab, ctx, onRefresh3D, onCloseDrawer) {
+    const {
+      t, sfx, sdk, C, J, resolveParams, timeLabel,
+      getJourney, getMaterials, getStars, addStars, spendResCost, getResCount,
+      formatCost, formatMissingItems, getHomePerks, getIslandMaxHp, getIslandCurHp, getIslandArmor,
+      renderInventory, board, tickJourney, saveGame, switchPlanet, closeEventOverlay
+    } = ctx;
+    const journey = getJourney();
+    const materials = getMaterials();
+    if (!journey.baseBuildings) journey.baseBuildings = { forge: 0, hangar: 0, greenhouse: 0 };
+
+    let feedbackMsg = null;
+    const redraw = () => {
+      const lv = journey.homeLevel || 0;
+      const homes = C.HOMES || [];
+      const cur = homes[lv] || { name: "星核营地空地" };
+      const nxt = homes[lv + 1];
+      const maxLv = homes.length - 1;
+      const damaged = journey.islandIntegrity < 100;
+      const perks = getHomePerks();
+      const closeBtn = '<button type="button" id="base-drawer-close" class="tile-tip-close" aria-label="' + t("关闭") + '">×</button>';
+
+      if (tab === "codex") {
+        const conqueredMap = journey.conqueredPlanets || {};
+        const unlockedSet = new Set(journey.unlockedPlanets || [1]);
+        const activePid = journey.activePlanetId || 1;
+        const maxShowPid = Math.max(4, ...[...unlockedSet], activePid + 1);
+        const cardsHtml = [];
+        for (let pid = 1; pid <= maxShowPid; pid++) {
+          const pSpec = C.getPlanetSpec ? C.getPlanetSpec(pid) : { id: pid, name: "漂流樱云母星", floors: 15, emoji: "🌸", color: "#f472b6", desc: "", bonusDesc: "" };
+          const pName = pSpec.nameParams ? t(pSpec.name, pSpec.nameParams) : t(pSpec.name);
+          const prog = journey.planetProgress?.[pid] || { highestFloor: 1, floorLevels: {}, clearedBossFloors: [] };
+          const isConquered = !!conqueredMap[pid];
+          const isUnlocked = unlockedSet.has(pid) || isConquered;
+          const isActive = pid === activePid;
+          const goldCount = Object.values(prog.floorLevels || {}).filter((v) => v >= 3).length;
+          const clearedBoss = prog.clearedBossFloors || [];
+          const hasNormal = clearedBoss.some((f) => f % 5 === 0 && f % 15 !== 0);
+          const hasHard = clearedBoss.some((f) => f % 15 === 0 && f % 30 !== 0);
+          const hasExtreme = clearedBoss.some((f) => f % 30 === 0);
+          const statusCls = isConquered ? "is-conquered" : isActive ? "is-active" : isUnlocked ? "is-open" : "is-locked";
+          let actionBtn = '<span class="perk-chip">🔒 ' + t("解放上一颗星球后解锁") + '</span>';
+          if (isActive) {
+            actionBtn = '<button type="button" class="item-choice" data-jump-planet="' + pid + '">🚀 ' + t("继续拓荒此星") + '</button>';
+          } else if (isConquered) {
+            actionBtn = '<button type="button" class="primary-button" data-jump-planet="' + pid + '">🔭 ' + t("传送回顾此星") + '</button>';
+          } else if (isUnlocked) {
+            actionBtn = '<button type="button" class="primary-button" data-jump-planet="' + pid + '">🛸 ' + t("启航登陆此星") + '</button>';
+          }
+          cardsHtml.push(
+            '<div class="planet-codex-card ' + statusCls + '">' +
+              '<div class="planet-codex-head">' +
+                '<span class="planet-orb-badge" style="background:' + (pSpec.color || "#38bdf8") + '">' + pSpec.emoji + '</span>' +
+                '<div><b>' + pName + ' · ' + t("共 {n} 关", { n: pSpec.floors }) + '</b>' +
+                  '<small>' + t(pSpec.desc) + '</small></div>' +
+                '<span class="home-tier-badge">' + t(isConquered ? "已解放" : isActive ? "拓荒中" : isUnlocked ? "可启航" : "未解锁") + '</span>' +
+              '</div>' +
+              '<div class="perk-chip-row">' +
+                '<span class="perk-chip">📍 ' + t("进度 {cur}/{max}", { cur: Math.min(prog.highestFloor || 1, pSpec.floors), max: pSpec.floors }) + '</span>' +
+                '<span class="perk-chip">👑 ' + t("奇观 {n}", { n: goldCount }) + '</span>' +
+                (hasNormal ? '<span class="perk-chip">🟢 ' + t("普通胜") + '</span>' : '') +
+                (hasHard ? '<span class="perk-chip">🟠 ' + t("困难胜") + '</span>' : '') +
+                (hasExtreme ? '<span class="perk-chip">🔴 ' + t("超难胜") + '</span>' : '') +
+                '<span class="perk-chip">✨ ' + t(pSpec.bonusDesc) + (isConquered ? ' ✓' : '') + '</span>' +
+              '</div>' +
+              '<div style="margin-top:8px">' + actionBtn + '</div>' +
+            '</div>'
+          );
+        }
+        drawerEl.innerHTML = closeBtn +
+          '<h3>🌌 ' + t("星球帝国 · 星球图鉴") + '</h3>' +
+          '<p class="progress-copy">' + t("解放一颗星球的全部关底星舰即可收入图鉴并激活永久星系加成；点击任意已解锁星球可随时跳转或回顾。") + '</p>' +
+          '<div class="planet-codex-list">' + cardsHtml.join("") + '</div>';
+
+        drawerEl.querySelector("#base-drawer-close").onclick = () => onCloseDrawer?.();
+        drawerEl.querySelectorAll("[data-jump-planet]").forEach((btn) => {
+          btn.onclick = () => {
+            const pid = Number(btn.dataset.jumpPlanet);
+            sfx("victory");
+            closeEventOverlay?.();
+            switchPlanet?.(pid);
+          };
+        });
+        return;
+      }
+
+      if (tab === "greenhouse") {
+        const now = Date.now();
+        const plots = journey.garden?.plots || [];
+        const ghLv = journey.baseBuildings?.greenhouse || 0;
+        const plotsMarkup = plots.length
+          ? '<div class="orchard-plots">' + plots.map((plot, idx) => {
+              const st = orchardPlotStatus(plot, now);
+              const clockText = st.mature ? t("可收获！") : t("成熟倒计时：{time}", { time: timeLabel(st.remain) });
+              return '<div class="orchard-plot ' + (st.mature ? "is-mature" : "") + '">' +
+                '<span>' + st.icon + ' <b>#' + (idx + 1) + ' ' + t(st.stageName) + '</b> <small>' + clockText + '</small></span>' +
+                '<div class="orchard-plot-actions">' +
+                  (st.mature
+                    ? '<button class="item-choice" data-gh-harvest="' + plot.id + '">🍎 ' + t("收获 (+3体力+果实)") + '</button>'
+                    : '<button class="item-choice" data-gh-fert="' + plot.id + '" ' + (!journey.garden.flowers ? "disabled" : "") + '>🌼 ' + t("施花肥 (-3分)") + '</button>') +
+                '</div>' +
+              '</div>';
+            }).join("") + '</div>'
+          : '<p class="progress-copy">' + t("生态温室可培育从各星球收集的树苗，成熟后提供体力与战前增益！") + '</p>';
+
+        drawerEl.innerHTML = closeBtn +
+          '<h3>🌱 ' + t("生态温室舱 · Lv.{lv}/3", { lv: ghLv }) + '</h3>' +
+          '<p>' + t("树苗 ×{saplings} · 种植位 {planted}/6 · 花卉 ×{flowers} · 果实 ×{fruits}", {
+            saplings: journey.garden.saplings, planted: plots.length, flowers: journey.garden.flowers, fruits: journey.garden.fruits
+          }) + '</p>' +
+          plotsMarkup +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">' +
+            '<button id="gh-plant" class="item-choice" ' + (!journey.garden.saplings || plots.length >= 6 ? "disabled" : "") + '>🌱 ' + t(plots.length >= 6 ? "温室已满 (6/6)" : "种下一棵树苗") + '</button>' +
+            '<button id="gh-eat" class="item-choice" ' + (!journey.garden.fruits || journey.energy.value >= J.CAP ? "disabled" : "") + '>🍎 ' + t("吃 1 颗果实 (+2 体力)") + '</button>' +
+            '<button id="gh-buff" class="item-choice" ' + (!journey.garden.fruits || journey.buffs.fruitPower ? "disabled" : "") + '>⚔️ ' + t(journey.buffs.fruitPower ? "战前果实增益已激活" : "备战果实 (下战攻+4 盾+6)") + '</button>' +
+          '</div>' +
+          (feedbackMsg ? '<p class="tool-status" style="margin-top:6px">' + t(feedbackMsg.key, resolveParams(feedbackMsg.params)) + '</p>' : "");
+
+        drawerEl.querySelector("#base-drawer-close").onclick = () => onCloseDrawer?.();
+        drawerEl.querySelector("#gh-plant").onclick = () => {
+          if (!journey.garden.saplings || plots.length >= 6) return;
+          sfx("assemble");
+          journey.garden.saplings--;
+          journey.garden.planted = Math.min(6, plots.length + 1);
+          const speedup = (journey.baseBuildings?.greenhouse || 0) * 60000;
+          journey.garden.plots.push({ id: Date.now() + Math.floor(Math.random() * 999), plantedAt: Date.now(), cycleMs: Math.max(240000, ORCHARD_CYCLE_MS - speedup) });
+          feedbackMsg = { key: "已在温室种下新树苗！" };
+          board(); saveGame(); onRefresh3D?.();
+        };
+        drawerEl.querySelector("#gh-eat").onclick = () => {
+          journey.energy = J.normalizeEnergy(journey.energy);
+          const gain = Math.min(2, J.CAP - journey.energy.value);
+          if (!journey.garden.fruits || !gain) return;
+          sfx("assemble");
+          journey.garden.fruits--;
+          journey.energy = J.addEnergy(journey.energy, gain);
+          feedbackMsg = { key: "体力 +{gain}！", params: { gain } };
+          tickJourney(); saveGame(); redraw();
+        };
+        drawerEl.querySelector("#gh-buff").onclick = () => {
+          if (!journey.garden.fruits || journey.buffs.fruitPower) return;
+          sfx("victory");
+          journey.garden.fruits--;
+          journey.buffs.fruitPower = true;
+          feedbackMsg = { key: "🍎 果实备战能量充盈！下场战斗攻击 +4、开局护盾 +6。" };
+          tickJourney(); saveGame(); redraw();
+        };
+        drawerEl.querySelectorAll("[data-gh-fert]").forEach((b) => {
+          b.onclick = () => {
+            const p = plots.find((x) => x.id === Number(b.dataset.ghFert));
+            if (!p || !journey.garden.flowers) return;
+            sfx("assemble");
+            journey.garden.flowers--;
+            p.plantedAt -= 180000;
+            feedbackMsg = { key: "施入芬芳花肥，成熟周期缩短 3 分钟！" };
+            board(); saveGame(); redraw();
+          };
+        });
+        drawerEl.querySelectorAll("[data-gh-harvest]").forEach((b) => {
+          b.onclick = () => {
+            const p = plots.find((x) => x.id === Number(b.dataset.ghHarvest));
+            if (!p || !orchardPlotStatus(p).mature) return;
+            sfx("victory"); sdk?.happytime?.();
+            p.plantedAt = Date.now();
+            journey.garden.fruits += 1;
+            journey.garden.saplings += 1;
+            journey.energy = J.normalizeEnergy(journey.energy);
+            const g = Math.min(3, J.CAP - journey.energy.value);
+            if (g > 0) journey.energy = J.addEnergy(journey.energy, g);
+            else addStars(2);
+            feedbackMsg = { key: "果实丰收！果实 ×1、树苗 ×1。" };
+            tickJourney(); board(); saveGame(); redraw();
+          };
+        });
+        return;
+      }
+
+      // Default tab === "command"
+      const facilities = C.BASE_FACILITIES || [];
+      const facHtml = facilities.map((fac) => {
+        const curLv = journey.baseBuildings[fac.id] || 0;
+        const nextSpec = fac.levels[curLv + 1];
+        return '<div class="home-tier ' + (curLv >= 3 ? "is-done" : "is-next") + '">' +
+          '<div><b>' + fac.icon + ' ' + t(fac.name) + ' · Lv.' + curLv + '/3</b>' +
+          '<small>' + (nextSpec ? formatCost(nextSpec.cost) + ' + ' + t("星币 ×{count}", { count: nextSpec.stars }) + ' → ' + t(nextSpec.perkDesc) : t("已满级 · 顶级基地设施")) + '</small></div>' +
+          (nextSpec ? '<button type="button" class="item-choice" data-up-fac="' + fac.id + '">⬆️ ' + t("扩建") + '</button>' : '<span class="home-tier-badge">👑 MAX</span>') +
+        '</div>';
+      }).join("");
+
+      drawerEl.innerHTML = closeBtn +
+        '<h3>🏛️ ' + t("星核总控台 · {name}", { name: t(cur.name) }) + '</h3>' +
+        '<div class="perk-chip-row">' +
+          '<span class="perk-chip">🏝️ ' + t("基地血量 {cur}/{max} · 护甲 {armor}", { cur: getIslandCurHp(), max: getIslandMaxHp(), armor: getIslandArmor() }) + '</span>' +
+          (perks.bonusHp ? '<span class="perk-chip">🛡️ +' + perks.bonusHp + '</span>' : '') +
+          (perks.bonusDamage ? '<span class="perk-chip">⚔️ +' + perks.bonusDamage + '</span>' : '') +
+          (perks.bonusShield ? '<span class="perk-chip">💠 +' + perks.bonusShield + '</span>' : '') +
+          (perks.bonusEnergy ? '<span class="perk-chip">⚡ +' + perks.bonusEnergy + '</span>' : '') +
+        '</div>' +
+        (damaged
+          ? '<div class="recipe-card" style="margin-top:8px"><b>🔧 ' + t("基地受损修复 ({pct}%)", { pct: journey.islandIntegrity }) + '</b>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' +
+              '<button id="dr-repair-alloy" class="item-choice" ' + (journey.shipParts.alloyBeam < 1 ? "disabled" : "") + '>🪵 ' + t("合金梁修复 (+25%)") + '</button>' +
+              '<button id="dr-repair-mat" class="item-choice" ' + (materials.木料 < 1 || materials.齿轮 < 1 ? "disabled" : "") + '>🛠️ ' + t("木料+齿轮修复 (+25%)") + '</button>' +
+            '</div></div>'
+          : '') +
+        (nxt
+          ? '<div class="recipe-card" style="margin-top:8px"><b>' + t(lv ? "升级总控台：{name}" : "建造总控台：{name}", { name: t(nxt.name) }) + '</b>' +
+            '<p>' + formatCost(nxt.cost) + ' + ' + t("星币 ×{count}", { count: nxt.stars }) + ' · ' + t(nxt.perk) + '</p>' +
+            '<button id="dr-build-core" class="primary-button">' + t(lv ? "立即升级总控台" : "建造总控台") + '</button></div>'
+          : '<p class="home-complete" style="margin-top:8px">🏆 ' + t("星际帝国总控塔已封顶！") + '</p>') +
+        '<div class="home-ladder" style="margin-top:8px"><b>🏗️ ' + t("基地外围设施扩建") + '</b>' + facHtml + '</div>' +
+        (feedbackMsg ? '<p class="tool-status">' + t(feedbackMsg.key, resolveParams(feedbackMsg.params)) + '</p>' : "");
+
+      drawerEl.querySelector("#base-drawer-close").onclick = () => onCloseDrawer?.();
+      drawerEl.querySelector("#dr-repair-alloy")?.addEventListener("click", () => {
+        if (journey.shipParts.alloyBeam < 1 || journey.islandIntegrity >= 100) return;
+        sfx("victory"); journey.shipParts.alloyBeam--; journey.islandIntegrity = Math.min(100, journey.islandIntegrity + 25); addStars(2);
+        renderInventory(); board(); saveGame(); onRefresh3D?.();
+      });
+      drawerEl.querySelector("#dr-repair-mat")?.addEventListener("click", () => {
+        if (materials.木料 < 1 || materials.齿轮 < 1 || journey.islandIntegrity >= 100) return;
+        sfx("victory"); materials.木料--; materials.齿轮--; journey.islandIntegrity = Math.min(100, journey.islandIntegrity + 25); addStars(2);
+        renderInventory(); board(); saveGame(); onRefresh3D?.();
+      });
+      drawerEl.querySelector("#dr-build-core")?.addEventListener("click", () => {
+        if (!nxt) return;
+        const missing = Object.entries(nxt.cost).filter(([name, count]) => getResCount(name) < count);
+        if (missing.length || getStars() < nxt.stars) {
+          sfx("error");
+          feedbackMsg = { key: "还缺：{items}", params: { items: formatMissingItems(missing, nxt.stars - getStars()) } };
+          redraw();
+          return;
+        }
+        sfx("victory"); sdk?.happytime?.();
+        spendResCost(nxt.cost); addStars(-nxt.stars); journey.homeLevel++;
+        feedbackMsg = { key: "✨ 总控台已升级！" };
+        renderInventory(); board(); saveGame(); onRefresh3D?.();
+      });
+      drawerEl.querySelectorAll("[data-up-fac]").forEach((btn) => {
+        btn.onclick = () => {
+          const fac = facilities.find((x) => x.id === btn.dataset.upFac);
+          if (!fac) return;
+          const curLv = journey.baseBuildings[fac.id] || 0;
+          const nxtSpec = fac.levels[curLv + 1];
+          if (!nxtSpec) return;
+          const missing = Object.entries(nxtSpec.cost).filter(([n, c]) => getResCount(n) < c);
+          if (missing.length || getStars() < nxtSpec.stars) {
+            sfx("error");
+            feedbackMsg = { key: "还缺：{items}", params: { items: formatMissingItems(missing, nxtSpec.stars - getStars()) } };
+            redraw();
+            return;
+          }
+          sfx("victory"); sdk?.happytime?.();
+          spendResCost(nxtSpec.cost); addStars(-nxtSpec.stars);
+          journey.baseBuildings[fac.id] = curLv + 1;
+          feedbackMsg = { key: "🏗️ {name} 已扩建至 Lv.{lv}！", params: { name: fac.name, lv: curLv + 1 } };
+          renderInventory(); board(); saveGame(); onRefresh3D?.();
+        };
+      });
+    };
+    redraw();
   }
 
   window.HOME_SYSTEM = Object.freeze({
@@ -367,6 +630,7 @@
     renderHomePreviewSvg,
     renderMissingSourceChips,
     bindLocateButtons,
-    showHome
+    showHome,
+    renderBaseDrawer
   });
 })();

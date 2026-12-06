@@ -6,7 +6,7 @@ import {
   applyDioramaEnv,
   createGlowSprite,
   disposeScene3D
-} from "./scene3d-shared.js?v=cg-v16";
+} from "./scene3d-shared.js?v=cg-v17";
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
@@ -106,9 +106,53 @@ function getBossForWave(wave = 1) {
   return {
     ...base,
     wave: w,
+    difficulty: "normal",
+    difficultyLabel: "普通星舰",
+    difficultyIcon: "🟢",
+    rewardParts: 1,
     hp: base.hp + cycle * 12,
     shield: base.shield + cycle * 4,
     attack: base.attack + cycle * 2
+  };
+}
+
+function getBossForPlanetFloor(planetId = 1, floor = 5) {
+  const pid = Math.max(1, Math.floor(Number(planetId) || 1));
+  const f = Math.max(5, Math.floor(Number(floor) || 5));
+  const C = window.GAME_CATALOG;
+  const tierKey = C?.getBossTierForFloor?.(f) || (f % 30 === 0 ? "extreme" : f % 15 === 0 ? "hard" : "normal");
+  const tier = C?.BOSS_TIERS?.[tierKey] || {
+    id: tierKey,
+    icon: tierKey === "extreme" ? "🔴" : tierKey === "hard" ? "🟠" : "🟢",
+    label: tierKey === "extreme" ? "超难旗舰" : tierKey === "hard" ? "困难母舰" : "普通星舰",
+    hpMult: tierKey === "extreme" ? 1.95 : tierKey === "hard" ? 1.45 : 1.0,
+    shieldMult: tierKey === "extreme" ? 1.85 : tierKey === "hard" ? 1.4 : 1.0,
+    atkMult: tierKey === "extreme" ? 1.48 : tierKey === "hard" ? 1.25 : 1.0,
+    rewardStars: tierKey === "extreme" ? 14 : tierKey === "hard" ? 9 : 5,
+    rewardParts: tierKey === "extreme" ? 2 : 1
+  };
+  const stepIdx = Math.max(1, Math.ceil(f / 5));
+  const archIdx = (pid + stepIdx - 2) % WAVE_BOSSES.length;
+  const base = WAVE_BOSSES[archIdx];
+  const planetScale = 1 + (pid - 1) * 0.22;
+  const hp = Math.round(base.hp * planetScale * tier.hpMult);
+  const shield = Math.round(base.shield * planetScale * tier.shieldMult);
+  const attack = Math.round(base.attack * (1 + (pid - 1) * 0.14) * tier.atkMult);
+  const scaleBump = tierKey === "extreme" ? 1.22 : tierKey === "hard" ? 1.12 : 1.0;
+  return {
+    ...base,
+    wave: stepIdx,
+    planetId: pid,
+    bossFloor: f,
+    difficulty: tier.id,
+    difficultyLabel: tier.label,
+    difficultyIcon: tier.icon,
+    hp,
+    shield,
+    attack,
+    scale: Math.min(1.55, base.scale * scaleBump),
+    rewardStars: tier.rewardStars + (pid - 1) * 2,
+    rewardParts: tier.rewardParts
   };
 }
 
@@ -559,16 +603,20 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     const enemyWeakName = t(elements[enemy.weak].name);
     const weaponTotalDmg = weapon.damage + bonusDamage + (hasFruitPower ? 4 : 0);
 
+    const diffIcon = enemy.difficultyIcon || "🟢";
+    const diffCls = "is-" + (enemy.difficulty || "normal");
+    const diffBadge = '<span class="boss-tier-pill ' + diffCls + '">' + diffIcon + ' ' + t(enemy.difficultyLabel || "普通星舰") + '</span>';
+
     container.innerHTML = '<div class="combat-screen">' +
-      '<header class="combat-header"><div><span class="step-label">' + t("第 {wave} 波防卫 · 第 {n} 次出击", { wave: enemy.wave || 1, n: battleNumber }) + '</span><h2>' + (lastResult ? t(lastResult.won ? "{boss} 已击退" : "飞船撤出战场", { boss: t(enemy.name) }) : t("迎战：{boss}", { boss: t(enemy.name) })) + '</h2></div><button class="item-choice" id="combat-exit">' + t("返回飞船工坊") + '</button></header>' +
+      '<header class="combat-header"><div><span class="step-label">' + (enemy.bossFloor ? t("第 {floor} 关守门星舰 · 第 {n} 次出击", { floor: enemy.bossFloor, n: battleNumber }) : t("第 {wave} 波防卫 · 第 {n} 次出击", { wave: enemy.wave || 1, n: battleNumber })) + ' ' + diffBadge + '</span><h2>' + (lastResult ? t(lastResult.won ? "{boss} 已击退" : "飞船撤出战场", { boss: t(enemy.name) }) : t("迎战：{boss}", { boss: t(enemy.name) })) + '</h2></div><button class="item-choice" id="combat-exit">' + t("返回飞船停机坪") + '</button></header>' +
       '<div class="combat-scene">' +
         '<div class="combat-warning" style="z-index:2">' + t(lastResult ? (lastResult.won ? "目标解除" : "战术撤离") : "⚠ 敌舰正在充能") + '</div>' +
       '</div>' +
-      '<div class="combat-hud"><section><b>' + t("我方状态") + '</b>' + bar(t("船体"), playerHp, maxPlayerHp, "#56bfda") + bar(t("护盾"), playerShield, maxPlayerShield, "#8e9cf0") + bar(t("能量"), energy, 100, "#e7a64d") + '</section><section><b>' + t("敌方状态") + '</b>' + bar(t(enemy.name), enemyHp, enemy.hp, "#e38a78") + bar(t("护盾"), enemyShield, enemy.shield, "#8e9cf0") + '<div class="enemy-element">' + elements[enemy.type].icon + ' ' + t("{element} · 弱点：{weak}", { element: enemyTypeName, weak: enemyWeakName }) + '</div></section></div>' +
-      (lastResult ? '<div class="goal-card combat-result"><b>' + (lastResult.won ? (lastResult.rewardHeadline || t("🏆 战斗胜利 · 击退第 {wave} 波外星舰！", { wave: enemy.wave || 1 })) : t("飞船受损 · 本次没有战利品")) + '</b><p>' + (lastResult.won ? (lastResult.rewardDetail || t("战利品已带回工坊，浮岛迎来新一波备战周期。")) : t("浮岛护盾受冲击并争取到 3 步重整时间，可改装后再战。")) + '</p></div>' :
+      '<div class="combat-hud"><section><b>' + t("我方状态") + '</b>' + bar(t("船体"), playerHp, maxPlayerHp, "#56bfda") + bar(t("护盾"), playerShield, maxPlayerShield, "#8e9cf0") + bar(t("能量"), energy, 100, "#e7a64d") + '</section><section><b>' + t("敌方状态") + ' ' + diffBadge + '</b>' + bar(t(enemy.name), enemyHp, enemy.hp, "#e38a78") + bar(t("护盾"), enemyShield, enemy.shield, "#8e9cf0") + '<div class="enemy-element">' + elements[enemy.type].icon + ' ' + t("{element} · 弱点：{weak}", { element: enemyTypeName, weak: enemyWeakName }) + '</div></section></div>' +
+      (lastResult ? '<div class="goal-card combat-result"><b>' + (lastResult.won ? (lastResult.rewardHeadline || t("🏆 战斗胜利 · 击退第 {wave} 波外星舰！", { wave: enemy.wave || 1 })) : t("飞船受损 · 本次没有战利品")) + '</b><p>' + (lastResult.won ? (lastResult.rewardDetail || t("战利品已带回基地，准备继续星球拓荒！")) : t("浮岛护盾受冲击并争取到 3 步重整时间，可回基地工坊打造克制武器后再战。")) + '</p></div>' :
       '<div class="combat-controls"><div class="combat-turn"><b>' + t("第 {round} 回合", { round }) + '</b><small>' + (enemyFrozen ? t("{boss} 被冻结，趁机行动！", { boss: t(enemy.name) }) : t("{boss} 准备发动主炮齐射。", { boss: t(enemy.name) })) + '　' + t("引擎机动 {speed}", { speed: engine.speed }) + '</small></div><div class="counter-wheel">' + t("五行相克：生物 ＞ 引力 ＞ 冷凝 ＞ 热能 ＞ 磁能 ＞ 生物") + '</div><div class="combat-weapon-list"><div class="weapon-selection-note">' + t("先选武器，再点下方攻击按钮开火") + '</div>' + weaponButtons + '</div><div class="combat-actions"><button class="combat-action basic-attack" data-action="basic"><b>' + weapon.emoji + ' ' + t("{name}攻击", { name: t(weapon.name) }) + '</b><small>' + t("造成 {damage} 点伤害；攻击后回复 25 能量", { damage: weaponTotalDmg }) + '</small><em>' + t("已装备武器 · 无需能量") + '</em></button><button class="combat-action evade-action" data-action="evade"><b>🌀 ' + t("机动规避") + '</b><small>' + t("不造成伤害，生成护盾并回复能量") + '</small><em>' + t("回复 18 能量") + '</em></button>' + gadgetButton + skillButtons + '</div></div>') +
       '<div class="combat-log"><b>' + t("交战记录") + '</b>' + log.slice(-4).map((line) => '<p>' + formatLog(line) + '</p>').join("") + '</div>' +
-      (lastResult ? '<button class="primary-button" id="combat-finish">' + t("返回飞船配置") + '</button>' : '') +
+      (lastResult ? '<button class="primary-button" id="combat-finish">' + t(lastResult.won ? "返回星球地图" : "返回停机坪整备") + '</button>' : '') +
       '</div>';
 
     // Re-attach the persistent 3D dogfight canvas seamlessly without recreating WebGL context
@@ -781,4 +829,4 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   render(null);
 }
 
-window.BATTLE_SCENE = { mount, getBossForWave };
+window.BATTLE_SCENE = { mount, getBossForWave, getBossForPlanetFloor };

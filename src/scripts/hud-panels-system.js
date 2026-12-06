@@ -111,21 +111,43 @@
     const parts = D.items.flatMap((x) => x.parts);
     const partCount = parts.filter((p) => bag.some((q) => q.id === p.id)).length;
     const mashupEggs = window.MASHUP_DATA?.easterEggs || [];
-    const title = { works: "作品配方", parts: "零件收藏", modules: "飞船模块", badges: "彩蛋勋章" };
+    const conqueredCount = Object.keys(journey.conqueredPlanets || {}).length;
+    const unlockedCount = Math.max(1, (journey.unlockedPlanets || [1]).length);
+    const title = { works: "作品配方", parts: "零件收藏", modules: "飞船模块", badges: "彩蛋勋章", planets: "星球图鉴" };
     const counts = {
       works: discoveries.size + "/" + recipeCatalog.length,
       parts: partCount + "/" + parts.length,
       modules: shipUnlocked.size + "/" + shipModules.length,
-      badges: journey.mashupBadges.length + "/" + mashupEggs.length
+      badges: journey.mashupBadges.length + "/" + mashupEggs.length,
+      planets: conqueredCount + "/" + Math.max(4, unlockedCount)
     };
     if (count) count.textContent = Object.values(counts).join(" · ");
     tabs.innerHTML = Object.keys(title).map((k) => '<button class="codex-tab ' + (codexTab === k ? "is-active" : "") + '" data-codex-tab="' + k + '">' + t(title[k]) + ' <small>' + counts[k] + '</small></button>').join("");
     tabs.querySelectorAll("[data-codex-tab]").forEach((btn) => btn.onclick = () => {
-      sfx("click");
+      ctx.sfx("click");
       setCodexTab(btn.dataset.codexTab);
       renderCodex(ctx);
     });
-    if (codexTab === "works") {
+    if (codexTab === "planets") {
+      const unlockedSet = new Set(journey.unlockedPlanets || [1]);
+      const maxP = Math.max(4, ...unlockedSet);
+      const list = [];
+      for (let pid = 1; pid <= maxP; pid++) {
+        const pSpec = C.getPlanetSpec ? C.getPlanetSpec(pid) : { id: pid, name: "漂流樱云母星", floors: 15, emoji: "🌸", bonusDesc: "" };
+        const pName = pSpec.nameParams ? t(pSpec.name, pSpec.nameParams) : t(pSpec.name);
+        const done = !!journey.conqueredPlanets?.[pid];
+        const openP = unlockedSet.has(pid) || done;
+        const cur = journey.planetProgress?.[pid]?.highestFloor || 1;
+        list.push('<article class="codex-item ' + (done ? "is-found" : "") + '"><span class="codex-art">' + (openP ? pSpec.emoji : "🔒") + '</span><div><b>' + pName + ' (' + Math.min(cur, pSpec.floors) + '/' + pSpec.floors + ')</b><small>' + t(pSpec.bonusDesc || "") + '</small></div>' + (openP ? '<button type="button" class="item-choice" data-codex-planet="' + pid + '">' + t(pid === (journey.activePlanetId || 1) ? "当前" : "启航") + '</button>' : '<em>' + t("未解锁") + '</em>') + '</article>');
+      }
+      body.innerHTML = list.join("");
+      body.querySelectorAll("[data-codex-planet]").forEach((b) => {
+        b.onclick = () => {
+          ctx.sfx("click");
+          ctx.switchPlanet?.(Number(b.dataset.codexPlanet));
+        };
+      });
+    } else if (codexTab === "works") {
       body.innerHTML = recipeCatalog.map((x) => {
         const yes = discoveries.has(x.id);
         return '<article class="codex-item ' + (yes ? "is-found" : "") + '"><span class="codex-art">' + (yes ? x.emoji : "🔒") + '</span><div><b>' + t(x.name) + '</b><small>' + (yes ? t(x.desc) : t("尚未发现 · 到工坊尝试零件配方")) + '</small></div><em>' + t(yes ? "已发现" : "未发现") + '</em></article>';
@@ -201,7 +223,7 @@
 
   function renderThreatBar(ctx) {
     const {
-      $, t, sfx, sdk, getJourney, getCurrentBoss, getFloorSpec,
+      $, t, sfx, sdk, getJourney, getCurrentBoss, getActivePlanet, getNextBossFloorForPlanet,
       getPlayerCombatPower, getBossCombatPower, getIslandCurHp, getIslandMaxHp, getIsMoving, open
     } = ctx;
     const bar = $("threat-bar");
@@ -209,9 +231,9 @@
     const journey = getJourney();
     const th = journey.threat;
     const boss = getCurrentBoss();
-    const highestFloor = journey.highestFloor || 1;
-    const spec = getFloorSpec ? getFloorSpec(highestFloor) : { tier: 1 };
-    const bossFloor = Math.ceil(highestFloor / 5) * 5;
+    const planet = getActivePlanet ? getActivePlanet() : { id: 1, name: "漂流樱云母星", floors: 15, emoji: "🌸" };
+    const highestFloor = Math.min(planet.floors, Math.max(1, journey.highestFloor || 1));
+    const bossFloor = boss.bossFloor || (getNextBossFloorForPlanet ? getNextBossFloorForPlanet(planet.id) : Math.min(planet.floors, Math.ceil(highestFloor / 5) * 5));
     const myPwr = getPlayerCombatPower();
     const bossPwr = getBossCombatPower(boss);
     const curHp = getIslandCurHp();
@@ -222,7 +244,7 @@
     const ripeCount = (journey.garden?.plots || []).filter((p) => now - p.plantedAt >= (p.cycleMs || orchardCycle)).length;
     const alienPartCount = (th.alienParts || []).length;
     const lang = window.I18N?.getLang?.() || "zh";
-    const sig = `${lang}|${th.wave}|${th.stepsLeft}|${th.maxSteps}|${th.alertActive ? 1 : 0}|${myPwr}|${bossPwr}|${curHp}|${maxHp}|${journey.homeLevel}|${highestFloor}|${ripeCount}|${alienPartCount}`;
+    const sig = `${lang}|${planet.id}|${th.wave}|${th.stepsLeft}|${th.maxSteps}|${th.alertActive ? 1 : 0}|${myPwr}|${bossPwr}|${curHp}|${maxHp}|${journey.homeLevel}|${highestFloor}|${bossFloor}|${ripeCount}|${alienPartCount}`;
     if (sig === lastThreatRenderSig) return;
     lastThreatRenderSig = sig;
     const ratio = th.alertActive ? 1 : Math.max(0, Math.min(1, (th.maxSteps - th.stepsLeft) / Math.max(1, th.maxSteps)));
@@ -230,18 +252,20 @@
     const elemIcon = { bio: "🌱", thermal: "🔥", gravity: "🪨", magnetic: "🧲", cryo: "❄️" }[boss.type] || "🛸";
     const pwrCls = myPwr >= bossPwr ? "is-strong" : "is-warn";
     const hpCls = hpPct > 55 ? "is-ok" : hpPct > 25 ? "is-mid" : "is-low";
-    const chLabel = "☁️ " + t("第 {tier} 天域 · F{h}", { tier: spec.tier, h: highestFloor });
+    const pName = planet.nameParams ? t(planet.name, planet.nameParams) : t(planet.name);
+    const chLabel = planet.emoji + " " + pName + " · " + highestFloor + "/" + planet.floors;
+    const diffIcon = boss.difficultyIcon || "🟢";
     bar.classList.toggle("is-alert", !!th.alertActive);
     bar.innerHTML =
       '<div class="threat-top">' +
         '<div class="threat-info">' +
-          '<div class="threat-head"><span class="chapter-pill">' + chLabel + '</span><span>' + elemIcon + '</span><b>' + t(boss.name) + ' · F' + bossFloor + '</b>' + (alienPartCount > 0 ? '<span class="alien-loot-pill" title="' + t("外星舰已缴获配件强化中，击退可夺回") + '">🛸+' + alienPartCount + '</span>' : '') + '<span class="threat-pwr ' + pwrCls + '">⚔️' + myPwr + '/' + bossPwr + '</span><span class="threat-steps">' + (th.alertActive ? t("🚨 围攻!") : t("剩{steps}步", { steps: th.stepsLeft })) + '</span></div>' +
+          '<div class="threat-head"><span class="chapter-pill">' + chLabel + '</span><span>' + elemIcon + '</span><b>' + diffIcon + t(boss.name) + ' · F' + bossFloor + '</b>' + (alienPartCount > 0 ? '<span class="alien-loot-pill" title="' + t("外星舰已缴获配件强化中，击退可夺回") + '">🛸+' + alienPartCount + '</span>' : '') + '<span class="threat-pwr ' + pwrCls + '">⚔️' + myPwr + '/' + bossPwr + '</span><span class="threat-steps">' + (th.alertActive ? t("🚨 围攻!") : t("剩{steps}步", { steps: th.stepsLeft })) + '</span></div>' +
           '<div class="threat-meter"><span style="width:' + pct + '%"></span></div>' +
         '</div>' +
-        '<button type="button" id="threat-fight-btn" class="threat-fight-btn">⚔️ ' + t(th.alertActive ? "迎战" : "出击") + '</button>' +
+        '<button type="button" id="threat-fight-btn" class="threat-fight-btn">⚔️ ' + t(th.alertActive ? "迎战" : "停机坪") + '</button>' +
       '</div>' +
-      '<button type="button" id="island-hp-row" class="island-hp-row" title="' + t("点击前往家园修补或升级浮岛") + '">' +
-        '<span class="island-hp-label">🏝️ Lv.' + (journey.homeLevel || 0) + ' ' + curHp + '/' + maxHp + '</span>' +
+      '<button type="button" id="island-hp-row" class="island-hp-row" title="' + t("点击进入星际基地总控台") + '">' +
+        '<span class="island-hp-label">🏛️ Lv.' + (journey.homeLevel || 0) + ' ' + curHp + '/' + maxHp + '</span>' +
         '<span class="island-hp-track"><span class="island-hp-fill ' + hpCls + '" style="width:' + hpPct + '%"></span></span>' +
         (ripeCount > 0 ? '<span class="island-ripe-pill">🍎 ' + ripeCount + '</span>' : '<span class="island-hp-fix">🔧</span>') +
       '</button>';
@@ -260,7 +284,7 @@
   function renderRemotePicker(ctx) {
     const {
       $, t, sfx, sdk, getJourney, getIsMoving, getRemotePickerOpen, setRemotePickerOpen,
-      getTeleportMode, setTeleportMode, getFloorSpec, climbFloor, saveGame, board
+      getTeleportMode, setTeleportMode, getFloorSpec, getActivePlanet, climbFloor, saveGame, board
     } = ctx;
     const picker = $("remote-picker");
     if (!picker) return;
@@ -272,10 +296,11 @@
       picker.innerHTML = "";
       return;
     }
-    const highest = Math.max(1, journey.highestFloor || 1);
+    const planet = getActivePlanet ? getActivePlanet() : { id: 1, floors: 15 };
+    const highest = Math.min(planet.floors, Math.max(1, journey.highestFloor || 1));
     const tickets = Math.max(0, journey.teleportTickets || 0);
     const startF = Math.max(1, highest - 6);
-    const endF = highest + 5;
+    const endF = Math.min(planet.floors, highest + 5);
     const floors = [];
     if (startF > 1) floors.push(1);
     for (let f = startF; f <= endF; f++) floors.push(f);
@@ -283,7 +308,7 @@
     picker.innerHTML =
       '<span>🌀 ' + t("任意传送翼") + ' (×' + tickets + ')</span>' +
       floors.map((f) => {
-        const sp = getFloorSpec ? getFloorSpec(f) : { icon: "☁️" };
+        const sp = getFloorSpec ? getFloorSpec(f, planet.id) : { icon: "☁️" };
         return '<button type="button" class="remote-die-btn" data-teleport-floor="' + f + '" ' + (tickets <= 0 ? "disabled" : "") + '>F' + f + ' ' + sp.icon + '</button>';
       }).join("") +
       '<button type="button" class="remote-die-btn is-ad-pill" id="ad-teleport-wing">🎬 ' + t("看广告领 +1 传送翼") + '</button>' +
@@ -331,18 +356,18 @@
     const teleportActive = !!(getTeleportMode() || getRemotePickerOpen());
     const highest = journey.highestFloor || 1;
     const lang = window.I18N?.getLang?.() || "zh";
-    const sig = `${lang}|${blocked ? 1 : 0}|${tickets}|${teleportActive ? 1 : 0}|${shieldCount}|${shieldActive ? 1 : 0}|${highest}`;
+    const sig = `${lang}|${blocked ? 1 : 0}|${tickets}|${teleportActive ? 1 : 0}|${shieldCount}|${shieldActive ? 1 : 0}|${highest}|${journey.activePlanetId || 1}`;
     if (sig !== lastCardsRenderSig) {
       lastCardsRenderSig = sig;
       host.innerHTML =
-        '<button type="button" id="pill-teleport-wing" class="tactical-card-btn ' + (teleportActive ? "is-active" : "") + '" title="' + t("直达云塔任意楼层") + '" ' + (blocked ? "disabled" : "") + '>' +
+        '<button type="button" id="pill-teleport-wing" class="tactical-card-btn ' + (teleportActive ? "is-active" : "") + '" title="' + t("直达当前星球任意关卡") + '" ' + (blocked ? "disabled" : "") + '>' +
           '<span>🌀</span><span>' + t("任意传送翼") + '</span><em>×' + tickets + '</em>' +
         '</button>' +
         '<button type="button" id="pill-shield-card" class="tactical-card-btn ' + (shieldActive ? "is-active" : "") + '" title="' + t("围攻轰击减伤70% · 迎战+10盾 · 免疫故障/回退") + '" ' + (blocked || shieldCount <= 0 || shieldActive ? "disabled" : "") + '>' +
           '<span>🛡️</span><span>' + t(shieldActive ? "护盾已开启" : "护盾卡") + '</span><em>×' + shieldCount + '</em>' +
         '</button>' +
-        '<button type="button" id="pill-home-shortcut" class="tactical-card-btn" title="' + t("返回云端家园造访或摇幸运骰") + '" ' + (blocked ? "disabled" : "") + '>' +
-          '<span>🏡</span><span>' + t("云端家园") + '</span>' +
+        '<button type="button" id="pill-home-shortcut" class="tactical-card-btn" title="' + t("进入独立星际基地、星球图鉴与工坊") + '" ' + (blocked ? "disabled" : "") + '>' +
+          '<span>🏛️</span><span>' + t("星际基地") + '</span>' +
         '</button>';
       $("pill-teleport-wing").onclick = () => {
         if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
@@ -512,13 +537,13 @@
       const homeLocked = u && (journey.homeLevel || 0) < (u.reqHomeLevel || 0);
       const canUp = u && !upgradedThisVisit && canAffordTileUpgrade(u);
       const upCostText = u ? formatTileUpgradeCost(u) : "";
-      let actionMarkup = '<span class="perk-chip">👑 ' + t("黄金地标已满级（通关+{stars}★ +{mat}材料）", { stars: 4, mat: 2 }) + '</span>';
+      let actionMarkup = '<span class="perk-chip">👑 ' + t("鎏金星际奇观已满级（通关+{stars}★ +{mat}材料）", { stars: 4, mat: 2 }) + '</span>';
       if (upgradedThisVisit) {
         actionMarkup = '<span class="perk-chip">✅ ' + t("本次闯关已升级地标") + '</span>';
       } else if (u && homeLocked) {
-        actionMarkup = '<button type="button" class="item-choice" disabled>🔒 ' + t("需家园 Lv.{req} 解锁升至 Lv.{lv}（{cost}）", { req: u.reqHomeLevel, lv: u.targetLv, cost: upCostText }) + '</button>';
+        actionMarkup = '<button type="button" class="item-choice" disabled>🔒 ' + t("需基地 Lv.{req} 解锁升至 Lv.{lv}（{cost}）", { req: u.reqHomeLevel, lv: u.targetLv, cost: upCostText }) + '</button>';
       } else if (u) {
-        actionMarkup = '<button type="button" id="event-upgrade-tile" class="item-choice" ' + (canUp ? '' : 'disabled') + '>⬆️ ' + t("升级至 Lv.{lv}（{cost} · 通关+{stars}★ +{mat}材料）", { lv: u.targetLv, cost: upCostText, stars: u.bonusStars || 0, mat: u.bonusMat || 0 }) + '</button>';
+        actionMarkup = '<button type="button" id="event-upgrade-tile" class="item-choice" ' + (canUp ? '' : 'disabled') + '>⬆️ ' + t("升级至「{name}」Lv.{lv}（{cost} · 通关+{stars}★ +{mat}材料）", { name: t(u.label || "前哨站"), lv: u.targetLv, cost: upCostText, stars: u.bonusStars || 0, mat: u.bonusMat || 0 }) + '</button>';
       }
       bar.innerHTML =
         '<span>🏗️ <b>' + t("第 {floor} 层 · Lv.{lv}/3", { floor: floorNum, lv: curLv }) + '</b>' + (tileBonusStars ? ' · +' + tileBonusStars + '★' : '') + '</span>' +
@@ -594,18 +619,24 @@
       actionBtns.push('<button type="button" class="item-choice" id="tip-teleport-floor">🌀 ' + t("传送翼直达第 {floor} 层", { floor: f }) + '</button>');
     }
 
+    const bossTierObj = spec.bossTier && C.BOSS_TIERS?.[spec.bossTier] ? C.BOSS_TIERS[spec.bossTier] : null;
+    const bossTag = spec.isBoss && bossTierObj
+      ? ' <span class="boss-tier-pill is-' + bossTierObj.id + '">' + bossTierObj.icon + ' ' + t(bossTierObj.label) + '</span>'
+      : '';
+    const lvLabel = tLv >= 3 ? t("鎏金星际奇观") : tLv === 2 ? t("银蓝前哨站") : t("初期营地");
+
     let tipUpHtml = "";
     if (up) {
       if (homeLocked) {
-        tipUpHtml = '<button class="item-choice" disabled>🔒 ' + t("需家园 Lv.{req} 解锁升至 Lv.{lv}", { req: up.reqHomeLevel, lv: up.targetLv }) + '</button>';
+        tipUpHtml = '<button class="item-choice" disabled>🔒 ' + t("需基地 Lv.{req} 解锁升至 Lv.{lv}", { req: up.reqHomeLevel, lv: up.targetLv }) + '</button>';
       } else if (f !== journey.currentFloor) {
-        tipUpHtml = '<small style="display:block;margin-top:4px;color:#8a6b2e">' + t("通关或停留本层时可升级至 Lv.{lv}（{cost} · 通关+{stars}★ +{mat}材料）", { lv: up.targetLv, cost: upCostText, stars: up.bonusStars || 0, mat: up.bonusMat || 0 }) + '</small>';
+        tipUpHtml = '<small style="display:block;margin-top:4px;color:#8a6b2e">' + t("通关或停留本层时可升级至「{name}」Lv.{lv}（{cost} · 通关+{stars}★ +{mat}材料）", { name: t(up.label || "前哨站"), lv: up.targetLv, cost: upCostText, stars: up.bonusStars || 0, mat: up.bonusMat || 0 }) + '</small>';
       } else {
-        tipUpHtml = '<button class="item-choice" data-tip-upgrade="' + f + '" ' + (canUp ? '' : 'disabled') + '>⬆️ ' + t("升级至 Lv.{lv}（{cost} · 通关+{stars}★ +{mat}材料）", { lv: up.targetLv, cost: upCostText, stars: up.bonusStars || 0, mat: up.bonusMat || 0 }) + '</button>';
+        tipUpHtml = '<button class="item-choice" data-tip-upgrade="' + f + '" ' + (canUp ? '' : 'disabled') + '>⬆️ ' + t("升级至「{name}」Lv.{lv}（{cost} · 通关+{stars}★ +{mat}材料）", { name: t(up.label || "前哨站"), lv: up.targetLv, cost: upCostText, stars: up.bonusStars || 0, mat: up.bonusMat || 0 }) + '</button>';
       }
     }
     tip.innerHTML = '<button class="tile-tip-close" aria-label="' + t("关闭说明") + '">×</button>' +
-      '<b>' + spec.icon + ' ' + t("第 {floor} 层 · {kind}", { floor: f, kind: t(spec.kind) }) + ' · Lv.' + tLv + '/3</b>' +
+      '<b>' + spec.icon + ' ' + t("第 {floor} 层 · {kind}", { floor: f, kind: t(spec.kind) }) + ' · Lv.' + tLv + '/3 (' + lvLabel + ')</b>' + bossTag +
       '<small style="display:block;margin-top:2px;color:#475569">☁️ ' + t(spec.skyName) + ' · ' + t("区域：{zone}", { zone: t(spec.zone || "森林") }) + '</small>' +
       '<p>' + bodyDesc + '</p>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + actionBtns.join("") + '</div>' +
@@ -636,6 +667,53 @@
     if (enter) enter.onclick = () => { tip.hidden = true; setTileTipIndex(null); enterPreviewTile(f - 1); };
   }
 
+  function showPlanetConqueredModal(ctx, planet) {
+    const { $, t, sfx, switchPlanet, openBaseHub3D, closeEventOverlay } = ctx;
+    if (!planet) return;
+    const nextId = (planet.id || 1) + 1;
+    const nextP = ctx.C?.getPlanetSpec?.(nextId) || { id: nextId, name: "碧蓝潮汐星", emoji: "🌊", floors: 20 };
+    const card = $("event-card");
+    card.hidden = false;
+    card.dataset.kind = "星球解放";
+    card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
+    document.querySelectorAll(".replay-levels,.challenge-skip,.tile-upgrade-bar").forEach((el) => el.remove());
+
+    const pName = planet.nameParams ? t(planet.name, planet.nameParams) : t(planet.name);
+    const nextName = nextP.nameParams ? t(nextP.name, nextP.nameParams) : t(nextP.name);
+    const renderModal = () => {
+      $("event-type").textContent = t("星际拓荒里程碑");
+      $("event-title").textContent = "🏆 " + t("成功解放「{planet}」！", { planet: pName });
+      $("event-description").textContent = t("该星球已正式点亮并收入「星球帝国图鉴」，激活永久星系加成！");
+      $("event-content").innerHTML =
+        '<div class="goal-card planet-victory-card">' +
+          '<div class="planet-orb-badge" style="background:' + (planet.color || "#38bdf8") + '">' + planet.emoji + '</div>' +
+          '<div>' +
+            '<b>' + pName + ' · ' + t("共 {n} 关全部攻克", { n: planet.floors }) + '</b>' +
+            '<p>✨ ' + t("激活全星系加成：{bonus}", { bonus: t(planet.bonusDesc || "") }) + '</p>' +
+            '<small>' + t("新航线解锁：{emoji} {nextName}（共 {floors} 关）", { emoji: nextP.emoji, nextName, floors: nextP.floors }) + '</small>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">' +
+          '<button type="button" id="pv-next-planet" class="primary-button">🛸 ' + t("启航登陆「{name}」", { name: nextName }) + '</button>' +
+          '<button type="button" id="pv-open-codex" class="item-choice">🌌 ' + t("去基地看星球图鉴") + '</button>' +
+        '</div>';
+      $("finish-event").hidden = false;
+      $("finish-event").disabled = false;
+      $("finish-event").textContent = t("留在当前星球");
+      $("pv-next-planet").onclick = () => {
+        sfx("victory");
+        closeEventOverlay();
+        switchPlanet(nextId);
+      };
+      $("pv-open-codex").onclick = () => {
+        sfx("click");
+        openBaseHub3D?.("codex");
+      };
+    };
+    ctx.setActiveEventRefresh?.(renderModal);
+    renderModal();
+  }
+
   window.HUD_PANELS = Object.freeze({
     energyPanel,
     renderGuide,
@@ -647,6 +725,7 @@
     renderTacticalCards,
     showIslandCrash,
     renderTileUpgradeBar,
-    renderTileTip
+    renderTileTip,
+    showPlanetConqueredModal
   });
 })();

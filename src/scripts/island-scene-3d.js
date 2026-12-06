@@ -6,10 +6,10 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v16";
-import { applyDioramaEnv, createGlowSprite, createPopupSprite } from "./scene3d-shared.js?v=cg-v16";
+import { t, onLangChange } from "./i18n.js?v=cg-v17";
+import { applyDioramaEnv, createGlowSprite, createPopupSprite } from "./scene3d-shared.js?v=cg-v17";
 
-import { TILE_COLORS, SEASON_THEMES, buildHomePlazaGroup } from "./island-models-3d.js?v=cg-v16";
+import { TILE_COLORS, SEASON_THEMES, buildHomePlazaGroup, buildFloorUpgradeDecor } from "./island-models-3d.js?v=cg-v17";
 
 function getFloorPos(floor) {
   const f = Math.max(1, Math.floor(Number(floor) || 1));
@@ -50,6 +50,8 @@ let unsubscribeLang = null;
 let paused = false;
 let currentSeason = -1;
 let alienThreat = null;
+let currentPlanetId = 1;
+let currentMaxFloors = 15;
 let currentHighestFloor = 1;
 let currentFloorNum = 1;
 let currentFocusFloor = 1;
@@ -614,10 +616,12 @@ function createBridgeSpan(floor) {
   return g;
 }
 
-function syncVisibleFloors(focusFloor, highestFloor, floorLevels, getSpec) {
+function syncVisibleFloors(focusFloor, highestFloor, floorLevels, getSpec, maxFloors = 15) {
   if (!towerGroup || !bridgeGroup) return;
-  const minF = Math.max(1, Math.min(focusFloor, highestFloor) - 6);
-  const maxF = Math.max(highestFloor + 5, focusFloor + 7);
+  const cap = Math.max(1, Number(maxFloors) || 15);
+  const clampedHighest = Math.min(cap, Math.max(1, highestFloor));
+  const minF = Math.max(1, Math.min(focusFloor, clampedHighest) - 6);
+  const maxF = Math.min(cap, Math.max(clampedHighest + 5, focusFloor + 7));
   const want = new Set();
   for (let f = minF; f <= maxF; f++) want.add(f);
 
@@ -637,17 +641,17 @@ function syncVisibleFloors(focusFloor, highestFloor, floorLevels, getSpec) {
   }
   for (let f = minF; f <= maxF; f++) {
     if (!floorMap.has(f)) {
-      const spec = getSpec ? getSpec(f) : window.GAME_CATALOG?.getFloorSpec?.(f) || { kind: "补给岛" };
+      const spec = getSpec ? getSpec(f) : window.GAME_CATALOG?.getFloorSpec?.(f, currentPlanetId) || { kind: "补给岛" };
       floorMap.set(f, createFloorPlatform(f, spec));
     }
-    if (f < maxF && !bridgeMap.has(f)) {
+    if (f < maxF && f < cap && !bridgeMap.has(f)) {
       bridgeMap.set(f, createBridgeSpan(f));
     }
   }
 
   floorMap.forEach((node, f) => {
-    const isLocked = f > highestFloor;
-    const isFrontier = f === highestFloor;
+    const isLocked = f > clampedHighest;
+    const isFrontier = f === clampedHighest;
     const isCurrent = f === currentFloorNum;
     const tLv = isLocked ? 1 : Math.max(1, Math.min(3, Number(floorLevels?.[f]) || 1));
     if (node.locked !== isLocked || node.tileLevel !== tLv) {
@@ -655,29 +659,40 @@ function syncVisibleFloors(focusFloor, highestFloor, floorLevels, getSpec) {
       node.tileLevel = tLv;
       node.redrawLabel?.(isLocked, tLv);
     }
-    node.group.position.y = node.baseY + (tLv >= 3 ? 0.22 : tLv === 2 ? 0.11 : 0);
+    if (node.renderedUpgradeLv !== tLv) {
+      if (node.upgradeGroup) {
+        node.group.remove(node.upgradeGroup);
+        disposeObjectSubtree(node.upgradeGroup);
+      }
+      node.upgradeGroup = buildFloorUpgradeDecor(tLv, node.accent);
+      node.group.add(node.upgradeGroup);
+      node.renderedUpgradeLv = tLv;
+    }
+    node.group.position.y = node.baseY + (tLv >= 3 ? 0.24 : tLv === 2 ? 0.12 : 0);
     if (node.levelRing) {
       node.levelRing.visible = !isLocked && tLv >= 2;
-      node.levelRing.material.color.set(tLv >= 3 ? "#fbbf24" : "#cbd5e1");
+      node.levelRing.material.color.set(tLv >= 3 ? "#fbbf24" : "#bae6fd");
       node.levelRing.material.emissive.set(tLv >= 3 ? "#f59e0b" : "#38bdf8");
     }
     if (node.frontierBeacon) {
-      node.frontierBeacon.visible = isFrontier || teleportModeActive;
-      node.frontierBeacon.material.color.set(teleportModeActive ? "#38bdf8" : "#fb923c");
+      node.frontierBeacon.visible = isFrontier || teleportModeActive || !!node.spec?.isBoss;
+      const bossTint = node.spec?.bossTier === "extreme" ? "#f43f5e" : node.spec?.bossTier === "hard" ? "#f97316" : "#22c55e";
+      node.frontierBeacon.material.color.set(teleportModeActive ? "#38bdf8" : node.spec?.isBoss ? bossTint : "#fb923c");
     }
     if (node.starCrown) node.starCrown.visible = !isLocked && tLv >= 3;
-    node.top?.material?.color.set(isLocked ? "#3c4a64" : tLv >= 3 ? "#fef3c7" : "#f4edd5");
+    node.top?.material?.color.set(isLocked ? "#3c4a64" : tLv >= 3 ? "#fef3c7" : tLv === 2 ? "#e0f2fe" : "#f4edd5");
     if (node.shapeGroup) {
-      node.shapeGroup.scale.setScalar(isLocked ? 0.72 : tLv >= 3 ? 1.12 : 1);
+      node.shapeGroup.scale.setScalar(isLocked ? 0.72 : tLv >= 3 ? 1.24 : tLv === 2 ? 1.12 : 1.0);
       node.shapeGroup.visible = true;
     }
+    const bossRim = node.spec?.bossTier === "extreme" ? "#f43f5e" : node.spec?.bossTier === "hard" ? "#f97316" : node.spec?.bossTier === "normal" ? "#22c55e" : node.accent;
     node.rim.material.color.set(
       teleportModeActive ? "#38bdf8"
-      : isFrontier ? "#f97316"
+      : isFrontier ? "#fb923c"
       : isLocked ? "#526382"
       : isCurrent ? "#22c55e"
       : tLv >= 3 ? "#f59e0b"
-      : node.accent
+      : bossRim
     );
   });
 }
@@ -923,6 +938,9 @@ function animate() {
     if (node.frontierBeacon?.visible) {
       const s = 1 + Math.sin(nowMs * 0.006) * 0.1;
       node.frontierBeacon.scale.set(s, s, 1);
+    }
+    if (node.upgradeGroup?.userData?.orbitHalo) {
+      node.upgradeGroup.userData.orbitHalo.rotation.z = nowMs * 0.0014;
     }
   }
   const nowSec = nowMs * 0.001;
@@ -1177,6 +1195,7 @@ function initialize(container, kinds, icons, zoneAt) {
 function render(container, opts = {}) {
   const {
     kinds = [], icons = {}, zoneAt = () => "森林",
+    planetId = 1, maxFloors = 15,
     currentFloor = 1, highestFloor = 1, focusFloor = currentFloor,
     floorLevels = {}, getFloorSpec = null, teleportMode = false,
     animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal',
@@ -1188,15 +1207,24 @@ function render(container, opts = {}) {
     const ready = initialize(container, kinds, icons, zoneAt);
     if (ready === false) return;
   }
+  const nextPid = Math.max(1, Number(planetId) || 1);
+  if (nextPid !== currentPlanetId) {
+    currentPlanetId = nextPid;
+    floorMap.forEach((node) => { towerGroup?.remove(node.group); disposeObjectSubtree(node.group); });
+    floorMap.clear();
+    bridgeMap.forEach((br) => { bridgeGroup?.remove(br); disposeObjectSubtree(br); });
+    bridgeMap.clear();
+  }
+  currentMaxFloors = Math.max(5, Number(maxFloors) || 15);
   applySeasonTheme(season);
-  currentHighestFloor = Math.max(1, Number(highestFloor) || 1);
-  currentFloorNum = Math.max(1, Number(currentFloor) || 1);
-  currentFocusFloor = Math.max(0, Number(focusFloor) || 0);
+  currentHighestFloor = Math.min(currentMaxFloors, Math.max(1, Number(highestFloor) || 1));
+  currentFloorNum = Math.min(currentMaxFloors, Math.max(1, Number(currentFloor) || 1));
+  currentFocusFloor = Math.min(currentMaxFloors, Math.max(0, Number(focusFloor) || 0));
   teleportModeActive = !!teleportMode;
   camTargetGoalY = currentFocusFloor <= 2 ? (mapHost.clientWidth < 600 ? 1.8 : 1.9) : getFloorPos(currentFocusFloor).y - 0.4;
 
   threatState.wave = threatWave;
-  threatState.bossFloor = Math.ceil(currentHighestFloor / 5) * 5;
+  threatState.bossFloor = Math.min(currentMaxFloors, Math.ceil(currentHighestFloor / 5) * 5);
   threatState.ratio = Math.max(0, Math.min(1, threatRatio));
   threatState.alert = !!threatAlert;
   threatState.color = threatColor || "#a855f7";
@@ -1204,10 +1232,11 @@ function render(container, opts = {}) {
     alienThreat.domeMat.color.set(threatState.color);
     alienThreat.domeMat.emissive.set(threatState.color);
   }
-  syncVisibleFloors(currentFocusFloor || 1, currentHighestFloor, floorLevels, getFloorSpec);
+  syncVisibleFloors(currentFocusFloor || 1, currentHighestFloor, floorLevels, getFloorSpec, currentMaxFloors);
   moveExplorer(currentFloorNum, shouldAnimate);
   updateHome(homeLevel, homeStyle, furniture, gardenTrees, islandIntegrity, matureTrees, yardDecors, yardPlacements);
   container.dataset.ready = "1";
+  container.dataset.planetId = String(currentPlanetId);
   container.dataset.position = String(currentFloorNum);
   container.dataset.highestFloor = String(currentHighestFloor);
   container.dataset.homeLevel = String(homeLevel);
