@@ -6,8 +6,8 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v12";
-import { applyDioramaEnv, createGlowSprite } from "./scene3d-shared.js?v=cg-v12";
+import { t, onLangChange } from "./i18n.js?v=cg-v13";
+import { applyDioramaEnv, createGlowSprite } from "./scene3d-shared.js?v=cg-v13";
 
 const TOTAL_TILES = window.GAME_DATA.boardKinds.length;
 const ROUTE = Array.from({ length: TOTAL_TILES }, (_, index) => {
@@ -190,8 +190,9 @@ function drawFittedText(context, text, x, y, maxWidth, baseSize, minSize, stroke
   context.fillText(output, x, y);
 }
 
-function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0) {
-  const state = [level, style, [...furniture].sort().join(','), gardenTrees, islandIntegrity, matureTrees].join('|');
+function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, yardDecors = []) {
+  const uniqueDecors = [...new Set((yardDecors || []).filter(Boolean))].sort();
+  const state = [level, style, [...furniture].sort().join(','), gardenTrees, islandIntegrity, matureTrees, uniqueDecors.join(',')].join('|');
   if (renderedHomeState === state) return;
   renderedHomeState = state;
   homeDamageSmoke = [];
@@ -302,6 +303,29 @@ function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, isla
       part(new THREE.BoxGeometry(0.44, 0.16, 0.24), '#879cb0', 0.72, 0.14, -0.48);
     }
   }
+  // Courtyard free-placement miniature 3D props mirrored around the plaza perimeter
+  const yardSpots = [
+    [-1.08, 0.25], [1.08, 0.25], [-0.92, -0.82], [0.92, -0.82],
+    [-0.45, 0.92], [0.45, 0.92], [-1.18, -0.25], [1.18, -0.25]
+  ];
+  uniqueDecors.slice(0, 8).forEach((id, i) => {
+    const [yx, yz] = yardSpots[i];
+    if (id === 'sakura') {
+      part(new THREE.CylinderGeometry(0.035, 0.045, 0.24, 6), '#7c563a', yx, 0.14, yz);
+      part(new THREE.SphereGeometry(0.18, 8, 6), '#f9a8d4', yx, 0.34, yz);
+    } else if (id === 'lantern') {
+      part(new THREE.CylinderGeometry(0.025, 0.035, 0.32, 6), '#475569', yx, 0.18, yz);
+      part(new THREE.SphereGeometry(0.09, 8, 6), '#fde047', yx, 0.38, yz);
+    } else if (id === 'fountain') {
+      part(new THREE.CylinderGeometry(0.2, 0.22, 0.09, 10), '#cbd5e1', yx, 0.08, yz);
+      part(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 10), '#38bdf8', yx, 0.13, yz);
+    } else if (id === 'stargazer') {
+      part(new THREE.CylinderGeometry(0.04, 0.08, 0.24, 6), '#eab308', yx, 0.15, yz);
+      part(new THREE.OctahedronGeometry(0.11, 0), '#7dd3fc', yx, 0.33, yz);
+    } else {
+      part(new THREE.CylinderGeometry(0.14, 0.16, 0.08, 8), id === 'flowerbed' ? '#fb7185' : '#eab308', yx, 0.08, yz);
+    }
+  });
   if (islandIntegrity < 100) {
     // Damage crack & dark smoke puffs when aliens damaged the island
     part(new THREE.BoxGeometry(0.55, 0.05, 0.14), '#3d373f', 0.3, 0.06, 0.72);
@@ -649,25 +673,28 @@ function applySeasonTheme(seasonIdx = 0) {
 function makeTileLabel(index, kind, icon, zone) {
   // Canvas sprites are rendered inside the 3D depth buffer, so rear tiles hide naturally.
   const canvas = document.createElement("canvas");
-  canvas.width = 300;
+  canvas.width = 320;
   canvas.height = 64;
   const context = canvas.getContext("2d");
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   let lastLocked = false;
+  let lastTileLevel = 1;
 
-  const redrawLabel = (locked = lastLocked) => {
+  const redrawLabel = (locked = lastLocked, tileLevel = lastTileLevel) => {
     lastLocked = !!locked;
+    lastTileLevel = Math.max(1, Number(tileLevel) || 1);
+    const starTag = !locked && lastTileLevel >= 2 ? (lastTileLevel >= 3 ? " ★★" : " ★") : "";
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.lineWidth = 7;
-    context.strokeStyle = locked ? "#1e293b" : "#fffbea";
-    context.fillStyle = locked ? "#94a3b8" : "#294a42";
-    drawFittedText(context, locked ? `${index + 1} 🔒` : `${index + 1} ${t(kind)}`, 150, 32, 276, 28, 16, true);
+    context.strokeStyle = locked ? "#1e293b" : lastTileLevel >= 3 ? "#fef08a" : "#fffbea";
+    context.fillStyle = locked ? "#94a3b8" : lastTileLevel >= 3 ? "#92400e" : "#294a42";
+    drawFittedText(context, locked ? `${index + 1} 🔒` : `${index + 1} ${t(kind)}${starTag}`, 160, 32, 294, 27, 15, true);
     texture.needsUpdate = true;
   };
-  redrawLabel(false);
+  redrawLabel(false, 1);
 
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
     map: texture,
@@ -675,7 +702,7 @@ function makeTileLabel(index, kind, icon, zone) {
     depthTest: true,
     depthWrite: false,
   }));
-  sprite.scale.set(1.32, 0.28, 1);
+  sprite.scale.set(1.38, 0.28, 1);
   sprite.position.y = 1.18;
   return { sprite, redrawLabel };
 }
@@ -760,13 +787,31 @@ function createPlatform(index, kind, icon, zoneAt) {
   rim.position.y = 0.22;
   group.add(rim);
 
+  // Monopoly tile level crown (Lv.2 silver collar, Lv.3 golden star pylon)
+  const levelRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.71, 0.04, 6, 18),
+    new THREE.MeshStandardMaterial({ color: "#fbbf24", emissive: "#f59e0b", emissiveIntensity: 0.65, roughness: 0.25 })
+  );
+  levelRing.rotation.x = Math.PI / 2;
+  levelRing.position.y = 0.24;
+  levelRing.visible = false;
+  group.add(levelRing);
+
+  const starCrown = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.14, 0),
+    new THREE.MeshStandardMaterial({ color: "#fde047", emissive: "#f59e0b", emissiveIntensity: 0.9, roughness: 0.2 })
+  );
+  starCrown.position.set(0, 1.5, 0);
+  starCrown.visible = false;
+  group.add(starCrown);
+
   tileShape(group, kind);
   const shapeGroup = group.children[group.children.length - 1];
   const { sprite: label, redrawLabel } = makeTileLabel(index, kind, icon, zoneAt(index));
   group.add(label);
   scene.add(group);
 
-  return { group, top, rim, shapeGroup, label, accent, redrawLabel, locked: false };
+  return { group, baseY: point.y, top, rim, levelRing, starCrown, shapeGroup, label, accent, redrawLabel, locked: false, tileLevel: 1 };
 }
 
 function createExplorer() {
@@ -888,8 +933,10 @@ function createRoute(kinds, icons, zoneAt) {
 function moveExplorer(position, animate) {
   const point = ROUTE[position];
   if (!point || !player) return;
+  const node = tileNodes[position];
+  const lvlBoost = node && node.tileLevel >= 3 ? 0.26 : node && node.tileLevel >= 2 ? 0.13 : 0;
   playerStart.copy(player.position);
-  targetPlayer.set(point.x, point.y + 0.32, point.z);
+  targetPlayer.set(point.x, point.y + 0.32 + lvlBoost, point.z);
   playerTween = animate ? 0 : 1;
   if (!animate) player.position.copy(targetPlayer);
 }
@@ -949,6 +996,37 @@ function createAlienThreat() {
   return { group, domeMat, bulbMats, beamMesh, beamMat };
 }
 
+function highlightTiles(indices = []) {
+  if (!scene || !Array.isArray(indices) || !indices.length) return;
+  // Clear prior beacon rings before placing new ones
+  activeEffects = activeEffects.filter((fx) => {
+    if (fx.type === "tile-beacon") {
+      scene.remove(fx.mesh);
+      fx.mesh.geometry?.dispose?.();
+      fx.mat?.dispose?.();
+      return false;
+    }
+    return true;
+  });
+  const now = performance.now();
+  indices.forEach((idx) => {
+    const pt = ROUTE[idx];
+    if (!pt) return;
+    const mat = new THREE.MeshBasicMaterial({
+      color: "#facc15",
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const beacon = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.08, 8, 24), mat);
+    beacon.rotation.x = Math.PI / 2;
+    beacon.position.set(pt.x, pt.y + 0.48, pt.z);
+    scene.add(beacon);
+    activeEffects.push({ type: "tile-beacon", mesh: beacon, mat, baseY: pt.y + 0.48, start: now, duration: 6500 });
+  });
+}
+
 function playEffect(type) {
   if (!scene || !renderer) return;
   const now = performance.now();
@@ -1005,7 +1083,11 @@ function animate() {
     camera.position.x += (Math.random() - 0.5) * 0.08;
     camera.position.y += (Math.random() - 0.5) * 0.08;
   }
-  for(const node of tileNodes){const shape=node.group.userData.floatingShape;if(shape)shape.position.y=.28+Math.sin(nowMs*.002+node.group.position.x)*.06;}
+  for(const node of tileNodes){
+    const shape=node.group.userData.floatingShape;
+    if(shape)shape.position.y=.28+Math.sin(nowMs*.002+node.group.position.x)*.06;
+    if(node.starCrown?.visible){node.starCrown.rotation.y=nowMs*0.0022;node.starCrown.position.y=1.48+Math.sin(nowMs*0.003+node.group.position.x)*0.08;}
+  }
   const nowSec = nowMs * 0.001;
   if (alienPushBoost > 0) alienPushBoost = Math.max(0, alienPushBoost - 0.025);
   if (alienThreat) {
@@ -1041,6 +1123,11 @@ function animate() {
         fx.mesh.scale.set(sc, 1 + u * 0.4, sc);
         fx.mesh.position.y = 4.2 + u * 1.2;
         fx.mat.opacity = 0.5 * (1 - u);
+      } else if (fx.type === "tile-beacon") {
+        const pulse = 1 + Math.sin(nowMs * 0.008) * 0.14;
+        fx.mesh.scale.set(pulse, pulse, 1);
+        fx.mesh.position.y = fx.baseY + Math.sin(nowMs * 0.006) * 0.18;
+        fx.mat.opacity = (u > 0.8 ? (1 - u) * 5 : 1) * 0.9;
       }
       return true;
     });
@@ -1225,7 +1312,7 @@ function initialize(container, kinds, icons, zoneAt) {
  * Create the scene lazily on the first game render call.
  * This keeps the module load independent from the page's game data boot order.
  */
-function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, season = 0, activeTileCount = TOTAL_TILES, threatWave = 1, threatRatio = 0, threatAlert = false, threatColor = "#a855f7" }) {
+function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, yardDecors = [], tileLevels = [], season = 0, activeTileCount = TOTAL_TILES, threatWave = 1, threatRatio = 0, threatAlert = false, threatColor = "#a855f7" }) {
   if (!renderer) {
     const ready = initialize(container, kinds, icons, zoneAt);
     if (ready === false) return;
@@ -1242,19 +1329,28 @@ function render(container, { kinds, icons, zoneAt, position, animate: shouldAnim
   }
   tileNodes.forEach((node, index) => {
     const isLocked = index >= currentActiveTiles;
-    if (node.locked !== isLocked) {
+    const tLv = isLocked ? 1 : Math.max(1, Math.min(3, Number(tileLevels?.[index]) || 1));
+    if (node.locked !== isLocked || node.tileLevel !== tLv) {
       node.locked = isLocked;
-      node.redrawLabel?.(isLocked);
+      node.tileLevel = tLv;
+      node.redrawLabel?.(isLocked, tLv);
     }
-    node.top?.material?.color.set(isLocked ? "#3c4a64" : "#f4edd5");
+    node.group.position.y = node.baseY + (tLv >= 3 ? 0.26 : tLv === 2 ? 0.13 : 0);
+    if (node.levelRing) {
+      node.levelRing.visible = !isLocked && tLv >= 2;
+      node.levelRing.material.color.set(tLv >= 3 ? "#fbbf24" : "#cbd5e1");
+      node.levelRing.material.emissive.set(tLv >= 3 ? "#f59e0b" : "#38bdf8");
+    }
+    if (node.starCrown) node.starCrown.visible = !isLocked && tLv >= 3;
+    node.top?.material?.color.set(isLocked ? "#3c4a64" : tLv >= 3 ? "#fef3c7" : "#f4edd5");
     if (node.shapeGroup) {
-      node.shapeGroup.scale.setScalar(isLocked ? 0.68 : 1);
+      node.shapeGroup.scale.setScalar(isLocked ? 0.68 : tLv >= 3 ? 1.12 : 1);
       node.shapeGroup.visible = !isLocked;
     }
-    node.rim.material.color.set(isLocked ? "#526382" : index === position ? "#f28c55" : node.accent);
+    node.rim.material.color.set(isLocked ? "#526382" : index === position ? "#f28c55" : tLv >= 3 ? "#f59e0b" : node.accent);
   });
   moveExplorer(position, shouldAnimate);
-  updateHome(homeLevel, homeStyle, furniture, gardenTrees, islandIntegrity, matureTrees);
+  updateHome(homeLevel, homeStyle, furniture, gardenTrees, islandIntegrity, matureTrees, yardDecors);
   container.dataset.ready = "1";
   container.dataset.position = String(position);
   container.dataset.nodeCount = String(kinds.length);
@@ -1268,6 +1364,7 @@ function render(container, { kinds, icons, zoneAt, position, animate: shouldAnim
 window.ISLAND_MAP = Object.freeze({
   render,
   playEffect,
+  highlightTiles,
   stepDuration: 360,
   resetCamera() {
     if (!controls || !camera) return;

@@ -558,16 +558,60 @@
     return { refreshLang: render };
   }
 
-  /* ===================== 3. 实时通电配电箱（连线维修） ===================== */
-  const WIRE_CHANNELS = [
-    { id: "red", icon: "⚡", color: "#fb7185", glow: "rgba(251,113,133,0.45)", label: "主供电" },
-    { id: "blue", icon: "🔋", color: "#38bdf8", glow: "rgba(56,189,248,0.45)", label: "护盾总线" },
-    { id: "amber", icon: "🔥", color: "#fbbf24", glow: "rgba(251,191,36,0.45)", label: "热能稳压" },
-    { id: "purple", icon: "🧲", color: "#c084fc", glow: "rgba(192,132,252,0.45)", label: "引力稳频" }
+  /* ===================== 3. 同色不交叉配电箱（Flow Free 连线） ===================== */
+  const FLOW_COLORS = [
+    { id: "red", icon: "⚡", color: "#fb7185", glow: "rgba(251,113,133,0.5)", label: "主供电" },
+    { id: "blue", icon: "🔋", color: "#38bdf8", glow: "rgba(56,189,248,0.5)", label: "护盾总线" },
+    { id: "amber", icon: "🔥", color: "#fbbf24", glow: "rgba(251,191,36,0.5)", label: "热能稳压" },
+    { id: "purple", icon: "🧲", color: "#c084fc", glow: "rgba(192,132,252,0.5)", label: "引力稳频" },
+    { id: "green", icon: "🌿", color: "#4ade80", glow: "rgba(74,222,128,0.5)", label: "生机回路" }
+  ];
+
+  // 4 套经过完全不交叉与满格划分验证的电路棋盘（前期 5x5 四色，后期 6x6 五色）
+  const FLOW_PUZZLES = [
+    {
+      size: 5,
+      paths: {
+        red: [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [1, 4], [2, 4], [3, 4]],
+        blue: [[1, 0], [2, 0], [3, 0], [4, 0], [4, 1], [4, 2], [4, 3], [4, 4]],
+        amber: [[1, 3], [1, 2], [1, 1], [2, 1], [3, 1], [3, 2]],
+        purple: [[2, 2], [2, 3], [3, 3]]
+      }
+    },
+    {
+      size: 5,
+      paths: {
+        red: [[0, 2], [0, 1], [0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [4, 1], [4, 2]],
+        blue: [[0, 3], [0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [4, 3]],
+        amber: [[2, 2], [1, 2], [1, 3], [2, 3], [3, 3]],
+        purple: [[1, 1], [2, 1], [3, 1], [3, 2]]
+      }
+    },
+    {
+      size: 6,
+      paths: {
+        red: [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [1, 5], [2, 5]],
+        blue: [[1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [5, 1], [5, 2], [5, 3], [5, 4], [5, 5]],
+        amber: [[1, 1], [1, 2], [1, 3], [1, 4], [2, 4], [3, 4]],
+        purple: [[2, 2], [2, 1], [3, 1], [4, 1], [4, 2], [4, 3], [4, 4], [4, 5], [3, 5]],
+        green: [[2, 3], [3, 3], [3, 2]]
+      }
+    },
+    {
+      size: 6,
+      paths: {
+        red: [[0, 3], [0, 2], [0, 1], [0, 0], [1, 0], [2, 0], [3, 0]],
+        blue: [[0, 4], [0, 5], [1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [5, 4]],
+        amber: [[4, 0], [5, 0], [5, 1], [5, 2], [5, 3], [4, 3], [4, 4]],
+        purple: [[1, 1], [1, 2], [1, 3], [1, 4], [2, 4], [3, 4]],
+        green: [[2, 1], [3, 1], [4, 1], [4, 2], [3, 2], [2, 2], [2, 3], [3, 3]]
+      }
+    }
   ];
 
   function mountFaultWiring({
     container,
+    level = 1,
     repairKitCount = 0,
     hasShield = false,
     hasFlame = false,
@@ -577,43 +621,75 @@
     onUseFlame,
     onUseRepairKit
   }) {
-    const W = 440, H = 268;
-    const leftNodes = WIRE_CHANNELS.map((ch, i) => ({ ...ch, x: 58, y: 42 + i * 60 }));
-    // Always shuffle right ports out of identical order so player genuinely wires across
-    const rightOrder = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
-    if (rightOrder.every((v, idx) => v === idx)) {
-      [rightOrder[0], rightOrder[3]] = [rightOrder[3], rightOrder[0]];
-    }
-    const rightNodes = rightOrder.map((origIdx, i) => ({
-      ...WIRE_CHANNELS[origIdx],
-      x: W - 58,
-      y: 42 + i * 60
-    }));
+    const pool = level >= 3 ? [2, 3, 0, 1] : [0, 1, 2, 3];
+    const puzzleIdx = pool[(Math.max(1, level) - 1) % pool.length];
+    const puzzle = FLOW_PUZZLES[puzzleIdx];
+    const N = puzzle.size;
+    const colorIds = Object.keys(puzzle.paths);
+    const channels = colorIds.map((id) => FLOW_COLORS.find((c) => c.id === id));
+    const endpoints = {}; // colorId -> [start, end]
+    const endpointMap = new Map(); // "r,c" -> colorId
+    colorIds.forEach((cid) => {
+      const sol = puzzle.paths[cid];
+      const a = sol[0], b = sol[sol.length - 1];
+      endpoints[cid] = [a, b];
+      endpointMap.set(`${a[0]},${a[1]}`, cid);
+      endpointMap.set(`${b[0]},${b[1]}`, cid);
+    });
 
-    const connected = new Set(); // channel ids
+    const userPaths = {}; // colorId -> [[r,c], ...]
+    colorIds.forEach((cid) => { userPaths[cid] = []; });
     const sparks = [];
     let resolved = false;
-    let activeDrag = null; // { channel, px, py }
-    let selectedLeft = null; // tap-left fallback for accessibility
-    let statusState = { key: "按住左侧通电端子拖向右侧对应接口（或依次点击两边接头）" };
+    let activeColor = null;
+    let statusState = { key: "按住色块沿格子拖动连线（线路绝对不能交叉或重叠！）" };
     let raf = 0;
+    let hintUsed = false;
 
-    function spawnSparks(x, y, color, count = 14) {
+    const CELL = N === 5 ? 58 : 49;
+    const PAD = 18;
+    const W = PAD * 2 + N * CELL;
+    const H = PAD * 2 + N * CELL;
+
+    const keyOf = (r, c) => `${r},${c}`;
+    const sameCell = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
+
+    const isColorComplete = (cid) => {
+      const path = userPaths[cid];
+      if (!path || path.length < 2) return false;
+      const [a, b] = endpoints[cid];
+      return (sameCell(path[0], a) && sameCell(path[path.length - 1], b)) ||
+        (sameCell(path[0], b) && sameCell(path[path.length - 1], a));
+    };
+
+    const getCellOwner = (r, c) => {
+      const k = keyOf(r, c);
+      if (endpointMap.has(k)) return { type: "endpoint", colorId: endpointMap.get(k) };
+      for (const cid of colorIds) {
+        if (userPaths[cid].some(([pr, pc]) => pr === r && pc === c)) {
+          return { type: "wire", colorId: cid };
+        }
+      }
+      return null;
+    };
+
+    const cellCenter = (r, c) => ({
+      x: PAD + c * CELL + CELL / 2,
+      y: PAD + r * CELL + CELL / 2
+    });
+
+    const spawnSparks = (r, c, color, count = 12) => {
+      const pt = cellCenter(r, c);
       for (let i = 0; i < count; i++) {
         const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-        const spd = 1.4 + Math.random() * 2.8;
-        sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1, color });
+        const spd = 1.1 + Math.random() * 2.2;
+        sparks.push({ x: pt.x, y: pt.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1, color });
       }
-    }
-
-    function forceResolveAll() {
-      WIRE_CHANNELS.forEach((ch) => connected.add(ch.id));
-      resolved = true;
-      updateDOM();
-    }
+    };
 
     function updateDOM() {
-      const voltPct = Math.round((connected.size / WIRE_CHANNELS.length) * 100);
+      const doneCount = colorIds.filter(isColorComplete).length;
+      const voltPct = resolved ? 100 : Math.round((doneCount / colorIds.length) * 100);
       const pctEl = container.querySelector("#fault-volt-pct");
       const fillEl = container.querySelector("#fault-volt-fill");
       const msgEl = container.querySelector("#fault-hint-msg");
@@ -621,16 +697,33 @@
       if (fillEl) fillEl.style.width = `${voltPct}%`;
       if (msgEl) msgEl.textContent = t(statusState.key, statusState.params);
       container.querySelectorAll(".fault-action-btn").forEach((b) => {
-        b.disabled = resolved || (b.id === "use-repair-kit" && !repairKitCount);
+        b.disabled = resolved || (b.id === "use-repair-kit" && !repairKitCount) || (b.id === "flow-ad-hint" && hintUsed);
       });
+    }
+
+    function checkWin() {
+      if (colorIds.every(isColorComplete)) {
+        resolved = true;
+        activeColor = null;
+        sfx("victory");
+        statusState = { key: "⚡ 回路零交叉满载通电！浮岛 +10%，外星舰已被能量冲击逼退 1 步！" };
+        updateDOM();
+        onFixed?.();
+      } else {
+        updateDOM();
+      }
     }
 
     container.innerHTML =
       '<div class="fault-wire-wrap">' +
-        '<div class="fault-voltage-head"><span>⚡ ' + t("配电箱实时通电") + '</span><b id="fault-volt-pct">0%</b></div>' +
+        '<div class="fault-voltage-head"><span>⚡ ' + t("不交叉连线配电箱 ({n}×{n})", { n: N }) + '</span><b id="fault-volt-pct">0%</b></div>' +
         '<div class="fault-voltage-bar"><span id="fault-volt-fill" style="width:0%"></span></div>' +
-        '<canvas id="fault-wire-canvas" class="fault-wire-canvas" width="' + W + '" height="' + H + '"></canvas>' +
+        '<canvas id="fault-wire-canvas" class="fault-wire-canvas flow-canvas" width="' + W + '" height="' + H + '"></canvas>' +
         '<p id="fault-hint-msg" class="fault-hint-line">' + t(statusState.key) + '</p>' +
+        '<div class="diff-toolbar" style="justify-content:center;margin-top:8px">' +
+          '<button id="flow-clear-btn" class="item-choice fault-action-btn">🧹 ' + t("清空重连") + '</button>' +
+          '<button id="flow-ad-hint" class="item-choice fault-action-btn">🎬 ' + t("看广告提示一条线") + '</button>' +
+        '</div>' +
       '</div>' +
       '<div class="diff-toolbar">' +
         (hasShield ? '<button id="use-shield-guard" class="item-choice fault-action-btn">🛡️ ' + t("护盾卡免疫故障 (+10%护岛 退敌1步)") + '</button>' : '') +
@@ -642,98 +735,155 @@
     const canvas = container.querySelector("#fault-wire-canvas");
     const ctx = canvas.getContext("2d");
 
-    const toCanvasCoords = (e) => {
+    const pointToGrid = (e) => {
       const rect = canvas.getBoundingClientRect();
-      return {
-        x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * W,
-        y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * H
-      };
+      const px = ((e.clientX - rect.left) / Math.max(1, rect.width)) * W;
+      const py = ((e.clientY - rect.top) / Math.max(1, rect.height)) * H;
+      const c = Math.floor((px - PAD) / CELL);
+      const r = Math.floor((py - PAD) / CELL);
+      if (r < 0 || r >= N || c < 0 || c >= N) return null;
+      return [r, c];
     };
 
-    const tryConnect = (leftCh, rightCh) => {
-      if (resolved || !leftCh || !rightCh) return false;
-      const rn = rightNodes.find((n) => n.id === rightCh.id);
-      if (leftCh.id === rightCh.id) {
-        connected.add(leftCh.id);
-        sfx("assemble");
-        if (rn) spawnSparks(rn.x, rn.y, leftCh.color, 18);
-        if (connected.size === WIRE_CHANNELS.length) {
-          resolved = true;
-          statusState = { key: "⚡ 电网满载通电！浮岛 +10%，外星舰已被能量冲击逼退 1 步！" };
-          updateDOM();
-          onFixed?.();
-        } else {
-          statusState = { key: "已接通「{label}」（{done}/{total}）", params: { label: t(leftCh.label), done: connected.size, total: WIRE_CHANNELS.length } };
-          updateDOM();
-        }
-        return true;
+    const advanceFlowTo = (r, c) => {
+      if (!activeColor || resolved) return;
+      const path = userPaths[activeColor];
+      if (!path.length) return;
+      const tip = path[path.length - 1];
+      if (tip[0] === r && tip[1] === c) return;
+
+      // Smooth backtracking when dragging back onto previous cell
+      if (path.length >= 2 && sameCell(path[path.length - 2], [r, c])) {
+        path.pop();
+        sfx("click");
+        updateDOM();
+        return;
       }
-      sfx("error");
-      if (rn) spawnSparks(rn.x, rn.y, "#f43f5e", 10);
-      statusState = { key: "接口颜色不匹配，火花四溅！请连到相同符号接口。" };
-      updateDOM();
-      return false;
+
+      // Only allow 1-step orthogonal step
+      if (Math.abs(tip[0] - r) + Math.abs(tip[1] - c) !== 1) return;
+
+      // Once active path has reached its target endpoint, stop extending further
+      if (isColorComplete(activeColor)) return;
+
+      const owner = getCellOwner(r, c);
+      if (owner && owner.colorId !== activeColor) {
+        sfx("error");
+        spawnSparks(r, c, "#f43f5e", 10);
+        statusState = { key: "线路不能交叉！请绕开其他颜色或清空重连。" };
+        updateDOM();
+        return;
+      }
+      if (owner && owner.colorId === activeColor && owner.type === "wire") {
+        // Trim own loop back to touched cell
+        const idx = path.findIndex((cell) => sameCell(cell, [r, c]));
+        if (idx >= 0) path.splice(idx + 1);
+        updateDOM();
+        return;
+      }
+
+      path.push([r, c]);
+      const chMeta = FLOW_COLORS.find((x) => x.id === activeColor);
+      if (isColorComplete(activeColor)) {
+        sfx("assemble");
+        spawnSparks(r, c, chMeta.color, 16);
+        statusState = { key: "已接通「{label}」！继续连接其余颜色。", params: { label: t(chMeta.label) } };
+        checkWin();
+      } else {
+        sfx("click");
+        updateDOM();
+      }
     };
 
     canvas.addEventListener("pointerdown", (e) => {
       if (resolved) return;
-      const pt = toCanvasCoords(e);
-      const hitLeft = leftNodes.find((n) => !connected.has(n.id) && Math.hypot(pt.x - n.x, pt.y - n.y) <= 32);
-      if (hitLeft) {
+      const cell = pointToGrid(e);
+      if (!cell) return;
+      const [r, c] = cell;
+      const k = keyOf(r, c);
+      if (endpointMap.has(k)) {
+        activeColor = endpointMap.get(k);
+        userPaths[activeColor] = [[r, c]];
         canvas.setPointerCapture?.(e.pointerId);
-        activeDrag = { channel: hitLeft, px: pt.x, py: pt.y };
-        selectedLeft = hitLeft;
         sfx("click");
+        updateDOM();
         return;
       }
-      if (selectedLeft) {
-        const hitRight = rightNodes.find((n) => !connected.has(n.id) && Math.hypot(pt.x - n.x, pt.y - n.y) <= 34);
-        if (hitRight) {
-          const picked = selectedLeft;
-          selectedLeft = null;
-          tryConnect(picked, hitRight);
+      // Continue dragging from tail of an unfinished wire if touched
+      for (const cid of colorIds) {
+        const path = userPaths[cid];
+        const idx = path.findIndex((p) => p[0] === r && p[1] === c);
+        if (idx >= 0) {
+          activeColor = cid;
+          path.splice(idx + 1);
+          canvas.setPointerCapture?.(e.pointerId);
+          sfx("click");
+          updateDOM();
+          return;
         }
       }
     });
 
     canvas.addEventListener("pointermove", (e) => {
-      if (!activeDrag || resolved) return;
-      const pt = toCanvasCoords(e);
-      activeDrag.px = pt.x;
-      activeDrag.py = pt.y;
+      if (!activeColor || resolved) return;
+      const cell = pointToGrid(e);
+      if (cell) advanceFlowTo(cell[0], cell[1]);
     });
 
-    const endDrag = (e) => {
-      if (!activeDrag) return;
-      const pt = toCanvasCoords(e);
-      const dragChannel = activeDrag.channel;
-      activeDrag = null;
-      const hitRight = rightNodes.find((n) => !connected.has(n.id) && Math.hypot(pt.x - n.x, pt.y - n.y) <= 38);
-      if (hitRight) {
-        selectedLeft = null;
-        tryConnect(dragChannel, hitRight);
-      }
-    };
+    const endDrag = () => { activeColor = null; };
     canvas.addEventListener("pointerup", endDrag);
-    canvas.addEventListener("pointercancel", () => { activeDrag = null; });
+    canvas.addEventListener("pointercancel", endDrag);
 
-    container.querySelector("#use-shield-guard")?.addEventListener("click", () => {
+    container.querySelector("#flow-clear-btn")?.addEventListener("click", () => {
       if (resolved) return;
-      const msg = onUseShield?.();
+      sfx("click");
+      colorIds.forEach((cid) => { userPaths[cid] = []; });
+      statusState = { key: "已清空配电线，请重新连接不交叉电路。" };
+      updateDOM();
+    });
+
+    container.querySelector("#flow-ad-hint")?.addEventListener("click", async () => {
+      if (resolved || hintUsed) return;
+      const btn = container.querySelector("#flow-ad-hint");
+      if (btn) btn.disabled = true;
+      const res = await window.SDK_MANAGER?.requestRewardedAd?.();
+      if (!res?.rewarded) {
+        statusState = { key: "广告未完成，暂未获得提示线。" };
+        updateDOM();
+        return;
+      }
+      hintUsed = true;
+      const targetCid = colorIds.find((cid) => !isColorComplete(cid)) || colorIds[0];
+      const solPath = puzzle.paths[targetCid];
+      const solSet = new Set(solPath.map(([r, c]) => keyOf(r, c)));
+      // Clear any other partial wire colliding with this exact solution route
+      colorIds.forEach((cid) => {
+        if (cid !== targetCid && userPaths[cid].some(([r, c]) => solSet.has(keyOf(r, c)))) {
+          userPaths[cid] = [];
+        }
+      });
+      userPaths[targetCid] = solPath.map(([r, c]) => [r, c]);
+      const chMeta = FLOW_COLORS.find((x) => x.id === targetCid);
+      spawnSparks(solPath[solPath.length - 1][0], solPath[solPath.length - 1][1], chMeta.color, 18);
+      sfx("victory");
+      statusState = { key: "✨ 提示已自动连通「{label}」！", params: { label: t(chMeta.label) } };
+      checkWin();
+    });
+
+    const forceResolveAll = (msg) => {
+      colorIds.forEach((cid) => { userPaths[cid] = puzzle.paths[cid].map(([r, c]) => [r, c]); });
+      resolved = true;
       if (msg) statusState = msg;
-      forceResolveAll();
+      updateDOM();
+    };
+    container.querySelector("#use-shield-guard")?.addEventListener("click", () => {
+      if (!resolved) forceResolveAll(onUseShield?.());
     });
     container.querySelector("#use-flame-fan")?.addEventListener("click", () => {
-      if (resolved) return;
-      const msg = onUseFlame?.();
-      if (msg) statusState = msg;
-      forceResolveAll();
+      if (!resolved) forceResolveAll(onUseFlame?.());
     });
     container.querySelector("#use-repair-kit")?.addEventListener("click", () => {
-      if (resolved || !repairKitCount) return;
-      const msg = onUseRepairKit?.();
-      if (msg) statusState = msg;
-      forceResolveAll();
+      if (!resolved && repairKitCount) forceResolveAll(onUseRepairKit?.());
     });
     container.querySelector("#bypass")?.addEventListener("click", () => {
       if (resolved) return;
@@ -743,129 +893,119 @@
       updateDOM();
     });
 
-    const drawWire = (x1, y1, x2, y2, color, glow, tNow, pulse) => {
-      const cx1 = x1 + (x2 - x1) * 0.45;
-      const cx2 = x2 - (x2 - x1) * 0.45;
-      ctx.save();
-      ctx.shadowColor = glow;
-      ctx.shadowBlur = 14;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 6;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.bezierCurveTo(cx1, y1, cx2, y2, x2, y2);
-      ctx.stroke();
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      if (pulse) {
-        const u = (tNow * 0.9) % 1;
-        const iu = 1 - u;
-        const px = iu * iu * iu * x1 + 3 * iu * iu * u * cx1 + 3 * iu * u * u * cx2 + u * u * u * x2;
-        const py = iu * iu * iu * y1 + 3 * iu * iu * u * y1 + 3 * iu * u * u * y2 + u * u * u * y2;
-        ctx.fillStyle = "#fff";
-        ctx.beginPath();
-        ctx.arc(px, py, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    };
-
     const drawFrame = (now) => {
       if (!canvas.isConnected) return;
       raf = requestAnimationFrame(drawFrame);
       const tSec = now * 0.001;
       ctx.clearRect(0, 0, W, H);
 
-      // Subtle circuit board trace background
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
-      ctx.lineWidth = 1;
-      for (let gx = 40; gx < W; gx += 40) {
-        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
-      }
-      for (let gy = 30; gy < H; gy += 30) {
-        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
-      }
-
-      // Draw locked wires
-      for (const id of connected) {
-        const ln = leftNodes.find((n) => n.id === id);
-        const rn = rightNodes.find((n) => n.id === id);
-        if (ln && rn) drawWire(ln.x + 22, ln.y, rn.x - 22, rn.y, ln.color, ln.glow, tSec, true);
-      }
-
-      // Draw active dragging wire
-      if (activeDrag) {
-        drawWire(
-          activeDrag.channel.x + 22,
-          activeDrag.channel.y,
-          activeDrag.px,
-          activeDrag.py,
-          activeDrag.channel.color,
-          activeDrag.channel.glow,
-          tSec,
-          false
-        );
-      }
-
-      // Draw terminal sockets
-      const drawPort = (node, isRight) => {
-        const done = connected.has(node.id);
-        const isSel = !isRight && selectedLeft?.id === node.id;
-        ctx.save();
-        ctx.fillStyle = done ? node.color : isSel ? "#334155" : "#1e293b";
-        ctx.strokeStyle = node.color;
-        ctx.lineWidth = isSel || done ? 3.5 : 2;
-        if (done || isSel) {
-          ctx.shadowColor = node.glow;
-          ctx.shadowBlur = 12;
+      // Draw grid cells
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const x = PAD + c * CELL, y = PAD + r * CELL;
+          const owner = getCellOwner(r, c);
+          ctx.fillStyle = owner ? "rgba(30, 58, 95, 0.55)" : "rgba(15, 30, 54, 0.8)";
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 8);
+          ctx.fill();
+          ctx.stroke();
         }
+      }
+
+      // Draw orthogonal flow pipes
+      for (const cid of colorIds) {
+        const path = userPaths[cid];
+        if (!path || path.length < 2) continue;
+        const meta = FLOW_COLORS.find((x) => x.id === cid);
+        ctx.save();
+        ctx.strokeStyle = meta.color;
+        ctx.shadowColor = meta.glow;
+        ctx.shadowBlur = isColorComplete(cid) ? 14 : 7;
+        ctx.lineWidth = Math.round(CELL * 0.34);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
         ctx.beginPath();
-        ctx.roundRect(node.x - 24, node.y - 20, 48, 40, 12);
-        ctx.fill();
+        path.forEach(([r, c], i) => {
+          const pt = cellCenter(r, c);
+          if (i === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
         ctx.stroke();
-
         ctx.shadowBlur = 0;
-        ctx.font = "19px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(node.icon, node.x, node.y + 1);
-
-        // Metal pin nub facing center
-        ctx.fillStyle = done ? "#fff" : node.color;
-        ctx.beginPath();
-        ctx.arc(isRight ? node.x - 24 : node.x + 24, node.y, 5, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.68)";
+        ctx.lineWidth = 3;
+        ctx.stroke();
         ctx.restore();
-      };
+      }
 
-      leftNodes.forEach((n) => drawPort(n, false));
-      rightNodes.forEach((n) => drawPort(n, true));
+      // Draw glowing terminal nodes
+      channels.forEach((meta) => {
+        endpoints[meta.id].forEach(([r, c]) => {
+          const pt = cellCenter(r, c);
+          const done = isColorComplete(meta.id);
+          const rad = Math.round(CELL * 0.34);
+          ctx.save();
+          ctx.fillStyle = done ? meta.color : "#1e293b";
+          ctx.strokeStyle = meta.color;
+          ctx.lineWidth = done ? 3.5 : 2.5;
+          ctx.shadowColor = meta.glow;
+          ctx.shadowBlur = done || activeColor === meta.id ? 14 : 6;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+          ctx.font = `${Math.round(CELL * 0.36)}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(meta.icon, pt.x, pt.y + 1);
+          ctx.restore();
+        });
+      });
 
-      // Update & draw sparks
+      // Sparks
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i];
-        s.x += s.vx;
-        s.y += s.vy;
-        s.vy += 0.08;
-        s.life -= 0.04;
+        s.x += s.vx; s.y += s.vy; s.life -= 0.045;
         if (s.life <= 0) { sparks.splice(i, 1); continue; }
         ctx.save();
         ctx.globalAlpha = s.life;
         ctx.fillStyle = s.color;
         ctx.beginPath();
-        ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2);
+        ctx.arc(s.x, s.y, 2.6, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
+      }
+
+      // Subtle pulse ring on endpoint
+      if (!resolved && activeColor) {
+        const pair = endpoints[activeColor];
+        pair.forEach(([r, c]) => {
+          const pt = cellCenter(r, c);
+          const meta = FLOW_COLORS.find((x) => x.id === activeColor);
+          ctx.save();
+          ctx.strokeStyle = meta.color;
+          ctx.globalAlpha = 0.4 + 0.3 * Math.sin(tSec * 6);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, Math.round(CELL * 0.43), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        });
       }
     };
     raf = requestAnimationFrame(drawFrame);
 
     return {
       refreshLang() {
-        container.querySelector(".fault-voltage-head span").textContent = "⚡ " + t("配电箱实时通电");
+        const head = container.querySelector(".fault-voltage-head span");
+        if (head) head.textContent = "⚡ " + t("不交叉连线配电箱 ({n}×{n})", { n: N });
+        const clr = container.querySelector("#flow-clear-btn");
+        if (clr) clr.textContent = "🧹 " + t("清空重连");
+        const ad = container.querySelector("#flow-ad-hint");
+        if (ad) ad.textContent = "🎬 " + t("看广告提示一条线");
         const sBtn = container.querySelector("#use-shield-guard");
         if (sBtn) sBtn.textContent = "🛡️ " + t("护盾卡免疫故障 (+10%护岛 退敌1步)");
         const fBtn = container.querySelector("#use-flame-fan");
@@ -882,5 +1022,192 @@
     };
   }
 
-  window.CHALLENGE_GAMES = { mountSpotDiff, mountPackingPuzzle, mountFaultWiring };
+  /* ===================== 4. 目标收集连锁三消 ===================== */
+  function mountMatchThree({ container, level = 1, onWin }) {
+    const size = 6;
+    const pool = ["🔋", "💡", "📻", "⚙️", "💠"];
+    const targetA = pool[(level - 1) % pool.length];
+    const targetB = pool[(level + 1) % pool.length];
+    const goalA = 4 + Math.min(5, level);
+    const goalB = 4 + Math.min(5, level);
+    const collected = { [targetA]: 0, [targetB]: 0 };
+    let movesLeft = 11 + Math.min(3, Math.floor(level / 2));
+    let first = null;
+    let completed = false;
+    let adUsed = false;
+    let statusState = { key: "收集上方两种目标零件，触发 4 连可横扫并赚步数！", params: null };
+    const grid = Array.from({ length: size * size }, () => pool[Math.floor(Math.random() * pool.length)]);
+
+    const findMatchInfo = () => {
+      const matched = new Set();
+      const bonusRows = new Set();
+      for (let y = 0; y < size; y++) {
+        let x = 0;
+        while (x < size) {
+          let run = 1;
+          while (x + run < size && grid[y * size + x + run] === grid[y * size + x]) run++;
+          if (run >= 3) {
+            for (let k = 0; k < run; k++) matched.add(y * size + x + k);
+            if (run >= 4) bonusRows.add(y);
+          }
+          x += run;
+        }
+      }
+      for (let x = 0; x < size; x++) {
+        let y = 0;
+        while (y < size) {
+          let run = 1;
+          while (y + run < size && grid[(y + run) * size + x] === grid[y * size + x]) run++;
+          if (run >= 3) {
+            for (let k = 0; k < run; k++) matched.add((y + k) * size + x);
+          }
+          y += run;
+        }
+      }
+      bonusRows.forEach((row) => {
+        for (let x = 0; x < size; x++) matched.add(row * size + x);
+      });
+      return matched;
+    };
+
+    const hasPlayableMove = () => {
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const i = y * size + x;
+          for (const j of [x < size - 1 ? i + 1 : -1, y < size - 1 ? i + size : -1]) {
+            if (j < 0) continue;
+            [grid[i], grid[j]] = [grid[j], grid[i]];
+            const ok = findMatchInfo().size > 0;
+            [grid[i], grid[j]] = [grid[j], grid[i]];
+            if (ok) return true;
+          }
+        }
+      }
+      return false;
+    };
+
+    const stabilizeBoard = () => {
+      let guard = 0;
+      while (guard++ < 30) {
+        let m = findMatchInfo();
+        let inner = 0;
+        while (m.size && inner++ < 20) {
+          m.forEach((idx) => { grid[idx] = pool[Math.floor(Math.random() * pool.length)]; });
+          m = findMatchInfo();
+        }
+        if (hasPlayableMove()) break;
+        for (let i = 0; i < grid.length; i++) grid[i] = pool[Math.floor(Math.random() * pool.length)];
+      }
+    };
+
+    const applyGravityAndCascade = () => {
+      let chain = 0;
+      let totalCleared = 0;
+      while (chain++ < 8) {
+        const matched = findMatchInfo();
+        if (!matched.size) break;
+        totalCleared += matched.size;
+        matched.forEach((idx) => {
+          const sym = grid[idx];
+          if (sym in collected) collected[sym]++;
+          grid[idx] = null;
+        });
+        for (let x = 0; x < size; x++) {
+          let writeY = size - 1;
+          for (let y = size - 1; y >= 0; y--) {
+            if (grid[y * size + x] !== null) {
+              grid[writeY * size + x] = grid[y * size + x];
+              if (writeY !== y) grid[y * size + x] = null;
+              writeY--;
+            }
+          }
+          for (let y = writeY; y >= 0; y--) {
+            grid[y * size + x] = pool[Math.floor(Math.random() * pool.length)];
+          }
+        }
+      }
+      if (!hasPlayableMove()) stabilizeBoard();
+      return { chain: Math.max(1, chain - 1), totalCleared };
+    };
+
+    stabilizeBoard();
+
+    const isDone = () => collected[targetA] >= goalA && collected[targetB] >= goalB;
+
+    const render = () => {
+      const doneA = Math.min(goalA, collected[targetA]);
+      const doneB = Math.min(goalB, collected[targetB]);
+      const outOfMoves = movesLeft <= 0 && !isDone() && !completed;
+      container.innerHTML =
+        '<div class="goal-card"><b>💎 ' + t("目标连锁三消") + '</b>' +
+        '<div class="m3-targets">' +
+          '<span class="perk-chip">' + targetA + ' ' + doneA + '/' + goalA + '</span>' +
+          '<span class="perk-chip">' + targetB + ' ' + doneB + '/' + goalB + '</span>' +
+          '<span class="perk-chip">👣 ' + t("剩余 {n} 步", { n: Math.max(0, movesLeft) }) + '</span>' +
+        '</div>' +
+        '</div>' +
+        '<div class="m3-grid">' + grid.map((sym, i) => '<button class="m3-cell ' + (first === i ? 'is-selected' : '') + '" data-m3="' + i + '" ' + (outOfMoves || completed ? 'disabled' : '') + '>' + sym + '</button>').join("") + '</div>' +
+        (outOfMoves && !adUsed ? '<div class="diff-toolbar" style="justify-content:center"><button id="m3-ad-moves" class="primary-button">🎬 ' + t("看广告 +5 步继续冲刺") + '</button></div>' : '') +
+        '<p id="match-status" class="progress-copy">' + t(statusState.key, statusState.params || {}) + '</p>';
+
+      container.querySelector("#m3-ad-moves")?.addEventListener("click", async () => {
+        const btn = container.querySelector("#m3-ad-moves");
+        if (btn) btn.disabled = true;
+        const res = await window.SDK_MANAGER?.requestRewardedAd?.();
+        if (res?.rewarded) {
+          adUsed = true;
+          movesLeft += 5;
+          sfx("victory");
+          statusState = { key: "⚡ 补给到位！获得 +5 步继续挑战！", params: null };
+        } else {
+          statusState = { key: "广告未完成，可点击重试本关。", params: null };
+        }
+        render();
+      });
+
+      container.querySelectorAll("[data-m3]").forEach((btn) => {
+        btn.onclick = () => {
+          if (completed || movesLeft <= 0) return;
+          const i = Number(btn.dataset.m3);
+          if (first === null) { sfx("click"); first = i; render(); return; }
+          if (first === i) { first = null; render(); return; }
+          const sameRow = Math.floor(first / size) === Math.floor(i / size) && Math.abs(first - i) === 1;
+          const sameCol = Math.abs(first - i) === size;
+          if (!sameRow && !sameCol) { sfx("click"); first = i; render(); return; }
+
+          const a = first, b = i;
+          first = null;
+          [grid[a], grid[b]] = [grid[b], grid[a]];
+          if (!findMatchInfo().size) {
+            sfx("error");
+            [grid[a], grid[b]] = [grid[b], grid[a]];
+            statusState = { key: "没有形成 3 连消除，交换已还原。", params: null };
+            render();
+            return;
+          }
+          movesLeft--;
+          const { chain, totalCleared } = applyGravityAndCascade();
+          sfx("assemble");
+          if (isDone()) {
+            completed = true;
+            statusState = { key: "🎉 目标收集达成（共消除 {n} 颗）！", params: { n: totalCleared } };
+            render();
+            onWin?.(3 + Math.floor(level / 2));
+            return;
+          }
+          if (chain >= 2) {
+            statusState = { key: "🔥 连续掉落连击 ×{chain}（消除 {n} 个）！", params: { chain, n: totalCleared } };
+          } else {
+            statusState = { key: "消除 {n} 个零件，继续瞄准上方目标！", params: { n: totalCleared } };
+          }
+          render();
+        };
+      });
+    };
+
+    render();
+    return { refreshLang: render };
+  }
+
+  window.CHALLENGE_GAMES = { mountSpotDiff, mountPackingPuzzle, mountFaultWiring, mountMatchThree };
 })();
