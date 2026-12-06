@@ -83,7 +83,7 @@
     };
     $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
     $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-    import("./solar-system.js?v=cg-v15").then((module) => {
+    import("./solar-system.js?v=cg-v16").then((module) => {
       if (!host.isConnected || $("event-card").hidden) return;
       scene = module.mount(host); setRestView(scene);
       host.querySelector(".rest-loading").hidden = true;
@@ -432,7 +432,7 @@
         if (getStars() >= 3) addStars(-3);
         salvageResult = { skipped: true, summaryKey: "已花费 3 颗星跳过本关，本关不领取通关奖励。" };
         renderSalvageHeader();
-        finish();
+        finish(0, { cleared: false });
       },
       onResult: (res) => {
         setSalvageView(null);
@@ -555,13 +555,13 @@
       if (getStars() < 3) { sfx("error"); setDescState({ key: "星星不足：跳过需要 3 颗星。" }); applyEventHeader(); return; }
       sfx("click");
       addStars(-3); finished = true; skipped = true;
-      showQuestion(); finish(); skip.disabled = true;
+      showQuestion(); finish(0, { cleared: false }); skip.disabled = true;
     };
     setActiveEventRefresh(showQuestion);
     showQuestion();
   }
 
-  function showChallengeEvent(ctx, hooks) {
+  function showChallengeEvent(ctx, hooks, opts = {}) {
     const {
       $, t, sfx, sdk, getJourney, getTools, getStars, addStars, getLap, incChallengeCount,
       setGuideUsedTool, renderInventory, renderGuide, grantTacticalCard, saveGame, finish, setActiveEventRefresh
@@ -570,12 +570,15 @@
     const journey = getJourney();
     const tools = getTools();
     const lap = getLap();
-    const mode = incChallengeCount() % 4;
+    const gateModes = [1, 2, 3];
+    const mode = opts.forceMode != null
+      ? opts.forceMode
+      : (opts.gatePuzzleOnly ? gateModes[incChallengeCount() % gateModes.length] : (incChallengeCount() % 4));
     const level = lap;
     const labels = ["找不同", "收纳整理", "零件消除", "点亮电路"];
     const titleKey = labels[mode];
     setTitleState({ key: "{title} · Lv.{level}", params: { title: titleKey, level } });
-    setDescState({ key: "挑战随圈数升级。已到达第 {lap} 圈；可以重玩旧等级，也可以花 3 星跳过且不领取通关奖励。", params: { lap } });
+    setDescState({ key: "挑战随天层升级。已到达第 {lap} 天域；可以重玩旧等级，也可以花 3 星跳过且不领取通关奖励。", params: { lap } });
     const skip = document.createElement("button");
     skip.className = "item-choice challenge-skip";
     $("event-card").insertBefore(skip, $("event-content"));
@@ -613,7 +616,7 @@
       sfx("click");
       addStars(-3); completed = true; skippedChallenge = true; skip.disabled = true; lockChallenge();
       $("event-content").insertAdjacentHTML("afterbegin", '<p class="progress-copy">' + t("已花费 3 星跳过，本关不领取挑战奖励。") + '</p>');
-      saveGame(); finish();
+      saveGame(); finish(0, { cleared: false });
     };
     function appendRetryBar() {
       $("event-card").querySelectorAll(".replay-levels").forEach((element) => element.remove());
@@ -880,6 +883,182 @@
     });
   }
 
+  function showHomeDiceArcade(ctx) {
+    const {
+      $, t, sfx, sdk, resolveParams, getJourney, getStars, addStars,
+      renderInventory, renderTacticalCards, board, saveGame,
+      setActiveFloorNum, setActiveEventRefresh, open
+    } = ctx;
+    const journey = getJourney();
+    setActiveFloorNum?.(0);
+    const card = $("event-card");
+    card.hidden = false;
+    card.dataset.kind = "幸运骰子";
+    card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
+    card.querySelectorAll(".challenge-skip,.replay-levels").forEach((el) => el.remove());
+
+    let rolling = false;
+    let lastOutcome = null;
+
+    const buildHooks = () => {
+      let titleState = { key: "幸运骰子角" };
+      let descState = { key: "" };
+      const applyEventHeader = () => {
+        $("event-type").textContent = t("家园 · 幸运骰子彩蛋");
+        $("event-title").textContent = t(titleState.key, resolveParams(titleState.params));
+        $("event-description").textContent = descState.key ? t(descState.key, resolveParams(descState.params)) : "";
+      };
+      return {
+        applyEventHeader,
+        setTitleState: (next) => { titleState = next; },
+        setDescState: (next) => { descState = next; },
+        zone: "家园"
+      };
+    };
+
+    const launchMiniEvent = (face) => {
+      card.querySelectorAll(".challenge-skip,.replay-levels").forEach((el) => el.remove());
+      const hooks = buildHooks();
+      if (face === 2) {
+        showQuizEvent(ctx, hooks);
+      } else if (face === 3) {
+        showChallengeEvent(ctx, hooks, { forceMode: 0 });
+      } else if (face === 4) {
+        showEncounterEvent(ctx, hooks);
+      } else if (face === 5) {
+        journey.restUntil = 0;
+        journey.restPetted = false;
+        showRest(ctx);
+      }
+    };
+
+    const renderArcade = () => {
+      $("event-type").textContent = t("家园 · 幸运骰子彩蛋");
+      $("event-title").textContent = t("幸运骰子角");
+      $("event-description").textContent = t("1 点小惩罚、2～5 点随机彩蛋关卡（问答/找不同/星际黑市/太阳系小憩）、6 点暴击大奖！");
+      const freeRolls = Math.max(0, journey.freeDiceRolls || 0);
+      const canRoll = !rolling && (freeRolls > 0 || getStars() >= 2);
+      const face = journey.lastDie || 1;
+      const rotations = { 1: "rotateX(0deg) rotateY(0deg)", 2: "rotateX(0deg) rotateY(-90deg)", 3: "rotateX(0deg) rotateY(-180deg)", 4: "rotateX(0deg) rotateY(90deg)", 5: "rotateX(-90deg) rotateY(0deg)", 6: "rotateX(90deg) rotateY(0deg)" };
+
+      $("event-content").innerHTML =
+        '<div class="dice-arcade-panel">' +
+          '<div class="dice-arcade-stage-wrap">' +
+            '<div class="dice-stage" aria-label="' + t("骰子点数：{face}", { face }) + '" role="img">' +
+              '<div id="dice-cube" class="dice-cube' + (rolling ? ' is-rolling' : '') + '" data-face="' + face + '" style="--die-rotation:' + (rotations[face] || rotations[1]) + '">' +
+                '<div class="dice-face face-1" data-pips="1">●</div><div class="dice-face face-2" data-pips="2">●<br>●</div>' +
+                '<div class="dice-face face-3" data-pips="3">●<br>●<br>●</div><div class="dice-face face-4" data-pips="4">● ●<br>● ●</div>' +
+                '<div class="dice-face face-5" data-pips="5">● ●<br>●<br>● ●</div><div class="dice-face face-6" data-pips="6">● ●<br>● ●<br>● ●</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="dice-arcade-odds">' +
+              '<span>1️⃣ ' + t("回退惩罚") + '</span><span>2️⃣ ' + t("趣味问答") + '</span><span>3️⃣ ' + t("精密找不同") + '</span>' +
+              '<span>4️⃣ ' + t("星际奇遇") + '</span><span>5️⃣ ' + t("猫咪太阳系") + '</span><span>6️⃣ ' + t("暴击大礼包") + '</span>' +
+            '</div>' +
+          '</div>' +
+          (lastOutcome ? '<div class="goal-card dice-arcade-outcome"><b>' + t(lastOutcome.titleKey, resolveParams(lastOutcome.params)) + '</b><p>' + t(lastOutcome.descKey, resolveParams(lastOutcome.params)) + '</p>' + (lastOutcome.launchFace ? '<button type="button" id="dice-enter-easter" class="primary-button" style="margin-top:8px">✨ ' + t("立即进入彩蛋场景") + '</button>' : '') + '</div>' : '') +
+          '<div class="dice-arcade-actions">' +
+            '<button type="button" id="dice-arcade-roll" class="primary-button" ' + (canRoll ? '' : 'disabled') + '>🎲 ' + t(freeRolls > 0 ? "免费摇幸运骰（剩 {rolls} 次）" : "花 2★ 摇幸运骰", { rolls: freeRolls }) + '</button>' +
+            '<button type="button" id="dice-back-home" class="item-choice">🏡 ' + t("返回家园") + '</button>' +
+          '</div>' +
+        '</div>';
+
+      $("finish-event").hidden = false;
+      $("finish-event").disabled = false;
+      $("finish-event").textContent = t("返回浮岛");
+
+      $("dice-back-home")?.addEventListener("click", () => {
+        sfx("click");
+        open("家园");
+      });
+      $("dice-enter-easter")?.addEventListener("click", () => {
+        if (!lastOutcome?.launchFace) return;
+        sfx("click");
+        launchMiniEvent(lastOutcome.launchFace);
+      });
+      $("dice-arcade-roll")?.addEventListener("click", () => {
+        if (rolling) return;
+        const curFree = Math.max(0, journey.freeDiceRolls || 0);
+        if (curFree > 0) {
+          journey.freeDiceRolls = curFree - 1;
+        } else if (getStars() >= 2) {
+          addStars(-2);
+        } else {
+          sfx("error");
+          return;
+        }
+        rolling = true;
+        lastOutcome = null;
+        sfx("dice");
+        renderArcade();
+        setTimeout(() => {
+          const rolled = 1 + Math.floor(Math.random() * 6);
+          journey.lastDie = rolled;
+          rolling = false;
+          if (rolled === 1) {
+            if (journey.buffs.glitchGuard) {
+              journey.buffs.glitchGuard = false;
+              addStars(3);
+              renderTacticalCards();
+              sfx("shield");
+              lastOutcome = {
+                titleKey: "🎲 掷出 1 点 · 护盾反击！",
+                descKey: "护盾卡自动抵消了回退惩罚，并反赚 +3 ★！",
+                params: {}
+              };
+            } else {
+              const lost = Math.min(2, getStars());
+              if (lost > 0) addStars(-lost);
+              journey.currentFloor = Math.max(1, (journey.currentFloor || 1) - 1);
+              journey.teleportTickets = (journey.teleportTickets || 0) + 1;
+              sfx("error");
+              lastOutcome = {
+                titleKey: "🎲 掷出 1 点 · 淘气回退",
+                descKey: "遭遇小小重力乱流，扣 {lost} ★ 并落回第 {floor} 层，附赠 +1 🌀 任意传送翼安慰奖！",
+                params: { lost, floor: journey.currentFloor }
+              };
+            }
+          } else if (rolled === 6) {
+            addStars(6);
+            journey.teleportTickets = (journey.teleportTickets || 0) + 1;
+            const partKeys = ["plasmaCore", "titaniumPlate", "warpCoil", "alloyBeam"];
+            const pickedKey = partKeys[Math.floor(Math.random() * partKeys.length)];
+            journey.shipParts[pickedKey] = (journey.shipParts[pickedKey] || 0) + 1;
+            const pickedName = ctx.C?.SHIP_PARTS_META?.[pickedKey]?.name || "飞船配件";
+            sfx("victory");
+            sdk?.happytime?.();
+            lastOutcome = {
+              titleKey: "🎲 掷出 6 点 · 超级大暴击！",
+              descKey: "喜获 +6 ★、+1 🌀 任意传送翼与随机飞船配件「{part}」×1！",
+              params: { part: pickedName }
+            };
+          } else {
+            const labelsByFace = {
+              2: { t: "🎲 掷出 2 点 · 太空知识屋", d: "抽中趣味冷知识问答，答对即可领取星币与减盾增益！" },
+              3: { t: "🎲 掷出 3 点 · 精密找不同", d: "抽中双图找不同观察关卡，找出异常赢取高额星币！" },
+              4: { t: "🎲 掷出 4 点 · 星际黑市", d: "偶遇漫游星际黑市商船与神秘奇遇！" },
+              5: { t: "🎲 掷出 5 点 · 云端太阳系小憩", d: "进入小猫与行星仪观测室，免等待立即撸猫与探索星空！" }
+            };
+            sfx("assemble");
+            lastOutcome = {
+              titleKey: labelsByFace[rolled].t,
+              descKey: labelsByFace[rolled].d,
+              params: {},
+              launchFace: rolled
+            };
+          }
+          renderInventory();
+          board();
+          saveGame();
+          renderArcade();
+        }, 560);
+      });
+    };
+
+    setActiveEventRefresh(renderArcade);
+    renderArcade();
+  }
+
   window.TILE_EVENTS = Object.freeze({
     showRest,
     showForest,
@@ -889,6 +1068,7 @@
     showQuizEvent,
     showChallengeEvent,
     showEncounterEvent,
-    showFaultEvent
+    showFaultEvent,
+    showHomeDiceArcade
   });
 })();

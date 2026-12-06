@@ -197,6 +197,14 @@
           '<div style="margin-top:8px"><button type="button" id="open-decor-3d" class="primary-button">🏡 ' + t("进入立体庭院装扮") + '</button></div>' +
         '</div>';
 
+      const freeRolls = Math.max(0, journey.freeDiceRolls || 0);
+      const diceArcadeHtml =
+        '<div class="recipe-card dice-arcade-entry">' +
+          '<b>🎲 ' + t("幸运骰子角（彩蛋奖惩）") + '</b>' +
+          '<p>' + t("随机趣味挑战搬进家园啦！免费次数：{rolls} 次（也可花 2★ 随时摇一局）。1 点触发回退小惩罚，2～5 点触发答题/找不同/星际黑市/太阳系小憩，6 点暴击大奖！", { rolls: freeRolls }) + '</p>' +
+          '<button type="button" id="open-dice-arcade" class="item-choice">🎲 ' + t(freeRolls > 0 ? "免费摇幸运骰（剩 {rolls} 次）" : "花 2★ 摇幸运骰", { rolls: freeRolls }) + '</button>' +
+        '</div>';
+
       $("event-content").innerHTML =
         '<div class="home-preview level-' + lv + ' style-' + journey.homeStyle + '"><div class="home-moon">☾</div><div class="home-art">' + renderHomePreviewSvg(lv, journey.homeStyle) + '</div><div class="home-furniture">' + furnitureCatalog.filter(item => journey.furniture.includes(item.id)).map(item => '<span title="' + t(item.name) + '">' + item.icon + '</span>').join("") + '</div><div class="home-garden">' + gardenIcons + '</div></div>' +
         '<div class="goal-card"><b>' + t(cur.name) + '</b><p>' + t("家园等级 {level}/{maxLv} · 浮岛生命 {cur}/{max} ({integrity}%)", { level: lv, maxLv, cur: getIslandCurHp(), max: getIslandMaxHp(), integrity: journey.islandIntegrity }) + '</p><small>' + t("升级家园与摆放庭院装饰可永久提升浮岛生命上限、护甲与飞船战力！") + '</small>' + (perkBadges ? '<div class="perk-chip-row">' + perkBadges + '</div>' : "") + '</div>' +
@@ -208,6 +216,7 @@
         (nxt ? '<div class="recipe-card"><b>' + t(lv ? "升级为{name}" : "建造{name}", { name: t(nxt.name) }) + '</b><p>' + formatCost(nxt.cost) + ' + ' + t("星币 ×{count}", { count: nxt.stars }) + '</p>' + nextMissingHtml + '<button id="build-home" class="item-choice">' + t(lv ? "立即升级" : "开始建造") + '</button><p id="home-feedback">' + (curHomeFb ? t(curHomeFb.key, curHomeFb.params) : "") + '</p></div>' : '<p class="home-complete">🏆 ' + t("星际要塞已封顶建成！浮岛防御力已达巅峰。") + '</p>') +
         yardHtml +
         ladderHtml +
+        diceArcadeHtml +
         (lv ? '<div class="home-decor"><b>' + t("给家添点颜色") + '</b><p>' + t("外观随时可换；每件家具都会提供永久实战加成。") + '</p><div class="home-style-options">' + [["teal", "湖蓝屋顶"], ["rose", "珊瑚屋顶"], ["violet", "星夜屋顶"]].map(([id, name]) => '<button class="item-choice ' + (journey.homeStyle === id ? "is-active" : "") + '" data-home-style="' + id + '">' + t(name) + '</button>').join("") + '</div><div class="home-furniture-options">' + furnitureCatalog.map(item => '<button class="item-choice" data-furniture="' + item.id + '" ' + (journey.furniture.includes(item.id) ? "disabled" : "") + '>' + item.icon + ' ' + t(item.name) + '（' + t(item.perkDesc) + '）· ' + formatCost(item.cost) + ' + ' + t("星币 ×{count}", { count: item.stars }) + (journey.furniture.includes(item.id) ? " · " + t("已拥有") : "") + '</button>').join("") + '</div><p id="decor-feedback">' + (curDecorFb ? t(curDecorFb.key, curDecorFb.params) : "") + '</p></div>' : "") +
         '<div class="goal-card"><b>🌱 ' + t("家园种植园（慢周期生长）") + '</b><p>' + t("树苗 ×{saplings} · 种植位 {planted}/6", { saplings: journey.garden.saplings, planted: plots.length }) + '</p><p>' + t("花卉 ×{flowers} · 果实 ×{fruits}", { flowers: journey.garden.flowers, fruits: journey.garden.fruits }) + '</p>' +
           plotsMarkup +
@@ -224,6 +233,10 @@
       $("open-decor-3d")?.addEventListener("click", () => {
         sfx("click");
         ctx.openHomeDecor3D?.(true);
+      });
+      $("open-dice-arcade")?.addEventListener("click", () => {
+        sfx("click");
+        ctx.openHomeDiceArcade?.();
       });
 
       $("repair-island-alloy")?.addEventListener("click", () => {

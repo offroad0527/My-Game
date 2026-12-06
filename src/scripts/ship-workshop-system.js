@@ -367,21 +367,51 @@
       const perks = getHomePerks();
       const myPwr = getPlayerCombatPower();
       const bossPwr = getBossCombatPower(boss);
-      const cards = slotNames.map(slot => '<section class="ship-slot"><h3>' + slotIcons[slot] + t(slot) + '</h3>' + shipModules.filter(m => m.slot === slot).map(m => {
-        const unlocked = shipUnlocked.has(m.id), active = shipLoadout[slot] === m.id;
+      const elemMeta = C.ELEMENT_META || {
+        bio: { id: "bio", icon: "🌱", name: "生物能", counters: "gravity" },
+        gravity: { id: "gravity", icon: "🪨", name: "引力", counters: "cryo" },
+        cryo: { id: "cryo", icon: "❄️", name: "冷凝", counters: "thermal" },
+        thermal: { id: "thermal", icon: "🔥", name: "热能", counters: "magnetic" },
+        magnetic: { id: "magnetic", icon: "🧲", name: "磁能", counters: "bio" },
+        pulse: { id: "pulse", icon: "⚪", name: "脉冲", counters: null }
+      };
+      const elemOrder = ["bio", "gravity", "cryo", "thermal", "magnetic", "pulse"];
+      const renderModuleCard = (m, isCounterPick) => {
+        const unlocked = shipUnlocked.has(m.id), active = shipLoadout[m.slot] === m.id;
         const stat = m.hp ? t("耐久 {hp} · 护甲 {armor}", { hp: m.hp, armor: m.armor })
           : m.speed ? t("机动 {speed}", { speed: m.speed })
           : m.gadgetDesc ? t(m.gadgetDesc)
-          : t("火力 {damage} · {kind}", { damage: m.damage, kind: t({ magnetic: "磁能", thermal: "热能", gravity: "引力", cryo: "冷凝", bio: "生物能", pulse: "脉冲" }[m.type] || "脉冲") });
-        const cost = m.mashupId ? t("工坊混搭公式解锁") : m.cost ? formatCost(m.cost) : t("基础模块");
+          : t("火力 {damage} · {kind}", { damage: m.damage, kind: t(elemMeta[m.type]?.name || "脉冲") });
+        const costText = m.cost ? formatCost(m.cost) : t("基础模块");
+        const hintLine = m.mashupHint ? t(m.mashupHint) : (m.hint ? t(m.hint) : "");
         const actionBtn = unlocked
           ? '<button class="item-choice" data-equip="' + m.id + '" ' + (active ? "disabled" : "") + '>' + t(active ? "已装配" : "装配") + '</button>'
-          : m.mashupId
-          ? '<button class="item-choice" disabled>' + t("需工坊混搭解锁") + '</button>'
-          : '<button class="item-choice" data-build="' + m.id + '">' + t("制作") + '</button>';
+          : m.cost
+          ? '<button class="item-choice" data-build="' + m.id + '">' + t(m.mashupId ? "材料直造" : "制作") + '</button>'
+          : '<button class="item-choice" disabled>' + t("需工坊混搭解锁") + '</button>';
         const missingRow = !unlocked && m.cost ? window.HOME_SYSTEM?.renderMissingSourceChips(m.cost, 0, ctx) || "" : "";
-        return '<div class="ship-module ' + (active ? "is-equipped" : "") + '"><div><b>' + m.emoji + ' ' + t(m.name) + '</b><small>' + stat + ' · ' + cost + '</small>' + missingRow + '</div>' + actionBtn + '</div>';
-      }).join("") + '</section>').join("");
+        return '<div class="ship-module ' + (active ? "is-equipped " : "") + (isCounterPick ? "is-counter-pick" : "") + '"><div><b>' + m.emoji + ' ' + t(m.name) + (isCounterPick ? ' <span class="counter-badge">⭐ ' + t("克制") + '</span>' : '') + '</b><small>' + stat + ' · ' + costText + (hintLine ? ' · ' + hintLine : '') + '</small>' + missingRow + '</div>' + actionBtn + '</div>';
+      };
+
+      const cards = slotNames.map(slot => {
+        const slotModules = shipModules.filter(m => m.slot === slot);
+        if (slot !== "武器") {
+          return '<section class="ship-slot"><h3>' + slotIcons[slot] + t(slot) + '</h3>' + slotModules.map(m => renderModuleCard(m, false)).join("") + '</section>';
+        }
+        const counterStrip = '<div class="element-counter-strip">' + t("五行相克：🌱生物能 → 🪨引力 → ❄️冷凝 → 🔥热能 → 🧲磁能 → 🌱生物能（克制 +50% 伤 & 双倍破盾 · 被克 -35%）") + '</div>';
+        const groupsHtml = elemOrder.map(elKey => {
+          const items = slotModules.filter(m => (m.type || "pulse") === elKey);
+          if (!items.length) return "";
+          const em = elemMeta[elKey];
+          const isCounter = elKey === boss.weak || em?.counters === boss.type;
+          const groupTitle = em.icon + ' ' + t(em.name) + (em.counters ? ' → ' + t("克{target}", { target: t(elemMeta[em.counters]?.name || "") }) : ' · ' + t("均衡通用"));
+          return '<div class="weapon-elem-group ' + (isCounter ? "is-counter-pick" : "") + '">' +
+            '<div class="weapon-elem-head"><span>' + groupTitle + '</span>' + (isCounter ? '<span class="counter-tag">⭐ ' + t("本波克制推荐") + '</span>' : '') + '</div>' +
+            items.map(m => renderModuleCard(m, isCounter)).join("") +
+          '</div>';
+        }).join("");
+        return '<section class="ship-slot"><h3>' + slotIcons[slot] + t(slot) + '</h3>' + counterStrip + groupsHtml + '</section>';
+      }).join("");
 
       const rewardPreview = boss.rewardPart
         ? t("+{stars} 星 · {mat} ×{matCount} · {part} · {card}", { stars: boss.rewardStars, mat: t(boss.rewardMat), matCount: boss.rewardMatCount, part: t(getResName(boss.rewardPart)), card: t(tacticalCards.find(x => x.id === boss.rewardCard)?.name || "精准1步") })
@@ -504,6 +534,11 @@
             journey.threat.alertActive = false;
             journey.threat.overdueRolls = 0;
             journey.forestSeason = (nextWave - 1) % 4;
+            journey.highestFloor = Math.max((journey.highestFloor || 1) + 1, waveBoss.wave * 5 + 1);
+            journey.currentFloor = journey.highestFloor;
+            journey.focusFloor = journey.highestFloor;
+            journey.teleportTickets = (journey.teleportTickets || 0) + 1;
+            journey.freeDiceRolls = (journey.freeDiceRolls || 0) + 1;
             setPendingIslandEffect("upgrade-glow");
             const stageAfter = getUnlockStage();
             const tilesAfter = getActiveTileCount();
@@ -519,13 +554,14 @@
               : "";
             const rewardSummary = (waveBoss.rewardPart
               ? t("获得 +{stars} 星、{mat} ×{cnt}、{part} 与策略卡「{card}」", { stars: (waveBoss.rewardStars || 4) + extraClearStars, mat: t(waveBoss.rewardMat), cnt: waveBoss.rewardMatCount, part: t(getResName(waveBoss.rewardPart)), card: t(cardMeta.name) })
-              : t("获得 +{stars} 星、{mat} ×{cnt} 与策略卡「{card}」", { stars: (waveBoss.rewardStars || 4) + extraClearStars, mat: t(waveBoss.rewardMat), cnt: waveBoss.rewardMatCount, card: t(cardMeta.name) })) + reclaimNotice + unlockNotice;
+              : t("获得 +{stars} 星、{mat} ×{cnt} 与策略卡「{card}」", { stars: (waveBoss.rewardStars || 4) + extraClearStars, mat: t(waveBoss.rewardMat), cnt: waveBoss.rewardMatCount, card: t(cardMeta.name) })) +
+              " · +1 🌀 " + t("任意传送翼") + " & +1 🎲 " + t("幸运骰") + reclaimNotice + unlockNotice;
             result.rewardHeadline = justClearedCampaign
               ? "🏆 " + t("浮岛守护大通关！击退第 4 波外星主力（已开启无尽防卫挑战）")
-              : "🏆 " + t("击退第 {wave} 波「{boss}」！", { wave: waveBoss.wave, boss: t(waveBoss.name) });
+              : "🏆 " + t("击退第 {wave} 波「{boss}」！云塔开放至第 {floor} 层", { wave: waveBoss.wave, boss: t(waveBoss.name), floor: journey.highestFloor });
             result.rewardDetail = rewardSummary;
             renderInventory(); board();
-            setBoardMessage("🎉 击退第 {wave} 波「{boss}」！第 {nextWave} 波将在 {steps} 步后抵达。", { wave: waveBoss.wave, boss: waveBoss.name, nextWave, steps: nextSteps });
+            setBoardMessage("🎉 击退第 {wave} 波「{boss}」！新云塔开启至第 {floor} 层（+1 🌀 任意传送翼 & +1 🎲 幸运骰）。", { wave: waveBoss.wave, boss: waveBoss.name, floor: journey.highestFloor });
           } else {
             const alienGain = grantAlienVictoryPart?.();
             journey.islandIntegrity = Math.max(0, journey.islandIntegrity - 30);

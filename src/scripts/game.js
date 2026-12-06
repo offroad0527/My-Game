@@ -69,6 +69,12 @@ let journey = {
   islandIntegrity: 100,
   threat: { wave: 1, stepsLeft: 8, maxSteps: 8, alertActive: false, wins: 0, overdueRolls: 0, alienParts: [] },
   campaignCleared: false,
+  highestFloor: 1,
+  currentFloor: 1,
+  focusFloor: 1,
+  floorLevels: {},
+  teleportTickets: 2,
+  freeDiceRolls: 1,
   tileLevels: Array(kinds.length).fill(1),
   yardGrid: Array(15).fill(null),
   ownedDecors: ["flowerbed", "sakura"],
@@ -79,11 +85,13 @@ let journey = {
 };
 let restView = null, forestView = null, regionView = null, mashupStage = null, salvageView = null, faultView = null, decorView = null;
 let remotePickerOpen = false;
+let teleportMode = false;
 let pendingIslandEffect = null;
+let activeFloorNum = 1;
 
 // Live-refresh state for dynamic UI
-let boardMessageState = { key: "掷骰子开始冒险" };
-let diceResultState = { key: "等待掷骰" };
+let boardMessageState = { key: "点击攀登第 {floor} 层，开启无尽云端探险", params: { floor: 1 } };
+let diceResultState = { key: "第 {tier} 天域 · {sky} · 第 {floor} 层", params: { tier: 1, sky: "春日樱云", floor: 1 } };
 let discoveryState = null; // null | { key, params }
 let tileTipIndex = null;
 let activeEventRefresh = null;
@@ -91,7 +99,7 @@ let activeEventRefresh = null;
 function resolveParams(params) {
   if (!params) return undefined;
   const out = {};
-  const translatable = new Set(["kind", "zone", "item", "name", "partName", "toolName", "seasonItem", "source", "where", "slot", "feature", "title", "boss", "card", "element", "weak"]);
+  const translatable = new Set(["kind", "zone", "item", "name", "partName", "toolName", "seasonItem", "source", "where", "slot", "feature", "title", "boss", "card", "element", "weak", "sky"]);
   for (const [k, v] of Object.entries(params)) {
     out[k] = typeof v === "string" && translatable.has(k) ? t(v) : v;
   }
@@ -353,9 +361,34 @@ function loadJourney() {
     }
     journey.lastDie = Number.isInteger(data.lastDie) && data.lastDie >= 1 && data.lastDie <= 6 ? data.lastDie : 1;
     journey.lastAdvance = Number.isInteger(data.lastAdvance) ? Math.max(0, Math.min(6, data.lastAdvance)) : 0;
-    if (data.pending && Number.isInteger(data.pending.snapshot?.pos) && data.pending.snapshot.pos >= 0 && data.pending.snapshot.pos < kinds.length && Number.isInteger(data.pending.face) && data.pending.face >= 1 && data.pending.face <= 6 && Number.isInteger(data.pending.advance) && data.pending.advance >= 1 && data.pending.advance <= 6) journey.pending = data.pending;
-    if (!data.routeVersion && saved?.pos === 11) pos = 14;
-    if (pos >= getActiveTileCount()) pos = 0;
+    if (Number.isInteger(data.highestFloor) && data.highestFloor >= 1) {
+      journey.highestFloor = data.highestFloor;
+      journey.currentFloor = Number.isInteger(data.currentFloor) && data.currentFloor >= 1 ? data.currentFloor : data.highestFloor;
+      journey.focusFloor = Number.isInteger(data.focusFloor) && data.focusFloor >= 0 ? data.focusFloor : journey.currentFloor;
+      journey.teleportTickets = Number.isInteger(data.teleportTickets) ? Math.max(0, data.teleportTickets) : 2;
+      journey.freeDiceRolls = Number.isInteger(data.freeDiceRolls) ? Math.max(0, data.freeDiceRolls) : 1;
+      if (data.floorLevels && typeof data.floorLevels === "object") {
+        journey.floorLevels = {};
+        Object.entries(data.floorLevels).forEach(([fl, lv]) => {
+          const n = Number(fl);
+          if (Number.isInteger(n) && n >= 1) journey.floorLevels[n] = Math.max(1, Math.min(3, Number(lv) || 1));
+        });
+      }
+    } else {
+      // Legacy 15-tile ring migration -> Endless Ascending Sky Tower
+      const wins = journey.threat?.wins || 0;
+      journey.highestFloor = Math.max(1, wins * 5 + 1);
+      journey.currentFloor = journey.highestFloor;
+      journey.focusFloor = journey.highestFloor;
+      const bonusTp = (journey.cards.step1 || 0) + (journey.cards.dash3 || 0) + (journey.cards.remote || 0);
+      journey.teleportTickets = Math.max(2, Math.min(12, bonusTp));
+      journey.freeDiceRolls = Math.max(1, wins);
+      journey.floorLevels = {};
+      (journey.tileLevels || []).forEach((lv, i) => {
+        if (lv > 1) journey.floorLevels[i + 1] = lv;
+      });
+    }
+    pos = Math.max(0, (journey.currentFloor - 1) % kinds.length);
   } catch (e) {}
 }
 
@@ -367,10 +400,12 @@ const timeLabel = milliseconds => {
 function energyPanel(adStatusKey = null) { window.HUD_PANELS?.energyPanel(getSystemCtx(), adStatusKey); }
 
 function setDie(face) {
+  const cube = $("dice-cube");
+  if (!cube) return;
   const rotations = { 1: "rotateX(0deg) rotateY(0deg)", 2: "rotateX(0deg) rotateY(-90deg)", 3: "rotateX(0deg) rotateY(-180deg)", 4: "rotateX(0deg) rotateY(90deg)", 5: "rotateX(-90deg) rotateY(0deg)", 6: "rotateX(90deg) rotateY(0deg)" };
-  $("dice-cube").style.setProperty("--die-rotation", rotations[face]);
-  $("dice-cube").dataset.face = face;
-  $("dice-cube").parentElement.setAttribute("aria-label", t("骰子点数：{face}", { face }));
+  cube.style.setProperty("--die-rotation", rotations[face]);
+  cube.dataset.face = face;
+  cube.parentElement?.setAttribute("aria-label", t("骰子点数：{face}", { face }));
 }
 
 function showRest() { window.TILE_EVENTS?.showRest(getSystemCtx()); }
@@ -440,17 +475,23 @@ function grantTacticalCard(preferredId = null) {
 const getProsperityBonus = () => Math.floor((window.HOME_SYSTEM?.getYardProsperity(journey) || 0) / 20);
 const getIslandMaxHp = () => (homes[journey.homeLevel || 0]?.maxHp || 100) + getProsperityBonus() * 5;
 const getIslandArmor = () => (journey.homeLevel || 0) * 2 + getProsperityBonus();
-const getTileLevel = (idx) => Math.max(1, Math.min(3, journey.tileLevels?.[idx] || 1));
-const getTileNextUpgrade = (idx) => {
-  const curLv = getTileLevel(idx);
+const getFloorSpec = (floor = journey.currentFloor || 1) => C.getFloorSpec ? C.getFloorSpec(floor) : { floor, tier: 1, step: 1, season: 0, skyName: "春日樱云", kind: "补给岛", zone: "森林", icon: "💎", isInstant: true, isBoss: false };
+const getFloorZone = (floor = journey.currentFloor || 1) => getFloorSpec(floor).zone;
+const getTileLevel = (floorOrIdx) => {
+  const f = Math.max(1, Number(floorOrIdx) || 1);
+  return Math.max(1, Math.min(3, journey.floorLevels?.[f] || 1));
+};
+const getTileNextUpgrade = (floorNum) => {
+  const f = Math.max(1, Number(floorNum) || 1);
+  const curLv = getTileLevel(f);
   if (curLv >= 3) return null;
   const targetLv = curLv + 1;
   const spec = tileUpgrades[targetLv];
-  const z = zoneAt(idx);
-  const kind = kinds[idx];
+  const fSpec = getFloorSpec(f);
+  const z = fSpec.zone;
   const zoneMat = ({ 森林: "木料", 海岸: "导线", 遗迹: "齿轮" })[z] || "木料";
   const partKey = (spec.partCount || 0) > 0
-    ? (kind === "物品关" || kind === "工坊关" ? "plasmaCore" : ({ 森林: "alloyBeam", 海岸: "warpCoil", 遗迹: "titaniumPlate" })[z] || "alloyBeam")
+    ? (fSpec.kind === "物品关" || fSpec.kind === "工坊关" ? "plasmaCore" : ({ 森林: "alloyBeam", 海岸: "warpCoil", 遗迹: "titaniumPlate" })[z] || "alloyBeam")
     : null;
   return {
     targetLv,
@@ -460,13 +501,14 @@ const getTileNextUpgrade = (idx) => {
     partKey,
     partCount: spec.partCount || 0,
     reqHomeLevel: spec.reqHomeLevel || 0,
-    rent: spec.rent,
-    bonusStars: spec.bonusStars,
+    bonusStars: spec.bonusStars || 0,
+    bonusMat: spec.bonusMat || 0,
     label: spec.label
   };
 };
-function upgradeTileAt(idx) {
-  const up = getTileNextUpgrade(idx);
+function upgradeTileAt(floorNum) {
+  const f = Math.max(1, Number(floorNum) || 1);
+  const up = getTileNextUpgrade(f);
   if (!up) return false;
   if ((journey.homeLevel || 0) < up.reqHomeLevel) return false;
   if (stars < up.stars || (up.matCount > 0 && materials[up.matName] < up.matCount)) return false;
@@ -475,8 +517,8 @@ function upgradeTileAt(idx) {
   stars -= up.stars;
   if (up.matCount > 0) materials[up.matName] -= up.matCount;
   if (up.partKey) journey.shipParts[up.partKey] -= (up.partCount || 1);
-  if (!Array.isArray(journey.tileLevels) || journey.tileLevels.length !== kinds.length) journey.tileLevels = Array(kinds.length).fill(1);
-  journey.tileLevels[idx] = up.targetLv;
+  if (!journey.floorLevels || typeof journey.floorLevels !== "object") journey.floorLevels = {};
+  journey.floorLevels[f] = up.targetLv;
   $("star-count").textContent = stars;
   pendingIslandEffect = "upgrade-glow";
   renderInventory(); board(); saveGame();
@@ -497,14 +539,10 @@ const getCurrentChapter = () => {
   const w = journey.threat?.wave || 1;
   return CHAPTERS[Math.min(CHAPTERS.length - 1, Math.max(0, w - 1))];
 };
-const getActiveTileCount = () => {
-  const w = journey.threat?.wave || 1;
-  if (previewMode || w >= 4 || (journey.threat?.wins || 0) >= 3) return kinds.length;
-  return getCurrentChapter().activeTiles;
-};
+const getActiveTileCount = () => Math.max(journey.highestFloor || 1, 5);
 const getUnlockStage = () => {
-  if (previewMode || (journey.threat?.wins || 0) >= 2 || lap >= 3) return 3;
-  if ((journey.threat?.wins || 0) >= 1 || lap >= 2 || (journey.homeLevel || 0) >= 1) return 2;
+  if (previewMode || (journey.highestFloor || 1) >= 10 || (journey.threat?.wins || 0) >= 2) return 3;
+  if ((journey.highestFloor || 1) >= 4 || (journey.threat?.wins || 0) >= 1 || (journey.homeLevel || 0) >= 1) return 2;
   return 1;
 };
 
@@ -535,27 +573,24 @@ function getBossCombatPower(boss) {
 function showIslandCrash() { window.HUD_PANELS?.showIslandCrash(getSystemCtx()); }
 
 function getIdleBoardHint() {
-  const th = journey.threat;
+  const h = journey.highestFloor || 1;
+  const fSpec = getFloorSpec(h);
   const boss = getCurrentBoss();
   const myPwr = getPlayerCombatPower();
   const bossPwr = getBossCombatPower(boss);
-  if (th.alertActive) {
+  if (teleportMode) {
+    return { key: "🌀 传送模式：点击立体塔上任意一层（或下方楼层按钮）免体力直达！", params: {} };
+  }
+  if (journey.threat.alertActive) {
     const eff = getEffectiveSiegeDamage();
-    if (eff.shielded) {
-      return { key: "🛡️ 护盾已开启！强闯掷骰减伤 70%（仅扣 {dmg} 血），或迎战转化 +10 盾", params: { dmg: eff.dmg } };
-    }
-    return { key: "🚨 第 {wave} 波「{boss}」正在围攻！继续掷骰将扣 {dmg} 血，可开护盾减伤或迎战", params: { wave: th.wave, boss: boss.name, dmg: eff.dmg } };
+    return eff.shielded
+      ? { key: "🛡️ 护盾已开启！继续攀登减伤 70%（仅扣 {dmg} 血），或直接迎战", params: { dmg: eff.dmg } }
+      : { key: "🚨 「{boss}」正在围攻！攀登将扣 {dmg} 血，可开护盾减伤或迎战", params: { boss: boss.name, dmg: eff.dmg } };
   }
-  if (getUnlockStage() === 1) {
-    return { key: "新手第 {wave} 波备战（还剩 {steps} 步）· 先踩森林/物品关收零件，准备好了点顶部迎战", params: { wave: th.wave, steps: th.stepsLeft } };
+  if (fSpec.isBoss) {
+    return { key: "🛸 已抵近第 {floor} 层守门母舰「{boss}」（战力 {myPwr}/{bossPwr}），准备好了就迎战！", params: { floor: h, boss: boss.name, myPwr, bossPwr } };
   }
-  if (myPwr < bossPwr) {
-    return { key: "战力 {myPwr}/{bossPwr} 偏弱 · 建议踩解答关破盾、工坊造混搭武器或拆船升级", params: { myPwr, bossPwr } };
-  }
-  if (th.stepsLeft <= 2) {
-    return { key: "⚠ 第 {wave} 波「{boss}」仅剩 {steps} 步抵达！战力占优，可随时迎战", params: { wave: th.wave, boss: boss.name, steps: th.stepsLeft } };
-  }
-  return { key: "备战第 {wave} 波「{boss}」· 还剩 {steps} 步 · 可掷骰或用策略卡精准落格", params: { wave: th.wave, boss: boss.name, steps: th.stepsLeft } };
+  return { key: "☁️ 第 {tier} 天域「{sky}」· 前方第 {floor} 层「{kind}」，点击下方按钮向上攀登！", params: { tier: fSpec.tier, sky: fSpec.skyName, floor: h, kind: fSpec.kind } };
 }
 
 function renderThreatBar() { window.HUD_PANELS?.renderThreatBar(getSystemCtx()); }
@@ -600,7 +635,7 @@ function advanceThreatAfterTurn() {
       th.alertActive = true;
       th.overdueRolls = 0;
       sfx("error");
-      setBoardMessage("🚨 第 {wave} 波「{boss}」已抵近浮岛！现在继续掷骰将受围攻扣血，也可立即迎战！", { wave: th.wave, boss: boss.name });
+      setBoardMessage("🚨 第 {wave} 波「{boss}」已抵近浮岛！现在继续攀登将受围攻扣血，也可立即迎战！", { wave: th.wave, boss: boss.name });
     }
   } else {
     th.overdueRolls = (th.overdueRolls || 0) + 1;
@@ -669,6 +704,15 @@ function getSystemCtx() {
     getLap: () => lap,
     getKinds: () => kinds,
     zoneAt,
+    getFloorSpec,
+    getFloorZone,
+    getActiveFloorNum: () => activeFloorNum,
+    setActiveFloorNum: (f) => { activeFloorNum = f; },
+    climbFloor,
+    panTower,
+    openHomeDiceArcade,
+    getTeleportMode: () => teleportMode,
+    setTeleportMode: (v) => { teleportMode = !!v; board(); },
     getJourney: () => journey,
     getMaterials: () => materials,
     getTools: () => tools,
@@ -717,6 +761,13 @@ function getSystemCtx() {
     setSalvageView: (v) => { salvageView = v; },
     setFaultView: (v) => { faultView = v; }
   };
+}
+
+function openHomeDiceArcade() {
+  if (!window.TILE_EVENTS && window.__SUBSCENES_READY__) {
+    return window.__SUBSCENES_READY__.then(() => openHomeDiceArcade());
+  }
+  window.TILE_EVENTS?.showHomeDiceArcade?.(getSystemCtx());
 }
 
 function openHomeDecor3D(returnToHome = true) {
@@ -788,14 +839,18 @@ function tickJourney() {
   rollBtn.disabled = isMoving || rest > 0 || journey.energy.value === 0;
   const inSiege = !!journey.threat?.alertActive && rest <= 0 && journey.energy.value > 0;
   const effSiege = getEffectiveSiegeDamage();
+  const hFloor = journey.highestFloor || 1;
+  const hSpec = getFloorSpec(hFloor);
   rollBtn.classList.toggle("is-siege", inSiege && !effSiege.shielded);
   rollBtn.classList.toggle("is-shielded", inSiege && effSiege.shielded);
   rollBtn.textContent = rest > 0
     ? t("休息 {time}", { time: timeLabel(rest) })
     : journey.energy.value === 0 ? t("体力不足")
-    : inSiege && effSiege.shielded ? t("掷骰 · 🛡️减伤扣{dmg}血", { dmg: effSiege.dmg })
-    : inSiege ? t("掷骰 · ⚠扣{dmg}血", { dmg: effSiege.dmg })
-    : t("掷骰 · ⚡1");
+    : inSiege && effSiege.shielded ? t("攀登第{floor}层 · 🛡️-{dmg}血", { floor: hFloor, dmg: effSiege.dmg })
+    : inSiege ? t("攀登第{floor}层 · ⚠-{dmg}血", { floor: hFloor, dmg: effSiege.dmg })
+    : hSpec.isBoss ? t("🛸 迎战第{floor}层首领", { floor: hFloor })
+    : t("🚀 攀登第 {floor} 层 · ⚡1", { floor: hFloor });
+  setDiceResult("第 {tier} 天域「{sky}」· 第 {floor} 层 ({kind})", { tier: hSpec.tier, sky: hSpec.skyName, floor: hFloor, kind: hSpec.kind });
   if ($("energy-dialog").open) {
     const clock = $("recovery-clock");
     if (clock) clock.textContent = journey.energy.value >= J.CAP ? t("体力已满") : t("下一点体力：{time}", { time: timeLabel(J.remaining(journey.energy)) });
@@ -821,116 +876,79 @@ function tickJourney() {
 
 const pause = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
-async function runJourney(pending) {
-  isMoving = true; remotePickerOpen = false;
-  if ($("ship-button")) $("ship-button").disabled = true;
-  if ($("home-button")) $("home-button").disabled = true;
-  if ($("energy-button")) $("energy-button").disabled = true;
-  tickJourney();
-  const activeLen = getActiveTileCount();
-  try {
-    restoreDeparture(pending.snapshot); journey.lastDie = pending.face; journey.lastAdvance = pending.advance; board();
-    sfx("dice");
-    $("dice-cube").classList.add("is-rolling"); setDiceResult("骰子翻滚中…");
-    await pause(780);
-    setDie(pending.face); $("dice-cube").classList.remove("is-rolling");
-    setDiceResult("掷出 {face} 点 · 前进 {advance} 格", { face: pending.face, advance: pending.advance });
-    let crossedLap = false, rentEarned = 0;
-    for (let count = 0; count < pending.advance; count++) {
-      pos = (pos + 1) % activeLen;
-      if (pos === 0) { lap++; visitedZones.clear(); crossedLap = true; }
-      const tLv = getTileLevel(pos);
-      if (tLv >= 2) {
-        const rent = tileUpgrades[tLv]?.rent || 1;
-        stars += rent; rentEarned += rent;
-        $("star-count").textContent = stars;
-      }
-      board(); sfx("step");
-      await pause(window.ISLAND_MAP.stepDuration);
-    }
-    if (crossedLap) {
-      const bonusCards = getHomePerks().lapBonusCard ? 2 : 1;
-      for (let i = 0; i < bonusCards; i++) grantTacticalCard();
-      stars += 2; $("star-count").textContent = stars;
-    }
-    advanceThreatAfterTurn();
-    board();
-    if (journey.islandIntegrity <= 0) {
-      journey.pending = null;
-      showIslandCrash();
-      saveGame();
-      return;
-    }
-    journey.avoidRareNext = kinds[pos] === "悠闲格" || kinds[pos] === "回退格";
-    if (kinds[pos] === "回退格" && journey.buffs.glitchGuard) {
-      journey.buffs.glitchGuard = false;
-      journey.pending = null;
-      stars += 1; $("star-count").textContent = stars;
-      sfx("victory");
-      setBoardMessage("🛡️ 护盾/闹钟生效！免疫时空回退并获 +1 星。");
-    } else if (kinds[pos] === "回退格") {
-      document.querySelectorAll(".replay-levels,.challenge-skip,.tile-upgrade-bar").forEach(element => element.remove());
-      sfx("error");
-      setBoardMessage("时空回退，返回本次出发点…");
-      for (let count = 0; count < pending.advance; count++) {
-        pos = (pos - 1 + activeLen) % activeLen;
-        board(); sfx("step");
-        await pause(window.ISLAND_MAP.stepDuration);
-      }
-      restoreDeparture(pending.snapshot); journey.pending = null;
-      $("star-count").textContent = stars; renderInventory(); board(); renderGuide();
-      $("event-card").hidden = false; $("event-card").dataset.kind = "回退格";
-      const renderRewind = () => {
-        $("event-type").textContent = t("回退格");
-        $("event-title").textContent = t("咦，又回到出发点了");
-        $("event-description").textContent = t("本次移动产生的位置、圈数和物品进度已一起回退。出发前已有的物品保留，本次消耗的体力不返还。");
-        $("event-content").innerHTML = '<div class="rewind-art">↩️</div><p>' + t("小修回到第 {tile} 格，下次再试试运气。", { tile: pos + 1 }) + '</p>';
-        $("finish-event").disabled = false;
-        $("finish-event").textContent = t("返回浮岛");
-      };
-      activeEventRefresh = renderRewind;
-      renderRewind();
-      finish();
-    } else {
-      journey.pending = null;
-      if (!journey.threat.alertActive) {
-        if (rentEarned > 0) setBoardMessage("💰 路过升级地块收租 +{rent} 星 · 停在第 {tile} 格（第 {lap} 圈）", { rent: rentEarned, tile: pos + 1, lap });
-        else setBoardMessage("掷出 {face} 点，停在第 {tile} 格 · 第 {lap} 圈", { face: pending.face, tile: pos + 1, lap });
-      }
-      open(kinds[pos]);
-    }
-    saveGame();
-  } finally {
-    $("dice-cube").classList.remove("is-rolling"); isMoving = false;
-    if ($("ship-button")) $("ship-button").disabled = false;
-    if ($("home-button")) $("home-button").disabled = false;
-    if ($("energy-button")) $("energy-button").disabled = false;
-    tickJourney();
+function triggerInstantFloor(fSpec) {
+  const f = fSpec.floor;
+  const floorLv = getTileLevel(f);
+  const upBonusStars = floorLv >= 2 ? (tileUpgrades[floorLv]?.bonusStars || 0) : 0;
+  const upBonusMat = floorLv >= 2 ? (tileUpgrades[floorLv]?.bonusMat || 0) : 0;
+  const matName = ({ 森林: "木料", 海岸: "导线", 遗迹: "齿轮" })[fSpec.zone] || "木料";
+
+  if (fSpec.kind === "炮台岛") {
+    const gainStars = 2 + upBonusStars;
+    stars += gainStars;
+    $("star-count").textContent = stars;
+    journey.buffs.bossShieldBreak = Math.min(0.75, (journey.buffs.bossShieldBreak || 0) + 0.25);
+    if (upBonusMat > 0) materials[matName] += upBonusMat;
+    sfx("shield");
+    window.ISLAND_MAP?.playEffect?.("shield-push");
+    window.ISLAND_MAP?.playFloorBurst?.(f, `⚡ +${gainStars}★ 敌盾-25%`, "#38bdf8");
+    setBoardMessage("⚡ 第 {floor} 层炮台发威！下战敌盾 -25%，收获 +{stars} 星！", { floor: f, stars: gainStars });
+  } else {
+    const gainStars = 2 + Math.floor(fSpec.tier / 2) + upBonusStars;
+    const gainMats = 2 + upBonusMat;
+    stars += gainStars;
+    materials[matName] += gainMats;
+    $("star-count").textContent = stars;
+    sfx("victory");
+    sdk?.happytime?.();
+    window.ISLAND_MAP?.playEffect?.("upgrade-glow");
+    window.ISLAND_MAP?.playFloorBurst?.(f, `💎 +${gainStars}★ +${gainMats}${t(matName)}`, "#fde047");
+    setBoardMessage("💎 第 {floor} 层补给直收！获得 +{stars} 星与 {item} ×{cnt}。", { floor: f, stars: gainStars, item: matName, cnt: gainMats });
   }
+  if (f === journey.highestFloor) {
+    journey.highestFloor = f + 1;
+    journey.focusFloor = journey.highestFloor;
+    journey.forestSeason = getFloorSpec(journey.highestFloor).season;
+    if (journey.highestFloor % 3 === 1 && journey.highestFloor > 1) {
+      journey.freeDiceRolls = Math.min(5, (journey.freeDiceRolls || 0) + 1);
+    }
+  }
+  renderInventory();
+  board();
+  tickJourney();
+  saveGame();
 }
 
-async function runLeap(steps) {
-  if (isMoving || !steps) return;
-  isMoving = true; remotePickerOpen = false;
-  if ($("ship-button")) $("ship-button").disabled = true;
-  if ($("home-button")) $("home-button").disabled = true;
-  if ($("energy-button")) $("energy-button").disabled = true;
-  tickJourney();
-  const activeLen = getActiveTileCount();
-  try {
-    sfx("victory");
-    setBoardMessage("洲际吐司导弹发射！往前飞跃 {steps} 格…", { steps });
-    for (let i = 0; i < steps; i++) {
-      pos = (pos + 1) % activeLen;
-      if (pos === 0) { lap++; visitedZones.clear(); grantTacticalCard(); }
-      const tLv = getTileLevel(pos);
-      if (tLv >= 2) {
-        stars += tileUpgrades[tLv]?.rent || 1;
-        $("star-count").textContent = stars;
-      }
-      board(); sfx("step");
-      await pause(Math.max(120, Math.round(window.ISLAND_MAP.stepDuration * 0.6)));
+async function climbFloor(floorNum, { useTeleport = false } = {}) {
+  if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+  const f = Math.max(1, Math.floor(Number(floorNum) || 1));
+  const fSpec = getFloorSpec(f);
+  if (useTeleport) {
+    if ((journey.teleportTickets || 0) <= 0) { sfx("error"); return; }
+    journey.teleportTickets--;
+    teleportMode = false;
+    remotePickerOpen = false;
+    sfx("shield");
+  } else {
+    if (f > (journey.highestFloor || 1)) return;
+    if (!fSpec.isBoss) {
+      const spent = J.spendEnergy(journey.energy); journey.energy = spent.state;
+      if (!spent.ok) { sfx("error"); sdk?.gameplayStop?.(); energyPanel(); $("energy-dialog").showModal(); tickJourney(); return; }
+      if (getHomePerks().fastWake && journey.energy.rolls % 3 === 0) journey.energy = J.addEnergy(journey.energy, 1);
     }
+    sfx("step");
+  }
+  isMoving = true;
+  sdk?.gameplayStart?.();
+  try {
+    journey.currentFloor = f;
+    journey.focusFloor = f;
+    journey.forestSeason = fSpec.season;
+    activeFloorNum = f;
+    pos = (f - 1) % kinds.length;
+    board();
+    await pause(window.ISLAND_MAP?.stepDuration || 320);
+    if (useTeleport) window.ISLAND_MAP?.playFloorBurst?.(f, "🌀 " + t("传送直达!"), "#7dd3fc");
     advanceThreatAfterTurn();
     board();
     if (journey.islandIntegrity <= 0) {
@@ -938,19 +956,37 @@ async function runLeap(steps) {
       saveGame();
       return;
     }
-    setBoardMessage("吐司着陆第 {tile} 格 · 第 {lap} 圈！", { tile: pos + 1, lap });
-    open(kinds[pos]);
+    if (fSpec.isInstant) {
+      triggerInstantFloor(fSpec);
+    } else if (fSpec.isBoss) {
+      open("飞船工坊", f);
+    } else {
+      open(fSpec.kind, f);
+    }
     saveGame();
   } finally {
     isMoving = false;
-    if ($("ship-button")) $("ship-button").disabled = false;
-    if ($("home-button")) $("home-button").disabled = false;
-    if ($("energy-button")) $("energy-button").disabled = false;
     tickJourney();
   }
 }
 
-function zoneAt(i) { return zoneNames[i]; }
+function panTower(deltaFloors) {
+  const maxView = (journey.highestFloor || 1) + 5;
+  journey.focusFloor = Math.max(0, Math.min(maxView, (journey.focusFloor ?? journey.currentFloor ?? 1) + deltaFloors));
+  window.ISLAND_MAP?.focusFloor?.(journey.focusFloor);
+  saveGame();
+}
+
+async function runLeap(steps) {
+  const target = (journey.highestFloor || 1) + Math.max(1, Number(steps) || 2);
+  journey.highestFloor = Math.max(journey.highestFloor || 1, target);
+  await climbFloor(target, { useTeleport: false });
+}
+
+function zoneAt(i) {
+  if (Number.isInteger(i) && i >= 0 && i < zoneNames.length) return zoneNames[i];
+  return getFloorZone(journey.currentFloor || 1);
+}
 
 function renderInventory() { window.HUD_PANELS?.renderInventory(getSystemCtx()); }
 
@@ -984,24 +1020,28 @@ function board() {
   const th = journey.threat;
   const boss = getCurrentBoss();
   const threatRatio = th.alertActive ? 1 : Math.max(0, Math.min(1, (th.maxSteps - th.stepsLeft) / Math.max(1, th.maxSteps)));
+  const curF = journey.currentFloor || 1;
+  const fSpec = getFloorSpec(journey.highestFloor || 1);
   window.ISLAND_MAP.render(map, {
-    kinds, icons, zoneAt, position: pos, animate,
+    kinds, icons, zoneAt,
+    currentFloor: curF,
+    highestFloor: journey.highestFloor || 1,
+    focusFloor: journey.focusFloor ?? curF,
+    floorLevels: journey.floorLevels || {},
+    getFloorSpec,
+    teleportMode,
+    animate,
     homeLevel: journey.homeLevel, homeStyle: journey.homeStyle,
     furniture: journey.furniture, gardenTrees: Math.max(journey.garden.planted, (journey.garden.plots || []).length),
     islandIntegrity: journey.islandIntegrity, matureTrees,
     yardDecors: journey.yardGrid,
     yardPlacements: journey.yardPlacements,
-    tileLevels: journey.tileLevels,
-    season: journey.forestSeason,
-    activeTileCount: getActiveTileCount(),
+    season: fSpec.season,
     threatWave: th.wave, threatRatio, threatAlert: !!th.alertActive, threatColor: boss.domeColor || "#a855f7"
   });
   renderThreatBar();
   renderTacticalCards();
   syncHomeRipeBadge();
-  const z = zoneAt(pos);
-  const expBtn = $("explore-button");
-  if (expBtn) expBtn.title = t("探索{zone}，采集{item}", { zone: t(z), item: t({ 森林: "木料", 海岸: "导线", 遗迹: "齿轮" }[z]) });
 }
 
 function formatTileUpgradeCost(u) {
@@ -1025,16 +1065,41 @@ function renderTileUpgradeBar(earnedStars = 0) {
   window.HUD_PANELS?.renderTileUpgradeBar(getSystemCtx(), earnedStars);
 }
 
-function finish(earnedStars = 0) {
-  const curLv = getTileLevel(pos);
-  const bonus = earnedStars > 0 && curLv >= 2 ? (tileUpgrades[curLv]?.bonusStars || 0) : 0;
-  if (bonus > 0) {
-    stars += bonus;
-    $("star-count").textContent = stars;
+function finish(earnedStars = 0, opts = {}) {
+  const cleared = opts.cleared !== false;
+  const floorNum = opts.floorNum ?? activeFloorNum;
+  const cardKind = $("event-card")?.dataset.kind;
+  const isFloorEvent = cleared && floorNum > 0 && !["家园", "家园装扮", "飞船工坊", "幸运骰子", "急救", "悠闲格"].includes(cardKind);
+  let bonusStars = 0;
+  if (isFloorEvent) {
+    const fSpec = getFloorSpec(floorNum);
+    const curLv = getTileLevel(floorNum);
+    if (floorNum >= (journey.highestFloor || 1) && !fSpec.isBoss) {
+      journey.highestFloor = floorNum + 1;
+      journey.focusFloor = journey.highestFloor;
+      journey.forestSeason = getFloorSpec(journey.highestFloor).season;
+      if (journey.highestFloor % 3 === 1 && journey.highestFloor > 1) {
+        journey.freeDiceRolls = Math.min(5, (journey.freeDiceRolls || 0) + 1);
+      }
+    }
+    if (curLv >= 2) {
+      const upSpec = tileUpgrades[curLv] || {};
+      bonusStars = upSpec.bonusStars || 0;
+      const bonusMat = upSpec.bonusMat || 0;
+      if (bonusStars > 0) {
+        stars += bonusStars;
+        $("star-count").textContent = stars;
+      }
+      if (bonusMat > 0) {
+        const mName = ({ 森林: "木料", 海岸: "导线", 遗迹: "齿轮" })[fSpec.zone] || "木料";
+        materials[mName] += bonusMat;
+      }
+    }
   }
   $("finish-event").hidden = false;
-  renderTileUpgradeBar(earnedStars + bonus);
+  if (isFloorEvent) renderTileUpgradeBar(earnedStars + bonusStars);
   sdk?.gameplayStop?.();
+  board();
   saveGame();
 }
 
@@ -1042,10 +1107,13 @@ function showForest(resume = false, selectedSeason = null) {
   return window.TILE_EVENTS?.showForest(getSystemCtx(), resume, selectedSeason);
 }
 
-function open(k) {
+function open(k, floorOverride = null) {
   if (!(window.SHIP_SALVAGE_3D && window.CHALLENGE_GAMES && window.MASHUP_STAGE && window.BATTLE_SCENE && window.GAME_QUIZ_BANK) && window.__SUBSCENES_READY__) {
-    return window.__SUBSCENES_READY__.then(() => open(k));
+    return window.__SUBSCENES_READY__.then(() => open(k, floorOverride));
   }
+  if (floorOverride !== null) activeFloorNum = floorOverride;
+  else if (["家园", "建筑格", "飞船工坊", "幸运骰子"].includes(k)) activeFloorNum = 0;
+  else activeFloorNum = journey.currentFloor || 1;
   remotePickerOpen = false;
   renderRemotePicker();
   salvageView?.dispose?.(); salvageView = null;
@@ -1058,38 +1126,25 @@ function open(k) {
   $("event-card").hidden = false; $("event-card").dataset.kind = k;
   $("event-card").classList.remove("is-fullscreen-3d", "is-workshop-3d");
   $("event-content").innerHTML = "";
-  $("finish-event").hidden = true; $("finish-event").disabled = false; $("finish-event").textContent = t("完成并返回棋盘");
+  $("finish-event").hidden = true; $("finish-event").disabled = false; $("finish-event").textContent = t("完成并返回浮岛");
   if (k === "悠闲格") sdk?.gameplayStop?.();
   else sdk?.gameplayStart?.();
   document.querySelectorAll(".replay-levels,.challenge-skip,.tile-upgrade-bar").forEach(x => x.remove());
-  const zone = zoneAt(pos);
-  let zoneRewardState = null;
-  if (k !== "飞船工坊" && k !== "家园" && !visitedZones.has(zone)) {
-    visitedZones.add(zone); guideRegions.add(zone);
-    if (zone !== "森林") {
-      const item = zone === "海岸" ? "导线" : "齿轮";
-      materials[item]++;
-      zoneRewardState = { key: "本圈首次到达获得 {item} ×1", params: { item } };
-      renderInventory();
-    } else {
-      zoneRewardState = { key: "森林关冬季可采木料" };
-    }
-  }
+  const zone = getFloorZone(activeFloorNum);
   const sysCtx = getSystemCtx();
-  if (k === "森林关") { showForest(); renderGuide(); return; }
+  if (k === "森林关") { showForest(false, getFloorSpec(activeFloorNum).season); renderGuide(); return; }
   if (k === "悠闲格") { journey.restUntil = Date.now() + J.REST_MS; journey.restPetted = false; showRest(); return; }
   if (k === "建筑格" || k === "家园") { showHome(true); return; }
   if (k === "探险格") { window.TILE_EVENTS?.showExploreHub(sysCtx); return; }
 
   let titleState = { key: k };
   let descState = { key: "" };
-  let finishLabelKey = "完成并返回棋盘";
+  let finishLabelKey = "返回云端浮岛";
   const applyEventHeader = () => {
-    $("event-type").textContent = t(k);
+    $("event-type").textContent = activeFloorNum > 0 ? t("第 {floor} 层 · {kind}", { floor: activeFloorNum, kind: t(k) }) : t(k);
     $("event-title").textContent = t(titleState.key, resolveParams(titleState.params));
     const baseDesc = descState.key ? t(descState.key, resolveParams(descState.params)) : "";
-    const rewardText = zoneRewardState ? t(zoneRewardState.key, resolveParams(zoneRewardState.params)) : t("本圈已探索过该区域");
-    $("event-description").textContent = baseDesc + (baseDesc ? " " : "") + t("区域：{zone}。{reward}。", { zone: t(zone), reward: rewardText });
+    $("event-description").textContent = baseDesc ? baseDesc + " · " + t("区域：{zone}", { zone: t(zone) }) : t("区域：{zone}", { zone: t(zone) });
     $("finish-event").textContent = t(finishLabelKey);
   };
   const hooks = {
@@ -1105,13 +1160,13 @@ function open(k) {
     window.SHIP_WORKSHOP?.showWorkshop(sysCtx, applyEventHeader, descState, (next) => { descState = next; });
   } else if (k === "解答关") {
     window.TILE_EVENTS?.showQuizEvent(sysCtx, hooks);
-  } else if (k === "挑战关") {
-    window.TILE_EVENTS?.showChallengeEvent(sysCtx, hooks);
+  } else if (k === "挑战关" || k === "星门机关") {
+    window.TILE_EVENTS?.showChallengeEvent(sysCtx, hooks, { gatePuzzleOnly: k === "星门机关" });
   } else if (k === "奇遇格") {
     window.TILE_EVENTS?.showEncounterEvent(sysCtx, hooks);
   } else if (k === "故障格") {
     window.TILE_EVENTS?.showFaultEvent(sysCtx, hooks);
-  } else if (k === "飞船工坊") {
+  } else if (k === "飞船工坊" || k === "星舰首领") {
     window.SHIP_WORKSHOP?.showShipyard(
       sysCtx,
       applyEventHeader,
@@ -1121,12 +1176,7 @@ function open(k) {
     );
   } else {
     sfx("victory");
-    sdk?.happytime?.();
-    stars += 2;
-    $("star-count").textContent = stars;
-    const bonusCard = grantTacticalCard();
-    descState = { key: "完成一圈！额外获得 +2 星与策略卡「{card}」×1，继续强化飞船迎接外星波次。", params: { card: bonusCard.name } };
-    activeEventRefresh = applyEventHeader;
+    stars += 2; $("star-count").textContent = stars;
     applyEventHeader();
     finish(2);
   }
@@ -1136,16 +1186,11 @@ function open(k) {
 $("ship-button").onclick = () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); open("飞船工坊"); };
 $("roll-button").onclick = async () => {
   if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return;
-  const spent = J.spendEnergy(journey.energy); journey.energy = spent.state;
-  if (!spent.ok) { sfx("error"); sdk?.gameplayStop?.(); energyPanel(); $("energy-dialog").showModal(); tickJourney(); return; }
-  if (getHomePerks().fastWake && journey.energy.rolls % 3 === 0) journey.energy = J.addEnergy(journey.energy, 1);
-  sdk?.gameplayStart?.();
-  const bonus = journey.buffs.rollBonus || 0;
-  journey.buffs.rollBonus = 0;
-  const activeKinds = kinds.slice(0, getActiveTileCount());
-  const snapshot = progressSnapshot(), face = J.chooseDie(pos, activeKinds, nextRollPenalty, Math.random, journey.avoidRareNext), advance = Math.max(1, face - nextRollPenalty + bonus);
-  journey.pending = { snapshot, face, advance }; saveGame(); await runJourney(journey.pending);
+  await climbFloor(journey.highestFloor || 1, { useTeleport: false });
 };
+$("tower-up-btn")?.addEventListener("click", () => { if (isMoving) return; sfx("click"); panTower(3); });
+$("tower-down-btn")?.addEventListener("click", () => { if (isMoving) return; sfx("click"); panTower(-3); });
+$("tower-home-btn")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); open("家园"); });
 $("home-button")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); open("家园"); });
 $("explore-button")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return; sfx("click"); sdk?.gameplayStart?.(); exploreRegion(); });
 
@@ -1160,28 +1205,36 @@ window.addEventListener("island-threat-selected", () => {
   open("飞船工坊");
 });
 
-const enterPreviewTile = index => {
+const enterPreviewTile = floorOrIndex => {
   if (isMoving || !$("event-card").hidden) return;
-  pos = index; journey.restUntil = 0; journey.forestRun = null;
-  if (kinds[index] === "回退格") {
-    pos = (index - 1 + kinds.length) % kinds.length; board();
-    journey.pending = { snapshot: progressSnapshot(), face: 1, advance: 1 };
-    saveGame(); runJourney(journey.pending); return;
-  }
+  const f = Math.max(1, Number(floorOrIndex) || 1);
+  journey.currentFloor = f;
+  journey.highestFloor = Math.max(journey.highestFloor || 1, f);
+  journey.focusFloor = f;
+  activeFloorNum = f;
+  const spec = getFloorSpec(f);
   board();
-  if (kinds[index] === "森林关") {
+  if (spec.kind === "森林关") {
     const rawSeason = document.getElementById("preview-season")?.value ?? "auto";
-    showForest(false, rawSeason === "auto" ? null : Number(rawSeason));
+    showForest(false, rawSeason === "auto" ? spec.season : Number(rawSeason));
+  } else if (spec.isInstant) {
+    triggerInstantFloor(spec);
+  } else {
+    open(spec.kind, f);
   }
-  else open(kinds[index]);
   saveGame();
 };
 
-function renderTileTip(index) { window.HUD_PANELS?.renderTileTip(getSystemCtx(), index); }
+function renderTileTip(floorOrIndex) { window.HUD_PANELS?.renderTileTip(getSystemCtx(), floorOrIndex); }
 
 window.addEventListener("map-tile-selected", event => {
   if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return;
-  renderTileTip(event.detail.index);
+  const floorNum = event.detail.floor || ((event.detail.index ?? 0) + 1);
+  if (teleportMode) {
+    climbFloor(floorNum, { useTeleport: true });
+    return;
+  }
+  renderTileTip(floorNum);
 });
 
 let previewPanelEl = null;
@@ -1221,11 +1274,11 @@ renderInventory(); board(); renderGuide(); setDie(journey.lastDie);
   const idleHint = getIdleBoardHint();
   setBoardMessage(idleHint.key, idleHint.params);
 }
-if (journey.lastAdvance) setDiceResult("上次 {face} 点 · 前进 {advance} 格", { face: journey.lastDie, advance: journey.lastAdvance });
-else setDiceResult("等待掷骰");
+const highest = Math.max(1, journey.highestFloor || 1);
+const nextBossFloor = Math.ceil(highest / 5) * 5;
+setDiceResult("最高第 {highest} 层 · 下个首领第 {bossFloor} 层", { highest, bossFloor: nextBossFloor });
 refreshDiscoveryText();
-if (journey.pending) runJourney(journey.pending);
-else if (journey.forestRun) showForest(true);
+if (journey.forestRun) showForest(true);
 else if (journey.restUntil) showRest();
 tickJourney(); setInterval(tickJourney, 1000);
 window.addEventListener("focus", tickJourney);

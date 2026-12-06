@@ -6,7 +6,7 @@ import {
   applyDioramaEnv,
   createGlowSprite,
   disposeScene3D
-} from "./scene3d-shared.js?v=cg-v15";
+} from "./scene3d-shared.js?v=cg-v16";
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
@@ -522,8 +522,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   }
 
   function multiplierFor(type) {
-    if (counters[type] === enemy.type) return 1.25;
-    if (counters[enemy.type] === type) return 0.8;
+    if (counters[type] === enemy.type) return 1.5;
+    if (counters[enemy.type] === type) return 0.65;
     return 1;
   }
 
@@ -551,7 +551,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     const skillButtons = energySkills.map((skill) => {
       const countered = counters[skill.id] === enemy.type;
       const resisted = counters[enemy.type] === skill.id;
-      const relation = t(countered ? "克制 +25%" : resisted ? "受克 -20%" : "普通伤害");
+      const relation = t(countered ? "克制 +50% · 双倍破盾" : resisted ? "受克 -35%" : "普通伤害");
       return '<button class="combat-action energy-skill ' + skill.id + '" data-action="' + skill.id + '" ' + (energy < skill.cost ? "disabled" : "") + '><b>' + skill.icon + ' ' + t(skill.label) + '</b><small>' + t(skill.detail) + '</small><em>' + t("{cost} 能量 · {relation}", { cost: skill.cost, relation }) + '</em></button>';
     }).join("");
 
@@ -613,7 +613,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         ? elements[skill.id].style
         : action === "gadget"
         ? "#7dd3fc"
-        : (weapon.type === "thermal" ? "#ff7043" : weapon.type === "magnetic" ? "#38bdf8" : weapon.type === "gravity" ? "#c084fc" : "#fde047");
+        : (weapon.type === "bio" ? "#4ade80" : weapon.type === "cryo" ? "#38bdf8" : weapon.type === "thermal" ? "#ff7043" : weapon.type === "magnetic" ? "#60a5fa" : weapon.type === "gravity" ? "#c084fc" : "#fde047");
       stage3d?.playVfx("player-attack", boltColor);
     }
     await wait(360);
@@ -678,11 +678,13 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       }
     }
 
+    let isCounterHit = false;
     if (damage > 0 && attackType) {
       const multiplier = multiplierFor(attackType);
+      isCounterHit = multiplier > 1;
       damage = Math.round(damage * multiplier);
-      if (multiplier > 1) pushLog("{elementName}克制{targetElement}目标，伤害提升。", { elementName: elements[attackType].name, targetElement: elements[enemy.type].name });
-      if (multiplier < 1) pushLog("{targetElement}目标抵抗{elementName}，伤害降低。", { targetElement: elements[enemy.type].name, elementName: elements[attackType].name });
+      if (multiplier > 1) pushLog("{elementName}强克{targetElement}目标！+50% 伤害且双倍破盾！", { elementName: elements[attackType].name, targetElement: elements[enemy.type].name });
+      if (multiplier < 1) pushLog("{targetElement}目标抵抗{elementName}，伤害 -35%。", { targetElement: elements[enemy.type].name, elementName: elements[attackType].name });
     }
 
     let absorbed = 0;
@@ -699,10 +701,22 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         pushLog("喷火扇烈焰助威，追加 6 点火焰伤害！");
       }
       if (!ignoreShield) {
-        absorbed = Math.min(enemyShield, damage);
-        enemyShield -= absorbed;
+        if (isCounterHit && enemyShield > 0) {
+          const shieldBurn = Math.min(enemyShield, damage);
+          enemyShield -= shieldBurn;
+          absorbed = Math.min(enemyShield, Math.ceil(damage * 0.5));
+          enemyShield -= absorbed;
+          absorbed += shieldBurn;
+          const hullDmg = Math.max(0, damage - Math.ceil(absorbed * 0.5));
+          enemyHp = Math.max(0, enemyHp - hullDmg);
+        } else {
+          absorbed = Math.min(enemyShield, damage);
+          enemyShield -= absorbed;
+          enemyHp = Math.max(0, enemyHp - (damage - absorbed));
+        }
+      } else {
+        enemyHp = Math.max(0, enemyHp - damage);
       }
-      enemyHp = Math.max(0, enemyHp - (damage - absorbed));
       pushLog("第 {round} 回合：用{actionName}造成 {damage} 点伤害，敌方护盾吸收 {absorbed}。", {
         round,
         actionName: action === "gadget" ? gadget.name : skill ? skill.label : weapon.name,

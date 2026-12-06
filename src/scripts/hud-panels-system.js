@@ -201,7 +201,7 @@
 
   function renderThreatBar(ctx) {
     const {
-      $, t, sfx, sdk, getJourney, getCurrentBoss, getCurrentChapter, getActiveTileCount,
+      $, t, sfx, sdk, getJourney, getCurrentBoss, getFloorSpec,
       getPlayerCombatPower, getBossCombatPower, getIslandCurHp, getIslandMaxHp, getIsMoving, open
     } = ctx;
     const bar = $("threat-bar");
@@ -209,9 +209,9 @@
     const journey = getJourney();
     const th = journey.threat;
     const boss = getCurrentBoss();
-    const ch = getCurrentChapter();
-    const activeLen = getActiveTileCount();
-    const totalTiles = ctx.getKinds().length;
+    const highestFloor = journey.highestFloor || 1;
+    const spec = getFloorSpec ? getFloorSpec(highestFloor) : { tier: 1 };
+    const bossFloor = Math.ceil(highestFloor / 5) * 5;
     const myPwr = getPlayerCombatPower();
     const bossPwr = getBossCombatPower(boss);
     const curHp = getIslandCurHp();
@@ -222,7 +222,7 @@
     const ripeCount = (journey.garden?.plots || []).filter((p) => now - p.plantedAt >= (p.cycleMs || orchardCycle)).length;
     const alienPartCount = (th.alienParts || []).length;
     const lang = window.I18N?.getLang?.() || "zh";
-    const sig = `${lang}|${th.wave}|${th.stepsLeft}|${th.maxSteps}|${th.alertActive ? 1 : 0}|${myPwr}|${bossPwr}|${curHp}|${maxHp}|${journey.homeLevel}|${activeLen}|${ripeCount}|${alienPartCount}`;
+    const sig = `${lang}|${th.wave}|${th.stepsLeft}|${th.maxSteps}|${th.alertActive ? 1 : 0}|${myPwr}|${bossPwr}|${curHp}|${maxHp}|${journey.homeLevel}|${highestFloor}|${ripeCount}|${alienPartCount}`;
     if (sig === lastThreatRenderSig) return;
     lastThreatRenderSig = sig;
     const ratio = th.alertActive ? 1 : Math.max(0, Math.min(1, (th.maxSteps - th.stepsLeft) / Math.max(1, th.maxSteps)));
@@ -230,14 +230,12 @@
     const elemIcon = { bio: "🌱", thermal: "🔥", gravity: "🪨", magnetic: "🧲", cryo: "❄️" }[boss.type] || "🛸";
     const pwrCls = myPwr >= bossPwr ? "is-strong" : "is-warn";
     const hpCls = hpPct > 55 ? "is-ok" : hpPct > 25 ? "is-mid" : "is-low";
-    const chLabel = th.wave > 4
-      ? t("无尽·第{wave}波", { wave: th.wave })
-      : t("第{ch}章 {active}/{total}格", { ch: ch.id, active: activeLen, total: totalTiles });
+    const chLabel = "☁️ " + t("第 {tier} 天域 · F{h}", { tier: spec.tier, h: highestFloor });
     bar.classList.toggle("is-alert", !!th.alertActive);
     bar.innerHTML =
       '<div class="threat-top">' +
         '<div class="threat-info">' +
-          '<div class="threat-head"><span class="chapter-pill">' + chLabel + '</span><span>' + elemIcon + '</span><b>' + t(boss.name) + '</b>' + (alienPartCount > 0 ? '<span class="alien-loot-pill" title="' + t("外星舰已缴获配件强化中，击退可夺回") + '">🛸+' + alienPartCount + '</span>' : '') + '<span class="threat-pwr ' + pwrCls + '">⚔️' + myPwr + '/' + bossPwr + '</span><span class="threat-steps">' + (th.alertActive ? t("🚨 围攻!") : t("剩{steps}步", { steps: th.stepsLeft })) + '</span></div>' +
+          '<div class="threat-head"><span class="chapter-pill">' + chLabel + '</span><span>' + elemIcon + '</span><b>' + t(boss.name) + ' · F' + bossFloor + '</b>' + (alienPartCount > 0 ? '<span class="alien-loot-pill" title="' + t("外星舰已缴获配件强化中，击退可夺回") + '">🛸+' + alienPartCount + '</span>' : '') + '<span class="threat-pwr ' + pwrCls + '">⚔️' + myPwr + '/' + bossPwr + '</span><span class="threat-steps">' + (th.alertActive ? t("🚨 围攻!") : t("剩{steps}步", { steps: th.stepsLeft })) + '</span></div>' +
           '<div class="threat-meter"><span style="width:' + pct + '%"></span></div>' +
         '</div>' +
         '<button type="button" id="threat-fight-btn" class="threat-fight-btn">⚔️ ' + t(th.alertActive ? "迎战" : "出击") + '</button>' +
@@ -260,91 +258,125 @@
   }
 
   function renderRemotePicker(ctx) {
-    const { $, t, getJourney, getIsMoving, getRemotePickerOpen, setRemotePickerOpen, playTacticalMove } = ctx;
+    const {
+      $, t, sfx, sdk, getJourney, getIsMoving, getRemotePickerOpen, setRemotePickerOpen,
+      getTeleportMode, setTeleportMode, getFloorSpec, climbFloor, saveGame, board
+    } = ctx;
     const picker = $("remote-picker");
     if (!picker) return;
     const journey = getJourney();
-    if (!getRemotePickerOpen() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now() || (journey.cards.remote || 0) <= 0) {
-      setRemotePickerOpen(false);
+    const isOpen = getRemotePickerOpen() || getTeleportMode();
+    if (!isOpen || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) {
+      if (getRemotePickerOpen()) setRemotePickerOpen(false);
       picker.hidden = true;
       picker.innerHTML = "";
       return;
     }
+    const highest = Math.max(1, journey.highestFloor || 1);
+    const tickets = Math.max(0, journey.teleportTickets || 0);
+    const startF = Math.max(1, highest - 6);
+    const endF = highest + 5;
+    const floors = [];
+    if (startF > 1) floors.push(1);
+    for (let f = startF; f <= endF; f++) floors.push(f);
     picker.hidden = false;
-    picker.innerHTML = '<span>🎲 ' + t("自选步数") + '</span>' +
-      [1, 2, 3, 4, 5, 6].map((n) => '<button type="button" class="remote-die-btn" data-remote-step="' + n + '">' + n + '</button>').join("") +
+    picker.innerHTML =
+      '<span>🌀 ' + t("任意传送翼") + ' (×' + tickets + ')</span>' +
+      floors.map((f) => {
+        const sp = getFloorSpec ? getFloorSpec(f) : { icon: "☁️" };
+        return '<button type="button" class="remote-die-btn" data-teleport-floor="' + f + '" ' + (tickets <= 0 ? "disabled" : "") + '>F' + f + ' ' + sp.icon + '</button>';
+      }).join("") +
+      '<button type="button" class="remote-die-btn is-ad-pill" id="ad-teleport-wing">🎬 ' + t("看广告领 +1 传送翼") + '</button>' +
       '<button type="button" class="remote-die-btn" id="close-remote-picker" aria-label="' + t("关闭") + '">×</button>';
-    picker.querySelectorAll("[data-remote-step]").forEach((btn) => {
+    picker.querySelectorAll("[data-teleport-floor]").forEach((btn) => {
       btn.onclick = () => {
-        const steps = Number(btn.dataset.remoteStep);
+        const target = Number(btn.dataset.teleportFloor);
         setRemotePickerOpen(false);
-        renderRemotePicker(ctx);
-        playTacticalMove("remote", steps);
+        setTeleportMode(false);
+        climbFloor(target, { useTeleport: true });
       };
     });
-    $("close-remote-picker").onclick = () => { setRemotePickerOpen(false); renderRemotePicker(ctx); };
+    $("ad-teleport-wing").onclick = async () => {
+      const btn = $("ad-teleport-wing");
+      if (btn) btn.disabled = true;
+      const res = await sdk?.requestRewardedAd?.();
+      if (res?.rewarded) {
+        journey.teleportTickets = (journey.teleportTickets || 0) + 1;
+        sfx("victory"); sdk?.happytime?.();
+        saveGame();
+        board();
+      } else if (btn) {
+        btn.disabled = false;
+      }
+    };
+    $("close-remote-picker").onclick = () => {
+      setRemotePickerOpen(false);
+      setTeleportMode(false);
+      renderRemotePicker(ctx);
+    };
   }
 
   function renderTacticalCards(ctx) {
     const {
-      $, t, sfx, sdk, C, getJourney, getUnlockStage, getIsMoving,
-      getRemotePickerOpen, setRemotePickerOpen, playTacticalMove, playShieldCard
+      $, t, sfx, sdk, getJourney, getIsMoving, getTeleportMode, setTeleportMode,
+      getRemotePickerOpen, setRemotePickerOpen, playShieldCard, open
     } = ctx;
     const host = $("tactical-cards");
     if (!host) return;
     const journey = getJourney();
-    const tacticalCards = C.TACTICAL_CARDS;
-    const unlocked = getUnlockStage() >= 2;
     const blocked = sdk?.isPaused?.() || getIsMoving() || journey.restUntil > Date.now();
+    const tickets = Math.max(0, journey.teleportTickets || 0);
+    const shieldCount = Math.max(0, journey.cards?.shield || 0);
+    const shieldActive = !!journey.buffs.glitchGuard;
+    const teleportActive = !!(getTeleportMode() || getRemotePickerOpen());
+    const highest = journey.highestFloor || 1;
     const lang = window.I18N?.getLang?.() || "zh";
-    const sig = `${lang}|${unlocked ? 1 : 0}|${blocked ? 1 : 0}|${journey.buffs.glitchGuard ? 1 : 0}|` + tacticalCards.map((c) => journey.cards?.[c.id] || 0).join(",");
+    const sig = `${lang}|${blocked ? 1 : 0}|${tickets}|${teleportActive ? 1 : 0}|${shieldCount}|${shieldActive ? 1 : 0}|${highest}`;
     if (sig !== lastCardsRenderSig) {
       lastCardsRenderSig = sig;
-      if (!unlocked) {
-        host.innerHTML = '<span class="tactical-unlock-hint">🔒 ' + t("击退第 1 波后解锁「策略控步手牌」") + '</span>';
-        setRemotePickerOpen(false);
-        renderRemotePicker(ctx);
-        return;
-      }
-      host.innerHTML = tacticalCards.map((card) => {
-        const count = journey.cards?.[card.id] || 0;
-        const isShieldActive = card.id === "shield" && journey.buffs.glitchGuard;
-        const label = isShieldActive ? t("护盾已开启") : t(card.name);
-        const dis = blocked || count <= 0 || (card.id === "shield" && journey.buffs.glitchGuard);
-        return '<button type="button" class="tactical-card-btn ' + (isShieldActive ? "is-active" : "") + '" data-tactical="' + card.id + '" title="' + t(card.desc) + '" ' + (dis ? "disabled" : "") + '>' +
-          '<span>' + card.icon + '</span><span>' + label + '</span><em>×' + count + '</em>' +
+      host.innerHTML =
+        '<button type="button" id="pill-teleport-wing" class="tactical-card-btn ' + (teleportActive ? "is-active" : "") + '" title="' + t("直达云塔任意楼层") + '" ' + (blocked ? "disabled" : "") + '>' +
+          '<span>🌀</span><span>' + t("任意传送翼") + '</span><em>×' + tickets + '</em>' +
+        '</button>' +
+        '<button type="button" id="pill-shield-card" class="tactical-card-btn ' + (shieldActive ? "is-active" : "") + '" title="' + t("围攻轰击减伤70% · 迎战+10盾 · 免疫故障/回退") + '" ' + (blocked || shieldCount <= 0 || shieldActive ? "disabled" : "") + '>' +
+          '<span>🛡️</span><span>' + t(shieldActive ? "护盾已开启" : "护盾卡") + '</span><em>×' + shieldCount + '</em>' +
+        '</button>' +
+        '<button type="button" id="pill-home-shortcut" class="tactical-card-btn" title="' + t("返回云端家园造访或摇幸运骰") + '" ' + (blocked ? "disabled" : "") + '>' +
+          '<span>🏡</span><span>' + t("云端家园") + '</span>' +
         '</button>';
-      }).join("");
-      host.querySelectorAll("[data-tactical]").forEach((btn) => {
-        btn.onclick = () => {
-          if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
-          const cid = btn.dataset.tactical;
-          if ((journey.cards?.[cid] || 0) <= 0) return;
-          if (cid === "step1") playTacticalMove("step1", 1);
-          else if (cid === "dash3") playTacticalMove("dash3", 3);
-          else if (cid === "remote") { sfx("click"); setRemotePickerOpen(!getRemotePickerOpen()); renderRemotePicker(ctx); }
-          else if (cid === "shield") playShieldCard();
-        };
-      });
+      $("pill-teleport-wing").onclick = () => {
+        if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+        sfx("click");
+        const nextOpen = !(getRemotePickerOpen() || getTeleportMode());
+        setRemotePickerOpen(nextOpen);
+        setTeleportMode(nextOpen && tickets > 0);
+        renderRemotePicker(ctx);
+      };
+      $("pill-shield-card").onclick = () => {
+        if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+        if (shieldCount <= 0 || shieldActive) return;
+        playShieldCard();
+      };
+      $("pill-home-shortcut").onclick = () => {
+        if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+        sfx("click");
+        open("家园");
+      };
     }
     renderRemotePicker(ctx);
   }
 
   function showIslandCrash(ctx) {
     const {
-      $, t, sfx, sdk, getJourney, getMaterials, getStars, addStars, getActiveTileCount,
+      $, t, sfx, sdk, getJourney, getMaterials, getStars, addStars,
       getTileLevel, getWaveMaxSteps, getResName, grantAlienVictoryPart,
       renderInventory, board, tickJourney, saveGame, setActiveEventRefresh
     } = ctx;
     const journey = getJourney();
     const materials = getMaterials();
     const stars = getStars();
-    const activeLen = getActiveTileCount();
-    const upgradedTiles = [];
-    for (let i = 0; i < activeLen; i++) {
-      if (getTileLevel(i) > 1) upgradedTiles.push(i);
-    }
-    const targetTile = upgradedTiles.length ? upgradedTiles[Math.floor(Math.random() * upgradedTiles.length)] : -1;
+    const upgradedFloors = Object.keys(journey.floorLevels || {}).map(Number).filter((f) => f >= 1 && getTileLevel(f) > 1);
+    const targetFloor = upgradedFloors.length ? upgradedFloors[Math.floor(Math.random() * upgradedFloors.length)] : 0;
     const oldHomeLv = journey.homeLevel || 0;
     const lostMats = {};
     Object.keys(materials).forEach((k) => {
@@ -382,7 +414,7 @@
         };
       } else {
         if (journey.homeLevel > 0) journey.homeLevel--;
-        if (targetTile >= 0) journey.tileLevels[targetTile] = Math.max(1, getTileLevel(targetTile) - 1);
+        if (targetFloor > 0) journey.floorLevels[targetFloor] = Math.max(1, getTileLevel(targetFloor) - 1);
         Object.entries(lostMats).forEach(([k, v]) => {
           materials[k] = Math.max(0, materials[k] - v);
         });
@@ -392,7 +424,7 @@
         journey.threat.stepsLeft = getWaveMaxSteps(journey.threat.wave || 1);
         const lossDetails = [];
         if (oldHomeLv > 0) lossDetails.push(t("家园降级 Lv.{from}→Lv.{to}", { from: oldHomeLv, to: journey.homeLevel }));
-        if (targetTile >= 0) lossDetails.push(t("第 {tile} 格降级", { tile: targetTile + 1 }));
+        if (targetFloor > 0) lossDetails.push(t("第 {floor} 层降级", { floor: targetFloor }));
         const matStr = Object.entries(lostMats).filter(([, v]) => v > 0).map(([k, v]) => t("{item} ×{count}", { item: t(k), count: v })).join("、");
         if (matStr) lossDetails.push(t("被掠夺 {items}", { items: matStr }));
         if (lostStars > 0) lossDetails.push(t("星币 -{n}", { n: lostStars }));
@@ -414,7 +446,7 @@
         $("event-description").textContent = t("长期放任围攻导致浮岛防线崩溃！可观看紧急补给广告保住家园等级，或承担降级与物资掠夺。");
         const previewItems = [
           oldHomeLv > 0 ? "<li>🏚️ " + t("家园建筑降级：Lv.{from} → Lv.{to}", { from: oldHomeLv, to: oldHomeLv - 1 }) + "</li>" : "",
-          targetTile >= 0 ? "<li>⬇️ " + t("随机地块降级：第 {tile} 格降至 Lv.{to}", { tile: targetTile + 1, to: getTileLevel(targetTile) - 1 }) + "</li>" : "",
+          targetFloor > 0 ? "<li>⬇️ " + t("随机云层降级：第 {floor} 层降至 Lv.{to}", { floor: targetFloor, to: getTileLevel(targetFloor) - 1 }) + "</li>" : "",
           Object.values(lostMats).some((v) => v > 0) || lostStars > 0
             ? "<li>💰 " + t("被掠夺 30% 基础材料与 {stars} 星币", { stars: lostStars }) + "</li>" : "",
           "<li>🛸 " + t("外星舰夺取 1 件飞船配件自我强化，后续需击退夺回！") + "</li>"
@@ -457,14 +489,14 @@
 
   function renderTileUpgradeBar(ctx, earnedStars = 0) {
     const {
-      $, t, sfx, sdk, getPos, getJourney, getActiveTileCount, getTileLevel,
+      $, t, sfx, sdk, getActiveFloorNum, getJourney, getTileLevel,
       getTileNextUpgrade, formatTileUpgradeCost, canAffordTileUpgrade, upgradeTileAt, addStars, saveGame
     } = ctx;
     const card = $("event-card");
-    const pos = getPos();
-    if (!card || card.hidden) return;
+    const floorNum = getActiveFloorNum ? getActiveFloorNum() : 0;
+    if (!card || card.hidden || floorNum < 1) return;
     const k = card.dataset.kind;
-    if (!k || k === "回退格" || k === "飞船工坊" || k === "家园" || k === "家园装扮" || k === "悠闲格" || k === "急救" || pos >= getActiveTileCount()) return;
+    if (!k || k === "回退格" || k === "飞船工坊" || k === "家园" || k === "家园装扮" || k === "悠闲格" || k === "急救" || k === "幸运骰子") return;
     card.querySelectorAll(".tile-upgrade-bar").forEach((el) => el.remove());
 
     const journey = getJourney();
@@ -474,22 +506,22 @@
     let upgradedThisVisit = false;
 
     const rebuild = () => {
-      const curLv = getTileLevel(pos);
-      const tileBonusStars = curLv >= 3 ? 2 : curLv === 2 ? 1 : 0;
-      const u = getTileNextUpgrade(pos);
+      const curLv = getTileLevel(floorNum);
+      const tileBonusStars = curLv >= 3 ? 4 : curLv === 2 ? 2 : 0;
+      const u = getTileNextUpgrade(floorNum);
       const homeLocked = u && (journey.homeLevel || 0) < (u.reqHomeLevel || 0);
       const canUp = u && !upgradedThisVisit && canAffordTileUpgrade(u);
       const upCostText = u ? formatTileUpgradeCost(u) : "";
-      let actionMarkup = '<span class="perk-chip">👑 ' + t("黄金地标已满级 (过路+2★)") + '</span>';
+      let actionMarkup = '<span class="perk-chip">👑 ' + t("黄金地标已满级（通关+{stars}★ +{mat}材料）", { stars: 4, mat: 2 }) + '</span>';
       if (upgradedThisVisit) {
-        actionMarkup = '<span class="perk-chip">✅ ' + t("本次踩格已升级（下圈再访可继续）") + '</span>';
+        actionMarkup = '<span class="perk-chip">✅ ' + t("本次闯关已升级地标") + '</span>';
       } else if (u && homeLocked) {
         actionMarkup = '<button type="button" class="item-choice" disabled>🔒 ' + t("需家园 Lv.{req} 解锁升至 Lv.{lv}（{cost}）", { req: u.reqHomeLevel, lv: u.targetLv, cost: upCostText }) + '</button>';
       } else if (u) {
-        actionMarkup = '<button type="button" id="event-upgrade-tile" class="item-choice" ' + (canUp ? '' : 'disabled') + '>⬆️ ' + t("升级至 Lv.{lv}（{cost} · 过路收+{rent}★）", { lv: u.targetLv, cost: upCostText, rent: u.rent }) + '</button>';
+        actionMarkup = '<button type="button" id="event-upgrade-tile" class="item-choice" ' + (canUp ? '' : 'disabled') + '>⬆️ ' + t("升级至 Lv.{lv}（{cost} · 通关+{stars}★ +{mat}材料）", { lv: u.targetLv, cost: upCostText, stars: u.bonusStars || 0, mat: u.bonusMat || 0 }) + '</button>';
       }
       bar.innerHTML =
-        '<span>🏗️ <b>' + t("第 {tile} 格 · Lv.{lv}/3", { tile: pos + 1, lv: curLv }) + '</b>' + (tileBonusStars ? ' · +' + tileBonusStars + '★' : '') + '</span>' +
+        '<span>🏗️ <b>' + t("第 {floor} 层 · Lv.{lv}/3", { floor: floorNum, lv: curLv }) + '</b>' + (tileBonusStars ? ' · +' + tileBonusStars + '★' : '') + '</span>' +
         actionMarkup +
         (earnedStars > 0 && !doubled
           ? '<button type="button" id="event-double-stars" class="item-choice">🎬 ' + t("看广告本关 +{n}★ 翻倍", { n: earnedStars }) + '</button>'
@@ -497,7 +529,7 @@
 
       bar.querySelector("#event-upgrade-tile")?.addEventListener("click", () => {
         if (upgradedThisVisit) return;
-        if (upgradeTileAt(pos)) {
+        if (upgradeTileAt(floorNum)) {
           upgradedThisVisit = true;
           rebuild();
         }
@@ -525,55 +557,83 @@
     }
   }
 
-  function renderTileTip(ctx, index) {
+  function renderTileTip(ctx, floorNum) {
     const {
-      $, t, C, getKinds, getPos, getJourney, getActiveTileCount, getTileLevel,
+      $, t, sfx, C, getFloorSpec, getJourney, getTileLevel,
       getTileNextUpgrade, formatTileUpgradeCost, canAffordTileUpgrade, upgradeTileAt,
-      setTileTipIndex, getPreviewMode, enterPreviewTile
+      climbFloor, setTileTipIndex, getPreviewMode, enterPreviewTile
     } = ctx;
-    const kinds = getKinds();
-    const kind = kinds[index];
+    const f = Math.max(1, Number(floorNum) || 1);
     const tip = $("tile-tip");
-    if (!kind || !tip) return;
-    setTileTipIndex(index);
+    if (!tip) return;
+    setTileTipIndex(f);
     const journey = getJourney();
-    const pos = getPos();
-    const isLocked = index >= getActiveTileCount();
-    const reqCh = index < 12 ? 2 : index < 14 ? 3 : 4;
-    const tLv = getTileLevel(index);
-    const up = !isLocked && kind !== "回退格" ? getTileNextUpgrade(index) : null;
+    const highestFloor = journey.highestFloor || 1;
+    const spec = getFloorSpec ? getFloorSpec(f) : { floor: f, kind: "森林关", skyName: "春日樱云", isBoss: f % 5 === 0 };
+    const tLv = getTileLevel(f);
+    const up = getTileNextUpgrade(f);
     const upCostText = up ? formatTileUpgradeCost(up) : "";
     const homeLocked = up && (journey.homeLevel || 0) < (up.reqHomeLevel || 0);
-    const canUp = up && index === pos && canAffordTileUpgrade(up);
-    const bodyDesc = isLocked
-      ? t("🔒 未解锁区域：击退波次推进至第 {ch} 章后开放此格！", { ch: reqCh })
-      : t(C.TILE_DESCRIPTIONS[kind]);
+    const canUp = up && f === journey.currentFloor && canAffordTileUpgrade(up);
+    const tickets = Math.max(0, journey.teleportTickets || 0);
+    const bodyDesc = t(C.TILE_DESCRIPTIONS[spec.kind] || "");
+
+    const actionBtns = [];
+    if (f === highestFloor) {
+      actionBtns.push(
+        '<button type="button" class="primary-button" id="tip-climb-floor">' +
+          (spec.isBoss ? '⚔️ ' + t("挑战第 {floor} 层首领", { floor: f }) : '🚀 ' + t("攀登第 {floor} 层 · ⚡1", { floor: f })) +
+        '</button>'
+      );
+    } else if (f < highestFloor) {
+      actionBtns.push('<button type="button" class="item-choice" id="tip-climb-floor">🔄 ' + t("重刷第 {floor} 层 · ⚡1", { floor: f }) + '</button>');
+    } else if (tickets <= 0) {
+      actionBtns.push('<small style="display:block;margin-top:4px;color:#b45309">🔒 ' + t("通关前置楼层或使用 🌀 任意传送翼直达！") + '</small>');
+    }
+    if (tickets > 0) {
+      actionBtns.push('<button type="button" class="item-choice" id="tip-teleport-floor">🌀 ' + t("传送翼直达第 {floor} 层", { floor: f }) + '</button>');
+    }
+
     let tipUpHtml = "";
     if (up) {
       if (homeLocked) {
         tipUpHtml = '<button class="item-choice" disabled>🔒 ' + t("需家园 Lv.{req} 解锁升至 Lv.{lv}", { req: up.reqHomeLevel, lv: up.targetLv }) + '</button>';
-      } else if (index !== pos) {
-        tipUpHtml = '<small style="display:block;margin-top:4px;color:#8a6b2e">' + t("踩中此格可升级至 Lv.{lv}（{cost}）", { lv: up.targetLv, cost: upCostText }) + '</small>';
+      } else if (f !== journey.currentFloor) {
+        tipUpHtml = '<small style="display:block;margin-top:4px;color:#8a6b2e">' + t("通关或停留本层时可升级至 Lv.{lv}（{cost} · 通关+{stars}★ +{mat}材料）", { lv: up.targetLv, cost: upCostText, stars: up.bonusStars || 0, mat: up.bonusMat || 0 }) + '</small>';
       } else {
-        tipUpHtml = '<button class="item-choice" data-tip-upgrade="' + index + '" ' + (canUp ? '' : 'disabled') + '>⬆️ ' + t("升级至 Lv.{lv}（{cost} · 过路+{rent}★）", { lv: up.targetLv, cost: upCostText, rent: up.rent }) + '</button>';
+        tipUpHtml = '<button class="item-choice" data-tip-upgrade="' + f + '" ' + (canUp ? '' : 'disabled') + '>⬆️ ' + t("升级至 Lv.{lv}（{cost} · 通关+{stars}★ +{mat}材料）", { lv: up.targetLv, cost: upCostText, stars: up.bonusStars || 0, mat: up.bonusMat || 0 }) + '</button>';
       }
     }
     tip.innerHTML = '<button class="tile-tip-close" aria-label="' + t("关闭说明") + '">×</button>' +
-      '<b>' + t("第 {tile} 格 · {kind}", { tile: index + 1, kind: t(kind) }) + (!isLocked ? ' · Lv.' + tLv + '/3' : '') + '</b>' +
+      '<b>' + spec.icon + ' ' + t("第 {floor} 层 · {kind}", { floor: f, kind: t(spec.kind) }) + ' · Lv.' + tLv + '/3</b>' +
+      '<small style="display:block;margin-top:2px;color:#475569">☁️ ' + t(spec.skyName) + ' · ' + t("区域：{zone}", { zone: t(spec.zone || "森林") }) + '</small>' +
       '<p>' + bodyDesc + '</p>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + actionBtns.join("") + '</div>' +
       tipUpHtml +
-      (getPreviewMode() ? '<button class="item-choice" data-preview-tile="' + index + '">' + t("进入此格试玩") + '</button>' : "");
+      (getPreviewMode() ? '<button class="item-choice" data-preview-tile="' + (f - 1) + '">' + t("进入此格试玩") + '</button>' : "");
     tip.hidden = false;
     tip.querySelector(".tile-tip-close").onclick = () => { tip.hidden = true; setTileTipIndex(null); };
+    $("tip-climb-floor")?.addEventListener("click", () => {
+      sfx("click");
+      tip.hidden = true;
+      setTileTipIndex(null);
+      climbFloor(f, { useTeleport: false });
+    });
+    $("tip-teleport-floor")?.addEventListener("click", () => {
+      sfx("click");
+      tip.hidden = true;
+      setTileTipIndex(null);
+      climbFloor(f, { useTeleport: true });
+    });
     const upBtn = tip.querySelector("[data-tip-upgrade]");
     if (upBtn) upBtn.onclick = () => {
-      if (upgradeTileAt(index)) {
-        renderTileTip(ctx, index);
+      if (upgradeTileAt(f)) {
+        renderTileTip(ctx, f);
         window.ISLAND_MAP?.playEffect?.("upgrade-glow");
       }
     };
     const enter = tip.querySelector("[data-preview-tile]");
-    if (enter) enter.onclick = () => { tip.hidden = true; setTileTipIndex(null); enterPreviewTile(index); };
+    if (enter) enter.onclick = () => { tip.hidden = true; setTileTipIndex(null); enterPreviewTile(f - 1); };
   }
 
   window.HUD_PANELS = Object.freeze({

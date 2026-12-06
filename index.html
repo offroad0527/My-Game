@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#142239">
     <title data-i18n>飞船工坊：拆装奇遇</title>
     <link rel="icon" type="image/svg+xml" href="assets/flying-workshop-icon-clean.svg">
-    <link rel="stylesheet" href="src/styles/main.css?v=cg-v15">
-    <link rel="stylesheet" href="src/styles/journey.css?v=cg-v15">
-    <link rel="stylesheet" href="src/styles/rest-scenes.css?v=cg-v15">
-    <link rel="stylesheet" href="src/styles/i18n.css?v=cg-v15">
+    <link rel="stylesheet" href="src/styles/main.css?v=cg-v16">
+    <link rel="stylesheet" href="src/styles/journey.css?v=cg-v16">
+    <link rel="stylesheet" href="src/styles/rest-scenes.css?v=cg-v16">
+    <link rel="stylesheet" href="src/styles/i18n.css?v=cg-v16">
     <script type="importmap">
       {
         "imports": {
@@ -20,12 +20,12 @@
     </script>
     <link rel="modulepreload" href="./vendor/three/build/three.module.js">
     <link rel="modulepreload" href="./vendor/three/examples/jsm/controls/OrbitControls.js">
-    <link rel="modulepreload" href="src/scripts/i18n.js?v=cg-v15">
-    <link rel="modulepreload" href="src/scripts/scene3d-shared.js?v=cg-v15">
-    <link rel="modulepreload" href="src/scripts/island-scene-3d.js?v=cg-v15">
-    <link rel="modulepreload" href="src/scripts/game-catalog.js?v=cg-v15">
-    <link rel="modulepreload" href="src/scripts/game.js?v=cg-v15">
-    <script type="module" src="src/scripts/bootstrap.js?v=cg-v15"></script>
+    <link rel="modulepreload" href="src/scripts/i18n.js?v=cg-v16">
+    <link rel="modulepreload" href="src/scripts/scene3d-shared.js?v=cg-v16">
+    <link rel="modulepreload" href="src/scripts/island-scene-3d.js?v=cg-v16">
+    <link rel="modulepreload" href="src/scripts/game-catalog.js?v=cg-v16">
+    <link rel="modulepreload" href="src/scripts/game.js?v=cg-v16">
+    <script type="module" src="src/scripts/bootstrap.js?v=cg-v16"></script>
   </head>
   <body>
     <main class="app-shell">
@@ -64,15 +64,13 @@
             <div id="remote-picker" class="remote-picker" hidden></div>
             <div id="tactical-cards" class="tactical-cards" aria-label="策略控步卡" data-i18n-aria></div>
             <div class="board-controls">
-              <div class="roll-copy"><span id="board-message" data-i18n>掷骰子开始冒险</span><small id="dice-result" aria-live="polite" data-i18n>等待掷骰</small></div>
-              <div class="dice-stage" aria-label="实体骰子" data-i18n-aria role="img">
-                <div id="dice-cube" class="dice-cube" data-face="1">
-                  <div class="dice-face face-1" data-pips="1">●</div><div class="dice-face face-2" data-pips="2">●<br>●</div>
-                  <div class="dice-face face-3" data-pips="3">●<br>●<br>●</div><div class="dice-face face-4" data-pips="4">● ●<br>● ●</div>
-                  <div class="dice-face face-5" data-pips="5">● ●<br>●<br>● ●</div><div class="dice-face face-6" data-pips="6">● ●<br>● ●<br>● ●</div>
-                </div>
+              <div class="roll-copy"><span id="board-message" data-i18n>攀登无尽云塔</span><small id="dice-result" aria-live="polite" data-i18n>最高第 1 层 · 下个首领第 5 层</small></div>
+              <div class="tower-nav-btns" aria-label="云塔视角导航" data-i18n-aria>
+                <button type="button" id="tower-up-btn" class="tower-nav-btn" title="向上浏览云层" data-i18n-title>⬆️</button>
+                <button type="button" id="tower-down-btn" class="tower-nav-btn" title="向下浏览云层" data-i18n-title>⬇️</button>
+                <button type="button" id="tower-home-btn" class="tower-nav-btn" title="进入云端家园" data-i18n-title>🏡</button>
               </div>
-              <button id="roll-button" class="primary-button" data-i18n>掷骰 · ⚡1</button>
+              <button id="roll-button" class="primary-button" data-i18n>🚀 攀登第 1 层 · ⚡1</button>
             </div>
           </div>
         </section>

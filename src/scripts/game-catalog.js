@@ -12,8 +12,28 @@
     "回退格": "↩️",
     "建筑格": "🏡",
     "探险格": "🧭",
-    "终点": "🏁"
+    "终点": "🏁",
+    "补给岛": "💎",
+    "炮台岛": "⚡",
+    "星门机关": "🔮",
+    "星舰首领": "🛸"
   };
+
+  const ELEMENT_META = {
+    bio: { id: "bio", icon: "🌱", name: "生物能", counters: "gravity", color: "#4ade80" },
+    gravity: { id: "gravity", icon: "🪨", name: "引力", counters: "cryo", color: "#c084fc" },
+    cryo: { id: "cryo", icon: "❄️", name: "冷凝", counters: "thermal", color: "#38bdf8" },
+    thermal: { id: "thermal", icon: "🔥", name: "热能", counters: "magnetic", color: "#fb923c" },
+    magnetic: { id: "magnetic", icon: "🧲", name: "磁能", counters: "bio", color: "#60a5fa" },
+    pulse: { id: "pulse", icon: "⚪", name: "脉冲", counters: null, color: "#fde047" }
+  };
+
+  const SKY_LAYERS = [
+    { season: 0, name: "春日樱云" },
+    { season: 1, name: "盛夏碧空" },
+    { season: 2, name: "金秋落叶海" },
+    { season: 3, name: "极地霜穹" }
+  ];
 
   const SHIP_PARTS_META = {
     plasmaCore: { name: "离子炮芯", emoji: "🔫" },
@@ -30,14 +50,16 @@
     { id: "engine-turbo", slot: "引擎", name: "导线涡轮引擎", emoji: "⚡", speed: 4, cost: { 导线: 2, 齿轮: 1 } },
     { id: "engine-warp", slot: "引擎", name: "曲速推进器", emoji: "🌌", speed: 6, cost: { warpCoil: 1, titaniumPlate: 1 } },
     { id: "weapon-basic", slot: "武器", name: "脉冲发射器", emoji: "🔫", damage: 10, type: "pulse", cost: null },
-    { id: "weapon-arc", slot: "武器", name: "磁暴炮", emoji: "🧲", damage: 14, type: "magnetic", cost: { 导线: 2, 齿轮: 1 } },
-    { id: "weapon-plasma", slot: "武器", name: "拆解离子炮", emoji: "💥", damage: 19, type: "thermal", cost: { plasmaCore: 1, warpCoil: 1 } },
-    { id: "weapon-flamethrower-fan", slot: "武器", name: "喷火扇", emoji: "🔥🌀", damage: 16, type: "thermal", mashupId: "flamethrower-fan", cost: null },
-    { id: "weapon-icbm-toast", slot: "武器", name: "吐司导弹炮", emoji: "🍞🚀", damage: 18, type: "gravity", mashupId: "icbm-toast", cost: null },
-    { id: "weapon-ufo-vacuum", slot: "武器", name: "信号吸尘炮", emoji: "📻🧲", damage: 15, type: "magnetic", mashupId: "ufo-vacuum", cost: null },
-    { id: "gadget-blizzard-ac", slot: "外挂", name: "暴风雪空调", emoji: "🌀❄️", gadgetSkill: "blizzard", gadgetDesc: "每战1次：冻结敌舰+10盾+6冷凝伤", mashupId: "blizzard-ac", cost: null },
-    { id: "gadget-runaway-clock", slot: "外挂", name: "逃跑闹钟", emoji: "⏰🦘", gadgetSkill: "overclock", gadgetDesc: "每战1次：瞬间+35能量+8护盾", mashupId: "runaway-clock", cost: null },
-    { id: "gadget-fridge-lamp", slot: "外挂", name: "深夜冰箱灯", emoji: "💡🧊", gadgetSkill: "cryoHeal", gadgetDesc: "每战1次：修复10船体+6护盾", mashupId: "fridge-lamp", cost: null }
+    { id: "weapon-bio-vine", slot: "武器", name: "孢子藤蔓炮", emoji: "🌱", damage: 14, type: "bio", cost: { 木料: 2, 齿轮: 1 }, hint: "森林砍伐或击退星舰收集 · 专克引力舰" },
+    { id: "weapon-cryo-beam", slot: "武器", name: "极地霜冻炮", emoji: "❄️", damage: 16, type: "cryo", cost: { 导线: 2, warpCoil: 1 }, hint: "海岸寻宝与拆解飞船收集 · 专克热能舰" },
+    { id: "weapon-arc", slot: "武器", name: "磁暴炮", emoji: "🧲", damage: 14, type: "magnetic", cost: { 导线: 2, 齿轮: 1 }, hint: "海岸与遗迹探险获取 · 专克生物舰" },
+    { id: "weapon-plasma", slot: "武器", name: "拆解离子炮", emoji: "💥", damage: 19, type: "thermal", cost: { plasmaCore: 1, warpCoil: 1 }, hint: "拆解废弃飞船核心打造 · 专克磁能舰" },
+    { id: "weapon-flamethrower-fan", slot: "武器", name: "喷火扇", emoji: "🔥🌀", damage: 16, type: "thermal", mashupId: "flamethrower-fan", mashupHint: "工坊混搭：小风扇 + 打火机（或用材料直造）", cost: { 木料: 2, plasmaCore: 1 } },
+    { id: "weapon-icbm-toast", slot: "武器", name: "吐司导弹炮", emoji: "🍞🚀", damage: 18, type: "gravity", mashupId: "icbm-toast", mashupHint: "工坊混搭：烤吐司 + 火箭模型（专克冷凝舰）", cost: { alloyBeam: 1, 齿轮: 2 } },
+    { id: "weapon-ufo-vacuum", slot: "武器", name: "信号吸尘炮", emoji: "📻🧲", damage: 15, type: "magnetic", mashupId: "ufo-vacuum", mashupHint: "工坊混搭：老式收音机 + 吸尘器（专克生物舰）", cost: { 导线: 2, titaniumPlate: 1 } },
+    { id: "gadget-blizzard-ac", slot: "外挂", name: "暴风雪空调", emoji: "🌀❄️", gadgetSkill: "blizzard", gadgetDesc: "每战1次：冻结敌舰+10盾+6冷凝伤", mashupId: "blizzard-ac", mashupHint: "工坊混搭：小风扇 + 迷你冰箱", cost: { warpCoil: 1, 导线: 2 } },
+    { id: "gadget-runaway-clock", slot: "外挂", name: "逃跑闹钟", emoji: "⏰🦘", gadgetSkill: "overclock", gadgetDesc: "每战1次：瞬间+35能量+8护盾", mashupId: "runaway-clock", mashupHint: "工坊混搭：旧闹钟 + 弹跳弹簧", cost: { 齿轮: 3, alloyBeam: 1 } },
+    { id: "gadget-fridge-lamp", slot: "外挂", name: "深夜冰箱灯", emoji: "💡🧊", gadgetSkill: "cryoHeal", gadgetDesc: "每战1次：修复10船体+6护盾", mashupId: "fridge-lamp", mashupHint: "工坊混搭：护眼台灯 + 迷你冰箱", cost: { 导线: 2, titaniumPlate: 1 } }
   ];
 
   const RECIPE_CATALOG = [
@@ -113,27 +135,68 @@
   ];
 
   const TILE_UPGRADES = {
-    2: { stars: 8, matCount: 2, partCount: 0, reqHomeLevel: 1, rent: 1, bonusStars: 1, label: "星辉据点" },
-    3: { stars: 16, matCount: 3, partCount: 1, reqHomeLevel: 3, rent: 2, bonusStars: 2, label: "黄金地标" }
+    2: { stars: 8, matCount: 2, partCount: 0, reqHomeLevel: 1, bonusStars: 2, bonusMat: 1, label: "星辉据点" },
+    3: { stars: 16, matCount: 3, partCount: 1, reqHomeLevel: 3, bonusStars: 4, bonusMat: 2, label: "黄金地标" }
   };
 
+  function getFloorSpec(floor = 1) {
+    const f = Math.max(1, Math.floor(Number(floor) || 1));
+    const tier = Math.ceil(f / 5);
+    const step = ((f - 1) % 5) + 1;
+    const season = (tier - 1) % 4;
+    const sky = SKY_LAYERS[season];
+    let kind = "补给岛";
+    let zone = ["森林", "海岸", "遗迹"][(tier + step) % 3];
+    if (step === 1) {
+      kind = tier % 2 === 1 ? "森林关" : "探险格";
+      zone = tier % 2 === 1 ? "森林" : (tier % 4 === 2 ? "海岸" : "遗迹");
+    } else if (step === 2) {
+      kind = tier % 2 === 1 ? "补给岛" : "炮台岛";
+    } else if (step === 3) {
+      kind = tier % 3 === 0 ? "工坊关" : "物品关";
+    } else if (step === 4) {
+      kind = tier % 2 === 1 ? "故障格" : "星门机关";
+    } else {
+      kind = "星舰首领";
+      zone = "遗迹";
+    }
+    return {
+      floor: f,
+      tier,
+      step,
+      season,
+      skyName: sky.name,
+      kind,
+      zone,
+      icon: ICONS[kind] || "🏝️",
+      isInstant: kind === "补给岛" || kind === "炮台岛",
+      isBoss: kind === "星舰首领"
+    };
+  }
+
   const TILE_DESCRIPTIONS = {
-    "森林关": "四季森林：春季收树苗、夏季采花、秋季摘果，冬季限时砍伐。",
-    "物品关": "拆解废弃飞船获取稀有配件，升级地块可赚更多星币。",
-    "奇遇格": "可能遇到旅人、黑市商人、补给或配方线索。",
-    "工坊关": "制作工具、尝试奇葩混搭武器配方。",
-    "挑战关": "完成找不同、异形收纳、目标三消或电路挑战。",
-    "解答关": "回答知识问题削弱敌舰护盾并赢取星币。",
-    "故障格": "同色不交叉连线修复电网，逼退外星舰并修复浮岛。",
-    "悠闲格": "休息两分钟，撸猫或观测银河螺旋太阳系。",
-    "回退格": "返回本次掷骰前的出发点。",
-    "建筑格": "使用材料建造或升级家园。",
-    "探险格": "选择前往海岸线寻宝或遗迹机关探险。",
-    "终点": "完成一圈的旅程并收获路过收益。"
+    "森林关": "四季森林：春采树苗、夏采花、秋摘果、冬限时砍木料。",
+    "物品关": "拆解废弃飞船获取稀有配件，升级地块后重刷可领翻倍奖励。",
+    "奇遇格": "邂逅星际商人或战备补给箱，兑换稀有零件与策略卡。",
+    "工坊关": "制作实用工具、尝试奇葩混搭强力武器。",
+    "挑战关": "完成战舰校准或工坊找不同挑战。",
+    "解答关": "回答信号破译问答，削弱敌舰护盾并赢取星币。",
+    "故障格": "同色不交叉连线修复电网，修复浮岛 +10% 并领星币。",
+    "悠闲格": "撸猫休息或观测银河螺旋太阳系。",
+    "回退格": "触发时空回退小惩罚。",
+    "建筑格": "升级云端家园并装扮立体庭院。",
+    "探险格": "前往海岸寻宝（导线）或遗迹机关（齿轮）。",
+    "终点": "冲破当前天域，领奖晋级下一重云端！",
+    "补给岛": "落点即爆星币与区域材料，无需弹窗快速成长！",
+    "炮台岛": "触发岛屿蓄能主炮直轰外星母舰：敌舰初始护盾 -25% + 奖励星币！",
+    "星门机关": "通关快速益智星门（三消 / 收纳 / 连线），为守门 Boss 战充能。",
+    "星舰首领": "本天域守门外星母舰！击败解锁下一重天域并赢取稀有配件与任意传送翼。"
   };
 
   window.GAME_CATALOG = Object.freeze({
     ICONS,
+    ELEMENT_META,
+    SKY_LAYERS,
     SHIP_PARTS_META,
     SHIP_MODULES,
     RECIPE_CATALOG,
@@ -146,6 +209,7 @@
     RESOURCE_SOURCES,
     YARD_DECORS,
     TILE_UPGRADES,
-    TILE_DESCRIPTIONS
+    TILE_DESCRIPTIONS,
+    getFloorSpec
   });
 })();

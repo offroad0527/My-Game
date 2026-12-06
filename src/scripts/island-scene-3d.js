@@ -6,129 +6,34 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v15";
-import { applyDioramaEnv, createGlowSprite } from "./scene3d-shared.js?v=cg-v15";
+import { t, onLangChange } from "./i18n.js?v=cg-v16";
+import { applyDioramaEnv, createGlowSprite, createPopupSprite } from "./scene3d-shared.js?v=cg-v16";
 
-const TOTAL_TILES = window.GAME_DATA.boardKinds.length;
-const ROUTE = Array.from({ length: TOTAL_TILES }, (_, index) => {
-  const angle = (-Math.PI / 2) + (index / TOTAL_TILES) * Math.PI * 2;
-  const tNorm = index / Math.max(1, TOTAL_TILES - 1);
+import { TILE_COLORS, SEASON_THEMES, buildHomePlazaGroup } from "./island-models-3d.js?v=cg-v16";
+
+function getFloorPos(floor) {
+  const f = Math.max(1, Math.floor(Number(floor) || 1));
+  const angle = -Math.PI * 0.35 + (f - 1) * 0.78;
+  const radius = 4.45 + Math.sin((f - 1) * 0.55) * 0.45;
   return {
-    x: Math.cos(angle) * (4.65 - tNorm * 0.72),
-    y: 1.48 + tNorm * 1.38,
-    z: Math.sin(angle) * (3.95 - tNorm * 0.62),
+    x: Math.cos(angle) * radius,
+    y: 2.25 + (f - 1) * 0.96,
+    z: Math.sin(angle) * (radius * 0.86),
     angle
   };
-});
-
-const TILE_COLORS = {
-  "森林关": "#4d9b6f",
-  "物品关": "#58a677",
-  "奇遇格": "#e5ad55",
-  "工坊关": "#6b8dc3",
-  "挑战关": "#b17fc0",
-  "解答关": "#6fa8b0",
-  "故障格": "#df7b62",
-  "悠闲格": "#9d88c1",
-  "回退格": "#b57492",
-  "建筑格": "#639fad",
-  "探险格": "#2ea3b8",
-  "终点": "#e9c766",
-};
-
-const SEASON_THEMES = [
-  { // 0: 春 (Spring - Sakura Diorama)
-    sky: "#1b2e4c",
-    hemiSky: "#d7e8ff",
-    hemiGround: "#3b565c",
-    sunColor: "#ffe1c4",
-    sunIntensity: 2.9,
-    rimColor: "#8ec5ff",
-    grass: "#6da972",
-    topEdge: "#92c882",
-    mountain: "#69857d",
-    snowCap: "#f2f6ee",
-    treeColors: ["#f29ec0", "#61a874", "#ffbed6", "#4f9768", "#f4a8c5", "#6db57d"],
-    water: "#33d6e8",
-    waterEmissive: "#0ea5c6",
-    particleColor: "#ffb8d9",
-    particleSpeedY: -0.55,
-    cloudColor: "#eef2ff",
-    sailA: "#f7dfb6",
-    sailB: "#d6ebd9",
-    sailC: "#f6c9a8"
-  },
-  { // 1: 夏 (Summer - Sunlit Turquoise Lagoon Diorama)
-    sky: "#163554",
-    hemiSky: "#e6f5ff",
-    hemiGround: "#365c52",
-    sunColor: "#fff0bf",
-    sunIntensity: 3.3,
-    rimColor: "#6fe0ff",
-    grass: "#59a363",
-    topEdge: "#7ec474",
-    mountain: "#5a8274",
-    snowCap: "#eaf4e8",
-    treeColors: ["#3c915d", "#51aa6e", "#2f7f50", "#62b978", "#449c64", "#54ae72"],
-    water: "#29dfed",
-    waterEmissive: "#0fb7d4",
-    particleColor: "#ffe680",
-    particleSpeedY: 0.22,
-    cloudColor: "#f5f8ff",
-    sailA: "#f7e5b4",
-    sailB: "#ccebdc",
-    sailC: "#f6d28e"
-  },
-  { // 2: 秋 (Autumn - Golden Amber Citadel Diorama)
-    sky: "#251e37",
-    hemiSky: "#ffd9b5",
-    hemiGround: "#4b384c",
-    sunColor: "#ffbe78",
-    sunIntensity: 3.1,
-    rimColor: "#a28cff",
-    grass: "#b58d4a",
-    topEdge: "#d2ab5c",
-    mountain: "#7d6864",
-    snowCap: "#f3e3cf",
-    treeColors: ["#df6738", "#ebb044", "#c9483b", "#e68536", "#d95738", "#f0ba4d"],
-    water: "#31c9db",
-    waterEmissive: "#0d91a8",
-    particleColor: "#ff9e4a",
-    particleSpeedY: -0.68,
-    cloudColor: "#f7e4d4",
-    sailA: "#f7d49c",
-    sailB: "#e6c5a8",
-    sailC: "#f0a969"
-  },
-  { // 3: 冬 (Winter - Polar Crystal Snow Diorama)
-    sky: "#13233b",
-    hemiSky: "#cde4ff",
-    hemiGround: "#2e466b",
-    sunColor: "#e2f0ff",
-    sunIntensity: 2.75,
-    rimColor: "#7dd3fc",
-    grass: "#d6e9f8",
-    topEdge: "#eef7ff",
-    mountain: "#5b7391",
-    snowCap: "#ffffff",
-    treeColors: ["#e6f4ff", "#8eb7d9", "#ffffff", "#7ba6cc", "#dbeeff", "#9bc4e2"],
-    water: "#38e8ff",
-    waterEmissive: "#14b8d4",
-    particleColor: "#e8f6ff",
-    particleSpeedY: -0.82,
-    cloudColor: "#e5effc",
-    sailA: "#d9ecff",
-    sailB: "#c8e0f5",
-    sailC: "#b4d5f2"
-  }
-];
+}
 
 let scene;
 let camera;
 let renderer;
 let controls;
 let mapHost;
-let tileNodes = [];
+let floorMap = new Map();
+let bridgeMap = new Map();
+let towerGroup = null;
+let bridgeGroup = null;
+let popupGroup = null;
+let burstPopups = [];
 let player;
 let targetPlayer = new THREE.Vector3();
 let playerStart = new THREE.Vector3();
@@ -145,11 +50,15 @@ let unsubscribeLang = null;
 let paused = false;
 let currentSeason = -1;
 let alienThreat = null;
-let currentActiveTiles = TOTAL_TILES;
+let currentHighestFloor = 1;
+let currentFloorNum = 1;
+let currentFocusFloor = 1;
+let camTargetGoalY = 1.6;
+let teleportModeActive = false;
 let activeEffects = [];
 let cameraShakeUntil = 0;
 let alienPushBoost = 0;
-const threatState = { wave: 1, ratio: 0, alert: false, color: "#a855f7" };
+const threatState = { wave: 1, bossFloor: 5, ratio: 0, alert: false, color: "#a855f7" };
 const seasonRefs = {
   hemi: null,
   sun: null,
@@ -190,214 +99,24 @@ function drawFittedText(context, text, x, y, maxWidth, baseSize, minSize, stroke
   context.fillText(output, x, y);
 }
 
-function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, yardDecors = [], yardPlacements = null) {
+function updateHome(level, style = "teal", furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, yardDecors = [], yardPlacements = null) {
   const uniqueDecors = [...new Set((yardDecors || []).filter(Boolean))].sort();
   const decorSig = Array.isArray(yardPlacements)
-    ? yardPlacements.map(p => `${p.id}@${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(';')
-    : uniqueDecors.join(',');
-  const state = [level, style, [...furniture].sort().join(','), gardenTrees, islandIntegrity, matureTrees, decorSig].join('|');
+    ? yardPlacements.map((p) => `${p.id}@${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(";")
+    : uniqueDecors.join(",");
+  const state = [level, style, [...furniture].sort().join(","), gardenTrees, islandIntegrity, matureTrees, decorSig].join("|");
   if (renderedHomeState === state) return;
   renderedHomeState = state;
-  homeDamageSmoke = [];
   if (homeGroup) {
     scene.remove(homeGroup);
-    homeGroup.traverse(object => {
-      if (object.geometry?.dispose) object.geometry.dispose();
-      const mats = Array.isArray(object.material) ? object.material : object.material ? [object.material] : [];
-      mats.forEach(m => { if (m.map?.dispose) m.map.dispose(); m.dispose?.(); });
-    });
+    disposeObjectSubtree(homeGroup);
   }
-  homeGroup = new THREE.Group();
-  // Placed proudly on the upper central plaza of the terraced floating island
-  homeGroup.position.set(0.05, 2.66, 0.15);
-  const part = (geometry, color, x, y, z) => {
-    const mesh = new THREE.Mesh(geometry, material(color));
-    mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; homeGroup.add(mesh); return mesh;
-  };
-  part(new THREE.CylinderGeometry(1.18, 1.24, 0.1, 10), '#d3d5a5', 0, 0, 0);
-  if (level === 0) {
-    // Cozy build-ready foundation pad + tent stake & flag
-    part(new THREE.BoxGeometry(0.95, 0.1, 0.78), '#ccb892', 0, 0.08, 0);
-    part(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), '#9d7858', -0.38, 0.42, -0.25);
-    part(new THREE.BoxGeometry(0.36, 0.22, 0.03), '#f2aa63', -0.2, 0.66, -0.25);
-  }
-  for (let index = 0; index < Math.min(gardenTrees, 6); index++) {
-    const angle = (index * Math.PI * 2) / 6 + 0.35, x = Math.cos(angle) * 1.15, z = Math.sin(angle) * 0.96;
-    part(new THREE.CylinderGeometry(.04, .055, .28, 6), '#8e694a', x, .16, z);
-    part(new THREE.ConeGeometry(.20, .44, 7), '#67aa72', x, .50, z);
-    if (index < matureTrees) {
-      part(new THREE.SphereGeometry(0.055, 6, 5), '#e84a3c', x + 0.1, 0.46, z + 0.1);
-      part(new THREE.SphereGeometry(0.055, 6, 5), '#e84a3c', x - 0.1, 0.56, z - 0.08);
-    }
-  }
-  if (level > 0) {
-    part(new THREE.BoxGeometry(1.16, 0.98, 0.94), ['', '#f4dfb7', '#d6e4bc', '#d5c9eb', '#bfd8f2', '#f7e5b7'][level] || '#d5c9eb', 0, 0.52, 0);
-    part(new THREE.ConeGeometry(0.98, 0.56, 4), { teal: '#619aa1', rose: '#d68e81', violet: '#796b9d' }[style] || '#619aa1', 0, 1.24, 0).rotation.y = Math.PI / 4;
-    part(new THREE.BoxGeometry(0.24, 0.5, 0.04), '#9d7858', 0, 0.3, 0.49);
-    const winMat = new THREE.MeshStandardMaterial({
-      color: '#ffdf88',
-      emissive: '#ffae38',
-      emissiveIntensity: 1.5,
-      roughness: 0.25
-    });
-    [-0.35, 0.35].forEach(x => {
-      const w = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.05), winMat);
-      w.position.set(x, 0.65, 0.49);
-      homeGroup.add(w);
-    });
-    const homeGlow = new THREE.PointLight('#ffbe66', 1.4, 4.2, 1.5);
-    homeGlow.position.set(0, 0.72, 0.85);
-    homeGroup.add(homeGlow);
-    if (level >= 2) [-0.78, 0.78].forEach(x => {
-      part(new THREE.BoxGeometry(0.24, 0.2, 0.84), '#9f7653', x, 0.12, 0.22);
-      [0, 0.32, 0.62].forEach(z => part(new THREE.SphereGeometry(0.14, 6, 5), '#84b885', x, 0.34, z));
-    });
-    if (level >= 3) {
-      const telescope = part(new THREE.CylinderGeometry(0.13, 0.095, 0.75, 8), '#e6c97f', 0, 1.72, 0);
-      telescope.rotation.z = -0.9;
-      const lens = new THREE.Mesh(
-        new THREE.SphereGeometry(0.14, 8, 6),
-        new THREE.MeshStandardMaterial({ color: '#89e4ff', emissive: '#38bdf8', emissiveIntensity: 0.7, roughness: 0.2, metalness: 0.3 })
-      );
-      lens.position.set(0.32, 1.96, 0);
-      homeGroup.add(lens);
-    }
-    if (level >= 4) {
-      // Lv.4 Floating Fortress: 4 glowing defense bastion pylons
-      [[-0.95, -0.78], [0.95, -0.78], [-0.95, 0.78], [0.95, 0.78]].forEach(([bx, bz]) => {
-        part(new THREE.CylinderGeometry(0.11, 0.14, 0.72, 6), '#64748b', bx, 0.38, bz);
-        const beacon = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.12, 0),
-          new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#38bdf8', emissiveIntensity: 1.2, roughness: 0.2 })
-        );
-        beacon.position.set(bx, 0.84, bz);
-        homeGroup.add(beacon);
-      });
-    }
-    if (level >= 5) {
-      // Lv.5 Star Citadel: Golden energy halo & crystal spire
-      const halo = new THREE.Mesh(
-        new THREE.TorusGeometry(0.76, 0.045, 8, 28),
-        new THREE.MeshStandardMaterial({ color: '#fde68a', emissive: '#f59e0b', emissiveIntensity: 1.1, roughness: 0.25 })
-      );
-      halo.rotation.x = Math.PI / 2;
-      halo.position.set(0, 1.78, 0);
-      homeGroup.add(halo);
-      const spire = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.18, 0),
-        new THREE.MeshStandardMaterial({ color: '#fff4b8', emissive: '#fbbf24', emissiveIntensity: 1.3, roughness: 0.15 })
-      );
-      spire.position.set(0, 2.08, 0);
-      homeGroup.add(spire);
-    }
-    if (furniture.includes('cat-bed')) {
-      part(new THREE.CylinderGeometry(0.24, 0.26, 0.09, 12), '#e5b894', -0.78, 0.12, 0.68);
-      part(new THREE.SphereGeometry(0.13, 8, 6), '#f7d8a6', -0.78, 0.22, 0.68);
-    }
-    if (furniture.includes('reading-chair')) {
-      part(new THREE.BoxGeometry(0.26, 0.08, 0.26), '#b88e67', 0.78, 0.2, 0.68);
-      part(new THREE.BoxGeometry(0.26, 0.26, 0.07), '#b88e67', 0.78, 0.36, 0.79);
-    }
-    if (furniture.includes('ship-lamp')) {
-      part(new THREE.CylinderGeometry(0.06, 0.1, 0.42, 7), '#7ca2c9', -0.68, 0.24, -0.52);
-      part(new THREE.SphereGeometry(0.13, 8, 6), '#7be3ff', -0.68, 0.52, -0.52);
-    }
-    if (furniture.includes('hull-sofa')) {
-      part(new THREE.BoxGeometry(0.44, 0.16, 0.24), '#879cb0', 0.72, 0.14, -0.48);
-    }
-  }
-  // Courtyard free-placement miniature 3D props mirrored around the plaza perimeter
-  const yardSpots = [
-    [-1.08, 0.25], [1.08, 0.25], [-0.92, -0.82], [0.92, -0.82],
-    [-0.45, 0.92], [0.45, 0.92], [-1.18, -0.25], [1.18, -0.25]
-  ];
-  const mirrorItems = Array.isArray(yardPlacements) && yardPlacements.length
-    ? yardPlacements.slice(0, 12).map((p) => {
-        let sx = (p.x / 3.6) * 1.18;
-        let sz = (p.z / 2.7) * 0.95;
-        if (Math.hypot(sx, sz) < 0.72) {
-          const ang = Math.atan2(sz || 0.5, sx || 0.5);
-          sx = Math.cos(ang) * 0.88;
-          sz = Math.sin(ang) * 0.88;
-        }
-        return { id: p.id, x: sx, z: sz };
-      })
-    : (yardDecors || []).filter(Boolean).slice(0, 8).map((id, i) => ({
-        id,
-        x: yardSpots[i][0],
-        z: yardSpots[i][1]
-      }));
-
-  mirrorItems.forEach(({ id, x: yx, z: yz }) => {
-    if (id === 'sakura') {
-      part(new THREE.CylinderGeometry(0.035, 0.045, 0.24, 6), '#7c563a', yx, 0.14, yz);
-      part(new THREE.SphereGeometry(0.18, 8, 6), '#f9a8d4', yx, 0.34, yz);
-    } else if (id === 'lantern') {
-      part(new THREE.CylinderGeometry(0.025, 0.035, 0.32, 6), '#475569', yx, 0.18, yz);
-      part(new THREE.SphereGeometry(0.09, 8, 6), '#fde047', yx, 0.38, yz);
-    } else if (id === 'fountain') {
-      part(new THREE.CylinderGeometry(0.2, 0.22, 0.09, 10), '#cbd5e1', yx, 0.08, yz);
-      part(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 10), '#38bdf8', yx, 0.13, yz);
-    } else if (id === 'stargazer') {
-      part(new THREE.CylinderGeometry(0.04, 0.08, 0.24, 6), '#eab308', yx, 0.15, yz);
-      part(new THREE.OctahedronGeometry(0.11, 0), '#7dd3fc', yx, 0.33, yz);
-    } else if (id === 'swing') {
-      part(new THREE.BoxGeometry(0.24, 0.26, 0.08), '#92400e', yx, 0.16, yz);
-      part(new THREE.BoxGeometry(0.16, 0.05, 0.1), '#fbbf24', yx, 0.1, yz);
-    } else if (id === 'catnest') {
-      part(new THREE.CylinderGeometry(0.12, 0.14, 0.24, 8), '#d6b084', yx, 0.14, yz);
-      part(new THREE.SphereGeometry(0.07, 6, 5), '#f59e0b', yx, 0.28, yz);
-    } else if (id === 'bench') {
-      part(new THREE.BoxGeometry(0.26, 0.08, 0.14), '#c08956', yx, 0.1, yz);
-    } else {
-      part(new THREE.CylinderGeometry(0.14, 0.16, 0.08, 8), id === 'flowerbed' ? '#fb7185' : '#eab308', yx, 0.08, yz);
-    }
+  const built = buildHomePlazaGroup({
+    level, style, furniture, gardenTrees, islandIntegrity, matureTrees, yardDecors, yardPlacements, drawFittedText, t
   });
-  if (islandIntegrity < 100) {
-    // Damage crack & dark smoke puffs when aliens damaged the island
-    part(new THREE.BoxGeometry(0.55, 0.05, 0.14), '#3d373f', 0.3, 0.06, 0.72);
-    for (let s = 0; s < 3; s++) {
-      const puff = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.15, 0),
-        new THREE.MeshStandardMaterial({ color: '#5c636e', transparent: true, opacity: 0.78, roughness: 0.9 })
-      );
-      puff.position.set(0.25 + (s - 1) * 0.18, 1.3 + s * 0.25, 0.25);
-      homeGroup.add(puff);
-      homeDamageSmoke.push({ mesh: puff, baseY: 1.2 + s * 0.2, phase: s * 1.4 });
-    }
-  }
-
-  // Clickable home hit area + floating label sprite
-  const hitCyl = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.15, 1.15, 1.9, 10),
-    new THREE.MeshBasicMaterial({ visible: false })
-  );
-  hitCyl.position.y = 0.95;
-  hitCyl.userData.isHome = true;
-  homeGroup.add(hitCyl);
-
-  const hCanvas = document.createElement('canvas');
-  hCanvas.width = 240; hCanvas.height = 56;
-  const hCtx = hCanvas.getContext('2d');
-  const hTex = new THREE.CanvasTexture(hCanvas);
-  hTex.colorSpace = THREE.SRGBColorSpace;
-  redrawHomeTag = () => {
-    hCtx.clearRect(0, 0, hCanvas.width, hCanvas.height);
-    hCtx.fillStyle = islandIntegrity < 100 ? '#fff0ec' : '#fffbea';
-    hCtx.strokeStyle = islandIntegrity < 100 ? '#d96b59' : '#85a889';
-    hCtx.lineWidth = 4;
-    hCtx.beginPath(); hCtx.roundRect(4, 4, 232, 48, 20); hCtx.fill(); hCtx.stroke();
-    hCtx.fillStyle = islandIntegrity < 100 ? '#9e382b' : '#2d5745';
-    hCtx.textAlign = 'center'; hCtx.textBaseline = 'middle';
-    drawFittedText(hCtx, (islandIntegrity < 100 ? '🔧 ' : '🏡 ') + t('小修的家'), 120, 29, 208, 24, 14, false);
-    hTex.needsUpdate = true;
-  };
-  redrawHomeTag();
-  const hTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: hTex, transparent: true, depthTest: true, depthWrite: false }));
-  hTag.scale.set(1.22, 0.29, 1);
-  hTag.position.y = level >= 4 ? 2.48 : level === 3 ? 2.15 : level > 0 ? 1.85 : 1.08;
-  homeGroup.add(hTag);
-
+  homeGroup = built.homeGroup;
+  homeDamageSmoke = built.homeDamageSmoke;
+  redrawHomeTag = built.redrawHomeTag;
   scene.add(homeGroup);
 }
 
@@ -697,8 +416,7 @@ function applySeasonTheme(seasonIdx = 0) {
   seasonRefs.particleSpeedY = theme.particleSpeedY;
 }
 
-function makeTileLabel(index, kind, icon, zone) {
-  // Canvas sprites are rendered inside the 3D depth buffer, so rear tiles hide naturally.
+function makeFloorLabel(floor, kind) {
   const canvas = document.createElement("canvas");
   canvas.width = 320;
   canvas.height = 64;
@@ -718,7 +436,7 @@ function makeTileLabel(index, kind, icon, zone) {
     context.lineWidth = 7;
     context.strokeStyle = locked ? "#1e293b" : lastTileLevel >= 3 ? "#fef08a" : "#fffbea";
     context.fillStyle = locked ? "#94a3b8" : lastTileLevel >= 3 ? "#92400e" : "#294a42";
-    drawFittedText(context, locked ? `${index + 1} 🔒` : `${index + 1} ${t(kind)}${starTag}`, 160, 32, 294, 27, 15, true);
+    drawFittedText(context, locked ? `F${floor} 🔒` : `F${floor} ${t(kind)}${starTag}`, 160, 32, 294, 27, 15, true);
     texture.needsUpdate = true;
   };
   redrawLabel(false, 1);
@@ -729,116 +447,239 @@ function makeTileLabel(index, kind, icon, zone) {
     depthTest: true,
     depthWrite: false,
   }));
-  sprite.scale.set(1.38, 0.28, 1);
+  sprite.scale.set(1.42, 0.29, 1);
   sprite.position.y = 1.18;
   return { sprite, redrawLabel };
 }
 
-function tileShape(group,kind){
-  const shape=new THREE.Group();shape.position.set(0,.28,0);group.add(shape);
-  if(kind==='故障格')group.userData.floatingShape=shape;
-  const part=(geometry,color,x,y,z)=>{const mesh=new THREE.Mesh(geometry,material(color));mesh.position.set(x,y,z);mesh.castShadow=true;shape.add(mesh);return mesh;};
-  if(kind==='森林关'){
-    for(const x of [-.23,.25]){part(new THREE.CylinderGeometry(.055,.08,.3,6),'#895e3e',x,.14,0);part(new THREE.ConeGeometry(.27,.55,7),x<0?'#438e68':'#6aad70',x,.50,0)}
-  }else if(kind==='故障格'){
-    const left=part(new THREE.DodecahedronGeometry(.4,0),'#776d7c',-.21,.36,0);left.scale.set(.75,1,.8);left.rotation.z=.20;
-    const right=part(new THREE.DodecahedronGeometry(.38,0),'#625e73',.23,.50,0);right.scale.set(.75,.95,.8);right.rotation.z=-.25;
-    part(new THREE.OctahedronGeometry(.075,0),'#ed9c74',.02,.42,.12);
-  }else if(kind==='物品关'){
-    part(new THREE.BoxGeometry(.62,.38,.48),'#bb8b57',0,.22,0);part(new THREE.BoxGeometry(.64,.07,.5),'#ead0a1',0,.44,0);part(new THREE.SphereGeometry(.09,8,6),'#799dad',-.18,.52,.05);part(new THREE.BoxGeometry(.15,.17,.15),'#d6a962',.15,.55,.06);
-  }else if(kind==='工坊关'){
-    const gear=part(new THREE.CylinderGeometry(.33,.33,.12,10),'#7592b9',0,.43,0);gear.rotation.x=Math.PI/2;
-    for(let i=0;i<8;i++){const angle=i*Math.PI/4;part(new THREE.BoxGeometry(.11,.15,.12),'#7592b9',Math.cos(angle)*.35,.43+Math.sin(angle)*.35,0).rotation.z=angle;}
-    part(new THREE.SphereGeometry(.10,10,8),'#e3d8bc',0,.43,.09);
-  }else if(kind==='建筑格'){
-    part(new THREE.BoxGeometry(.48,.4,.38),'#f1d5ae',0,.22,0);const roof=part(new THREE.ConeGeometry(.43,.3,4),'#729da0',0,.58,0);roof.rotation.y=Math.PI/4;part(new THREE.BoxGeometry(.12,.23,.03),'#8e6954',0,.16,.2);
-  }else if(kind==='探险格'){
-    part(new THREE.CylinderGeometry(.32,.36,.1,8),'#eed495',0,.08,0);part(new THREE.CylinderGeometry(.04,.06,.45,6),'#8a5f3b',-.1,.32,0);part(new THREE.ConeGeometry(.24,.22,6),'#56ab68',-.1,.62,0);part(new THREE.OctahedronGeometry(.14,0),'#4dc3e0',.16,.34,.06);
-  }else if(kind==='解答关'){
-    const book=part(new THREE.BoxGeometry(.58,.38,.13),'#80b8bd',0,.38,0);book.rotation.z=-.15;part(new THREE.BoxGeometry(.47,.05,.14),'#fff3d7',0,.38,.08);
-  }else if(kind==='挑战关'){
-    const dial=part(new THREE.CylinderGeometry(.29,.29,.10,18),'#b28bc1',0,.42,0);dial.rotation.x=Math.PI/2;const hand=part(new THREE.BoxGeometry(.04,.18,.04),'#fff4d6',0,.47,.08);hand.rotation.z=-.6;
-  }else if(kind==='奇遇格'){
-    part(new THREE.BoxGeometry(.45,.4,.4),'#e5b25c',0,.23,0);part(new THREE.BoxGeometry(.08,.43,.42),'#f8e4b1',0,.23,0);part(new THREE.BoxGeometry(.48,.09,.43),'#eebd70',0,.46,0);
-  }else if(kind==='悠闲格'){
-    part(new THREE.SphereGeometry(.29,12,8),'#ead5af',0,.40,0);part(new THREE.SphereGeometry(.11,8,6),'#edc493',.22,.31,.18);part(new THREE.ConeGeometry(.09,.18,5),'#edc493',.16,.43,.17);part(new THREE.ConeGeometry(.09,.18,5),'#edc493',.27,.43,.17);
-  }else if(kind==='回退格'){
-    const ring=part(new THREE.TorusGeometry(.27,.07,6,18,Math.PI*1.65),'#be8bac',0,.43,0);ring.rotation.z=.3;const arrow=part(new THREE.ConeGeometry(.13,.2,4),'#be8bac',-.29,.42,0);arrow.rotation.z=-Math.PI/2;
-  }else{
-    part(new THREE.CylinderGeometry(.025,.025,.65,6),'#b18d57',-.2,.36,0);part(new THREE.BoxGeometry(.42,.22,.04),'#f1cf69',.02,.60,0);
+function tileShape(group, kind) {
+  const shape = new THREE.Group();
+  shape.position.set(0, 0.28, 0);
+  group.add(shape);
+  if (kind === "故障格" || kind === "补给岛" || kind === "星舰首领") group.userData.floatingShape = shape;
+  const part = (geometry, color, x, y, z) => {
+    const mesh = new THREE.Mesh(geometry, material(color));
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    shape.add(mesh);
+    return mesh;
+  };
+  if (kind === "森林关") {
+    for (const x of [-0.23, 0.25]) {
+      part(new THREE.CylinderGeometry(0.055, 0.08, 0.3, 6), "#895e3e", x, 0.14, 0);
+      part(new THREE.ConeGeometry(0.27, 0.55, 7), x < 0 ? "#438e68" : "#6aad70", x, 0.50, 0);
+    }
+  } else if (kind === "补给岛") {
+    part(new THREE.BoxGeometry(0.5, 0.32, 0.38), "#b45309", 0, 0.2, 0);
+    part(new THREE.BoxGeometry(0.54, 0.12, 0.42), "#facc15", 0, 0.39, 0);
+    part(new THREE.OctahedronGeometry(0.14, 0), "#fde047", 0, 0.62, 0);
+  } else if (kind === "炮台岛") {
+    part(new THREE.CylinderGeometry(0.28, 0.36, 0.24, 8), "#334155", 0, 0.14, 0);
+    const cannon = part(new THREE.CylinderGeometry(0.08, 0.11, 0.54, 8), "#38bdf8", 0.08, 0.36, 0);
+    cannon.rotation.z = -0.75;
+    part(new THREE.SphereGeometry(0.14, 8, 6), "#7dd3fc", -0.06, 0.3, 0);
+  } else if (kind === "星门机关") {
+    part(new THREE.TorusGeometry(0.32, 0.075, 8, 18), "#a855f7", 0, 0.42, 0);
+    part(new THREE.OctahedronGeometry(0.14, 0), "#e9d5ff", 0, 0.42, 0);
+  } else if (kind === "星舰首领") {
+    part(new THREE.CylinderGeometry(0.4, 0.52, 0.16, 12), "#64748b", 0, 0.36, 0);
+    part(new THREE.SphereGeometry(0.24, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), "#f43f5e", 0, 0.44, 0);
+    part(new THREE.OctahedronGeometry(0.11, 0), "#fda4af", 0, 0.72, 0);
+  } else if (kind === "故障格") {
+    const left = part(new THREE.DodecahedronGeometry(0.4, 0), "#776d7c", -0.21, 0.36, 0);
+    left.scale.set(0.75, 1, 0.8); left.rotation.z = 0.20;
+    const right = part(new THREE.DodecahedronGeometry(0.38, 0), "#625e73", 0.23, 0.50, 0);
+    right.scale.set(0.75, 0.95, 0.8); right.rotation.z = -0.25;
+    part(new THREE.OctahedronGeometry(0.075, 0), "#ed9c74", 0.02, 0.42, 0.12);
+  } else if (kind === "物品关") {
+    part(new THREE.BoxGeometry(0.62, 0.38, 0.48), "#bb8b57", 0, 0.22, 0);
+    part(new THREE.BoxGeometry(0.64, 0.07, 0.5), "#ead0a1", 0, 0.44, 0);
+    part(new THREE.SphereGeometry(0.09, 8, 6), "#799dad", -0.18, 0.52, 0.05);
+    part(new THREE.BoxGeometry(0.15, 0.17, 0.15), "#d6a962", 0.15, 0.55, 0.06);
+  } else if (kind === "工坊关") {
+    const gear = part(new THREE.CylinderGeometry(0.33, 0.33, 0.12, 10), "#7592b9", 0, 0.43, 0);
+    gear.rotation.x = Math.PI / 2;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      part(new THREE.BoxGeometry(0.11, 0.15, 0.12), "#7592b9", Math.cos(a) * 0.35, 0.43 + Math.sin(a) * 0.35, 0).rotation.z = a;
+    }
+    part(new THREE.SphereGeometry(0.10, 10, 8), "#e3d8bc", 0, 0.43, 0.09);
+  } else if (kind === "探险格") {
+    part(new THREE.CylinderGeometry(0.32, 0.36, 0.1, 8), "#eed495", 0, 0.08, 0);
+    part(new THREE.CylinderGeometry(0.04, 0.06, 0.45, 6), "#8a5f3b", -0.1, 0.32, 0);
+    part(new THREE.ConeGeometry(0.24, 0.22, 6), "#56ab68", -0.1, 0.62, 0);
+    part(new THREE.OctahedronGeometry(0.14, 0), "#4dc3e0", 0.16, 0.34, 0.06);
+  } else {
+    part(new THREE.BoxGeometry(0.45, 0.4, 0.4), "#e5b25c", 0, 0.23, 0);
+    part(new THREE.BoxGeometry(0.48, 0.09, 0.43), "#eebd70", 0, 0.46, 0);
   }
 }
 
-function createPlatform(index, kind, icon, zoneAt) {
-  const point = ROUTE[index];
+function createFloorPlatform(floor, spec) {
+  const point = getFloorPos(floor);
   const group = new THREE.Group();
   group.position.set(point.x, point.y, point.z);
-  const accent = TILE_COLORS[kind] || "#7396b4";
+  group.userData.floor = floor;
+  const accent = TILE_COLORS[spec.kind] || "#7396b4";
 
-  // Solid stone masonry buttress anchoring the platform directly into the island rock slope
-  const buttress = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.76, 1.02, 1.85, 8),
-    material("#566382", 0.92),
+  const islandCone = new THREE.Mesh(
+    new THREE.ConeGeometry(0.76, 1.05, 8),
+    material("#526382", 0.92)
   );
-  buttress.position.y = -0.88;
-  buttress.castShadow = true;
-  buttress.receiveShadow = true;
-  group.add(buttress);
-
-  // Inward stone retaining bridge connecting tile platform to island hillside
-  const dirToCenter = new THREE.Vector3(-point.x, 0, -point.z).normalize();
-  const bridge = new THREE.Mesh(
-    new THREE.BoxGeometry(0.86, 0.42, 1.35),
-    material("#66718c", 0.9)
-  );
-  bridge.position.set(dirToCenter.x * 0.75, -0.18, dirToCenter.z * 0.75);
-  bridge.rotation.y = Math.atan2(dirToCenter.x, dirToCenter.z);
-  bridge.castShadow = true;
-  bridge.receiveShadow = true;
-  group.add(bridge);
+  islandCone.rotation.x = Math.PI;
+  islandCone.position.y = -0.52;
+  islandCone.castShadow = true;
+  group.add(islandCone);
 
   const top = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.74, 0.78, 0.16, 8),
-    material("#f4edd5"),
+    new THREE.CylinderGeometry(0.76, 0.8, 0.18, 8),
+    material("#f4edd5")
   );
-  top.position.y = 0.12;
+  top.position.y = 0.08;
   top.castShadow = true;
   top.receiveShadow = true;
   group.add(top);
 
   const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.62, 0.055, 5, 18),
-    new THREE.MeshStandardMaterial({ color: accent, roughness: 0.48 }),
+    new THREE.TorusGeometry(0.64, 0.055, 5, 18),
+    new THREE.MeshStandardMaterial({ color: accent, roughness: 0.45 })
   );
   rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.22;
+  rim.position.y = 0.2;
   group.add(rim);
 
-  // Monopoly tile level crown (Lv.2 silver collar, Lv.3 golden star pylon)
   const levelRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.71, 0.04, 6, 18),
+    new THREE.TorusGeometry(0.74, 0.045, 6, 20),
     new THREE.MeshStandardMaterial({ color: "#fbbf24", emissive: "#f59e0b", emissiveIntensity: 0.65, roughness: 0.25 })
   );
   levelRing.rotation.x = Math.PI / 2;
-  levelRing.position.y = 0.24;
+  levelRing.position.y = 0.22;
   levelRing.visible = false;
   group.add(levelRing);
 
+  const frontierBeacon = new THREE.Mesh(
+    new THREE.TorusGeometry(0.88, 0.045, 6, 24),
+    new THREE.MeshBasicMaterial({ color: "#fb923c", transparent: true, opacity: 0.9 })
+  );
+  frontierBeacon.rotation.x = Math.PI / 2;
+  frontierBeacon.position.y = 0.26;
+  frontierBeacon.visible = false;
+  group.add(frontierBeacon);
+
   const starCrown = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.14, 0),
-    new THREE.MeshStandardMaterial({ color: "#fde047", emissive: "#f59e0b", emissiveIntensity: 0.9, roughness: 0.2 })
+    new THREE.MeshStandardMaterial({ color: "#fde047", emissive: "#f59e0b", emissiveIntensity: 0.95, roughness: 0.2 })
   );
   starCrown.position.set(0, 1.5, 0);
   starCrown.visible = false;
   group.add(starCrown);
 
-  tileShape(group, kind);
+  tileShape(group, spec.kind);
   const shapeGroup = group.children[group.children.length - 1];
-  const { sprite: label, redrawLabel } = makeTileLabel(index, kind, icon, zoneAt(index));
+  const { sprite: label, redrawLabel } = makeFloorLabel(floor, spec.kind);
   group.add(label);
-  scene.add(group);
+  towerGroup.add(group);
 
-  return { group, baseY: point.y, top, rim, levelRing, starCrown, shapeGroup, label, accent, redrawLabel, locked: false, tileLevel: 1 };
+  return { group, floor, spec, baseY: point.y, top, rim, levelRing, frontierBeacon, starCrown, shapeGroup, label, accent, redrawLabel, locked: false, tileLevel: 1 };
+}
+
+function disposeObjectSubtree(root) {
+  root.traverse?.((obj) => {
+    if (obj.geometry?.dispose) obj.geometry.dispose();
+    const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+    mats.forEach((m) => {
+      if (m.map?.dispose) m.map.dispose();
+      m.dispose?.();
+    });
+  });
+}
+
+function createBridgeSpan(floor) {
+  const pA = getFloorPos(floor);
+  const pB = getFloorPos(floor + 1);
+  const g = new THREE.Group();
+  const stoneMat = material("#d8cfb8", 0.86);
+  for (let s = 1; s <= 3; s++) {
+    const k = s / 4;
+    const step = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.08, 8), stoneMat);
+    step.position.set(
+      pA.x + (pB.x - pA.x) * k,
+      pA.y + (pB.y - pA.y) * k + 0.05,
+      pA.z + (pB.z - pA.z) * k
+    );
+    step.castShadow = true;
+    g.add(step);
+  }
+  bridgeGroup.add(g);
+  return g;
+}
+
+function syncVisibleFloors(focusFloor, highestFloor, floorLevels, getSpec) {
+  if (!towerGroup || !bridgeGroup) return;
+  const minF = Math.max(1, Math.min(focusFloor, highestFloor) - 6);
+  const maxF = Math.max(highestFloor + 5, focusFloor + 7);
+  const want = new Set();
+  for (let f = minF; f <= maxF; f++) want.add(f);
+
+  for (const [f, node] of floorMap.entries()) {
+    if (!want.has(f)) {
+      towerGroup.remove(node.group);
+      disposeObjectSubtree(node.group);
+      floorMap.delete(f);
+    }
+  }
+  for (const [f, br] of bridgeMap.entries()) {
+    if (!want.has(f) || !want.has(f + 1)) {
+      bridgeGroup.remove(br);
+      disposeObjectSubtree(br);
+      bridgeMap.delete(f);
+    }
+  }
+  for (let f = minF; f <= maxF; f++) {
+    if (!floorMap.has(f)) {
+      const spec = getSpec ? getSpec(f) : window.GAME_CATALOG?.getFloorSpec?.(f) || { kind: "补给岛" };
+      floorMap.set(f, createFloorPlatform(f, spec));
+    }
+    if (f < maxF && !bridgeMap.has(f)) {
+      bridgeMap.set(f, createBridgeSpan(f));
+    }
+  }
+
+  floorMap.forEach((node, f) => {
+    const isLocked = f > highestFloor;
+    const isFrontier = f === highestFloor;
+    const isCurrent = f === currentFloorNum;
+    const tLv = isLocked ? 1 : Math.max(1, Math.min(3, Number(floorLevels?.[f]) || 1));
+    if (node.locked !== isLocked || node.tileLevel !== tLv) {
+      node.locked = isLocked;
+      node.tileLevel = tLv;
+      node.redrawLabel?.(isLocked, tLv);
+    }
+    node.group.position.y = node.baseY + (tLv >= 3 ? 0.22 : tLv === 2 ? 0.11 : 0);
+    if (node.levelRing) {
+      node.levelRing.visible = !isLocked && tLv >= 2;
+      node.levelRing.material.color.set(tLv >= 3 ? "#fbbf24" : "#cbd5e1");
+      node.levelRing.material.emissive.set(tLv >= 3 ? "#f59e0b" : "#38bdf8");
+    }
+    if (node.frontierBeacon) {
+      node.frontierBeacon.visible = isFrontier || teleportModeActive;
+      node.frontierBeacon.material.color.set(teleportModeActive ? "#38bdf8" : "#fb923c");
+    }
+    if (node.starCrown) node.starCrown.visible = !isLocked && tLv >= 3;
+    node.top?.material?.color.set(isLocked ? "#3c4a64" : tLv >= 3 ? "#fef3c7" : "#f4edd5");
+    if (node.shapeGroup) {
+      node.shapeGroup.scale.setScalar(isLocked ? 0.72 : tLv >= 3 ? 1.12 : 1);
+      node.shapeGroup.visible = true;
+    }
+    node.rim.material.color.set(
+      teleportModeActive ? "#38bdf8"
+      : isFrontier ? "#f97316"
+      : isLocked ? "#526382"
+      : isCurrent ? "#22c55e"
+      : tLv >= 3 ? "#f59e0b"
+      : node.accent
+    );
+  });
 }
 
 function createExplorer() {
@@ -905,65 +746,13 @@ function createExplorer() {
   return group;
 }
 
-function createRoute(kinds, icons, zoneAt) {
-  tileNodes = kinds.map((kind, index) => createPlatform(index, kind, icons[kind], zoneAt));
-
-  // Build stepped stone flights & wooden outer handrails connecting every adjacent tile around the island
-  const stepMat = material("#d8cfb8", 0.86);
-  const postMat = material("#7c583c", 0.88);
-  const railMat = new THREE.MeshStandardMaterial({ color: "#caa878", roughness: 0.65 });
-
-  for (let i = 0; i < ROUTE.length; i++) {
-    const a = ROUTE[i];
-    const b = ROUTE[(i + 1) % ROUTE.length];
-    const pA = new THREE.Vector3(a.x, a.y + 0.06, a.z);
-    const pB = new THREE.Vector3(b.x, b.y + 0.06, b.z);
-    const stepsCount = 4;
-    const tangent = new THREE.Vector3().subVectors(pB, pA);
-    const yaw = Math.atan2(tangent.x, tangent.z);
-    const radialOut = new THREE.Vector3((a.x + b.x) * 0.5, 0, (a.z + b.z) * 0.5).normalize().multiplyScalar(0.36);
-
-    for (let s = 1; s <= stepsCount; s++) {
-      const k = s / (stepsCount + 1);
-      const pos = new THREE.Vector3().lerpVectors(pA, pB, k);
-      const stair = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.14, 0.34), stepMat);
-      stair.position.copy(pos);
-      stair.rotation.y = yaw;
-      stair.castShadow = true;
-      stair.receiveShadow = true;
-      scene.add(stair);
-
-      if (s === 2 || s === 3) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.42, 6), postMat);
-        post.position.set(pos.x + radialOut.x, pos.y + 0.24, pos.z + radialOut.z);
-        post.castShadow = true;
-        scene.add(post);
-      }
-    }
-
-    // Continuous outer timber handrail beam along each stair flight
-    const railStart = pA.clone().add(new THREE.Vector3(radialOut.x, 0.42, radialOut.z));
-    const railEnd = pB.clone().add(new THREE.Vector3(radialOut.x, 0.42, radialOut.z));
-    const railDir = new THREE.Vector3().subVectors(railEnd, railStart);
-    const rail = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.03, 0.03, railDir.length(), 6),
-      railMat
-    );
-    rail.position.copy(railStart).add(railEnd).multiplyScalar(0.5);
-    rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), railDir.normalize());
-    scene.add(rail);
-  }
-
-  return tileNodes;
-}
-
-function moveExplorer(position, animate) {
-  const point = ROUTE[position];
+function moveExplorer(floorNum, animate) {
+  const point = getFloorPos(floorNum);
   if (!point || !player) return;
-  const node = tileNodes[position];
-  const lvlBoost = node && node.tileLevel >= 3 ? 0.26 : node && node.tileLevel >= 2 ? 0.13 : 0;
+  const node = floorMap.get(floorNum);
+  const lvlBoost = node && node.tileLevel >= 3 ? 0.22 : node && node.tileLevel >= 2 ? 0.11 : 0;
   playerStart.copy(player.position);
-  targetPlayer.set(point.x, point.y + 0.32 + lvlBoost, point.z);
+  targetPlayer.set(point.x, point.y + 0.28 + lvlBoost, point.z);
   playerTween = animate ? 0 : 1;
   if (!animate) player.position.copy(targetPlayer);
 }
@@ -1023,9 +812,8 @@ function createAlienThreat() {
   return { group, domeMat, bulbMats, beamMesh, beamMat };
 }
 
-function highlightTiles(indices = []) {
-  if (!scene || !Array.isArray(indices) || !indices.length) return;
-  // Clear prior beacon rings before placing new ones
+function highlightTiles(floors = []) {
+  if (!scene || !Array.isArray(floors) || !floors.length) return;
   activeEffects = activeEffects.filter((fx) => {
     if (fx.type === "tile-beacon") {
       scene.remove(fx.mesh);
@@ -1036,9 +824,8 @@ function highlightTiles(indices = []) {
     return true;
   });
   const now = performance.now();
-  indices.forEach((idx) => {
-    const pt = ROUTE[idx];
-    if (!pt) return;
+  floors.forEach((fl) => {
+    const pt = getFloorPos(fl);
     const mat = new THREE.MeshBasicMaterial({
       color: "#facc15",
       transparent: true,
@@ -1046,12 +833,21 @@ function highlightTiles(indices = []) {
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    const beacon = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.08, 8, 24), mat);
+    const beacon = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.08, 8, 24), mat);
     beacon.rotation.x = Math.PI / 2;
-    beacon.position.set(pt.x, pt.y + 0.48, pt.z);
+    beacon.position.set(pt.x, pt.y + 0.45, pt.z);
     scene.add(beacon);
-    activeEffects.push({ type: "tile-beacon", mesh: beacon, mat, baseY: pt.y + 0.48, start: now, duration: 6500 });
+    activeEffects.push({ type: "tile-beacon", mesh: beacon, mat, baseY: pt.y + 0.45, start: now, duration: 6500 });
   });
+}
+
+function playFloorBurst(floorNum, label, color = "#fde047") {
+  if (!scene || !popupGroup) return;
+  const pt = getFloorPos(floorNum);
+  const p = createPopupSprite(label, color);
+  p.sprite.position.set(pt.x, pt.y + 1.45, pt.z);
+  popupGroup.add(p.sprite);
+  burstPopups.push({ ...p, life: 1.25 });
 }
 
 function playEffect(type) {
@@ -1104,30 +900,59 @@ function playEffect(type) {
 function animate() {
   rafId = requestAnimationFrame(animate);
   if (paused || window.SDK_MANAGER?.isPaused?.()) return;
+  if (camera && controls) {
+    const dy = (camTargetGoalY - controls.target.y) * 0.08;
+    if (Math.abs(dy) > 0.002) {
+      controls.target.y += dy;
+      camera.position.y += dy;
+    }
+  }
   controls.update();
   const nowMs = performance.now();
   if (nowMs < cameraShakeUntil && camera) {
     camera.position.x += (Math.random() - 0.5) * 0.08;
     camera.position.y += (Math.random() - 0.5) * 0.08;
   }
-  for(const node of tileNodes){
-    const shape=node.group.userData.floatingShape;
-    if(shape)shape.position.y=.28+Math.sin(nowMs*.002+node.group.position.x)*.06;
-    if(node.starCrown?.visible){node.starCrown.rotation.y=nowMs*0.0022;node.starCrown.position.y=1.48+Math.sin(nowMs*0.003+node.group.position.x)*0.08;}
+  for (const node of floorMap.values()) {
+    const shape = node.group.userData.floatingShape;
+    if (shape) shape.position.y = 0.28 + Math.sin(nowMs * 0.002 + node.group.position.x) * 0.06;
+    if (node.starCrown?.visible) {
+      node.starCrown.rotation.y = nowMs * 0.0022;
+      node.starCrown.position.y = 1.48 + Math.sin(nowMs * 0.003 + node.group.position.x) * 0.08;
+    }
+    if (node.frontierBeacon?.visible) {
+      const s = 1 + Math.sin(nowMs * 0.006) * 0.1;
+      node.frontierBeacon.scale.set(s, s, 1);
+    }
   }
   const nowSec = nowMs * 0.001;
   if (alienPushBoost > 0) alienPushBoost = Math.max(0, alienPushBoost - 0.025);
   if (alienThreat) {
-    const r = 5.6 - threatState.ratio * 3.8 + alienPushBoost;
-    const y = 6.3 - threatState.ratio * 1.95 + Math.sin(nowSec * 2.1) * 0.18;
-    const speed = threatState.alert ? 0.65 : 0.28 + threatState.ratio * 0.2;
+    const bossPt = getFloorPos(threatState.bossFloor || 5);
+    const orbitR = 2.4 + alienPushBoost;
+    const speed = threatState.alert ? 0.85 : 0.42;
     const theta = nowSec * speed;
-    alienThreat.group.position.set(Math.cos(theta) * r, y, Math.sin(theta) * r * 0.85);
+    alienThreat.group.position.set(
+      bossPt.x + Math.cos(theta) * orbitR,
+      bossPt.y + 2.35 + Math.sin(nowSec * 2.1) * 0.16,
+      bossPt.z + Math.sin(theta) * orbitR * 0.85
+    );
     alienThreat.group.rotation.y = nowSec * (threatState.alert ? 2.4 : 0.9);
     const pulse = 0.55 + Math.sin(nowSec * 5.2) * 0.45;
-    alienThreat.bulbMats.forEach(m => { m.emissiveIntensity = threatState.alert ? 0.8 + pulse * 1.1 : 0.65; });
+    alienThreat.bulbMats.forEach((m) => { m.emissiveIntensity = threatState.alert ? 0.8 + pulse * 1.1 : 0.65; });
     alienThreat.beamMesh.visible = !!threatState.alert;
     if (threatState.alert) alienThreat.beamMat.opacity = 0.12 + pulse * 0.15;
+  }
+  for (let i = burstPopups.length - 1; i >= 0; i--) {
+    const bp = burstPopups[i];
+    bp.life -= 0.018;
+    bp.sprite.position.y += 0.025;
+    bp.sprite.material.opacity = Math.max(0, Math.min(1, bp.life * 1.2));
+    if (bp.life <= 0) {
+      popupGroup?.remove(bp.sprite);
+      bp.dispose?.();
+      burstPopups.splice(i, 1);
+    }
   }
   if (activeEffects.length) {
     activeEffects = activeEffects.filter((fx) => {
@@ -1195,19 +1020,19 @@ function setCameraPreset(isMobile) {
   if (!camera || !controls) return;
   mobileCameraMode = isMobile;
   camera.fov = isMobile ? 48 : 34;
-  controls.target.set(0, isMobile ? 1.25 : 1.35, 0);
-  // Fit the entire sculpted floating island, all 15 spiral staircase tiles, labels & sails in viewport.
+  camTargetGoalY = currentFocusFloor <= 2 ? (isMobile ? 1.8 : 1.9) : getFloorPos(currentFocusFloor).y - 0.4;
+  controls.target.set(0, camTargetGoalY, 0);
   const verticalFov = THREE.MathUtils.degToRad(camera.fov);
   const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect);
-  const fitRadius = isMobile ? 6.9 : 6.1;
+  const fitRadius = isMobile ? 7.1 : 6.3;
   const distance = fitRadius / Math.sin(Math.min(verticalFov, horizontalFov) / 2);
-  const direction = new THREE.Vector3(isMobile ? 9.8 : 10.6, isMobile ? 11.2 : 9.4, isMobile ? 16.5 : 15.2).normalize();
+  const direction = new THREE.Vector3(isMobile ? 9.8 : 10.6, isMobile ? 10.6 : 8.8, isMobile ? 16.5 : 15.2).normalize();
   camera.position.copy(controls.target).addScaledVector(direction, distance);
   controls.minDistance = distance * 0.65;
-  controls.maxDistance = distance * 1.45;
-  camera.far = Math.max(85, distance * 2.2);
-  scene.fog.near = distance + 9.0;
-  scene.fog.far = distance + 40;
+  controls.maxDistance = distance * 1.55;
+  camera.far = Math.max(120, distance * 2.5);
+  scene.fog.near = distance + 12.0;
+  scene.fog.far = distance + 48;
   camera.updateProjectionMatrix();
   controls.update();
 }
@@ -1267,9 +1092,12 @@ function initialize(container, kinds, icons, zoneAt) {
   container.appendChild(renderer.domElement);
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let pressed=null;
   renderer.domElement.addEventListener('pointerdown',event=>{pressed={x:event.clientX,y:event.clientY};});
-  renderer.domElement.addEventListener('pointerup',event=>{
-    if(!pressed||Math.hypot(event.clientX-pressed.x,event.clientY-pressed.y)>8){pressed=null;return}
-    pressed=null;const rect=renderer.domElement.getBoundingClientRect();pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);
+  renderer.domElement.addEventListener('pointerup', event => {
+    if (!pressed || Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 8) { pressed = null; return; }
+    pressed = null;
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
     if (homeGroup) {
       const homeHits = raycaster.intersectObject(homeGroup, true);
       if (homeHits.length) { window.dispatchEvent(new CustomEvent('island-home-selected')); return; }
@@ -1278,9 +1106,13 @@ function initialize(container, kinds, icons, zoneAt) {
       const threatHits = raycaster.intersectObject(alienThreat.group, true);
       if (threatHits.length) { window.dispatchEvent(new CustomEvent('island-threat-selected')); return; }
     }
-    const hits=raycaster.intersectObjects(tileNodes.map(node=>node.group),true);if(!hits.length)return;
-    let target=hits[0].object;while(target.parent&&!tileNodes.some(node=>node.group===target))target=target.parent;
-    const index=tileNodes.findIndex(node=>node.group===target);if(index>=0)window.dispatchEvent(new CustomEvent('map-tile-selected',{detail:{index}}));
+    const floorGroups = [...floorMap.values()].map(node => node.group);
+    const hits = raycaster.intersectObjects(floorGroups, true);
+    if (!hits.length) return;
+    let target = hits[0].object;
+    while (target.parent && !target.userData.floor) target = target.parent;
+    const floor = target.userData.floor;
+    if (floor) window.dispatchEvent(new CustomEvent('map-tile-selected', { detail: { floor, index: floor - 1 } }));
   });
   renderer.domElement.addEventListener('pointercancel',()=>{pressed=null});
 
@@ -1306,12 +1138,15 @@ function initialize(container, kinds, icons, zoneAt) {
   addWingsAndSails();
   addClouds();
   addSeasonalParticles();
-  createRoute(kinds, icons, zoneAt);
+  bridgeGroup = new THREE.Group();
+  towerGroup = new THREE.Group();
+  popupGroup = new THREE.Group();
+  scene.add(bridgeGroup, towerGroup, popupGroup);
   player = createExplorer();
   alienThreat = createAlienThreat();
   unsubscribeLang?.();
   unsubscribeLang = onLangChange(() => {
-    tileNodes.forEach((node) => node.redrawLabel?.());
+    floorMap.forEach((node) => node.redrawLabel?.());
     redrawExplorerTag?.();
     redrawHomeTag?.();
   });
@@ -1339,14 +1174,29 @@ function initialize(container, kinds, icons, zoneAt) {
  * Create the scene lazily on the first game render call.
  * This keeps the module load independent from the page's game data boot order.
  */
-function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, yardDecors = [], yardPlacements = null, tileLevels = [], season = 0, activeTileCount = TOTAL_TILES, threatWave = 1, threatRatio = 0, threatAlert = false, threatColor = "#a855f7" }) {
+function render(container, opts = {}) {
+  const {
+    kinds = [], icons = {}, zoneAt = () => "森林",
+    currentFloor = 1, highestFloor = 1, focusFloor = currentFloor,
+    floorLevels = {}, getFloorSpec = null, teleportMode = false,
+    animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal',
+    furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0,
+    yardDecors = [], yardPlacements = null, season = 0,
+    threatWave = 1, threatRatio = 0, threatAlert = false, threatColor = "#a855f7"
+  } = opts;
   if (!renderer) {
     const ready = initialize(container, kinds, icons, zoneAt);
     if (ready === false) return;
   }
   applySeasonTheme(season);
-  currentActiveTiles = Math.max(1, Math.min(TOTAL_TILES, Number(activeTileCount) || TOTAL_TILES));
+  currentHighestFloor = Math.max(1, Number(highestFloor) || 1);
+  currentFloorNum = Math.max(1, Number(currentFloor) || 1);
+  currentFocusFloor = Math.max(0, Number(focusFloor) || 0);
+  teleportModeActive = !!teleportMode;
+  camTargetGoalY = currentFocusFloor <= 2 ? (mapHost.clientWidth < 600 ? 1.8 : 1.9) : getFloorPos(currentFocusFloor).y - 0.4;
+
   threatState.wave = threatWave;
+  threatState.bossFloor = Math.ceil(currentHighestFloor / 5) * 5;
   threatState.ratio = Math.max(0, Math.min(1, threatRatio));
   threatState.alert = !!threatAlert;
   threatState.color = threatColor || "#a855f7";
@@ -1354,34 +1204,12 @@ function render(container, { kinds, icons, zoneAt, position, animate: shouldAnim
     alienThreat.domeMat.color.set(threatState.color);
     alienThreat.domeMat.emissive.set(threatState.color);
   }
-  tileNodes.forEach((node, index) => {
-    const isLocked = index >= currentActiveTiles;
-    const tLv = isLocked ? 1 : Math.max(1, Math.min(3, Number(tileLevels?.[index]) || 1));
-    if (node.locked !== isLocked || node.tileLevel !== tLv) {
-      node.locked = isLocked;
-      node.tileLevel = tLv;
-      node.redrawLabel?.(isLocked, tLv);
-    }
-    node.group.position.y = node.baseY + (tLv >= 3 ? 0.26 : tLv === 2 ? 0.13 : 0);
-    if (node.levelRing) {
-      node.levelRing.visible = !isLocked && tLv >= 2;
-      node.levelRing.material.color.set(tLv >= 3 ? "#fbbf24" : "#cbd5e1");
-      node.levelRing.material.emissive.set(tLv >= 3 ? "#f59e0b" : "#38bdf8");
-    }
-    if (node.starCrown) node.starCrown.visible = !isLocked && tLv >= 3;
-    node.top?.material?.color.set(isLocked ? "#3c4a64" : tLv >= 3 ? "#fef3c7" : "#f4edd5");
-    if (node.shapeGroup) {
-      node.shapeGroup.scale.setScalar(isLocked ? 0.68 : tLv >= 3 ? 1.12 : 1);
-      node.shapeGroup.visible = !isLocked;
-    }
-    node.rim.material.color.set(isLocked ? "#526382" : index === position ? "#f28c55" : tLv >= 3 ? "#f59e0b" : node.accent);
-  });
-  moveExplorer(position, shouldAnimate);
+  syncVisibleFloors(currentFocusFloor || 1, currentHighestFloor, floorLevels, getFloorSpec);
+  moveExplorer(currentFloorNum, shouldAnimate);
   updateHome(homeLevel, homeStyle, furniture, gardenTrees, islandIntegrity, matureTrees, yardDecors, yardPlacements);
   container.dataset.ready = "1";
-  container.dataset.position = String(position);
-  container.dataset.nodeCount = String(kinds.length);
-  container.dataset.activeTiles = String(currentActiveTiles);
+  container.dataset.position = String(currentFloorNum);
+  container.dataset.highestFloor = String(currentHighestFloor);
   container.dataset.homeLevel = String(homeLevel);
   container.dataset.season = String(currentSeason);
   container.dataset.threatWave = String(threatWave);
@@ -1391,8 +1219,13 @@ function render(container, { kinds, icons, zoneAt, position, animate: shouldAnim
 window.ISLAND_MAP = Object.freeze({
   render,
   playEffect,
+  playFloorBurst,
   highlightTiles,
-  stepDuration: 360,
+  focusFloor(floorNum) {
+    currentFocusFloor = Math.max(0, Number(floorNum) || 0);
+    camTargetGoalY = currentFocusFloor <= 2 ? (mapHost?.clientWidth < 600 ? 1.8 : 1.9) : getFloorPos(currentFocusFloor).y - 0.4;
+  },
+  stepDuration: 320,
   resetCamera() {
     if (!controls || !camera) return;
     setCameraPreset(mapHost.clientWidth < 600);
@@ -1408,18 +1241,17 @@ window.ISLAND_MAP = Object.freeze({
   getDebugBounds() {
     if (!renderer || !camera) return null;
     const rect = renderer.domElement.getBoundingClientRect();
-    const tiles = ROUTE.map((pt, idx) => {
+    const tiles = [...floorMap.values()].map((node) => {
+      const pt = getFloorPos(node.floor);
       const v = new THREE.Vector3(pt.x, pt.y + 0.15, pt.z).project(camera);
       return {
-        index: idx,
+        floor: node.floor,
+        index: node.floor - 1,
         x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
         y: rect.top + (-v.y * 0.5 + 0.5) * rect.height
       };
     });
-    return {
-      camPos: camera.position.toArray(),
-      tiles
-    };
+    return { camPos: camera.position.toArray(), tiles };
   }
 });
 
