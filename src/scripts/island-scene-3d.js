@@ -6,8 +6,8 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v11";
-import { applyDioramaEnv, createGlowSprite } from "./scene3d-shared.js?v=cg-v11";
+import { t, onLangChange } from "./i18n.js?v=cg-v12";
+import { applyDioramaEnv, createGlowSprite } from "./scene3d-shared.js?v=cg-v12";
 
 const TOTAL_TILES = window.GAME_DATA.boardKinds.length;
 const ROUTE = Array.from({ length: TOTAL_TILES }, (_, index) => {
@@ -145,6 +145,10 @@ let unsubscribeLang = null;
 let paused = false;
 let currentSeason = -1;
 let alienThreat = null;
+let currentActiveTiles = TOTAL_TILES;
+let activeEffects = [];
+let cameraShakeUntil = 0;
+let alienPushBoost = 0;
 const threatState = { wave: 1, ratio: 0, alert: false, color: "#a855f7" };
 const seasonRefs = {
   hemi: null,
@@ -223,7 +227,7 @@ function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, isla
     }
   }
   if (level > 0) {
-    part(new THREE.BoxGeometry(1.16, 0.98, 0.94), ['', '#f4dfb7', '#d6e4bc', '#d5c9eb'][level], 0, 0.52, 0);
+    part(new THREE.BoxGeometry(1.16, 0.98, 0.94), ['', '#f4dfb7', '#d6e4bc', '#d5c9eb', '#bfd8f2', '#f7e5b7'][level] || '#d5c9eb', 0, 0.52, 0);
     part(new THREE.ConeGeometry(0.98, 0.56, 4), { teal: '#619aa1', rose: '#d68e81', violet: '#796b9d' }[style] || '#619aa1', 0, 1.24, 0).rotation.y = Math.PI / 4;
     part(new THREE.BoxGeometry(0.24, 0.5, 0.04), '#9d7858', 0, 0.3, 0.49);
     const winMat = new THREE.MeshStandardMaterial({
@@ -244,7 +248,7 @@ function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, isla
       part(new THREE.BoxGeometry(0.24, 0.2, 0.84), '#9f7653', x, 0.12, 0.22);
       [0, 0.32, 0.62].forEach(z => part(new THREE.SphereGeometry(0.14, 6, 5), '#84b885', x, 0.34, z));
     });
-    if (level === 3) {
+    if (level >= 3) {
       const telescope = part(new THREE.CylinderGeometry(0.13, 0.095, 0.75, 8), '#e6c97f', 0, 1.72, 0);
       telescope.rotation.z = -0.9;
       const lens = new THREE.Mesh(
@@ -253,6 +257,34 @@ function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, isla
       );
       lens.position.set(0.32, 1.96, 0);
       homeGroup.add(lens);
+    }
+    if (level >= 4) {
+      // Lv.4 Floating Fortress: 4 glowing defense bastion pylons
+      [[-0.95, -0.78], [0.95, -0.78], [-0.95, 0.78], [0.95, 0.78]].forEach(([bx, bz]) => {
+        part(new THREE.CylinderGeometry(0.11, 0.14, 0.72, 6), '#64748b', bx, 0.38, bz);
+        const beacon = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.12, 0),
+          new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#38bdf8', emissiveIntensity: 1.2, roughness: 0.2 })
+        );
+        beacon.position.set(bx, 0.84, bz);
+        homeGroup.add(beacon);
+      });
+    }
+    if (level >= 5) {
+      // Lv.5 Star Citadel: Golden energy halo & crystal spire
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.76, 0.045, 8, 28),
+        new THREE.MeshStandardMaterial({ color: '#fde68a', emissive: '#f59e0b', emissiveIntensity: 1.1, roughness: 0.25 })
+      );
+      halo.rotation.x = Math.PI / 2;
+      halo.position.set(0, 1.78, 0);
+      homeGroup.add(halo);
+      const spire = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.18, 0),
+        new THREE.MeshStandardMaterial({ color: '#fff4b8', emissive: '#fbbf24', emissiveIntensity: 1.3, roughness: 0.15 })
+      );
+      spire.position.set(0, 2.08, 0);
+      homeGroup.add(spire);
     }
     if (furniture.includes('cat-bed')) {
       part(new THREE.CylinderGeometry(0.24, 0.26, 0.09, 12), '#e5b894', -0.78, 0.12, 0.68);
@@ -312,7 +344,7 @@ function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0, isla
   redrawHomeTag();
   const hTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: hTex, transparent: true, depthTest: true, depthWrite: false }));
   hTag.scale.set(1.22, 0.29, 1);
-  hTag.position.y = level === 3 ? 2.15 : level > 0 ? 1.85 : 1.08;
+  hTag.position.y = level >= 4 ? 2.48 : level === 3 ? 2.15 : level > 0 ? 1.85 : 1.08;
   homeGroup.add(hTag);
 
   scene.add(homeGroup);
@@ -622,18 +654,20 @@ function makeTileLabel(index, kind, icon, zone) {
   const context = canvas.getContext("2d");
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  let lastLocked = false;
 
-  const redrawLabel = () => {
+  const redrawLabel = (locked = lastLocked) => {
+    lastLocked = !!locked;
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.lineWidth = 7;
-    context.strokeStyle = "#fffbea";
-    context.fillStyle = "#294a42";
-    drawFittedText(context, `${index + 1} ${t(kind)}`, 150, 32, 276, 28, 16, true);
+    context.strokeStyle = locked ? "#1e293b" : "#fffbea";
+    context.fillStyle = locked ? "#94a3b8" : "#294a42";
+    drawFittedText(context, locked ? `${index + 1} 🔒` : `${index + 1} ${t(kind)}`, 150, 32, 276, 28, 16, true);
     texture.needsUpdate = true;
   };
-  redrawLabel();
+  redrawLabel(false);
 
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
     map: texture,
@@ -727,11 +761,12 @@ function createPlatform(index, kind, icon, zoneAt) {
   group.add(rim);
 
   tileShape(group, kind);
+  const shapeGroup = group.children[group.children.length - 1];
   const { sprite: label, redrawLabel } = makeTileLabel(index, kind, icon, zoneAt(index));
   group.add(label);
   scene.add(group);
 
-  return { group, rim, label, accent, redrawLabel };
+  return { group, top, rim, shapeGroup, label, accent, redrawLabel, locked: false };
 }
 
 function createExplorer() {
@@ -914,14 +949,67 @@ function createAlienThreat() {
   return { group, domeMat, bulbMats, beamMesh, beamMat };
 }
 
+function playEffect(type) {
+  if (!scene || !renderer) return;
+  const now = performance.now();
+  if (type === "shield-push") {
+    alienPushBoost = 2.4;
+    const mat = new THREE.MeshBasicMaterial({
+      color: "#38bdf8",
+      transparent: true,
+      opacity: 0.42,
+      wireframe: true,
+      depthWrite: false
+    });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(4.5, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), mat);
+    dome.position.set(0, 1.4, 0);
+    scene.add(dome);
+    activeEffects.push({ type, mesh: dome, mat, start: now, duration: 1550 });
+  } else if (type === "siege-laser" && alienThreat) {
+    cameraShakeUntil = now + 700;
+    const from = alienThreat.group.position.clone();
+    const to = new THREE.Vector3(0.05, 3.1, 0.15);
+    const dir = new THREE.Vector3().subVectors(to, from);
+    const mat = new THREE.MeshBasicMaterial({
+      color: "#fb7185",
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false
+    });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.18, Math.max(0.5, dir.length()), 8), mat);
+    beam.position.copy(from).add(to).multiplyScalar(0.5);
+    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    scene.add(beam);
+    activeEffects.push({ type, mesh: beam, mat, start: now, duration: 850 });
+  } else if (type === "upgrade-glow") {
+    const mat = new THREE.MeshBasicMaterial({
+      color: "#fde047",
+      transparent: true,
+      opacity: 0.48,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.35, 4.2, 20, 1, true), mat);
+    pillar.position.set(0.05, 4.6, 0.15);
+    scene.add(pillar);
+    activeEffects.push({ type, mesh: pillar, mat, start: now, duration: 1500 });
+  }
+}
+
 function animate() {
   rafId = requestAnimationFrame(animate);
   if (paused || window.SDK_MANAGER?.isPaused?.()) return;
   controls.update();
-  for(const node of tileNodes){const shape=node.group.userData.floatingShape;if(shape)shape.position.y=.28+Math.sin(performance.now()*.002+node.group.position.x)*.06;}
-  const nowSec = performance.now() * 0.001;
+  const nowMs = performance.now();
+  if (nowMs < cameraShakeUntil && camera) {
+    camera.position.x += (Math.random() - 0.5) * 0.08;
+    camera.position.y += (Math.random() - 0.5) * 0.08;
+  }
+  for(const node of tileNodes){const shape=node.group.userData.floatingShape;if(shape)shape.position.y=.28+Math.sin(nowMs*.002+node.group.position.x)*.06;}
+  const nowSec = nowMs * 0.001;
+  if (alienPushBoost > 0) alienPushBoost = Math.max(0, alienPushBoost - 0.025);
   if (alienThreat) {
-    const r = 5.6 - threatState.ratio * 3.8;
+    const r = 5.6 - threatState.ratio * 3.8 + alienPushBoost;
     const y = 6.3 - threatState.ratio * 1.95 + Math.sin(nowSec * 2.1) * 0.18;
     const speed = threatState.alert ? 0.65 : 0.28 + threatState.ratio * 0.2;
     const theta = nowSec * speed;
@@ -931,6 +1019,31 @@ function animate() {
     alienThreat.bulbMats.forEach(m => { m.emissiveIntensity = threatState.alert ? 0.8 + pulse * 1.1 : 0.65; });
     alienThreat.beamMesh.visible = !!threatState.alert;
     if (threatState.alert) alienThreat.beamMat.opacity = 0.12 + pulse * 0.15;
+  }
+  if (activeEffects.length) {
+    activeEffects = activeEffects.filter((fx) => {
+      const u = (nowMs - fx.start) / fx.duration;
+      if (u >= 1) {
+        scene.remove(fx.mesh);
+        fx.mesh.geometry?.dispose?.();
+        fx.mat?.dispose?.();
+        return false;
+      }
+      if (fx.type === "shield-push") {
+        const sc = 0.72 + u * 0.45;
+        fx.mesh.scale.set(sc, sc, sc);
+        fx.mesh.rotation.y += 0.02;
+        fx.mat.opacity = 0.48 * (1 - u);
+      } else if (fx.type === "siege-laser") {
+        fx.mat.opacity = 0.9 * (1 - u);
+      } else if (fx.type === "upgrade-glow") {
+        const sc = 0.8 + u * 0.6;
+        fx.mesh.scale.set(sc, 1 + u * 0.4, sc);
+        fx.mesh.position.y = 4.2 + u * 1.2;
+        fx.mat.opacity = 0.5 * (1 - u);
+      }
+      return true;
+    });
   }
   for (const s of homeDamageSmoke) {
     s.mesh.position.y = s.baseY + ((nowSec * 0.45 + s.phase) % 0.8);
@@ -1112,12 +1225,13 @@ function initialize(container, kinds, icons, zoneAt) {
  * Create the scene lazily on the first game render call.
  * This keeps the module load independent from the page's game data boot order.
  */
-function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, season = 0, threatWave = 1, threatRatio = 0, threatAlert = false, threatColor = "#a855f7" }) {
+function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, season = 0, activeTileCount = TOTAL_TILES, threatWave = 1, threatRatio = 0, threatAlert = false, threatColor = "#a855f7" }) {
   if (!renderer) {
     const ready = initialize(container, kinds, icons, zoneAt);
     if (ready === false) return;
   }
   applySeasonTheme(season);
+  currentActiveTiles = Math.max(1, Math.min(TOTAL_TILES, Number(activeTileCount) || TOTAL_TILES));
   threatState.wave = threatWave;
   threatState.ratio = Math.max(0, Math.min(1, threatRatio));
   threatState.alert = !!threatAlert;
@@ -1127,13 +1241,24 @@ function render(container, { kinds, icons, zoneAt, position, animate: shouldAnim
     alienThreat.domeMat.emissive.set(threatState.color);
   }
   tileNodes.forEach((node, index) => {
-    node.rim.material.color.set(index === position ? "#f28c55" : node.accent);
+    const isLocked = index >= currentActiveTiles;
+    if (node.locked !== isLocked) {
+      node.locked = isLocked;
+      node.redrawLabel?.(isLocked);
+    }
+    node.top?.material?.color.set(isLocked ? "#3c4a64" : "#f4edd5");
+    if (node.shapeGroup) {
+      node.shapeGroup.scale.setScalar(isLocked ? 0.68 : 1);
+      node.shapeGroup.visible = !isLocked;
+    }
+    node.rim.material.color.set(isLocked ? "#526382" : index === position ? "#f28c55" : node.accent);
   });
   moveExplorer(position, shouldAnimate);
   updateHome(homeLevel, homeStyle, furniture, gardenTrees, islandIntegrity, matureTrees);
   container.dataset.ready = "1";
   container.dataset.position = String(position);
   container.dataset.nodeCount = String(kinds.length);
+  container.dataset.activeTiles = String(currentActiveTiles);
   container.dataset.homeLevel = String(homeLevel);
   container.dataset.season = String(currentSeason);
   container.dataset.threatWave = String(threatWave);
@@ -1142,6 +1267,7 @@ function render(container, { kinds, icons, zoneAt, position, animate: shouldAnim
 
 window.ISLAND_MAP = Object.freeze({
   render,
+  playEffect,
   stepDuration: 360,
   resetCamera() {
     if (!controls || !camera) return;

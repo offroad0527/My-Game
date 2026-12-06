@@ -558,5 +558,329 @@
     return { refreshLang: render };
   }
 
-  window.CHALLENGE_GAMES = { mountSpotDiff, mountPackingPuzzle };
+  /* ===================== 3. 实时通电配电箱（连线维修） ===================== */
+  const WIRE_CHANNELS = [
+    { id: "red", icon: "⚡", color: "#fb7185", glow: "rgba(251,113,133,0.45)", label: "主供电" },
+    { id: "blue", icon: "🔋", color: "#38bdf8", glow: "rgba(56,189,248,0.45)", label: "护盾总线" },
+    { id: "amber", icon: "🔥", color: "#fbbf24", glow: "rgba(251,191,36,0.45)", label: "热能稳压" },
+    { id: "purple", icon: "🧲", color: "#c084fc", glow: "rgba(192,132,252,0.45)", label: "引力稳频" }
+  ];
+
+  function mountFaultWiring({
+    container,
+    repairKitCount = 0,
+    hasShield = false,
+    hasFlame = false,
+    onFixed,
+    onBypass,
+    onUseShield,
+    onUseFlame,
+    onUseRepairKit
+  }) {
+    const W = 440, H = 268;
+    const leftNodes = WIRE_CHANNELS.map((ch, i) => ({ ...ch, x: 58, y: 42 + i * 60 }));
+    // Always shuffle right ports out of identical order so player genuinely wires across
+    const rightOrder = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+    if (rightOrder.every((v, idx) => v === idx)) {
+      [rightOrder[0], rightOrder[3]] = [rightOrder[3], rightOrder[0]];
+    }
+    const rightNodes = rightOrder.map((origIdx, i) => ({
+      ...WIRE_CHANNELS[origIdx],
+      x: W - 58,
+      y: 42 + i * 60
+    }));
+
+    const connected = new Set(); // channel ids
+    const sparks = [];
+    let resolved = false;
+    let activeDrag = null; // { channel, px, py }
+    let selectedLeft = null; // tap-left fallback for accessibility
+    let statusState = { key: "按住左侧通电端子拖向右侧对应接口（或依次点击两边接头）" };
+    let raf = 0;
+
+    function spawnSparks(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 1.4 + Math.random() * 2.8;
+        sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1, color });
+      }
+    }
+
+    function forceResolveAll() {
+      WIRE_CHANNELS.forEach((ch) => connected.add(ch.id));
+      resolved = true;
+      updateDOM();
+    }
+
+    function updateDOM() {
+      const voltPct = Math.round((connected.size / WIRE_CHANNELS.length) * 100);
+      const pctEl = container.querySelector("#fault-volt-pct");
+      const fillEl = container.querySelector("#fault-volt-fill");
+      const msgEl = container.querySelector("#fault-hint-msg");
+      if (pctEl) pctEl.textContent = `${voltPct}%`;
+      if (fillEl) fillEl.style.width = `${voltPct}%`;
+      if (msgEl) msgEl.textContent = t(statusState.key, statusState.params);
+      container.querySelectorAll(".fault-action-btn").forEach((b) => {
+        b.disabled = resolved || (b.id === "use-repair-kit" && !repairKitCount);
+      });
+    }
+
+    container.innerHTML =
+      '<div class="fault-wire-wrap">' +
+        '<div class="fault-voltage-head"><span>⚡ ' + t("配电箱实时通电") + '</span><b id="fault-volt-pct">0%</b></div>' +
+        '<div class="fault-voltage-bar"><span id="fault-volt-fill" style="width:0%"></span></div>' +
+        '<canvas id="fault-wire-canvas" class="fault-wire-canvas" width="' + W + '" height="' + H + '"></canvas>' +
+        '<p id="fault-hint-msg" class="fault-hint-line">' + t(statusState.key) + '</p>' +
+      '</div>' +
+      '<div class="diff-toolbar">' +
+        (hasShield ? '<button id="use-shield-guard" class="item-choice fault-action-btn">🛡️ ' + t("护盾卡免疫故障 (+10%护岛 退敌1步)") + '</button>' : '') +
+        (hasFlame ? '<button id="use-flame-fan" class="item-choice fault-action-btn">🔥 ' + t("喷火扇烧穿故障 (+10%护岛 退敌1步)") + '</button>' : '') +
+        '<button id="use-repair-kit" class="item-choice fault-action-btn" ' + (repairKitCount ? '' : 'disabled') + '>🧰 ' + t("使用维修包（剩余 {count}）", { count: repairKitCount }) + '</button>' +
+        '<button id="bypass" class="item-choice fault-action-btn">' + t("绕过：拿零件（外星舰提前逼近 1 步）") + '</button>' +
+      '</div>';
+
+    const canvas = container.querySelector("#fault-wire-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const toCanvasCoords = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * W,
+        y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * H
+      };
+    };
+
+    const tryConnect = (leftCh, rightCh) => {
+      if (resolved || !leftCh || !rightCh) return false;
+      const rn = rightNodes.find((n) => n.id === rightCh.id);
+      if (leftCh.id === rightCh.id) {
+        connected.add(leftCh.id);
+        sfx("assemble");
+        if (rn) spawnSparks(rn.x, rn.y, leftCh.color, 18);
+        if (connected.size === WIRE_CHANNELS.length) {
+          resolved = true;
+          statusState = { key: "⚡ 电网满载通电！浮岛 +10%，外星舰已被能量冲击逼退 1 步！" };
+          updateDOM();
+          onFixed?.();
+        } else {
+          statusState = { key: "已接通「{label}」（{done}/{total}）", params: { label: t(leftCh.label), done: connected.size, total: WIRE_CHANNELS.length } };
+          updateDOM();
+        }
+        return true;
+      }
+      sfx("error");
+      if (rn) spawnSparks(rn.x, rn.y, "#f43f5e", 10);
+      statusState = { key: "接口颜色不匹配，火花四溅！请连到相同符号接口。" };
+      updateDOM();
+      return false;
+    };
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (resolved) return;
+      const pt = toCanvasCoords(e);
+      const hitLeft = leftNodes.find((n) => !connected.has(n.id) && Math.hypot(pt.x - n.x, pt.y - n.y) <= 32);
+      if (hitLeft) {
+        canvas.setPointerCapture?.(e.pointerId);
+        activeDrag = { channel: hitLeft, px: pt.x, py: pt.y };
+        selectedLeft = hitLeft;
+        sfx("click");
+        return;
+      }
+      if (selectedLeft) {
+        const hitRight = rightNodes.find((n) => !connected.has(n.id) && Math.hypot(pt.x - n.x, pt.y - n.y) <= 34);
+        if (hitRight) {
+          const picked = selectedLeft;
+          selectedLeft = null;
+          tryConnect(picked, hitRight);
+        }
+      }
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!activeDrag || resolved) return;
+      const pt = toCanvasCoords(e);
+      activeDrag.px = pt.x;
+      activeDrag.py = pt.y;
+    });
+
+    const endDrag = (e) => {
+      if (!activeDrag) return;
+      const pt = toCanvasCoords(e);
+      const dragChannel = activeDrag.channel;
+      activeDrag = null;
+      const hitRight = rightNodes.find((n) => !connected.has(n.id) && Math.hypot(pt.x - n.x, pt.y - n.y) <= 38);
+      if (hitRight) {
+        selectedLeft = null;
+        tryConnect(dragChannel, hitRight);
+      }
+    };
+    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointercancel", () => { activeDrag = null; });
+
+    container.querySelector("#use-shield-guard")?.addEventListener("click", () => {
+      if (resolved) return;
+      const msg = onUseShield?.();
+      if (msg) statusState = msg;
+      forceResolveAll();
+    });
+    container.querySelector("#use-flame-fan")?.addEventListener("click", () => {
+      if (resolved) return;
+      const msg = onUseFlame?.();
+      if (msg) statusState = msg;
+      forceResolveAll();
+    });
+    container.querySelector("#use-repair-kit")?.addEventListener("click", () => {
+      if (resolved || !repairKitCount) return;
+      const msg = onUseRepairKit?.();
+      if (msg) statusState = msg;
+      forceResolveAll();
+    });
+    container.querySelector("#bypass")?.addEventListener("click", () => {
+      if (resolved) return;
+      resolved = true;
+      const msg = onBypass?.();
+      if (msg) statusState = msg;
+      updateDOM();
+    });
+
+    const drawWire = (x1, y1, x2, y2, color, glow, tNow, pulse) => {
+      const cx1 = x1 + (x2 - x1) * 0.45;
+      const cx2 = x2 - (x2 - x1) * 0.45;
+      ctx.save();
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.bezierCurveTo(cx1, y1, cx2, y2, x2, y2);
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      if (pulse) {
+        const u = (tNow * 0.9) % 1;
+        const iu = 1 - u;
+        const px = iu * iu * iu * x1 + 3 * iu * iu * u * cx1 + 3 * iu * u * u * cx2 + u * u * u * x2;
+        const py = iu * iu * iu * y1 + 3 * iu * iu * u * y1 + 3 * iu * u * u * y2 + u * u * u * y2;
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
+    const drawFrame = (now) => {
+      if (!canvas.isConnected) return;
+      raf = requestAnimationFrame(drawFrame);
+      const tSec = now * 0.001;
+      ctx.clearRect(0, 0, W, H);
+
+      // Subtle circuit board trace background
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+      ctx.lineWidth = 1;
+      for (let gx = 40; gx < W; gx += 40) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+      }
+      for (let gy = 30; gy < H; gy += 30) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+      }
+
+      // Draw locked wires
+      for (const id of connected) {
+        const ln = leftNodes.find((n) => n.id === id);
+        const rn = rightNodes.find((n) => n.id === id);
+        if (ln && rn) drawWire(ln.x + 22, ln.y, rn.x - 22, rn.y, ln.color, ln.glow, tSec, true);
+      }
+
+      // Draw active dragging wire
+      if (activeDrag) {
+        drawWire(
+          activeDrag.channel.x + 22,
+          activeDrag.channel.y,
+          activeDrag.px,
+          activeDrag.py,
+          activeDrag.channel.color,
+          activeDrag.channel.glow,
+          tSec,
+          false
+        );
+      }
+
+      // Draw terminal sockets
+      const drawPort = (node, isRight) => {
+        const done = connected.has(node.id);
+        const isSel = !isRight && selectedLeft?.id === node.id;
+        ctx.save();
+        ctx.fillStyle = done ? node.color : isSel ? "#334155" : "#1e293b";
+        ctx.strokeStyle = node.color;
+        ctx.lineWidth = isSel || done ? 3.5 : 2;
+        if (done || isSel) {
+          ctx.shadowColor = node.glow;
+          ctx.shadowBlur = 12;
+        }
+        ctx.beginPath();
+        ctx.roundRect(node.x - 24, node.y - 20, 48, 40, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.font = "19px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(node.icon, node.x, node.y + 1);
+
+        // Metal pin nub facing center
+        ctx.fillStyle = done ? "#fff" : node.color;
+        ctx.beginPath();
+        ctx.arc(isRight ? node.x - 24 : node.x + 24, node.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      };
+
+      leftNodes.forEach((n) => drawPort(n, false));
+      rightNodes.forEach((n) => drawPort(n, true));
+
+      // Update & draw sparks
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vy += 0.08;
+        s.life -= 0.04;
+        if (s.life <= 0) { sparks.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = s.life;
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    };
+    raf = requestAnimationFrame(drawFrame);
+
+    return {
+      refreshLang() {
+        container.querySelector(".fault-voltage-head span").textContent = "⚡ " + t("配电箱实时通电");
+        const sBtn = container.querySelector("#use-shield-guard");
+        if (sBtn) sBtn.textContent = "🛡️ " + t("护盾卡免疫故障 (+10%护岛 退敌1步)");
+        const fBtn = container.querySelector("#use-flame-fan");
+        if (fBtn) fBtn.textContent = "🔥 " + t("喷火扇烧穿故障 (+10%护岛 退敌1步)");
+        const rBtn = container.querySelector("#use-repair-kit");
+        if (rBtn) rBtn.textContent = "🧰 " + t("使用维修包（剩余 {count}）", { count: repairKitCount });
+        const bBtn = container.querySelector("#bypass");
+        if (bBtn) bBtn.textContent = t("绕过：拿零件（外星舰提前逼近 1 步）");
+        updateDOM();
+      },
+      dispose() {
+        cancelAnimationFrame(raf);
+      }
+    };
+  }
+
+  window.CHALLENGE_GAMES = { mountSpotDiff, mountPackingPuzzle, mountFaultWiring };
 })();

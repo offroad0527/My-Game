@@ -58,6 +58,12 @@ const TACTICAL_CARDS = [
   { id: "shield", icon: "🛡️", name: "护盾卡", desc: "免疫下次故障/回退" }
 ];
 const getWaveMaxSteps = (wave) => (wave <= 1 ? 8 : wave === 2 ? 9 : 10);
+const CHAPTERS = [
+  { id: 1, name: "春日樱岛", subtitle: "先遣侦察", season: 0, activeTiles: 9 },
+  { id: 2, name: "盛夏碧湾", subtitle: "磁暴突袭", season: 1, activeTiles: 12 },
+  { id: 3, name: "金秋果岭", subtitle: "烈焰围城", season: 2, activeTiles: 14 },
+  { id: 4, name: "极地星港", subtitle: "霜核旗舰", season: 3, activeTiles: 15 }
+];
 let journey = {
   routeVersion: 2, energy: J.normalizeEnergy(null), restUntil: 0, restPetted: false, homeLevel: 0, homeStyle: "teal",
   furniture: [], goalId: "home", avoidRareNext: false, lastDie: 1, lastAdvance: 0, pending: null,
@@ -70,8 +76,9 @@ let journey = {
   cards: { step1: 1, dash3: 1, remote: 1, shield: 1 },
   mashupBadges: [], buffs: { rollBonus: 0, flameShield: false, glitchGuard: false, frostArmor: false, fruitPower: false, bossShieldBreak: 0, challengeShield: 0, firstStrikeCrit: false, overchargeAtk: 0, pendingLeap: 0 }
 };
-let restView = null, forestView = null, regionView = null, mashupStage = null, salvageView = null;
+let restView = null, forestView = null, regionView = null, mashupStage = null, salvageView = null, faultView = null;
 let remotePickerOpen = false;
+let pendingIslandEffect = null;
 
 // Live-refresh state for dynamic UI
 let boardMessageState = { key: "掷骰子开始冒险" };
@@ -265,7 +272,7 @@ function loadJourney() {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"), data = saved?.journey || {};
     journey.energy = J.normalizeEnergy(data.energy);
     journey.restUntil = Number.isFinite(data.restUntil) ? Math.min(data.restUntil, Date.now() + J.REST_MS) : 0;
-    journey.homeLevel = Number.isInteger(data.homeLevel) ? Math.max(0, Math.min(3, data.homeLevel)) : 0;
+    journey.homeLevel = Number.isInteger(data.homeLevel) ? Math.max(0, Math.min(5, data.homeLevel)) : 0;
     journey.homeStyle = ["teal", "rose", "violet"].includes(data.homeStyle) ? data.homeStyle : "teal";
     const allowedFurniture = new Set(["cat-bed", "reading-chair", "ship-lamp", "hull-sofa"]);
     journey.furniture = Array.isArray(data.furniture) ? data.furniture.filter(id => allowedFurniture.has(id)) : [];
@@ -334,13 +341,14 @@ function loadJourney() {
     }
     if (data.cards && typeof data.cards === "object") {
       for (const c of Object.keys(journey.cards)) {
-        if (Number.isInteger(data.cards[c])) journey.cards[c] = Math.max(0, Math.min(9, data.cards[c]));
+        if (Number.isInteger(data.cards[c])) journey.cards[c] = Math.max(0, Math.min(5, data.cards[c]));
       }
     }
     journey.lastDie = Number.isInteger(data.lastDie) && data.lastDie >= 1 && data.lastDie <= 6 ? data.lastDie : 1;
     journey.lastAdvance = Number.isInteger(data.lastAdvance) ? Math.max(0, Math.min(6, data.lastAdvance)) : 0;
     if (data.pending && Number.isInteger(data.pending.snapshot?.pos) && data.pending.snapshot.pos >= 0 && data.pending.snapshot.pos < kinds.length && Number.isInteger(data.pending.face) && data.pending.face >= 1 && data.pending.face <= 6 && Number.isInteger(data.pending.advance) && data.pending.advance >= 1 && data.pending.advance <= 6) journey.pending = data.pending;
     if (!data.routeVersion && saved?.pos === 11) pos = 14;
+    if (pos >= getActiveTileCount()) pos = 0;
   } catch (e) {}
 }
 
@@ -481,6 +489,7 @@ function showRest() {
       sfx("assemble");
       journey.energy = J.addEnergy(journey.energy, 2);
       const cardMeta = grantTacticalCard();
+      scene?.triggerPetEffect?.();
       const fastWake = getHomePerks().fastWake;
       journey.restUntil = fastWake ? 0 : Math.max(0, journey.restUntil - 60000);
       petStatusState = fastWake
@@ -502,14 +511,14 @@ function showRest() {
   };
   $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
   $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-  import("./solar-system.js?v=cg-v11").then(module => {
+  import("./solar-system.js?v=cg-v12").then(module => {
     if (!host.isConnected || $("event-card").hidden) return;
     scene = module.mount(host); restView = scene;
     host.querySelector(".rest-loading").hidden = true;
     scene.show(view);
   }).catch(() => {
     loadFailed = true;
-    if (host.isConnected) host.querySelector(".rest-loading").textContent = t("立体场景暂时无法加载，请检查网络后刷新。");
+    if (host.isConnected) host.querySelector(".rest-loading").textContent = t("休息场景暂时无法加载，请检查网络后刷新。");
   });
   $("finish-event").hidden = false;
   refreshRestText();
@@ -517,10 +526,12 @@ function showRest() {
 }
 
 const homes = [
-  { name: "一块等着开工的空地", cost: null, stars: 0 },
-  { name: "小修小屋", cost: { 木料: 2 }, stars: 3 },
-  { name: "花园小屋", cost: { 木料: 4, 导线: 2 }, stars: 5 },
-  { name: "观星阁", cost: { 木料: 5, 导线: 2, 齿轮: 3 }, stars: 8 }
+  { name: "一块等着开工的空地", cost: null, stars: 0, maxHp: 100, armor: 0, perk: "初始营地" },
+  { name: "小修小屋", cost: { 木料: 2 }, stars: 3, maxHp: 130, armor: 2, perk: "飞船耐久 +4" },
+  { name: "花园小屋", cost: { 木料: 4, 导线: 2 }, stars: 5, maxHp: 160, armor: 4, perk: "耐久 +6 · 武器火力 +2" },
+  { name: "观星阁", cost: { 木料: 5, 导线: 2, 齿轮: 3 }, stars: 8, maxHp: 190, armor: 6, perk: "耐久 +10 · 火力 +4 · 战前能量 +15" },
+  { name: "浮空堡垒", cost: { 齿轮: 4, titaniumPlate: 1, alloyBeam: 1 }, stars: 12, maxHp: 220, armor: 8, perk: "耐久 +14 · 火力 +6 · 开局护盾 +4" },
+  { name: "星际要塞", cost: { 木料: 6, 导线: 6, plasmaCore: 1, warpCoil: 1 }, stars: 18, maxHp: 260, armor: 10, perk: "耐久 +18 · 火力 +8 · 护盾 +8 · 能量 +20" }
 ];
 const furnitureCatalog = [
   { id: "cat-bed", name: "小猫软窝", icon: "🐈", cost: { 木料: 1 }, stars: 1, perkDesc: "每3次掷骰+1体力 · 悠闲格秒醒" },
@@ -533,10 +544,10 @@ function getHomePerks() {
   const lv = journey.homeLevel || 0;
   const f = new Set(journey.furniture || []);
   return {
-    bonusHp: lv >= 3 ? 10 : lv >= 2 ? 6 : lv >= 1 ? 4 : 0,
-    bonusDamage: lv >= 3 ? 4 : lv >= 2 ? 2 : 0,
-    bonusShield: f.has("hull-sofa") ? 6 : 0,
-    bonusEnergy: (lv >= 3 ? 15 : 0) + (f.has("ship-lamp") ? 15 : 0),
+    bonusHp: lv >= 5 ? 18 : lv >= 4 ? 14 : lv >= 3 ? 10 : lv >= 2 ? 6 : lv >= 1 ? 4 : 0,
+    bonusDamage: lv >= 5 ? 8 : lv >= 4 ? 6 : lv >= 3 ? 4 : lv >= 2 ? 2 : 0,
+    bonusShield: (lv >= 5 ? 8 : lv >= 4 ? 4 : 0) + (f.has("hull-sofa") ? 6 : 0),
+    bonusEnergy: (lv >= 5 ? 20 : lv >= 3 ? 15 : 0) + (f.has("ship-lamp") ? 15 : 0),
     fastWake: f.has("cat-bed"),
     lapBonusCard: f.has("reading-chair"),
     bossIntel: f.has("ship-lamp")
@@ -554,19 +565,28 @@ function getCurrentBoss() {
 function grantTacticalCard(preferredId = null) {
   const card = (preferredId && TACTICAL_CARDS.find(c => c.id === preferredId))
     || TACTICAL_CARDS[Math.floor(Math.random() * TACTICAL_CARDS.length)];
-  journey.cards[card.id] = Math.min(9, (journey.cards[card.id] || 0) + 1);
+  journey.cards[card.id] = Math.min(5, (journey.cards[card.id] || 0) + 1);
   renderTacticalCards();
   saveGame();
   return card;
 }
 
-const getIslandMaxHp = () => 100 + (journey.homeLevel || 0) * 30;
+const getIslandMaxHp = () => homes[journey.homeLevel || 0]?.maxHp || 100;
 const getIslandArmor = () => (journey.homeLevel || 0) * 2;
 const getIslandCurHp = () => {
   const maxHp = getIslandMaxHp();
   return Math.max(0, Math.min(maxHp, Math.round((journey.islandIntegrity / 100) * maxHp)));
 };
 const getSiegeDamage = () => Math.max(8, ((journey.threat?.wave || 1) <= 1 ? 15 : 20) - getIslandArmor());
+const getCurrentChapter = () => {
+  const w = journey.threat?.wave || 1;
+  return CHAPTERS[Math.min(CHAPTERS.length - 1, Math.max(0, w - 1))];
+};
+const getActiveTileCount = () => {
+  const w = journey.threat?.wave || 1;
+  if (previewMode || w >= 4 || (journey.threat?.wins || 0) >= 3) return kinds.length;
+  return getCurrentChapter().activeTiles;
+};
 const getUnlockStage = () => {
   if (previewMode || (journey.threat?.wins || 0) >= 2 || lap >= 3) return 3;
   if ((journey.threat?.wins || 0) >= 1 || lap >= 2 || (journey.homeLevel || 0) >= 1) return 2;
@@ -648,13 +668,17 @@ function renderThreatBar() {
   if (!bar) return;
   const th = journey.threat;
   const boss = getCurrentBoss();
+  const ch = getCurrentChapter();
+  const activeLen = getActiveTileCount();
   const myPwr = getPlayerCombatPower();
   const bossPwr = getBossCombatPower(boss);
   const curHp = getIslandCurHp();
   const maxHp = getIslandMaxHp();
   const hpPct = Math.max(0, Math.min(100, Math.round((curHp / maxHp) * 100)));
+  const now = Date.now();
+  const ripeCount = (journey.garden?.plots || []).filter(p => now - p.plantedAt >= (p.cycleMs || ORCHARD_CYCLE_MS)).length;
   const lang = window.I18N?.getLang?.() || "zh";
-  const sig = `${lang}|${th.wave}|${th.stepsLeft}|${th.maxSteps}|${th.alertActive ? 1 : 0}|${myPwr}|${bossPwr}|${curHp}|${maxHp}|${journey.homeLevel}`;
+  const sig = `${lang}|${th.wave}|${th.stepsLeft}|${th.maxSteps}|${th.alertActive ? 1 : 0}|${myPwr}|${bossPwr}|${curHp}|${maxHp}|${journey.homeLevel}|${activeLen}|${ripeCount}`;
   if (sig === lastThreatRenderSig) return;
   lastThreatRenderSig = sig;
   const ratio = th.alertActive ? 1 : Math.max(0, Math.min(1, (th.maxSteps - th.stepsLeft) / Math.max(1, th.maxSteps)));
@@ -662,11 +686,14 @@ function renderThreatBar() {
   const elemIcon = { bio: "🌱", thermal: "🔥", gravity: "🪨", magnetic: "🧲", cryo: "❄️" }[boss.type] || "🛸";
   const pwrCls = myPwr >= bossPwr ? "is-strong" : "is-warn";
   const hpCls = hpPct > 55 ? "is-ok" : hpPct > 25 ? "is-mid" : "is-low";
+  const chLabel = th.wave > 4
+    ? t("无尽·第{wave}波", { wave: th.wave })
+    : t("第{ch}章 {active}/{total}格", { ch: ch.id, active: activeLen, total: kinds.length });
   bar.classList.toggle("is-alert", !!th.alertActive);
   bar.innerHTML =
     '<div class="threat-top">' +
       '<div class="threat-info">' +
-        '<div class="threat-head"><span>' + elemIcon + '</span><b>' + t("第{wave}波·{boss}", { wave: th.wave, boss: t(boss.name) }) + '</b><span class="threat-pwr ' + pwrCls + '">⚔️' + myPwr + '/' + bossPwr + '</span><span class="threat-steps">' + (th.alertActive ? t("🚨 围攻中!") : t("剩{steps}步", { steps: th.stepsLeft })) + '</span></div>' +
+        '<div class="threat-head"><span class="chapter-pill">' + chLabel + '</span><span>' + elemIcon + '</span><b>' + t(boss.name) + '</b><span class="threat-pwr ' + pwrCls + '">⚔️' + myPwr + '/' + bossPwr + '</span><span class="threat-steps">' + (th.alertActive ? t("🚨 围攻!") : t("剩{steps}步", { steps: th.stepsLeft })) + '</span></div>' +
         '<div class="threat-meter"><span style="width:' + pct + '%"></span></div>' +
       '</div>' +
       '<button type="button" id="threat-fight-btn" class="threat-fight-btn">⚔️ ' + t(th.alertActive ? "迎战" : "出击") + '</button>' +
@@ -674,7 +701,7 @@ function renderThreatBar() {
     '<button type="button" id="island-hp-row" class="island-hp-row" title="' + t("点击前往家园修补或升级浮岛") + '">' +
       '<span class="island-hp-label">🏝️ Lv.' + (journey.homeLevel || 0) + ' ' + curHp + '/' + maxHp + '</span>' +
       '<span class="island-hp-track"><span class="island-hp-fill ' + hpCls + '" style="width:' + hpPct + '%"></span></span>' +
-      '<span class="island-hp-fix">🔧</span>' +
+      (ripeCount > 0 ? '<span class="island-ripe-pill">🍎 ' + ripeCount + '</span>' : '<span class="island-hp-fix">🔧</span>') +
     '</button>';
   $("threat-fight-btn").onclick = () => {
     if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return;
@@ -798,6 +825,7 @@ function advanceThreatAfterTurn() {
     journey.islandIntegrity = Math.max(0, journey.islandIntegrity - lossPct);
     const bar = $("threat-bar");
     if (bar) { bar.classList.remove("is-hit"); void bar.offsetWidth; bar.classList.add("is-hit"); }
+    window.ISLAND_MAP?.playEffect?.("siege-laser");
     sfx("error");
     setBoardMessage("💥 「{boss}」登岛围攻！浮岛受损 -{dmg} 血（{cur}/{max}），可继续强闯或立即反击！", { boss: boss.name, dmg, cur: getIslandCurHp(), max: maxHp });
   }
@@ -806,7 +834,7 @@ function advanceThreatAfterTurn() {
 
 function renderGoal() {
   const choices = [
-    ...(journey.homeLevel < 3 ? [{ id: "home", name: t("升级家园：{name}", { name: t(homes[journey.homeLevel + 1].name) }), cost: homes[journey.homeLevel + 1].cost, stars: homes[journey.homeLevel + 1].stars, where: "小修的家" }] : []),
+    ...(journey.homeLevel < homes.length - 1 ? [{ id: "home", name: t("升级家园：{name}", { name: t(homes[journey.homeLevel + 1].name) }), cost: homes[journey.homeLevel + 1].cost, stars: homes[journey.homeLevel + 1].stars, where: "小修的家" }] : []),
     ...shipModules.filter(m => m.cost && !shipUnlocked.has(m.id)).map(m => ({ id: m.id, name: t("制作{name}", { name: t(m.name) }), cost: m.cost, stars: 0, where: "飞船工坊" }))
   ];
   const box = $("goal-progress"), select = $("goal-select");
@@ -838,11 +866,37 @@ function orchardPlotStatus(plot, now = Date.now()) {
   };
 }
 
+function renderHomePreviewSvg(lv, style) {
+  const roof = ({ teal: "#4e9299", rose: "#d97b74", violet: "#7668a6" })[style] || "#4e9299";
+  if (lv <= 0) {
+    return '<svg class="home-svg" viewBox="0 0 160 130" aria-hidden="true">' +
+      '<ellipse cx="80" cy="112" rx="52" ry="12" fill="#8bb072"/>' +
+      '<rect x="44" y="88" width="72" height="16" rx="4" fill="#d9c6a3" stroke="#9d835d" stroke-width="2"/>' +
+      '<line x1="56" y1="88" x2="56" y2="34" stroke="#8b6243" stroke-width="4" stroke-linecap="round"/>' +
+      '<polygon points="58,36 96,46 58,58" fill="#f59e0b"/>' +
+      '<circle cx="106" cy="78" r="10" fill="#63a871"/><circle cx="116" cy="83" r="7" fill="#4d915e"/>' +
+    '</svg>';
+  }
+  const wall = ["", "#f6e3ba", "#dce8c2", "#ddd2f0", "#c8ddf2", "#fce8b8"][lv] || "#f6e3ba";
+  return '<svg class="home-svg" viewBox="0 0 160 130" aria-hidden="true">' +
+    (lv >= 5 ? '<ellipse cx="80" cy="30" rx="50" ry="10" fill="none" stroke="#fbbf24" stroke-width="4" opacity="0.88"/>' : '') +
+    (lv >= 4 ? '<rect x="16" y="66" width="16" height="44" rx="3" fill="#64748b"/><circle cx="24" cy="60" r="6" fill="#38bdf8"/><rect x="128" y="66" width="16" height="44" rx="3" fill="#64748b"/><circle cx="136" cy="60" r="6" fill="#38bdf8"/>' : '') +
+    '<rect x="38" y="56" width="84" height="54" rx="6" fill="' + wall + '" stroke="#5c6b5e" stroke-width="2"/>' +
+    '<polygon points="28,60 80,22 132,60" fill="' + roof + '" stroke="#3b4d49" stroke-width="2" stroke-linejoin="round"/>' +
+    '<rect x="70" y="76" width="20" height="34" rx="3" fill="#8b6243"/>' +
+    '<rect x="47" y="69" width="16" height="16" rx="3" fill="#ffe17d" stroke="#8b6243" stroke-width="2"/>' +
+    '<rect x="97" y="69" width="16" height="16" rx="3" fill="#ffe17d" stroke="#8b6243" stroke-width="2"/>' +
+    (lv >= 2 ? '<circle cx="34" cy="102" r="9" fill="#5da66b"/><circle cx="126" cy="102" r="9" fill="#5da66b"/>' : '') +
+    (lv >= 3 ? '<line x1="88" y1="28" x2="112" y2="12" stroke="#eab308" stroke-width="6" stroke-linecap="round"/><circle cx="114" cy="11" r="5" fill="#38bdf8"/>' : '') +
+    (lv >= 5 ? '<polygon points="80,6 73,20 87,20" fill="#fde047"/>' : '') +
+  '</svg>';
+}
+
 function showHome(_canBuild = true, homeFb = null, decorFb = null, orchardFb = null) {
   const canBuild = true;
   let curHomeFb = homeFb, curDecorFb = decorFb, curOrchardFb = orchardFb;
   const renderHomeBody = () => {
-    const lv = journey.homeLevel, cur = homes[lv], nxt = homes[lv + 1];
+    const lv = journey.homeLevel, cur = homes[lv], nxt = homes[lv + 1], maxLv = homes.length - 1;
     $("event-type").textContent = t("小修的家");
     $("event-title").textContent = t("小修的家");
     $("event-description").textContent = t("家园坐落在浮岛中央，随时可回来建造升级、照料果树与修复受损浮岛。");
@@ -878,15 +932,26 @@ function showHome(_canBuild = true, homeFb = null, decorFb = null, orchardFb = n
       homePerks.lapBonusCard ? '<span class="perk-chip">🪑 ' + t("观星椅：每圈+1策略卡") + '</span>' : ""
     ].filter(Boolean).join("");
 
+    const ladderHtml =
+      '<div class="home-ladder"><b>🗺️ ' + t("浮岛家园升级路线（Lv.1 → Lv.5）") + '</b>' +
+      homes.slice(1).map((tier, idx) => {
+        const tierLv = idx + 1;
+        const cls = lv >= tierLv ? "is-done" : lv + 1 === tierLv ? "is-next" : "";
+        const badge = lv >= tierLv ? t("已建成") : lv + 1 === tierLv ? t("可建造/下一级") : t("待解锁");
+        return '<div class="home-tier ' + cls + '"><div><b>Lv.' + tierLv + ' ' + t(tier.name) + ' · 🏝️' + tier.maxHp + ' ' + t("护甲") + tier.armor + '</b><small>' + formatCost(tier.cost) + ' + ' + t("星币 ×{count}", { count: tier.stars }) + ' · ' + t(tier.perk) + '</small></div><span class="home-tier-badge">' + badge + '</span></div>';
+      }).join("") +
+      '</div>';
+
     $("event-content").innerHTML =
-      '<div class="home-preview level-' + lv + ' style-' + journey.homeStyle + '"><div class="home-moon">☾</div><div class="home-art">' + ["🌱", "🏠", "🏡", "🏰"][lv] + '</div><div class="home-furniture">' + furnitureCatalog.filter(item => journey.furniture.includes(item.id)).map(item => '<span title="' + t(item.name) + '">' + item.icon + '</span>').join("") + '</div><div class="home-garden">' + gardenIcons + '</div></div>' +
-      '<div class="goal-card"><b>' + t(cur.name) + '</b><p>' + t("家园等级 {level}/3 · 浮岛生命 {cur}/{max} ({integrity}%)", { level: lv, cur: getIslandCurHp(), max: getIslandMaxHp(), integrity: journey.islandIntegrity }) + '</p><small>' + t("升级家园可永久提升浮岛生命上限 (+30/级) 与抗围攻护甲 (+2/级)！") + '</small>' + (perkBadges ? '<div class="perk-chip-row">' + perkBadges + '</div>' : "") + '</div>' +
+      '<div class="home-preview level-' + lv + ' style-' + journey.homeStyle + '"><div class="home-moon">☾</div><div class="home-art">' + renderHomePreviewSvg(lv, journey.homeStyle) + '</div><div class="home-furniture">' + furnitureCatalog.filter(item => journey.furniture.includes(item.id)).map(item => '<span title="' + t(item.name) + '">' + item.icon + '</span>').join("") + '</div><div class="home-garden">' + gardenIcons + '</div></div>' +
+      '<div class="goal-card"><b>' + t(cur.name) + '</b><p>' + t("家园等级 {level}/{maxLv} · 浮岛生命 {cur}/{max} ({integrity}%)", { level: lv, maxLv, cur: getIslandCurHp(), max: getIslandMaxHp(), integrity: journey.islandIntegrity }) + '</p><small>' + t("升级家园可永久提升浮岛生命上限、抗围攻护甲与飞船战力加成！") + '</small>' + (perkBadges ? '<div class="perk-chip-row">' + perkBadges + '</div>' : "") + '</div>' +
       (damaged
         ? '<div class="recipe-card"><b>🔧 ' + t("浮岛受损修复") + '</b><p>' + t("外星突袭造成浮岛破损（当前完好度 {integrity}%），使用拆解合金梁或材料即可修复 +25% 并获 +2 星。", { integrity: journey.islandIntegrity }) + '</p>' +
           '<button id="repair-island-alloy" class="item-choice" ' + (journey.shipParts.alloyBeam < 1 ? "disabled" : "") + '>🪵 ' + t("合金梁修复 (+25%)") + '</button> ' +
           '<button id="repair-island-mat" class="item-choice" ' + (materials.木料 < 1 || materials.齿轮 < 1 ? "disabled" : "") + '>🛠️ ' + t("木料+齿轮修复 (+25%)") + '</button></div>'
         : '') +
-      (nxt ? '<div class="recipe-card"><b>' + t(lv ? "升级为{name}" : "建造{name}", { name: t(nxt.name) }) + '</b><p>' + formatCost(nxt.cost) + ' + ' + t("星币 ×{count}", { count: nxt.stars }) + '</p><button id="build-home" class="item-choice">' + t("开始建造") + '</button><p id="home-feedback">' + (curHomeFb ? t(curHomeFb.key, curHomeFb.params) : "") + '</p></div>' : '<p class="home-complete">' + t("家园已建成，欢迎小修回家。") + '</p>') +
+      (nxt ? '<div class="recipe-card"><b>' + t(lv ? "升级为{name}" : "建造{name}", { name: t(nxt.name) }) + '</b><p>' + formatCost(nxt.cost) + ' + ' + t("星币 ×{count}", { count: nxt.stars }) + '</p><button id="build-home" class="item-choice">' + t(lv ? "立即升级" : "开始建造") + '</button><p id="home-feedback">' + (curHomeFb ? t(curHomeFb.key, curHomeFb.params) : "") + '</p></div>' : '<p class="home-complete">🏆 ' + t("星际要塞已封顶建成！浮岛防御力已达巅峰。") + '</p>') +
+      ladderHtml +
       (lv ? '<div class="home-decor"><b>' + t("给家添点颜色") + '</b><p>' + t("外观随时可换；每件家具都会提供永久实战加成。") + '</p><div class="home-style-options">' + [["teal", "湖蓝屋顶"], ["rose", "珊瑚屋顶"], ["violet", "星夜屋顶"]].map(([id, name]) => '<button class="item-choice ' + (journey.homeStyle === id ? "is-active" : "") + '" data-home-style="' + id + '">' + t(name) + '</button>').join("") + '</div><div class="home-furniture-options">' + furnitureCatalog.map(item => '<button class="item-choice" data-furniture="' + item.id + '" ' + (journey.furniture.includes(item.id) ? "disabled" : "") + '>' + item.icon + ' ' + t(item.name) + '（' + t(item.perkDesc) + '）· ' + formatCost(item.cost) + ' + ' + t("星币 ×{count}", { count: item.stars }) + (journey.furniture.includes(item.id) ? " · " + t("已拥有") : "") + '</button>').join("") + '</div><p id="decor-feedback">' + (curDecorFb ? t(curDecorFb.key, curDecorFb.params) : "") + '</p></div>' : "") +
       '<div class="goal-card"><b>🌱 ' + t("家园种植园（慢周期生长）") + '</b><p>' + t("树苗 ×{saplings} · 种植位 {planted}/6", { saplings: journey.garden.saplings, planted: plots.length }) + '</p><p>' + t("花卉 ×{flowers} · 果实 ×{fruits}", { flowers: journey.garden.flowers, fruits: journey.garden.fruits }) + '</p>' +
         plotsMarkup +
@@ -987,6 +1052,7 @@ function showHome(_canBuild = true, homeFb = null, decorFb = null, orchardFb = n
       curHomeFb = null;
       spendResCost(nxt.cost);
       stars -= nxt.stars; journey.homeLevel++;
+      pendingIslandEffect = "upgrade-glow";
       $("star-count").textContent = stars;
       renderInventory(); board(); renderHomeBody(); saveGame();
     };
@@ -1070,7 +1136,12 @@ function tickJourney() {
 const pause = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
 async function runJourney(pending) {
-  isMoving = true; remotePickerOpen = false; $("ship-button").disabled = true; $("home-button").disabled = true; $("energy-button").disabled = true; tickJourney();
+  isMoving = true; remotePickerOpen = false;
+  if ($("ship-button")) $("ship-button").disabled = true;
+  if ($("home-button")) $("home-button").disabled = true;
+  if ($("energy-button")) $("energy-button").disabled = true;
+  tickJourney();
+  const activeLen = getActiveTileCount();
   try {
     restoreDeparture(pending.snapshot); journey.lastDie = pending.face; journey.lastAdvance = pending.advance; board();
     sfx("dice");
@@ -1080,7 +1151,7 @@ async function runJourney(pending) {
     setDiceResult("掷出 {face} 点 · 前进 {advance} 格", { face: pending.face, advance: pending.advance });
     let crossedLap = false;
     for (let count = 0; count < pending.advance; count++) {
-      pos = (pos + 1) % kinds.length;
+      pos = (pos + 1) % activeLen;
       if (pos === 0) { lap++; visitedZones.clear(); crossedLap = true; }
       board(); sfx("step");
       await pause(window.ISLAND_MAP.stepDuration);
@@ -1110,7 +1181,7 @@ async function runJourney(pending) {
       sfx("error");
       setBoardMessage("时空回退，返回本次出发点…");
       for (let count = 0; count < pending.advance; count++) {
-        pos = (pos - 1 + kinds.length) % kinds.length;
+        pos = (pos - 1 + activeLen) % activeLen;
         board(); sfx("step");
         await pause(window.ISLAND_MAP.stepDuration);
       }
@@ -1138,19 +1209,26 @@ async function runJourney(pending) {
     saveGame();
   } finally {
     $("dice-cube").classList.remove("is-rolling"); isMoving = false;
-    $("ship-button").disabled = false; $("home-button").disabled = false; $("energy-button").disabled = false;
+    if ($("ship-button")) $("ship-button").disabled = false;
+    if ($("home-button")) $("home-button").disabled = false;
+    if ($("energy-button")) $("energy-button").disabled = false;
     tickJourney();
   }
 }
 
 async function runLeap(steps) {
   if (isMoving || !steps) return;
-  isMoving = true; remotePickerOpen = false; $("ship-button").disabled = true; $("home-button").disabled = true; $("energy-button").disabled = true; tickJourney();
+  isMoving = true; remotePickerOpen = false;
+  if ($("ship-button")) $("ship-button").disabled = true;
+  if ($("home-button")) $("home-button").disabled = true;
+  if ($("energy-button")) $("energy-button").disabled = true;
+  tickJourney();
+  const activeLen = getActiveTileCount();
   try {
     sfx("victory");
     setBoardMessage("洲际吐司导弹发射！往前飞跃 {steps} 格…", { steps });
     for (let i = 0; i < steps; i++) {
-      pos = (pos + 1) % kinds.length;
+      pos = (pos + 1) % activeLen;
       if (pos === 0) { lap++; visitedZones.clear(); grantTacticalCard(); }
       board(); sfx("step");
       await pause(Math.max(120, Math.round(window.ISLAND_MAP.stepDuration * 0.6)));
@@ -1166,7 +1244,10 @@ async function runLeap(steps) {
     open(kinds[pos]);
     saveGame();
   } finally {
-    isMoving = false; $("ship-button").disabled = false; $("home-button").disabled = false; $("energy-button").disabled = false;
+    isMoving = false;
+    if ($("ship-button")) $("ship-button").disabled = false;
+    if ($("home-button")) $("home-button").disabled = false;
+    if ($("energy-button")) $("energy-button").disabled = false;
     tickJourney();
   }
 }
@@ -1401,13 +1482,15 @@ function board() {
     furniture: journey.furniture, gardenTrees: Math.max(journey.garden.planted, (journey.garden.plots || []).length),
     islandIntegrity: journey.islandIntegrity, matureTrees,
     season: journey.forestSeason,
+    activeTileCount: getActiveTileCount(),
     threatWave: th.wave, threatRatio, threatAlert: !!th.alertActive, threatColor: boss.domeColor || "#a855f7"
   });
   renderThreatBar();
   renderTacticalCards();
   syncHomeRipeBadge();
   const z = zoneAt(pos);
-  $("explore-button").title = t("探索{zone}，采集{item}", { zone: t(z), item: t({ 森林: "木料", 海岸: "导线", 遗迹: "齿轮" }[z]) });
+  const expBtn = $("explore-button");
+  if (expBtn) expBtn.title = t("探索{zone}，采集{item}", { zone: t(z), item: t({ 森林: "木料", 海岸: "导线", 遗迹: "齿轮" }[z]) });
 }
 
 function finish() { $("finish-event").hidden = false; sdk?.gameplayStop?.(); saveGame(); }
@@ -1502,6 +1585,7 @@ function open(k) {
   forestView?.dispose?.(); forestView = null;
   mashupStage?.dispose?.(); mashupStage = null;
   restView?.dispose?.(); restView = null;
+  faultView?.dispose?.(); faultView = null;
   $("event-card").hidden = false; $("event-card").dataset.kind = k;
   $("event-card").classList.remove("is-fullscreen-3d", "is-workshop-3d");
   $("event-content").innerHTML = "";
@@ -1791,6 +1875,11 @@ function open(k) {
       const idleHint = getIdleBoardHint();
       setBoardMessage(idleHint.key, idleHint.params);
       selected = null; saveGame(); tickJourney();
+      if (pendingIslandEffect) {
+        const fx = pendingIslandEffect;
+        pendingIslandEffect = null;
+        window.ISLAND_MAP?.playEffect?.(fx);
+      }
     };
     $("workshop-close-btn").onclick = closeWorkshop;
     $("workshop-tab-mashup").onclick = () => { sfx("click"); activeTab = "mashup"; renderWorkshop(); };
@@ -2302,9 +2391,7 @@ function open(k) {
 
   } else if (k === "故障格") {
     titleState = { key: "浮岛电网危机" };
-    descState = { key: "接通线路可修复浮岛 +10% 并将外星舰逼退 1 步；直接绕过则外星舰提前逼近 1 步！" };
-    const base = [10, 12, 10, 10, 3, 12, 10, 10, 3], turns = [1, 2, 1, 2, 2, 3, 1, 3, 1];
-    let resolved = false, moves = 0, fixMsgState = { key: "寻找能连通的路径。" };
+    descState = { key: "接通 4 路彩色配电线即可修复浮岛 +10% 并将外星舰逼退 1 步；直接绕过则外星舰提前逼近 1 步！" };
     const pushBackAlien = () => {
       journey.islandIntegrity = Math.min(100, journey.islandIntegrity + 10);
       if (journey.threat.alertActive) {
@@ -2313,91 +2400,58 @@ function open(k) {
       } else {
         journey.threat.stepsLeft = Math.min(journey.threat.maxSteps, journey.threat.stepsLeft + 1);
       }
+      pendingIslandEffect = "shield-push";
       board();
     };
-    const mask = index => { const shift = turns[index] % 4, value = base[index]; return ((value << shift) | (value >> (4 - shift))) & 15; };
-    const symbols = { 3: "└", 5: "│", 6: "┌", 9: "┘", 10: "─", 12: "┐" };
-    function connected() {
-      let index = 0, entry = 8; const visited = new Set();
-      while (!visited.has(index)) {
-        visited.add(index);
-        const exits = mask(index); if (!(exits & entry)) return false;
-        const exit = exits & ~entry;
-        if (index === 8 && exit === 2) return true;
-        const row = Math.floor(index / 3), column = index % 3;
-        if (exit === 1 && row > 0) { index -= 3; entry = 4; }
-        else if (exit === 2 && column < 2) { index++; entry = 8; }
-        else if (exit === 4 && row < 2) { index += 3; entry = 1; }
-        else if (exit === 8 && column > 0) { index--; entry = 2; }
-        else return false;
-      }
-      return false;
-    }
-    function renderFault() {
-      applyEventHeader();
-      c.innerHTML =
-        '<div class="goal-card"><b>⚡ ' + t("电源 → 电路 → 灯泡") + ' 💡</b><p>' + t("每点一次旋转90度。电流必须从左上格左侧进入，并从右下格右侧离开。") + '</p><div id="repair-grid" class="repair-grid">' + base.map((_, index) => '<button class="repair-wire" data-wire="' + index + '" aria-label="' + t("旋转第 {index} 段线路", { index: index + 1 }) + '" ' + (resolved ? "disabled" : "") + '>' + symbols[mask(index)] + '</button>').join("") + '</div><p id="fixmsg">' + t(fixMsgState.key, resolveParams(fixMsgState.params)) + '</p></div>' +
-        (journey.buffs.glitchGuard && !resolved ? '<button id="use-shield-guard" class="item-choice">🛡️ ' + t("护盾卡免疫故障 (+10%护岛 退敌1步)") + '</button>' : "") +
-        (journey.buffs.flameShield && !resolved ? '<button id="use-flame-fan" class="item-choice">🔥 ' + t("喷火扇烧穿故障 (+10%护岛 退敌1步)") + '</button>' : "") +
-        '<button id="use-repair-kit" class="item-choice" ' + (tools.repairKit && !resolved ? "" : "disabled") + '>🧰 ' + t("使用维修包（剩余 {count}）", { count: tools.repairKit }) + '</button>' +
-        '<button id="bypass" class="item-choice" ' + (resolved ? "disabled" : "") + '>' + t("绕过：拿零件（外星舰提前逼近 1 步）") + '</button>';
-      $("use-shield-guard")?.addEventListener("click", () => {
-        if (resolved || !journey.buffs.glitchGuard) return;
-        sfx("victory");
-        resolved = true; journey.buffs.glitchGuard = false;
-        stars++; $("star-count").textContent = stars;
-        pushBackAlien();
-        fixMsgState = { key: "护盾卡抵消了短路故障！浮岛 +10% 并将外星舰逼退 1 步。" };
-        renderTacticalCards(); renderFault(); finish();
-      });
-      $("use-flame-fan")?.addEventListener("click", () => {
-        if (resolved || !journey.buffs.flameShield) return;
-        sfx("victory");
-        resolved = true; journey.buffs.flameShield = false;
-        stars++; $("star-count").textContent = stars;
-        pushBackAlien();
-        fixMsgState = { key: "喷火扇烧穿短路点！浮岛 +10% 并将外星舰逼退 1 步。" };
-        renderFault(); finish();
-      });
-      c.querySelectorAll("[data-wire]").forEach(button => button.onclick = () => {
-        if (resolved) return;
-        turns[Number(button.dataset.wire)]++; moves++;
-        if (connected()) {
-          sfx("victory");
-          resolved = true; stars++; $("star-count").textContent = stars;
-          pushBackAlien();
-          fixMsgState = { key: "⚡ 电网接通！浮岛完好度 +10%，并将外星舰逼退 1 步。" };
-          renderFault(); finish();
-        } else {
-          sfx("click");
-          fixMsgState = { key: "已旋转 {moves} 次，继续接通线路。", params: { moves } };
-          renderFault();
-        }
-      });
-      $("use-repair-kit").onclick = () => {
-        if (resolved || !tools.repairKit) return;
-        sfx("victory");
-        resolved = true; tools.repairKit--; guideUsedTool = true; renderInventory(); renderGuide();
-        stars++; $("star-count").textContent = stars;
-        pushBackAlien();
-        fixMsgState = { key: "维修包快速修复完成！浮岛 +10% 并将外星舰逼退 1 步。" };
-        renderFault(); finish();
-      };
-      $("bypass").onclick = () => {
-        if (resolved) return;
+    const wireFixSuccess = () => {
+      sfx("victory");
+      stars++; $("star-count").textContent = stars;
+      pushBackAlien();
+      finish();
+    };
+    applyEventHeader();
+    faultView = window.CHALLENGE_GAMES?.mountFaultWiring({
+      container: c,
+      repairKitCount: tools.repairKit,
+      hasShield: !!journey.buffs.glitchGuard,
+      hasFlame: !!journey.buffs.flameShield,
+      onFixed: () => {
+        wireFixSuccess();
+      },
+      onUseShield: () => {
+        if (!journey.buffs.glitchGuard) return null;
+        journey.buffs.glitchGuard = false;
+        renderTacticalCards();
+        wireFixSuccess();
+        return { key: "护盾卡抵消了短路故障！浮岛 +10% 并将外星舰逼退 1 步。" };
+      },
+      onUseFlame: () => {
+        if (!journey.buffs.flameShield) return null;
+        journey.buffs.flameShield = false;
+        wireFixSuccess();
+        return { key: "喷火扇烧穿短路点！浮岛 +10% 并将外星舰逼退 1 步。" };
+      },
+      onUseRepairKit: () => {
+        if (!tools.repairKit) return null;
+        tools.repairKit--; guideUsedTool = true; renderInventory(); renderGuide();
+        wireFixSuccess();
+        return { key: "维修包快速修复完成！浮岛 +10% 并将外星舰逼退 1 步。" };
+      },
+      onBypass: () => {
         sfx("error");
-        resolved = true;
         const all = D.items.flatMap(item => item.parts), part = all[Math.floor(Math.random() * all.length)];
         if (!bag.some(item => item.id === part.id)) bag.push(part);
         nextRollPenalty = 1;
         advanceThreatAfterTurn();
         board();
-        fixMsgState = { key: "已绕过故障获 {partName}；但电网波动使外星舰提前逼近 1 步！", params: { partName: part.name } };
-        renderFault(); finish();
-      };
-    }
-    activeEventRefresh = renderFault;
-    renderFault();
+        finish();
+        return { key: "已绕过故障获 {partName}；但电网波动使外星舰提前逼近 1 步！", params: { partName: part.name } };
+      }
+    });
+    activeEventRefresh = () => {
+      applyEventHeader();
+      faultView?.refreshLang?.();
+    };
 
   } else if (k === "飞船工坊") {
     titleState = { key: "飞船工坊" };
@@ -2490,6 +2544,7 @@ function open(k) {
         sfx("assemble");
         spendResCost(m.cost);
         shipUnlocked.add(m.id); shipLoadout[m.slot] = m.id;
+        pendingIslandEffect = "upgrade-glow";
         descState = { key: "用四个模块位配置飞船（含工坊奇葩混搭武器与外挂），提升战力后迎战外星舰队！" };
         renderInventory(); board(); drawShip();
       });
@@ -2530,16 +2585,24 @@ function open(k) {
             const nextWave = (journey.threat.wave || 1) + 1;
             const nextSteps = getWaveMaxSteps(nextWave);
             const stageBefore = getUnlockStage();
+            const tilesBefore = getActiveTileCount();
             journey.threat.wins = (journey.threat.wins || 0) + 1;
             journey.threat.wave = nextWave;
             journey.threat.maxSteps = nextSteps;
             journey.threat.stepsLeft = nextSteps;
             journey.threat.alertActive = false;
             journey.threat.overdueRolls = 0;
+            journey.forestSeason = (nextWave - 1) % 4;
+            pendingIslandEffect = "upgrade-glow";
             const stageAfter = getUnlockStage();
-            const unlockNotice = stageAfter > stageBefore
-              ? (stageAfter === 2 ? " · 🎉 " + t("新解锁：策略控步手牌、奇葩混搭武器台与家园升级！") : " · 🎉 " + t("新解锁：遗迹机关、第4外挂槽与星际黑市！"))
+            const tilesAfter = getActiveTileCount();
+            const chNext = getCurrentChapter();
+            const expandNotice = tilesAfter > tilesBefore
+              ? " · 🏝️ " + t("开启第{ch}章「{name}」，浮岛扩建至 {n} 格！", { ch: chNext.id, name: t(chNext.name), n: tilesAfter })
               : "";
+            const unlockNotice = (stageAfter > stageBefore
+              ? (stageAfter === 2 ? " · 🎉 " + t("新解锁：策略控步手牌、奇葩混搭武器台与家园升级！") : " · 🎉 " + t("新解锁：遗迹机关、第4外挂槽与星际黑市！"))
+              : "") + expandNotice;
             const rewardSummary = (waveBoss.rewardPart
               ? t("获得 +{stars} 星、{mat} ×{cnt}、{part} 与策略卡「{card}」", { stars: (waveBoss.rewardStars || 4) + extraClearStars, mat: t(waveBoss.rewardMat), cnt: waveBoss.rewardMatCount, part: t(getResName(waveBoss.rewardPart)), card: t(cardMeta.name) })
               : t("获得 +{stars} 星、{mat} ×{cnt} 与策略卡「{card}」", { stars: (waveBoss.rewardStars || 4) + extraClearStars, mat: t(waveBoss.rewardMat), cnt: waveBoss.rewardMatCount, card: t(cardMeta.name) })) + unlockNotice;
@@ -2594,11 +2657,12 @@ $("roll-button").onclick = async () => {
   sdk?.gameplayStart?.();
   const bonus = journey.buffs.rollBonus || 0;
   journey.buffs.rollBonus = 0;
-  const snapshot = progressSnapshot(), face = J.chooseDie(pos, kinds, nextRollPenalty, Math.random, journey.avoidRareNext), advance = Math.max(1, face - nextRollPenalty + bonus);
+  const activeKinds = kinds.slice(0, getActiveTileCount());
+  const snapshot = progressSnapshot(), face = J.chooseDie(pos, activeKinds, nextRollPenalty, Math.random, journey.avoidRareNext), advance = Math.max(1, face - nextRollPenalty + bonus);
   journey.pending = { snapshot, face, advance }; saveGame(); await runJourney(journey.pending);
 };
-$("home-button").onclick = () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); open("家园"); };
-$("explore-button").onclick = () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return; sfx("click"); sdk?.gameplayStart?.(); exploreRegion(); };
+$("home-button")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); open("家园"); });
+$("explore-button")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return; sfx("click"); sdk?.gameplayStart?.(); exploreRegion(); });
 
 const tileDescriptions = {
   "森林关": "四季森林：春季收树苗、夏季采花、秋季摘果，冬季限时砍伐。",
@@ -2607,7 +2671,7 @@ const tileDescriptions = {
   "工坊关": "制作工具或尝试作品配方。",
   "挑战关": "完成找不同、收纳、消除或电路挑战。",
   "解答关": "回答知识问题赢取星币。",
-  "故障格": "旋转零件接通电路，或者消耗维修包。",
+  "故障格": "拖拽接通 4 路彩色配电线，或者消耗维修包。",
   "悠闲格": "休息两分钟，看看小猫或太阳系。",
   "回退格": "返回本次掷骰前的出发点。",
   "建筑格": "使用材料建造或升级家园。",
@@ -2647,7 +2711,12 @@ function renderTileTip(index) {
   const kind = kinds[index], tip = $("tile-tip");
   if (!kind || !tip) return;
   tileTipIndex = index;
-  tip.innerHTML = '<button class="tile-tip-close" aria-label="' + t("关闭说明") + '">×</button><b>' + t("第 {tile} 格 · {kind}", { tile: index + 1, kind: t(kind) }) + '</b><p>' + t(tileDescriptions[kind]) + '</p>' + (previewMode ? '<button class="item-choice" data-preview-tile="' + index + '">' + t("进入此格试玩") + '</button>' : "");
+  const isLocked = index >= getActiveTileCount();
+  const reqCh = index < 12 ? 2 : index < 14 ? 3 : 4;
+  const bodyDesc = isLocked
+    ? t("🔒 未解锁区域：击退波次推进至第 {ch} 章后开放此格！", { ch: reqCh })
+    : t(tileDescriptions[kind]);
+  tip.innerHTML = '<button class="tile-tip-close" aria-label="' + t("关闭说明") + '">×</button><b>' + t("第 {tile} 格 · {kind}", { tile: index + 1, kind: t(kind) }) + '</b><p>' + bodyDesc + '</p>' + (previewMode ? '<button class="item-choice" data-preview-tile="' + index + '">' + t("进入此格试玩") + '</button>' : "");
   tip.hidden = false;
   tip.querySelector("button").onclick = () => { tip.hidden = true; tileTipIndex = null; };
   const enter = tip.querySelector("[data-preview-tile]");
@@ -2687,6 +2756,7 @@ $("finish-event").onclick = () => {
   regionView?.dispose?.(); regionView = null;
   forestView?.dispose?.(); forestView = null;
   mashupStage?.dispose?.(); mashupStage = null;
+  faultView?.dispose?.(); faultView = null;
   sfx("click");
   sdk?.gameplayStop?.();
   $("event-card").hidden = true; $("event-card").dataset.kind = "";
@@ -2696,6 +2766,11 @@ $("finish-event").onclick = () => {
   const idleHint = getIdleBoardHint();
   setBoardMessage(idleHint.key, idleHint.params);
   selected = null; saveGame(); tickJourney();
+  if (pendingIslandEffect) {
+    const fx = pendingIslandEffect;
+    pendingIslandEffect = null;
+    window.ISLAND_MAP?.playEffect?.(fx);
+  }
 };
 
 loadGame(); loadJourney();

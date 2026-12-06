@@ -899,7 +899,7 @@ body:has(.event-panel:not([hidden])) { overflow: hidden; }
   }
   .side-hud::-webkit-scrollbar { display: none; }
   .hud-left { left: 7px; }
-  .hud-right { right: 7px; }
+  .hud-right { right: 7px; align-items: flex-end; }
   .hud-card { border-radius: 12px; box-shadow: 0 5px 15px #0c1b2d47; }
   .hud-card > summary { min-height: 34px; padding: 7px; font-size: 9px; }
   .player-card {
