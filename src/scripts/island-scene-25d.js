@@ -1,6 +1,6 @@
-/* 2.5D illustrated floating-mountain diorama for Planet 1 with unified props & color revival. */
-import { t, onLangChange } from "./i18n.js?v=cg-v24";
-import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v24";
+/* 2.5D illustrated floating-mountain diorama for Planets 1-4 with unified props & color revival. */
+import { t, onLangChange } from "./i18n.js?v=cg-v25";
+import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v25";
 
 const ART_WIDTH = 768;
 const ART_HEIGHT = 1376;
@@ -10,6 +10,13 @@ const HOME_COORD = [0.220, 0.722];
 const PAD_COORD = [0.758, 0.720];
 const UFO_COORD = [0.505, 0.132];
 const PAVILION_COORD = [0.822, 0.452];
+
+const PLANET_THEMES = {
+  0: { bg: "assets/planet-sakura-mountain.jpg", particleCol: "rgba(255,175,216,0.84)", mistCol: "rgba(190,255,205,", shape: "petal" },
+  1: { bg: "assets/planet-azure-tide.jpg", particleCol: "rgba(165,243,252,0.86)", mistCol: "rgba(103,232,249,", shape: "bubble" },
+  2: { bg: "assets/planet-autumn-gear.jpg", particleCol: "rgba(251,146,60,0.88)", mistCol: "rgba(253,224,71,", shape: "leaf" },
+  3: { bg: "assets/planet-polar-frost.jpg", particleCol: "rgba(240,249,255,0.92)", mistCol: "rgba(125,211,252,", shape: "snow" }
+};
 
 const FLOOR_COORDS = [
   [0.425, 0.728], // F1: front meadow right before stair foot
@@ -28,6 +35,71 @@ const FLOOR_COORDS = [
   [0.365, 0.302], // F14: final steps below summit plaza
   [0.508, 0.246]  // F15: grand circular summit plaza (Finale)
 ];
+
+function triWave(t) {
+  const m = ((t % 1) + 1) % 1;
+  return m < 0.25 ? m * 4 : m < 0.75 ? 2 - m * 4 : m * 4 - 4;
+}
+
+function buildMountainCoords(maxFloors = 15, seasonNorm = 0) {
+  const cap = Math.max(1, Math.min(35, Math.floor(Number(maxFloors) || 15)));
+  if (seasonNorm === 0 && cap <= FLOOR_COORDS.length) return FLOOR_COORDS.slice(0, cap);
+
+  const flip = seasonNorm === 2;
+  const rows = [];
+  const yStart = 0.732;
+  const yEnd = seasonNorm === 1 ? 0.228 : 0.244;
+  const cycles = cap >= 28 ? 3.8 : cap >= 24 ? 3.4 : 2.9;
+
+  for (let i = 0; i < cap; i++) {
+    if (i === cap - 1) {
+      rows.push([0.505, yEnd]);
+      continue;
+    }
+    const u = i / Math.max(1, cap - 1);
+    let fy = yStart - u * (yStart - yEnd);
+    const halfSpan = 0.235 - u * 0.09;
+    let fx = 0.50 + triWave(u * cycles + (flip ? 0.5 : 0.0)) * halfSpan;
+    if (fy > 0.68) fx = 0.36 + ((i % 2 === 0 ? 0.14 : 0.24));
+    rows.push([fx, fy]);
+  }
+
+  // Pairwise spacing solver so no two floor nodes/badges stack or hide behind each other
+  const minSep = cap >= 28 ? 0.088 : cap >= 24 ? 0.095 : 0.105;
+  const obstacles = [HOME_COORD, PAD_COORD, PAVILION_COORD];
+  for (let pass = 0; pass < 36; pass++) {
+    for (let i = 1; i < cap - 1; i++) {
+      const u = i / Math.max(1, cap - 1);
+      const maxDev = 0.245 - u * 0.09;
+      for (let j = 0; j < cap; j++) {
+        if (i === j) continue;
+        const dx = rows[i][0] - rows[j][0];
+        const dy = (rows[i][1] - rows[j][1]) * 1.48;
+        const d = Math.hypot(dx, dy);
+        if (d < minSep) {
+          const push = (minSep - d) * 0.55;
+          const ang = d > 1e-4 ? Math.atan2(dy, dx) : (i % 2 ? 0.2 : -2.9);
+          rows[i][0] += Math.cos(ang) * push;
+          rows[i][1] += (Math.sin(ang) * push) / 1.48;
+        }
+      }
+      for (const ob of obstacles) {
+        const dx = rows[i][0] - ob[0];
+        const dy = (rows[i][1] - ob[1]) * 1.35;
+        const d = Math.hypot(dx, dy);
+        if (d < 0.125) {
+          const push = (0.125 - d) * 0.6;
+          const ang = Math.atan2(dy, dx);
+          rows[i][0] += Math.cos(ang) * push;
+          rows[i][1] += (Math.sin(ang) * push) / 1.35;
+        }
+      }
+      rows[i][0] = Math.max(0.50 - maxDev, Math.min(0.50 + maxDev, rows[i][0]));
+      rows[i][1] = Math.max(yEnd + 0.042, Math.min(0.735, rows[i][1]));
+    }
+  }
+  return rows.map(([x, y]) => [Number(x.toFixed(3)), Number(y.toFixed(3))]);
+}
 
 const WATERFALLS = [
   { x: 0.215, y0: 0.772, y1: 0.945, w: 0.036, mist: true },
@@ -63,8 +135,8 @@ export function createSakura25DMap(container) {
   host.className = "island-25d-host";
   host.innerHTML =
     '<div class="island-25d-stage">' +
-      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v24" draggable="false" alt="">' +
-      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v24" draggable="false" alt="">' +
+      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v25" draggable="false" alt="">' +
+      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v25" draggable="false" alt="">' +
       '<canvas class="island-25d-fx"></canvas>' +
       '<div class="island-25d-nodes"></div>' +
       '<div class="map25d-popups"></div>' +
@@ -72,11 +144,16 @@ export function createSakura25DMap(container) {
   container.appendChild(host);
 
   const stage = host.querySelector(".island-25d-stage");
+  const dormantArt = host.querySelector(".island-25d-art.is-dormant");
   const vividArt = host.querySelector(".island-25d-art.is-vivid");
   const canvas = host.querySelector(".island-25d-fx");
   const ctx = canvas.getContext("2d");
   const nodesLayer = host.querySelector(".island-25d-nodes");
   const popupsLayer = host.querySelector(".map25d-popups");
+
+  let activeSeason = 0;
+  let activeCoords = FLOOR_COORDS;
+  let renderedPlanetSig = "";
 
   let stageW = 392;
   let stageH = 702;
@@ -118,8 +195,8 @@ export function createSakura25DMap(container) {
   let explorerTween = 1;
 
   function getFloorCoord(floor) {
-    const idx = Math.max(0, Math.min(FLOOR_COORDS.length - 1, (Number(floor) || 1) - 1));
-    return FLOOR_COORDS[idx];
+    const idx = Math.max(0, Math.min(activeCoords.length - 1, (Number(floor) || 1) - 1));
+    return activeCoords[idx];
   }
 
   function applySelectionClasses() {
@@ -247,12 +324,13 @@ export function createSakura25DMap(container) {
       nodesLayer.appendChild(explorerEl);
     }
 
-    const cap = Math.min(FLOOR_COORDS.length, Math.max(1, Number(maxFloors) || 15));
+    const cap = activeCoords.length;
+    const densityScale = cap >= 28 ? 0.78 : cap >= 24 ? 0.84 : cap >= 19 ? 0.90 : 1.0;
     for (let f = 1; f <= cap; f++) {
       if (floorPieces.has(f)) continue;
       const [fx, fy] = getFloorCoord(f);
       const spec = getFloorSpec ? getFloorSpec(f, planetId) : window.GAME_CATALOG?.getFloorSpec?.(f, planetId) || { kind: "补给岛" };
-      const depthScale = f === cap ? 1.1 : (1.04 - Math.max(0, 0.73 - fy) * 0.44);
+      const depthScale = (f === cap ? 1.1 : (1.04 - Math.max(0, 0.73 - fy) * 0.44)) * densityScale;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "map25d-piece";
@@ -299,6 +377,7 @@ export function createSakura25DMap(container) {
     const {
       planetId = 1,
       maxFloors = 15,
+      season = 0,
       currentFloor = 1,
       highestFloor = 1,
       floorLevels = {},
@@ -311,8 +390,24 @@ export function createSakura25DMap(container) {
       planetCleared = false
     } = opts;
 
+    const seasonNorm = ((Number(season) || 0) % 4 + 4) % 4;
+    const theme = PLANET_THEMES[seasonNorm] || PLANET_THEMES[0];
+    const pSig = `${planetId}|${maxFloors}|${seasonNorm}`;
+    if (renderedPlanetSig !== pSig) {
+      renderedPlanetSig = pSig;
+      activeSeason = seasonNorm;
+      activeCoords = buildMountainCoords(maxFloors, seasonNorm);
+      host.className = `island-25d-host is-season-${seasonNorm}`;
+      const imgUrl = `${theme.bg}?v=cg-v25`;
+      if (dormantArt && !dormantArt.src.endsWith(imgUrl)) dormantArt.src = imgUrl;
+      if (vividArt && !vividArt.src.endsWith(imgUrl)) vividArt.src = imgUrl;
+      floorPieces.forEach(({ btn }) => btn.remove());
+      floorPieces.clear();
+      reviveProgress = 0;
+    }
+
     ensureStaticNodes(maxFloors, getFloorSpec, planetId);
-    const cap = Math.min(FLOOR_COORDS.length, Math.max(1, Number(maxFloors) || 15));
+    const cap = activeCoords.length;
     const clampedHighest = Math.min(cap, Math.max(1, Number(highestFloor) || 1));
     const curFloor = Math.min(cap, Math.max(1, Number(currentFloor) || 1));
 
@@ -494,6 +589,7 @@ export function createSakura25DMap(container) {
     }
 
     // 2. Gentle luminous revival mist sparkles along the grayscale-to-color transition belt
+    const activeTheme = PLANET_THEMES[activeSeason] || PLANET_THEMES[0];
     if (reviveProgress < 0.98) {
       const beltY = 1 - (0.35 + reviveProgress * 0.62);
       ctx.save();
@@ -503,8 +599,8 @@ export function createSakura25DMap(container) {
         const r = 10 + (i % 3) * 5;
         const a = 0.16 + Math.sin(nowSec * 2.1 + i) * 0.09;
         const g = ctx.createRadialGradient(sx, sy, 1, sx, sy, r);
-        g.addColorStop(0, `rgba(190,255,205,${Math.max(0, a).toFixed(2)})`);
-        g.addColorStop(1, "rgba(190,255,205,0)");
+        g.addColorStop(0, `${activeTheme.mistCol}${Math.max(0, a).toFixed(2)})`);
+        g.addColorStop(1, `${activeTheme.mistCol}0)`);
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(sx, sy, r, 0, Math.PI * 2);
@@ -551,7 +647,7 @@ export function createSakura25DMap(container) {
       ctx.fill();
     }
 
-    // 5. Falling sakura petals & subtle warm fireflies
+    // 5. Biome-specific drifting particles (petals / bubbles / leaves / snowflakes) & warm fireflies
     const dt = 0.016;
     for (const p of petals) {
       if (ambientFloat) {
@@ -563,9 +659,13 @@ export function createSakura25DMap(container) {
       ctx.save();
       ctx.translate(p.x * stageW, p.y * stageH);
       ctx.rotate(nowSec * 1.5 + p.phase);
-      ctx.fillStyle = "rgba(255,175,216,0.82)";
+      ctx.fillStyle = activeTheme.particleCol;
       ctx.beginPath();
-      ctx.ellipse(0, 0, p.size, p.size * 0.56, 0, 0, Math.PI * 2);
+      if (activeTheme.shape === "bubble" || activeTheme.shape === "snow") {
+        ctx.arc(0, 0, p.size * 0.68, 0, Math.PI * 2);
+      } else {
+        ctx.ellipse(0, 0, p.size, p.size * 0.56, 0, 0, Math.PI * 2);
+      }
       ctx.fill();
       ctx.restore();
     }

@@ -276,7 +276,7 @@
 @media(max-width:760px){.map25d-prop-img{max-width:calc(var(--prop-w,48px) * .84);max-height:calc(var(--prop-h,48px) * .84)}.map25d-explorer-img{height:22px}.map25d-num-stone{font-size:8px;padding:1px 5px}}
 
 
-/* ===== Fullscreen Vertical Arcade Space Shooter (cg-v24) ===== */
+/* ===== Fullscreen Vertical Arcade Space Shooter (cg-v25) ===== */
 .shooter-root{position:relative;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;background:#050b1a;color:#f8fafc;font-family:inherit}
 .shooter-canvas{display:block;width:100%;height:100%;touch-action:none}
 .shooter-hud-top{position:absolute;top:max(8px,env(safe-area-inset-top));left:8px;right:8px;z-index:10;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none}
@@ -327,7 +327,7 @@
 .shooter-res-stats{display:flex;justify-content:center;gap:14px;font-size:12px;font-weight:800;color:#7dd3fc}
 
 
-/* ===== 2.5D Illustrated Star Base Hub & Interactive Pastoral Farm (cg-v24) ===== */
+/* ===== 2.5D Illustrated Star Base Hub & Interactive Pastoral Farm (cg-v25) ===== */
 .base25d-host{position:absolute;inset:0;overflow:hidden;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#1b2d52 0%,#081124 85%);user-select:none;-webkit-user-select:none}
 .base25d-stage{position:relative;flex-shrink:0;will-change:transform}
 .base25d-art,.base25d-fx,.base25d-nodes{position:absolute;inset:0;width:100%;height:100%}
@@ -381,3 +381,25 @@
 .farm-btn.is-gold{background:linear-gradient(135deg,#eab308,#f59e0b);border-color:#fef08a;color:#1c1917}
 .farm-btn:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:420px){.farm-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:7px}.farm-plot{min-height:84px}}
+
+
+/* ===== Planets 2-4 Sky Themes & 2.5D Courtyard Designer (cg-v25) ===== */
+.island-25d-host.is-season-1{background:linear-gradient(180deg,#1692d8 0%,#5ed0f5 38%,#d4f4fc 74%,#a4dff0 100%)}
+.island-25d-host.is-season-2{background:linear-gradient(180deg,#6e58ab 0%,#e09498 38%,#fed296 74%,#efb88e 100%)}
+.island-25d-host.is-season-3{background:linear-gradient(180deg,#0f2656 0%,#1f528c 38%,#86c6ea 74%,#c6e8f8 100%)}
+.decor25d-host{position:absolute;inset:0;overflow:hidden;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#22355c 0%,#0b1428 88%);touch-action:none;user-select:none;-webkit-user-select:none}
+.decor25d-stage{position:relative;flex-shrink:0;will-change:transform}
+.decor25d-art,.decor25d-fx,.decor25d-nodes,.decor25d-popups{position:absolute;inset:0;width:100%;height:100%}
+.decor25d-art{object-fit:cover;pointer-events:none}
+.decor25d-fx,.decor25d-popups{pointer-events:none}
+.decor25d-cottage{position:absolute;transform:translate(-50%,-72%);pointer-events:none;display:flex;flex-direction:column;align-items:center}
+.decor25d-home-img{position:relative;width:82px;height:76px;object-fit:contain;filter:drop-shadow(0 4px 6px rgba(10,24,38,.4))}
+.decor25d-tinker-img{position:absolute;right:-20px;bottom:-4px;width:auto;height:26px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(10,24,38,.42));animation:map25d-bob 1.8s ease-in-out infinite}
+.decor25d-piece{position:absolute;transform:translate(-50%,-76%) scale(var(--d-scale,1));border:0;background:transparent;padding:0;cursor:grab;display:flex;flex-direction:column;align-items:center;touch-action:none;transition:filter .15s ease}
+.decor25d-piece.is-selected .decor25d-item-img{filter:drop-shadow(0 0 8px rgba(250,204,21,.95)) drop-shadow(0 3px 6px rgba(10,24,38,.5))}
+.decor25d-shadow{position:absolute;bottom:2px;width:68%;height:11px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(10,24,38,.48) 0%,rgba(10,24,38,0) 74%);pointer-events:none}
+.decor25d-shadow.is-large{width:84%;height:14px}
+.decor25d-item-img{position:relative;display:block;width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 3px 5px rgba(10,24,38,.36))}
+.decor25d-card-img{display:block;width:30px;height:30px;object-fit:contain}
+.decor25d-drop-ring{position:absolute;width:48px;height:22px;border-radius:50%;transform:translate(-50%,-50%);border:2.5px solid #4ade80;background:rgba(74,222,128,.22);box-shadow:0 0 12px rgba(74,222,128,.6);pointer-events:none;z-index:80}
+.decor25d-drop-ring.is-blocked{border-color:#fb7185;background:rgba(251,113,133,.24);box-shadow:0 0 12px rgba(251,113,133,.6)}

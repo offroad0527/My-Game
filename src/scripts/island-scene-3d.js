@@ -6,9 +6,9 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v24";
-import { applyDioramaEnv, createGlowSprite, createPopupSprite } from "./scene3d-shared.js?v=cg-v24";
-import { createSakura25DMap } from "./island-scene-25d.js?v=cg-v24";
+import { t, onLangChange } from "./i18n.js?v=cg-v25";
+import { applyDioramaEnv, createGlowSprite, createPopupSprite } from "./scene3d-shared.js?v=cg-v25";
+import { createSakura25DMap } from "./island-scene-25d.js?v=cg-v25";
 
 import {
   TILE_COLORS,
@@ -21,7 +21,7 @@ import {
   buildSkyMountainGroup,
   buildStaircaseSpan,
   buildSummitShrine
-} from "./island-models-3d.js?v=cg-v24";
+} from "./island-models-3d.js?v=cg-v25";
 
 function getFloorPos(floor) {
   return getMountainFloorPos(floor, currentMaxFloors, Math.max(0, currentSeason));
@@ -1104,7 +1104,7 @@ function render(container, opts = {}) {
   const nextPid = Math.max(1, Number(planetId) || 1);
   const nextMax = Math.max(5, Number(maxFloors) || 15);
   const seasonNorm = ((Number(season) || 0) % 4 + 4) % 4;
-  const want25D = seasonNorm === 0;
+  const want25D = true;
   currentHighestFloor = Math.min(nextMax, Math.max(1, Number(highestFloor) || 1));
   currentFloorNum = Math.min(nextMax, Math.max(1, Number(currentFloor) || 1));
   currentFocusFloor = Math.min(nextMax, Math.max(0, Number(focusFloor) || 0));
