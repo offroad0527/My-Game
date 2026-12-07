@@ -6,8 +6,8 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v18";
-import { applyDioramaEnv, createGlowSprite, createPopupSprite } from "./scene3d-shared.js?v=cg-v18";
+import { t, onLangChange } from "./i18n.js?v=cg-v19";
+import { applyDioramaEnv, createGlowSprite, createPopupSprite } from "./scene3d-shared.js?v=cg-v19";
 
 import {
   TILE_COLORS,
@@ -20,10 +20,10 @@ import {
   buildSkyMountainGroup,
   buildStaircaseSpan,
   buildSummitShrine
-} from "./island-models-3d.js?v=cg-v18";
+} from "./island-models-3d.js?v=cg-v19";
 
 function getFloorPos(floor) {
-  return getMountainFloorPos(floor, currentMaxFloors);
+  return getMountainFloorPos(floor, currentMaxFloors, Math.max(0, currentSeason));
 }
 
 let scene;
@@ -56,7 +56,7 @@ let alienThreat = null;
 let skyDome = null;
 let mountainGroup = null;
 let renderedMountainKey = "";
-let mountainAnimRefs = { spinGears: [], waterfalls: [], mistSprites: [], auroraHalo: null, clouds: [] };
+let mountainAnimRefs = { spinGears: [], waterfalls: [], mistSprites: [], auroraHalo: null, clouds: [], floatingRocks: [] };
 let currentPlanetId = 1;
 let currentMaxFloors = 15;
 let currentHighestFloor = 1;
@@ -113,7 +113,8 @@ function updateHome(level, style = "teal", furniture = [], gardenTrees = 0, isla
   const decorSig = Array.isArray(yardPlacements)
     ? yardPlacements.map((p) => `${p.id}@${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(";")
     : uniqueDecors.join(",");
-  const state = [level, style, [...furniture].sort().join(","), gardenTrees, islandIntegrity, matureTrees, decorSig].join("|");
+  const seasonIdx = Math.max(0, currentSeason);
+  const state = [seasonIdx, level, style, [...furniture].sort().join(","), gardenTrees, islandIntegrity, matureTrees, decorSig].join("|");
   if (renderedHomeState === state) return;
   renderedHomeState = state;
   if (homeGroup) {
@@ -121,7 +122,7 @@ function updateHome(level, style = "teal", furniture = [], gardenTrees = 0, isla
     disposeObjectSubtree(homeGroup);
   }
   const built = buildHomePlazaGroup({
-    level, style, furniture, gardenTrees, islandIntegrity, matureTrees, yardDecors, yardPlacements, drawFittedText, t
+    level, style, furniture, gardenTrees, islandIntegrity, matureTrees, yardDecors, yardPlacements, drawFittedText, t, season: seasonIdx
   });
   homeGroup = built.homeGroup;
   homeDamageSmoke = built.homeDamageSmoke;
@@ -184,7 +185,8 @@ function addSeasonalParticles() {
 
 function applySeasonTheme(seasonIdx = 0) {
   const s = ((Number(seasonIdx) || 0) % 4 + 4) % 4;
-  if (!scene) return;
+  if (!scene) return false;
+  const prevIsSakura = currentSeason === 0;
   const theme = SEASON_THEMES[s];
   if (currentSeason !== s) {
     currentSeason = s;
@@ -193,20 +195,23 @@ function applySeasonTheme(seasonIdx = 0) {
     renderer?.setClearColor?.(theme.sky, 1);
     updateSkyDome(skyDome, theme);
     if (seasonRefs.hemi) {
-      seasonRefs.hemi.color.set(theme.hemiSky);
-      seasonRefs.hemi.groundColor.set(theme.hemiGround);
+      seasonRefs.hemi.color.set(s === 0 ? "#ddf4ff" : theme.hemiSky);
+      seasonRefs.hemi.groundColor.set(s === 0 ? "#ffccb8" : theme.hemiGround);
+      seasonRefs.hemi.intensity = s === 0 ? 1.55 : 1.65;
     }
     if (seasonRefs.sun) {
-      seasonRefs.sun.color.set(theme.sunColor);
-      seasonRefs.sun.intensity = theme.sunIntensity;
+      seasonRefs.sun.color.set(s === 0 ? "#fff4d6" : theme.sunColor);
+      seasonRefs.sun.intensity = s === 0 ? 2.85 : theme.sunIntensity;
     }
     if (seasonRefs.rim) {
-      seasonRefs.rim.color.set(theme.rimColor);
+      seasonRefs.rim.color.set(s === 0 ? "#ffd0e6" : theme.rimColor);
+      seasonRefs.rim.intensity = s === 0 ? 1.35 : 1.15;
     }
     if (seasonRefs.particleMat) seasonRefs.particleMat.color.set(theme.particleColor);
     seasonRefs.particleSpeedY = theme.particleSpeedY;
   }
   syncMountain(s, currentMaxFloors);
+  return prevIsSakura !== (s === 0);
 }
 
 function makeFloorLabel(floor, kind) {
@@ -314,44 +319,56 @@ function createFloorPlatform(floor, spec) {
   group.position.set(point.x, point.y, point.z);
   group.userData.floor = floor;
   const accent = TILE_COLORS[spec.kind] || "#7396b4";
+  const isSakura = Math.max(0, currentSeason) === 0;
   const theme = SEASON_THEMES[Math.max(0, currentSeason)] || SEASON_THEMES[0];
-  const deckRadius = point.isSummit ? 1.12 : 0.84;
+  const deckRadius = point.isSummit ? (isSakura ? 1.22 : 1.12) : (isSakura ? 0.86 : 0.84);
 
   // Mountain cliff buttress anchoring the terrace directly into the central mountain slope
   const buttress = new THREE.Mesh(
-    new THREE.CylinderGeometry(deckRadius * 0.96, deckRadius * 0.68, 0.72, 8),
-    material(theme.mountainPalette?.[1] || "#4e7a6d", 0.92)
+    new THREE.CylinderGeometry(deckRadius * 0.96, deckRadius * 0.62, isSakura ? 0.86 : 0.72, 8),
+    material(isSakura ? "#1a995d" : (theme.mountainPalette?.[1] || "#4e7a6d"), 0.88)
   );
-  buttress.position.y = -0.32;
+  buttress.position.y = isSakura ? -0.38 : -0.32;
   buttress.castShadow = true;
   group.add(buttress);
 
   if (!point.isSummit) {
     const anchor = new THREE.Mesh(
-      new THREE.BoxGeometry(0.95, 0.56, 0.95),
-      material(theme.mountainPalette?.[0] || "#3c6858", 0.92)
+      new THREE.BoxGeometry(isSakura ? 1.15 : 0.95, 0.62, isSakura ? 1.05 : 0.95),
+      material(isSakura ? "#158050" : (theme.mountainPalette?.[0] || "#3c6858"), 0.9)
     );
-    const inDir = new THREE.Vector3(-point.x, 0, -point.z).normalize().multiplyScalar(0.55);
-    anchor.position.set(inDir.x, -0.22, inDir.z);
+    const inDir = new THREE.Vector3(-point.x, 0, -point.z).normalize().multiplyScalar(isSakura ? 0.62 : 0.55);
+    anchor.position.set(inDir.x, -0.24, inDir.z);
     anchor.rotation.y = -point.angle;
     group.add(anchor);
   }
 
   const top = new THREE.Mesh(
-    new THREE.CylinderGeometry(deckRadius, deckRadius * 1.03, 0.2, 8),
-    material("#f4edd5")
+    new THREE.CylinderGeometry(deckRadius, deckRadius * 1.04, 0.22, 8),
+    material(isSakura ? "#82df3c" : "#f4edd5")
   );
   top.position.y = 0.08;
   top.castShadow = true;
   top.receiveShadow = true;
   group.add(top);
 
+  let medallion = null;
+  if (isSakura) {
+    medallion = new THREE.Mesh(
+      new THREE.CylinderGeometry(deckRadius * 0.72, deckRadius * 0.76, 0.06, 8),
+      material("#f3ebd4")
+    );
+    medallion.position.y = 0.19;
+    medallion.receiveShadow = true;
+    group.add(medallion);
+  }
+
   const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(deckRadius * 0.88, 0.055, 5, 18),
+    new THREE.TorusGeometry(deckRadius * (isSakura ? 0.74 : 0.88), 0.052, 5, 18),
     new THREE.MeshStandardMaterial({ color: accent, roughness: 0.42 })
   );
   rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.2;
+  rim.position.y = isSakura ? 0.22 : 0.2;
   group.add(rim);
 
   const levelRing = new THREE.Mesh(
@@ -390,7 +407,7 @@ function createFloorPlatform(floor, spec) {
   group.add(label);
   towerGroup.add(group);
 
-  return { group, floor, spec, baseY: point.y, top, rim, levelRing, frontierBeacon, starCrown, shapeGroup, label, accent, redrawLabel, locked: false, tileLevel: 1 };
+  return { group, floor, spec, baseY: point.y, top, medallion, isSakura, rim, levelRing, frontierBeacon, starCrown, shapeGroup, label, accent, redrawLabel, locked: false, tileLevel: 1 };
 }
 
 function disposeObjectSubtree(root) {
@@ -417,8 +434,8 @@ function syncVisibleFloors(focusFloor, highestFloor, floorLevels, getSpec, maxFl
   if (!towerGroup || !bridgeGroup) return;
   const cap = Math.max(1, Number(maxFloors) || 15);
   const clampedHighest = Math.min(cap, Math.max(1, highestFloor));
-  const minF = Math.max(1, Math.min(focusFloor, clampedHighest) - 6);
-  const maxF = Math.min(cap, Math.max(clampedHighest + 5, focusFloor + 7));
+  const minF = cap <= 18 ? 1 : Math.max(1, Math.min(focusFloor, clampedHighest) - 6);
+  const maxF = cap <= 18 ? cap : Math.min(cap, Math.max(clampedHighest + 5, focusFloor + 7));
   const want = new Set();
   for (let f = minF; f <= maxF; f++) want.add(f);
 
@@ -477,7 +494,12 @@ function syncVisibleFloors(focusFloor, highestFloor, floorLevels, getSpec, maxFl
       node.frontierBeacon.material.color.set(teleportModeActive ? "#38bdf8" : node.spec?.isBoss ? bossTint : "#fb923c");
     }
     if (node.starCrown) node.starCrown.visible = !isLocked && tLv >= 3;
-    node.top?.material?.color.set(isLocked ? "#3c4a64" : tLv >= 3 ? "#fef3c7" : tLv === 2 ? "#e0f2fe" : "#f4edd5");
+    if (node.isSakura) {
+      node.top?.material?.color.set(isLocked ? "#4f8d4e" : "#82df3c");
+      node.medallion?.material?.color.set(isLocked ? "#4b5c78" : tLv >= 3 ? "#fef3c7" : tLv === 2 ? "#e0f2fe" : "#f3ebd4");
+    } else {
+      node.top?.material?.color.set(isLocked ? "#3c4a64" : tLv >= 3 ? "#fef3c7" : tLv === 2 ? "#e0f2fe" : "#f4edd5");
+    }
     if (node.shapeGroup) {
       node.shapeGroup.scale.setScalar(isLocked ? 0.72 : tLv >= 3 ? 1.24 : tLv === 2 ? 1.12 : 1.0);
       node.shapeGroup.visible = true;
@@ -572,37 +594,51 @@ function moveExplorer(floorNum, animate) {
 function createAlienThreat() {
   const group = new THREE.Group();
   const saucer = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.46, 0.62, 0.19, 14),
-    material("#566b85", 0.35)
+    new THREE.CylinderGeometry(0.56, 0.78, 0.22, 16),
+    new THREE.MeshStandardMaterial({ color: "#e6b84c", metalness: 0.45, roughness: 0.28, flatShading: true })
   );
   saucer.castShadow = true;
   group.add(saucer);
 
+  const rimBand = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.79, 0.64, 0.08, 16),
+    new THREE.MeshStandardMaterial({ color: "#f7d472", metalness: 0.42, roughness: 0.24, flatShading: true })
+  );
+  rimBand.position.y = -0.04;
+  group.add(rimBand);
+
+  const underGlow = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.44, 0.06, 12),
+    new THREE.MeshStandardMaterial({ color: "#ffe066", emissive: "#ffd24c", emissiveIntensity: 1.25, roughness: 0.2 })
+  );
+  underGlow.position.y = -0.11;
+  group.add(underGlow);
+
   const domeMat = new THREE.MeshStandardMaterial({
-    color: "#a855f7",
-    emissive: "#a855f7",
-    emissiveIntensity: 0.55,
-    roughness: 0.2,
+    color: "#fbbf24",
+    emissive: "#f59e0b",
+    emissiveIntensity: 0.65,
+    roughness: 0.18,
     transparent: true,
-    opacity: 0.88
+    opacity: 0.9
   });
   const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(0.32, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    new THREE.SphereGeometry(0.38, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
     domeMat
   );
-  dome.position.y = 0.08;
+  dome.position.y = 0.09;
   group.add(dome);
 
   const bulbMats = [];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     const bMat = new THREE.MeshStandardMaterial({
-      color: "#f43f5e",
-      emissive: "#f43f5e",
-      emissiveIntensity: 0.9
+      color: "#fff3b0",
+      emissive: "#ffd166",
+      emissiveIntensity: 1.05
     });
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), bMat);
-    bulb.position.set(Math.cos(a) * 0.52, 0, Math.sin(a) * 0.52);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.056, 8, 6), bMat);
+    bulb.position.set(Math.cos(a) * 0.64, 0.01, Math.sin(a) * 0.64);
     group.add(bulb);
     bulbMats.push(bMat);
   }
@@ -754,7 +790,15 @@ function animate() {
     gear.mesh.rotation.z = nowSec * gear.speed;
   }
   for (const wf of mountainAnimRefs.waterfalls) {
-    wf.mesh.position.y = wf.baseY + Math.sin(nowSec * 3.2 + wf.phase) * 0.06;
+    if (wf.tex) {
+      wf.tex.offset.y = (wf.tex.offset.y + (wf.speed || 0.018)) % 1;
+    } else {
+      wf.mesh.position.y = wf.baseY + Math.sin(nowSec * 3.2 + wf.phase) * 0.06;
+    }
+  }
+  for (const fr of (mountainAnimRefs.floatingRocks || [])) {
+    fr.mesh.position.y = fr.baseY + Math.sin(nowSec * 0.9 + fr.phase) * 0.22;
+    fr.mesh.rotation.y += 0.002;
   }
   for (const m of mountainAnimRefs.mistSprites) {
     const p = 0.85 + Math.sin(nowSec * 2.6 + m.phase) * 0.16;
@@ -768,18 +812,29 @@ function animate() {
   }
   if (alienPushBoost > 0) alienPushBoost = Math.max(0, alienPushBoost - 0.025);
   if (alienThreat) {
-    const bossPt = getFloorPos(threatState.bossFloor || 5);
-    const orbitR = 2.4 + alienPushBoost;
-    const speed = threatState.alert ? 0.85 : 0.42;
-    const theta = nowSec * speed;
-    alienThreat.group.position.set(
-      bossPt.x + Math.cos(theta) * orbitR,
-      bossPt.y + 2.35 + Math.sin(nowSec * 2.1) * 0.16,
-      bossPt.z + Math.sin(theta) * orbitR * 0.85
-    );
+    const isSummitPatrol = currentSeason === 0 && !threatState.alert && threatState.bossFloor === currentMaxFloors;
+    if (isSummitPatrol) {
+      const theta = nowSec * 0.35;
+      const orbitR = 0.65 + alienPushBoost;
+      alienThreat.group.position.set(
+        Math.cos(theta) * orbitR,
+        12.15 + Math.sin(nowSec * 1.8) * 0.18,
+        -0.35 + Math.sin(theta) * orbitR * 0.7
+      );
+    } else {
+      const bossPt = getFloorPos(threatState.bossFloor || 5);
+      const orbitR = 2.4 + alienPushBoost;
+      const speed = threatState.alert ? 0.85 : 0.42;
+      const theta = nowSec * speed;
+      alienThreat.group.position.set(
+        bossPt.x + Math.cos(theta) * orbitR,
+        bossPt.y + 2.35 + Math.sin(nowSec * 2.1) * 0.16,
+        bossPt.z + Math.sin(theta) * orbitR * 0.85
+      );
+    }
     alienThreat.group.rotation.y = nowSec * (threatState.alert ? 2.4 : 0.9);
     const pulse = 0.55 + Math.sin(nowSec * 5.2) * 0.45;
-    alienThreat.bulbMats.forEach((m) => { m.emissiveIntensity = threatState.alert ? 0.8 + pulse * 1.1 : 0.65; });
+    alienThreat.bulbMats.forEach((m) => { m.emissiveIntensity = threatState.alert ? 0.8 + pulse * 1.1 : 0.95; });
     alienThreat.beamMesh.visible = !!threatState.alert;
     if (threatState.alert) alienThreat.beamMat.opacity = 0.12 + pulse * 0.15;
   }
@@ -858,26 +913,34 @@ function animate() {
 }
 
 function getGoalTargetY(focusFloor, isMobile) {
+  if (currentSeason <= 0) {
+    const cap = Math.max(5, Number(currentMaxFloors) || 15);
+    const prog = (Math.min(cap, Math.max(1, Number(focusFloor) || 1)) - 1) / Math.max(1, cap - 1);
+    return 3.95 + prog * 2.15;
+  }
   return focusFloor <= 2 ? (isMobile ? 3.4 : 3.2) : getFloorPos(focusFloor).y - 0.4;
 }
 
 function setCameraPreset(isMobile) {
   if (!camera || !controls) return;
   mobileCameraMode = isMobile;
-  camera.fov = isMobile ? 48 : 34;
+  const isSakura = currentSeason <= 0;
+  camera.fov = isMobile ? (isSakura ? 44 : 48) : 34;
   camTargetGoalY = getGoalTargetY(currentFocusFloor, isMobile);
   controls.target.set(0, camTargetGoalY, 0);
   const verticalFov = THREE.MathUtils.degToRad(camera.fov);
   const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect);
-  const fitRadius = isMobile ? 7.1 : 6.3;
+  const fitRadius = isSakura ? (isMobile ? 7.15 : 6.6) : (isMobile ? 7.1 : 6.3);
   const distance = fitRadius / Math.sin(Math.min(verticalFov, horizontalFov) / 2);
-  const direction = new THREE.Vector3(isMobile ? 9.8 : 10.6, isMobile ? 10.6 : 8.8, isMobile ? 16.5 : 15.2).normalize();
+  const direction = isSakura
+    ? new THREE.Vector3(isMobile ? 8.2 : 9.4, isMobile ? 5.6 : 5.2, isMobile ? 18.6 : 17.8).normalize()
+    : new THREE.Vector3(isMobile ? 9.8 : 10.6, isMobile ? 10.6 : 8.8, isMobile ? 16.5 : 15.2).normalize();
   camera.position.copy(controls.target).addScaledVector(direction, distance);
-  controls.minDistance = distance * 0.65;
+  controls.minDistance = distance * (isSakura ? 0.55 : 0.65);
   controls.maxDistance = distance * 1.9;
-  camera.far = Math.max(120, distance * 2.8);
-  scene.fog.near = distance + 12.0;
-  scene.fog.far = distance + 54;
+  camera.far = Math.max(145, distance * 3.2);
+  scene.fog.near = isSakura ? Math.max(62, distance * 2.2) : (distance + 12.0);
+  scene.fog.far = isSakura ? Math.max(135, distance * 4.5) : (distance + 54);
   camera.updateProjectionMatrix();
   controls.update();
 }
@@ -931,7 +994,7 @@ function initialize(container, kinds, icons, zoneAt) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.12;
   renderer.domElement.className = "island-webgl";
   renderer.domElement.style.touchAction = "none";
   container.appendChild(renderer.domElement);
@@ -1002,7 +1065,7 @@ function initialize(container, kinds, icons, zoneAt) {
   controls.dampingFactor = 0.07;
   controls.enablePan = false;
   controls.autoRotate = true;
-  controls.autoRotateSpeed = 0.28;
+  controls.autoRotateSpeed = 0.30;
   controls.minPolarAngle = 0.48;
   controls.maxPolarAngle = 1.46;
   setCameraPreset(mapHost.clientWidth < 600);
@@ -1036,19 +1099,23 @@ function render(container, opts = {}) {
   }
   const nextPid = Math.max(1, Number(planetId) || 1);
   const nextMax = Math.max(5, Number(maxFloors) || 15);
-  if (nextPid !== currentPlanetId || nextMax !== currentMaxFloors) {
+  const planetChanged = nextPid !== currentPlanetId || nextMax !== currentMaxFloors;
+  if (planetChanged) {
     currentPlanetId = nextPid;
     currentMaxFloors = nextMax;
+  }
+  const modeChanged = applySeasonTheme(season);
+  if (planetChanged || modeChanged) {
     floorMap.forEach((node) => { towerGroup?.remove(node.group); disposeObjectSubtree(node.group); });
     floorMap.clear();
     bridgeMap.forEach((br) => { bridgeGroup?.remove(br); disposeObjectSubtree(br); });
     bridgeMap.clear();
   }
-  applySeasonTheme(season);
   currentHighestFloor = Math.min(currentMaxFloors, Math.max(1, Number(highestFloor) || 1));
   currentFloorNum = Math.min(currentMaxFloors, Math.max(1, Number(currentFloor) || 1));
   currentFocusFloor = Math.min(currentMaxFloors, Math.max(0, Number(focusFloor) || 0));
   teleportModeActive = !!teleportMode;
+  if (planetChanged || modeChanged) setCameraPreset(mapHost.clientWidth < 600);
   camTargetGoalY = getGoalTargetY(currentFocusFloor, mapHost.clientWidth < 600);
 
   threatState.wave = threatWave;
@@ -1057,8 +1124,9 @@ function render(container, opts = {}) {
   threatState.alert = !!threatAlert;
   threatState.color = threatColor || "#a855f7";
   if (alienThreat?.domeMat) {
-    alienThreat.domeMat.color.set(threatState.color);
-    alienThreat.domeMat.emissive.set(threatState.color);
+    const domeCol = currentSeason === 0 && !threatAlert ? "#fbbf24" : threatState.color;
+    alienThreat.domeMat.color.set(domeCol);
+    alienThreat.domeMat.emissive.set(domeCol);
   }
   syncVisibleFloors(currentFocusFloor || 1, currentHighestFloor, floorLevels, getFloorSpec, currentMaxFloors);
   moveExplorer(currentFloorNum, shouldAnimate);

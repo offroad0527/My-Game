@@ -1,5 +1,12 @@
 /* Reusable 3D seasonal themes, Home plaza builder, and sky-floor platform props for island-scene-3d.js. */
 import * as THREE from "three";
+import {
+  getSakuraMountainFloorPos,
+  drawPainterlySakuraSky,
+  buildSakuraMountainGroup,
+  buildSakuraStaircaseSpan,
+  buildSakuraSummitShrine
+} from "./sakura-mountain-3d.js?v=cg-v19";
 
 export const TILE_COLORS = {
   "森林关": "#4d9b6f",
@@ -79,7 +86,10 @@ export const SEASON_THEMES = [
   }
 ];
 
-export function getMountainFloorPos(floor = 1, maxFloors = 15) {
+export function getMountainFloorPos(floor = 1, maxFloors = 15, seasonIdx = 0) {
+  if (((Number(seasonIdx) || 0) % 4 + 4) % 4 === 0) {
+    return getSakuraMountainFloorPos(floor, maxFloors);
+  }
   const cap = Math.max(5, Math.floor(Number(maxFloors) || 15));
   const f = Math.max(1, Math.min(cap, Math.floor(Number(floor) || 1)));
   const totalHeight = 8.2 + cap * 0.44;
@@ -100,6 +110,10 @@ export function getMountainFloorPos(floor = 1, maxFloors = 15) {
 }
 
 function drawSkyGradient(canvas, theme) {
+  if (theme?.style === "sakura") {
+    drawPainterlySakuraSky(canvas, theme);
+    return;
+  }
   const ctx = canvas.getContext("2d");
   const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
   g.addColorStop(0, theme.skyTop || "#38bdf8");
@@ -116,8 +130,8 @@ function drawSkyGradient(canvas, theme) {
 
 export function createSkyDome(theme) {
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = 1024;
+  canvas.height = 512;
   drawSkyGradient(canvas, theme);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -139,11 +153,16 @@ function flatMat(color, roughness = 0.88) {
 }
 
 export function buildHomePlazaGroup({
-  level, style, furniture, gardenTrees, islandIntegrity, matureTrees, yardDecors, yardPlacements, drawFittedText, t
+  level, style, furniture, gardenTrees, islandIntegrity, matureTrees, yardDecors, yardPlacements, drawFittedText, t, season = 0
 }) {
   const homeGroup = new THREE.Group();
-  homeGroup.position.set(-2.45, 1.66, 3.25);
-  homeGroup.scale.setScalar(0.8);
+  if (((Number(season) || 0) % 4 + 4) % 4 === 0) {
+    homeGroup.position.set(-2.35, 1.72, 3.65);
+    homeGroup.scale.setScalar(0.85);
+  } else {
+    homeGroup.position.set(-2.45, 1.66, 3.25);
+    homeGroup.scale.setScalar(0.8);
+  }
   const homeDamageSmoke = [];
   const part = (geometry, color, x, y, z) => {
     const mesh = new THREE.Mesh(geometry, flatMat(color));
@@ -372,8 +391,11 @@ export function buildFloorUpgradeDecor(level = 1, accent = "#38bdf8") {
 
 export function buildSkyMountainGroup(seasonIdx = 0, maxFloors = 15, createGlowSpriteFn = null) {
   const s = ((Number(seasonIdx) || 0) % 4 + 4) % 4;
-  const theme = SEASON_THEMES[s];
   const cap = Math.max(5, Math.floor(Number(maxFloors) || 15));
+  if (s === 0) {
+    return buildSakuraMountainGroup(cap, createGlowSpriteFn);
+  }
+  const theme = SEASON_THEMES[s];
   const totalHeight = 8.2 + cap * 0.44;
   const group = new THREE.Group();
   const spinGears = [];
@@ -546,6 +568,9 @@ export function buildSkyMountainGroup(seasonIdx = 0, maxFloors = 15, createGlowS
 }
 
 export function buildStaircaseSpan(pA, pB, theme) {
+  if (theme?.style === "sakura") {
+    return buildSakuraStaircaseSpan(pA, pB);
+  }
   const g = new THREE.Group();
   const stepMat = flatMat(theme?.stairColor || "#ebe2cc", 0.82);
   const postMat = flatMat("#8c6244", 0.88);
@@ -588,6 +613,9 @@ export function buildStaircaseSpan(pA, pB, theme) {
 }
 
 export function buildSummitShrine(theme) {
+  if (theme?.style === "sakura") {
+    return buildSakuraSummitShrine();
+  }
   const g = new THREE.Group();
   const goldMat = new THREE.MeshStandardMaterial({ color: "#fbbf24", emissive: "#d97706", emissiveIntensity: 0.45, metalness: 0.55, roughness: 0.28 });
   const gemMat = new THREE.MeshStandardMaterial({ color: theme?.crystalColor || "#38bdf8", emissive: theme?.crystalColor || "#38bdf8", emissiveIntensity: 1.15, roughness: 0.15 });
