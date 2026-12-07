@@ -231,34 +231,25 @@
 .island-25d-art{object-fit:cover;pointer-events:none;border-radius:14px;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 5%,#000 94%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 5%,#000 94%,transparent 100%)}
 .island-25d-fx{pointer-events:none}
 .island-25d-nodes,.map25d-popups{pointer-events:none}
-.map25d-node{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;border:0;background:transparent;padding:0;cursor:pointer;display:grid;place-items:center;touch-action:manipulation}
-.map25d-node-ring{position:absolute;width:36px;height:36px;border-radius:50%;border:2px solid transparent;pointer-events:none;transition:transform .2s ease}
-.map25d-node-core{position:relative;display:inline-flex;align-items:center;gap:2px;padding:3px 7px;border-radius:999px;border:2px solid #fff6d1;background:rgba(255,251,238,.94);color:#274a3e;font-size:10px;font-weight:800;line-height:1;box-shadow:0 3px 10px rgba(13,34,56,.32);transition:transform .15s ease,background .15s ease}
-.map25d-node:hover .map25d-node-core{transform:translateY(-2px) scale(1.06)}
-.map25d-ico{font-style:normal;font-size:11px;line-height:1}
-.map25d-node-stars{position:absolute;top:-11px;font-size:9px;font-weight:900;color:#fbbf24;text-shadow:0 1px 3px rgba(15,23,42,.8);white-space:nowrap;pointer-events:none}
-.map25d-node.is-locked .map25d-node-core{border-color:#64748b;background:rgba(30,41,59,.84);color:#cbd5e1;opacity:.88}
-.map25d-node.is-lv2 .map25d-node-core{border-color:#7dd3fc;background:linear-gradient(135deg,#f0f9ff,#bae6fd);color:#0c4a6e}
-.map25d-node.is-lv3 .map25d-node-core{border-color:#fbbf24;background:linear-gradient(135deg,#fef9c3,#fde047);color:#78350f}
-.map25d-node.is-current .map25d-node-core{border-color:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.36),0 4px 12px rgba(13,34,56,.38)}
-.map25d-node.is-frontier .map25d-node-ring{border-color:#fb923c;animation:map25d-pulse 1.5s ease-out infinite}
-.map25d-node.is-teleport .map25d-node-ring{border-color:#38bdf8;animation:map25d-pulse 1.1s ease-out infinite}
-.map25d-node.is-boss-normal .map25d-node-core{border-color:#22c55e}
-.map25d-node.is-boss-hard .map25d-node-core{border-color:#f97316}
-.map25d-node.is-boss-extreme .map25d-node-core{border-color:#f43f5e}
-@keyframes map25d-pulse{0%{transform:scale(.88);opacity:.95}100%{transform:scale(1.48);opacity:0}}
-.map25d-landmark{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;border:1.5px solid rgba(255,248,225,.9);border-radius:999px;background:rgba(255,251,234,.92);color:#294e40;padding:3px 8px;font:800 10px inherit;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px rgba(15,28,48,.32);transition:transform .14s ease}
-.map25d-landmark:hover{transform:translate(-50%,-52%) scale(1.06)}
-.map25d-landmark.is-damaged{background:#fff0ec;border-color:#ef4444;color:#991b1b}
-.map25d-landmark.is-pad{background:rgba(15,23,42,.86);border-color:#38bdf8;color:#e0f2fe}
-.map25d-landmark.is-ufo{width:64px;height:40px;padding:0;background:transparent;border-color:transparent;box-shadow:none}
-.map25d-ufo-ring{display:block;width:100%;height:100%;border-radius:50%;border:2px solid rgba(251,191,36,.35)}
-.map25d-landmark.is-ufo.is-alert .map25d-ufo-ring{border-color:#f43f5e;animation:map25d-pulse 1s ease-out infinite}
-.map25d-explorer{position:absolute;transform:translate(-50%,-92%);display:flex;flex-direction:column;align-items:center;pointer-events:none;z-index:5}
-.map25d-explorer-shadow{position:absolute;bottom:-3px;width:22px;height:7px;border-radius:50%;background:rgba(15,23,42,.38)}
-.map25d-explorer-body{font-size:20px;line-height:1;filter:drop-shadow(0 3px 4px rgba(15,23,42,.45));animation:map25d-bob 1.8s ease-in-out infinite}
-.map25d-explorer-tag{margin-top:1px;padding:1px 6px;border-radius:999px;background:#fffbe9;border:1.5px solid #c7d9b8;color:#2e5945;font-size:9px;font-weight:800;white-space:nowrap;box-shadow:0 2px 5px rgba(15,23,42,.24)}
+.map25d-piece,.map25d-landmark-piece{position:absolute;transform:translate(-50%,-72%) scale(var(--piece-scale,1));pointer-events:auto;border:0;background:transparent;padding:0;cursor:pointer;display:grid;place-items:center;touch-action:manipulation}
+.map25d-landmark-piece{transform:translate(-50%,-70%)}
+.map25d-landmark-piece.is-ufo{transform:translate(-50%,-50%)}
+.map25d-svg{display:block;overflow:visible;transition:transform .2s cubic-bezier(.22,1,.36,1),filter .2s ease;filter:drop-shadow(0 3px 5px rgba(10,25,38,.36))}
+.map25d-piece:hover:not(.is-selected) .map25d-svg,.map25d-landmark-piece:hover:not(.is-selected) .map25d-svg{transform:translateY(-2px) scale(1.06);filter:drop-shadow(0 0 6px rgba(255,244,180,.88)) drop-shadow(0 4px 6px rgba(10,25,38,.4))}
+.map25d-piece.is-locked .map25d-svg{filter:saturate(.45) brightness(.92) drop-shadow(0 2px 4px rgba(15,23,42,.38));opacity:.94}
+.map25d-piece.is-lv2:not(.is-selected) .map25d-svg{filter:drop-shadow(0 0 4px rgba(125,211,252,.82)) drop-shadow(0 4px 6px rgba(10,25,38,.38))}
+.map25d-piece.is-lv3:not(.is-selected) .map25d-svg{filter:drop-shadow(0 0 5px rgba(251,191,36,.88)) drop-shadow(0 4px 7px rgba(10,25,38,.4))}
+.map25d-piece.is-current:not(.is-selected) .map25d-svg{filter:drop-shadow(0 0 5px rgba(74,222,128,.9)) drop-shadow(0 4px 7px rgba(10,25,38,.4))}
+.map25d-piece.is-frontier:not(.is-selected) .map25d-svg{animation:map25d-frontier-glow 1.9s ease-in-out infinite}
+.map25d-piece.is-teleport:not(.is-selected) .map25d-svg{filter:drop-shadow(0 0 4px #e0f2fe) drop-shadow(0 0 11px #38bdf8)}
+.map25d-piece.is-selected .map25d-svg,.map25d-landmark-piece.is-selected .map25d-svg{transform:translateY(-4px) scale(1.14);animation:map25d-selected-glow 1.3s ease-in-out infinite}
+@keyframes map25d-frontier-glow{0%,100%{filter:drop-shadow(0 0 3px rgba(251,146,60,.65)) drop-shadow(0 4px 6px rgba(10,25,38,.4))}50%{filter:drop-shadow(0 0 9px rgba(251,146,60,.98)) drop-shadow(0 0 16px rgba(251,191,36,.75))}}
+@keyframes map25d-selected-glow{0%,100%{filter:drop-shadow(0 0 2px #ffffff) drop-shadow(0 0 7px #fff59d) drop-shadow(0 0 15px #f59e0b) drop-shadow(0 0 24px rgba(251,191,36,.95))}50%{filter:drop-shadow(0 0 3px #ffffff) drop-shadow(0 0 10px #fef08a) drop-shadow(0 0 20px #fbbf24) drop-shadow(0 0 32px rgba(255,215,64,1))}}
+.svg-spin{animation:svg-rot 9s linear infinite}.svg-spin-slow{animation:svg-rot 6s linear infinite reverse}.svg-flicker{animation:svg-flicker 1.4s ease-in-out infinite}.svg-float{animation:svg-float 2.4s ease-in-out infinite}
+@keyframes svg-rot{to{transform:rotate(360deg)}}@keyframes svg-flicker{0%,100%{opacity:1}50%{opacity:.58}}@keyframes svg-float{50%{transform:translateY(-3px)}}
+.map25d-explorer{position:absolute;transform:translate(-50%,-105%);pointer-events:none;z-index:80}
+.map25d-explorer-svg{display:block;overflow:visible;filter:drop-shadow(0 3px 4px rgba(15,23,42,.42));animation:map25d-bob 1.8s ease-in-out infinite}
 @keyframes map25d-bob{50%{transform:translateY(-3px)}}
 .map25d-popup{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:900;white-space:nowrap;text-shadow:0 2px 6px rgba(15,23,42,.92);animation:map25d-burst 1.2s ease-out forwards}
 @keyframes map25d-burst{0%{opacity:1;transform:translate(-50%,-40%) scale(.9)}100%{opacity:0;transform:translate(-50%,-185%) scale(1.06)}}
-@media(max-width:760px){.map25d-node-core{padding:2px 5px;font-size:9px}.map25d-ico{font-size:10px}.map25d-landmark{font-size:9px;padding:2px 6px}.map25d-explorer-body{font-size:18px}}
+@media(max-width:760px){.map25d-piece .map25d-svg{width:56px;height:50px}.map25d-landmark-piece.is-home .map25d-svg{width:76px;height:62px}.map25d-landmark-piece.is-pad .map25d-svg{width:68px;height:54px}.map25d-landmark-piece.is-ufo .map25d-svg{width:86px;height:54px}.map25d-explorer-svg{width:28px;height:34px}}

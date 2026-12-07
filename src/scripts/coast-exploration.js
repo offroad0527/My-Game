@@ -11,7 +11,7 @@ import {
   createTinker3D,
   createPopupSprite,
   disposeScene3D
-} from "./scene3d-shared.js?v=cg-v20";
+} from "./scene3d-shared.js?v=cg-v21";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play(name);
