@@ -1,6 +1,6 @@
 /* 2.5D illustrated floating-mountain diorama for Planet 1 with unified props & color revival. */
-import { t, onLangChange } from "./i18n.js?v=cg-v22";
-import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v22";
+import { t, onLangChange } from "./i18n.js?v=cg-v23";
+import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v23";
 
 const ART_WIDTH = 768;
 const ART_HEIGHT = 1376;
@@ -8,25 +8,25 @@ const ART_RATIO = ART_WIDTH / ART_HEIGHT;
 
 const HOME_COORD = [0.220, 0.722];
 const PAD_COORD = [0.758, 0.720];
-const UFO_COORD = [0.505, 0.105];
-const PAVILION_COORD = [0.818, 0.448];
+const UFO_COORD = [0.505, 0.132];
+const PAVILION_COORD = [0.822, 0.452];
 
 const FLOOR_COORDS = [
-  [0.430, 0.722], // F1: front meadow right before stair foot
-  [0.325, 0.658], // F2: lower-left stair curve
-  [0.468, 0.618], // F3: mid-lower stair bend
-  [0.618, 0.562], // F4: upper-lower stair curve
-  [0.525, 0.505], // F5: right broad middle grassy terrace (Boss)
-  [0.368, 0.498], // F6: left broad middle grassy terrace
-  [0.678, 0.464], // F7: inner right grassy cliff shelf (beside Hidden Golden Pavilion)
-  [0.602, 0.432], // F8: foot of upper-mid staircase
-  [0.492, 0.405], // F9: mid-upper staircase terrace
-  [0.380, 0.396], // F10: upper waterfall rock ledge (Boss)
-  [0.458, 0.348], // F11: switchback terrace below sakura tree
-  [0.558, 0.324], // F12: right switchback turn
-  [0.668, 0.336], // F13: grassy perch next to right sakura tree
-  [0.388, 0.304], // F14: final steps below summit plaza
-  [0.510, 0.252]  // F15: grand circular summit plaza (Finale)
+  [0.425, 0.728], // F1: front meadow right before stair foot
+  [0.305, 0.658], // F2: lower-left stair curve
+  [0.462, 0.622], // F3: mid-lower stair bend
+  [0.618, 0.568], // F4: upper-lower stair curve
+  [0.530, 0.508], // F5: right broad middle grassy terrace (Boss)
+  [0.348, 0.492], // F6: left broad middle grassy terrace
+  [0.688, 0.466], // F7: inner right grassy cliff shelf (beside Hidden Golden Pavilion)
+  [0.592, 0.428], // F8: foot of upper-mid staircase
+  [0.478, 0.402], // F9: mid-upper staircase terrace
+  [0.342, 0.392], // F10: upper waterfall rock ledge (Boss)
+  [0.445, 0.344], // F11: switchback terrace below sakura tree
+  [0.570, 0.318], // F12: right switchback turn
+  [0.692, 0.342], // F13: grassy perch next to right sakura tree
+  [0.365, 0.302], // F14: final steps below summit plaza
+  [0.508, 0.246]  // F15: grand circular summit plaza (Finale)
 ];
 
 const WATERFALLS = [
@@ -63,8 +63,8 @@ export function createSakura25DMap(container) {
   host.className = "island-25d-host";
   host.innerHTML =
     '<div class="island-25d-stage">' +
-      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v22" draggable="false" alt="">' +
-      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v22" draggable="false" alt="">' +
+      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v23" draggable="false" alt="">' +
+      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v23" draggable="false" alt="">' +
       '<canvas class="island-25d-fx"></canvas>' +
       '<div class="island-25d-nodes"></div>' +
       '<div class="map25d-popups"></div>' +
@@ -139,6 +139,15 @@ export function createSakura25DMap(container) {
     applySelectionClasses();
   }
 
+  function getDefaultPanY() {
+    const vw = host.clientWidth || 390;
+    const vh = host.clientHeight || 844;
+    if (vw <= 540 && vh < 750 && stageH > vh * 0.92) {
+      return Math.min(24, Math.max(8, (stageH - vh) * 0.32 + 12));
+    }
+    return 0;
+  }
+
   function clampPan(px, py, z = zoomGoal) {
     const vw = host.clientWidth || 390;
     const vh = host.clientHeight || 844;
@@ -150,6 +159,7 @@ export function createSakura25DMap(container) {
   function layoutStage() {
     const w = Math.max(240, host.clientWidth || container.clientWidth || 390);
     const h = Math.max(320, host.clientHeight || container.clientHeight || 844);
+    const firstLayout = Math.abs(panY) < 0.1 && Math.abs(panGoalY) < 0.1 && zoomGoal <= 1.01;
     if (w / h < 0.72) {
       stageW = Math.ceil(w + 2);
       stageH = Math.round(stageW / ART_RATIO);
@@ -163,6 +173,11 @@ export function createSakura25DMap(container) {
     canvas.width = Math.max(1, Math.round(stageW * dpr));
     canvas.height = Math.max(1, Math.round(stageH * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (firstLayout) {
+      const defY = getDefaultPanY();
+      panGoalY = defY;
+      panY = defY;
+    }
     [panGoalX, panGoalY] = clampPan(panGoalX, panGoalY, zoomGoal);
     [panX, panY] = clampPan(panX, panY, zoom);
   }
@@ -381,7 +396,7 @@ export function createSakura25DMap(container) {
   function resetCamera() {
     zoomGoal = 1;
     panGoalX = 0;
-    panGoalY = 0;
+    panGoalY = getDefaultPanY();
   }
 
   function toggleRotate() {

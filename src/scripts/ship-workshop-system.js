@@ -595,6 +595,7 @@
     function fight() {
       inBattle = true;
       sdk?.gameplayStart?.();
+      $("event-card")?.classList.add("is-fullscreen-3d");
       $("finish-event").hidden = true;
       const waveBoss = getCurrentBoss();
       const homePerks = getHomePerks();
@@ -604,6 +605,7 @@
         container: c, modules: shipModules, loadout: shipLoadout, unlocked: [...shipUnlocked],
         battleNumber: getBattleCount() + 1, buffs: journey.buffs, enemyConfig: waveBoss, homePerks,
         onExit: () => {
+          $("event-card")?.classList.remove("is-fullscreen-3d");
           if (journey.islandIntegrity <= 0) {
             showIslandCrash();
           } else if (lastBattleWon) {

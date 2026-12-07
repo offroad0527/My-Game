@@ -1,32 +1,16 @@
-/* 独立飞船战斗场景：轻量化 Three.js 3D 双飞船太空对决 + 元素克制、能量技能、逐回合交互。 */
-import * as THREE from "three";
+/* 全屏竖版街机太空射击战斗场景：护航编队 + 多阶段星舰首领 + 实弹弹道与手势拖控。 */
 import {
-  makeMat,
-  createRenderer,
-  applyDioramaEnv,
-  createGlowSprite,
-  disposeScene3D
-} from "./scene3d-shared.js?v=cg-v22";
+  SHOOTER_ELEMENTS,
+  SHOOTER_COUNTERS,
+  WEAPON_PROFILES,
+  GADGET_PROFILES,
+  getElementMultiplier,
+  fireWeaponVolley,
+  spawnBossPattern
+} from "./shooter-weapons.js?v=cg-v23";
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
-const sfx = (name) => window.AUDIO_MANAGER?.play(name);
-
-const elements = {
-  bio: { name: "生物能", icon: "🌱", style: "#68a978" },
-  thermal: { name: "热能", icon: "🔥", style: "#e47f54" },
-  gravity: { name: "引力", icon: "🪨", style: "#9276bd" },
-  magnetic: { name: "磁能", icon: "🧲", style: "#5a90c4" },
-  cryo: { name: "冷凝", icon: "❄️", style: "#58b8ce" }
-};
-
-const counters = {
-  bio: "gravity",
-  gravity: "cryo",
-  cryo: "thermal",
-  thermal: "magnetic",
-  magnetic: "bio"
-};
+const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
 
 const WAVE_BOSSES = [
   {
@@ -138,7 +122,7 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
   const hp = Math.round(base.hp * planetScale * tier.hpMult);
   const shield = Math.round(base.shield * planetScale * tier.shieldMult);
   const attack = Math.round(base.attack * (1 + (pid - 1) * 0.14) * tier.atkMult);
-  const scaleBump = tierKey === "extreme" ? 1.22 : tierKey === "hard" ? 1.12 : 1.0;
+  const scale = Number((base.scale * (tierKey === "extreme" ? 1.18 : tierKey === "hard" ? 1.1 : 1.0)).toFixed(2));
   return {
     ...base,
     wave: stepIdx,
@@ -150,683 +134,1044 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
     hp,
     shield,
     attack,
-    scale: Math.min(1.55, base.scale * scaleBump),
-    rewardStars: tier.rewardStars + (pid - 1) * 2,
+    scale,
+    rewardStars: tier.rewardStars + pid - 1,
     rewardParts: tier.rewardParts
   };
 }
 
-const energySkills = [
-  { id: "bio", cost: 35, damage: 8, heal: 6, label: "孢子修复", detail: "伤害敌人并修复船体", icon: "🌱" },
-  { id: "thermal", cost: 40, damage: 15, label: "热能爆发", detail: "高伤害；若敌人被冻结则追加伤害", icon: "🔥" },
-  { id: "gravity", cost: 30, damage: 6, shield: 8, label: "引力护盾", detail: "造成伤害并生成护盾", icon: "🪨" },
-  { id: "magnetic", cost: 30, damage: 9, breakShield: 12, label: "磁暴破盾", detail: "优先削减敌方护盾", icon: "🧲" },
-  { id: "cryo", cost: 40, damage: 8, freeze: true, label: "冷凝冻结", detail: "造成伤害并冻结敌方一回合", icon: "❄️" }
-];
-
-function createBattleStage3D(host, { hull, engine, initialWeapon, enemy }) {
-  let renderer, scene, camera, rafId = 0, ro = null;
-  let disposed = false;
-
-  try {
-    renderer = createRenderer(host, "combat-3d-canvas");
-    renderer.domElement.style.cssText = "width:100%;height:100%;display:block;";
-  } catch {
-    return null;
-  }
-
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color("#071022");
-  scene.fog = new THREE.FogExp2("#071022", 0.025);
-  applyDioramaEnv(renderer, scene, { intensity: 0.72, bg: "#0d1a33" });
-
-  camera = new THREE.PerspectiveCamera(40, 2, 0.1, 80);
-  camera.position.set(0, 1.35, 8.2);
-  camera.lookAt(0, 0.15, 0);
-
-  scene.add(new THREE.HemisphereLight("#b8dcff", "#1c2842", 1.1));
-  const key = new THREE.DirectionalLight("#fff1d6", 2.3);
-  key.position.set(-4, 6, 5);
-  scene.add(key);
-  const rim = new THREE.DirectionalLight("#38bdf8", 1.25);
-  rim.position.set(5, -2, -4);
-  scene.add(rim);
-
-  // Distant ringed alien planet diorama backdrop
-  const planet = new THREE.Mesh(
-    new THREE.SphereGeometry(2.6, 28, 20),
-    makeMat("#425c91", { roughness: 0.85, metalness: 0.05 })
-  );
-  planet.position.set(2.2, 2.0, -14);
-  const pRing = new THREE.Mesh(
-    new THREE.RingGeometry(3.2, 4.3, 48),
-    makeMat("#7bb2e6", { transparent: true, opacity: 0.32, side: THREE.DoubleSide })
-  );
-  pRing.position.copy(planet.position);
-  pRing.rotation.set(1.25, 0.35, 0.2);
-  scene.add(planet, pRing);
-
-  // Scrolling starfield
-  const starCount = 260;
-  const starArr = new Float32Array(starCount * 3);
-  for (let i = 0; i < starArr.length; i += 3) {
-    starArr[i] = (Math.random() - 0.5) * 32;
-    starArr[i + 1] = (Math.random() - 0.5) * 14;
-    starArr[i + 2] = -2 - Math.random() * 20;
-  }
-  const starGeo = new THREE.BufferGeometry();
-  starGeo.setAttribute("position", new THREE.BufferAttribute(starArr, 3));
-  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: "#dbeafe", size: 0.09, transparent: true, opacity: 0.85 }));
-  scene.add(stars);
-
-  // Build Player 3D Spacecraft dynamically reflecting equipped Hull, Engine & Weapon
-  const playerGroup = new THREE.Group();
-  playerGroup.position.set(-2.55, 0.05, 0);
-  scene.add(playerGroup);
-
-  const hullColor = hull.id === "hull-titanium" ? "#7cd4f5" : hull.id === "hull-reinforced" ? "#6b93b8" : "#c79e6b";
-  const hullBody = new THREE.Mesh(
-    new THREE.ConeGeometry(0.48, 1.65, 8),
-    makeMat(hullColor, { roughness: 0.35, metalness: hull.id === "hull-basic" ? 0.18 : 0.62 })
-  );
-  hullBody.rotation.z = -Math.PI * 0.5;
-  playerGroup.add(hullBody);
-
-  const wingSpan = hull.id === "hull-titanium" ? 1.55 : 1.15;
-  const wing = new THREE.Mesh(
-    new THREE.BoxGeometry(0.55, 0.09, wingSpan),
-    makeMat(hull.id === "hull-titanium" ? "#38bdf8" : "#94a3b8", { roughness: 0.3, metalness: 0.55 })
-  );
-  wing.position.set(-0.22, 0, 0);
-  playerGroup.add(wing);
-
-  const cockpit = new THREE.Mesh(
-    new THREE.SphereGeometry(0.28, 14, 10),
-    makeMat("#7dd3fc", { emissive: "#0284c7", emissiveIntensity: 0.45, roughness: 0.15, metalness: 0.25 })
-  );
-  cockpit.scale.set(1.4, 0.72, 0.85);
-  cockpit.position.set(0.18, 0.2, 0);
-  playerGroup.add(cockpit);
-
-  // Engine nacelles & plume
-  const engColor = engine.id === "engine-warp" ? "#c084fc" : engine.id === "engine-turbo" ? "#38bdf8" : "#fb923c";
-  const engineGlow = createGlowSprite(engColor, engine.id === "engine-warp" ? 1.45 : 0.95, 0.88);
-  engineGlow.position.set(-1.05, 0, 0);
-  playerGroup.add(engineGlow);
-  if (engine.id === "engine-warp") {
-    const warpRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.42, 0.05, 8, 24),
-      makeMat("#a855f7", { emissive: "#9333ea", emissiveIntensity: 0.8 })
-    );
-    warpRing.rotation.y = Math.PI * 0.5;
-    warpRing.position.set(-0.62, 0, 0);
-    playerGroup.add(warpRing);
-  }
-
-  // Dynamic weapon turret (updates when player switches weapons!)
-  const weaponTurretMat = makeMat("#f97316", { emissive: "#ea580c", emissiveIntensity: 0.65, metalness: 0.5 });
-  const weaponTurret = new THREE.Group();
-  [-0.36, 0.36].forEach((zOff) => {
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.62, 8), weaponTurretMat);
-    barrel.rotation.z = Math.PI * 0.5;
-    barrel.position.set(0.32, -0.06, zOff);
-    weaponTurret.add(barrel);
-  });
-  playerGroup.add(weaponTurret);
-
-  function syncWeaponLook(w) {
-    const col = w.type === "thermal" ? "#ff5733" : w.type === "magnetic" ? "#38bdf8" : w.type === "gravity" ? "#c084fc" : "#fde047";
-    weaponTurretMat.color.set(col);
-    weaponTurretMat.emissive.set(col);
-  }
-  syncWeaponLook(initialWeapon);
-
-  // Player Shield Dome
-  const shieldDome = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(1.12, 1),
-    makeMat("#38bdf8", { emissive: "#0ea5e9", emissiveIntensity: 0.8, transparent: true, opacity: 0.0, wireframe: true })
-  );
-  playerGroup.add(shieldDome);
-
-  // Alien Raider UFO Boss
-  const enemyBaseScale = enemy?.scale || 1;
-  const enemyGroup = new THREE.Group();
-  enemyGroup.position.set(2.55, 0.12, 0);
-  enemyGroup.scale.setScalar(enemyBaseScale);
-  scene.add(enemyGroup);
-
-  const saucer = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.95, 1.18, 0.36, 18),
-    makeMat(enemy?.saucerColor || "#566b85", { roughness: 0.32, metalness: 0.68 })
-  );
-  enemyGroup.add(saucer);
-
-  const domeCol = enemy?.domeColor || "#a855f7";
-  const alienDome = new THREE.Mesh(
-    new THREE.SphereGeometry(0.62, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
-    makeMat(domeCol, { emissive: domeCol, emissiveIntensity: 0.45, roughness: 0.18, transparent: true, opacity: 0.86 })
-  );
-  alienDome.position.y = 0.12;
-  enemyGroup.add(alienDome);
-
-  const rimNodes = [];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.08, 8, 6),
-      makeMat("#f43f5e", { emissive: "#f43f5e", emissiveIntensity: 1.0 })
-    );
-    bulb.position.set(Math.cos(a) * 0.98, 0, Math.sin(a) * 0.98);
-    enemyGroup.add(bulb);
-    rimNodes.push(bulb);
-  }
-
-  // Ice Freeze Crystal Cluster around UFO when frozen
-  const iceCage = new THREE.Group();
-  iceCage.visible = false;
-  const iceMat = makeMat("#7dd3fc", { emissive: "#0284c7", emissiveIntensity: 0.55, transparent: true, opacity: 0.55, roughness: 0.15 });
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), iceMat);
-    shard.scale.set(0.6, 1.8, 0.6);
-    shard.position.set(Math.cos(a) * 0.82, 0.15, Math.sin(a) * 0.82);
-    shard.rotation.z = Math.cos(a) * 0.3;
-    iceCage.add(shard);
-  }
-  enemyGroup.add(iceCage);
-
-  const bolts = [];
-  const sparks = [];
-  let shieldFlash = 0;
-  let playerRecoil = 0;
-  let enemyRecoil = 0;
-  let enemyDefeated = false;
-
-  function fireBolt(fromVec, toVec, colorHex) {
-    const mat = makeMat(colorHex, { emissive: colorHex, emissiveIntensity: 1.5 });
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.72, 6), mat);
-    mesh.rotation.z = Math.PI * 0.5;
-    mesh.position.copy(fromVec);
-    scene.add(mesh);
-    bolts.push({ mesh, from: fromVec.clone(), to: toVec.clone(), t: 0, colorHex });
-  }
-
-  function burstSparks(pos, colorHex, count = 14) {
-    for (let i = 0; i < count; i++) {
-      const sp = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.075, 0),
-        makeMat(colorHex, { emissive: colorHex, emissiveIntensity: 1.4 })
-      );
-      sp.position.copy(pos);
-      const vel = new THREE.Vector3((Math.random() - 0.5) * 4.5, (Math.random() - 0.5) * 4.5, (Math.random() - 0.5) * 3.0);
-      scene.add(sp);
-      sparks.push({ mesh: sp, vel, life: 0.55 });
-    }
-  }
-
-  function resize() {
-    if (disposed || !renderer) return;
-    const w = Math.max(1, host.clientWidth);
-    const h = Math.max(1, host.clientHeight);
-    camera.aspect = w / h;
-    camera.position.z = w < 480 ? 9.6 : 8.2;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h, false);
-  }
-  ro = new ResizeObserver(resize);
-  ro.observe(host);
-  resize();
-
-  let prev = performance.now();
-  function animate(now) {
-    if (disposed) return;
-    rafId = requestAnimationFrame(animate);
-    const dt = Math.min(0.05, (now - prev) / 1000);
-    prev = now;
-    const sec = now * 0.001;
-
-    // Drift starfield left for subtle speed sensation
-    const sPos = stars.geometry.attributes.position.array;
-    for (let i = 0; i < sPos.length; i += 3) {
-      sPos[i] -= dt * 1.4;
-      if (sPos[i] < -16) sPos[i] = 16;
-    }
-    stars.geometry.attributes.position.needsUpdate = true;
-
-    playerRecoil = Math.max(0, playerRecoil - dt * 2.5);
-    enemyRecoil = Math.max(0, enemyRecoil - dt * 2.5);
-
-    playerGroup.position.x = -2.55 - playerRecoil * 0.35;
-    playerGroup.position.y = 0.05 + Math.sin(sec * 2.4) * 0.1;
-    playerGroup.rotation.z = Math.sin(sec * 1.8) * 0.05;
-
-    if (!enemyDefeated) {
-      enemyGroup.position.x = 2.55 + enemyRecoil * 0.4;
-      enemyGroup.position.y = 0.12 + Math.cos(sec * 2.1) * 0.11;
-      enemyGroup.rotation.y = sec * 0.9;
-    } else {
-      enemyGroup.scale.multiplyScalar(0.92);
-      enemyGroup.rotation.z += dt * 4;
-      if (enemyGroup.scale.x < 0.05) enemyGroup.visible = false;
-    }
-
-    if (shieldFlash > 0) {
-      shieldFlash = Math.max(0, shieldFlash - dt * 1.4);
-      shieldDome.material.opacity = shieldFlash * 0.55;
-      shieldDome.rotation.y += dt * 1.8;
-    } else {
-      shieldDome.material.opacity = 0;
-    }
-
-    for (let i = bolts.length - 1; i >= 0; i--) {
-      const b = bolts[i];
-      b.t += dt * 3.8;
-      b.mesh.position.lerpVectors(b.from, b.to, Math.min(1, b.t));
-      if (b.t >= 1) {
-        burstSparks(b.to, b.colorHex, 10);
-        if (b.to.x > 0) enemyRecoil = 0.85;
-        else playerRecoil = 0.85;
-        scene.remove(b.mesh);
-        b.mesh.geometry.dispose();
-        b.mesh.material.dispose();
-        bolts.splice(i, 1);
-      }
-    }
-
-    for (let i = sparks.length - 1; i >= 0; i--) {
-      const sp = sparks[i];
-      sp.life -= dt;
-      sp.mesh.position.addScaledVector(sp.vel, dt);
-      sp.mesh.scale.setScalar(Math.max(0.01, sp.life * 1.6));
-      if (sp.life <= 0) {
-        scene.remove(sp.mesh);
-        sp.mesh.geometry.dispose();
-        sp.mesh.material.dispose();
-        sparks.splice(i, 1);
-      }
-    }
-
-    renderer.render(scene, camera);
-  }
-  rafId = requestAnimationFrame(animate);
-
-  return {
-    setWeapon: syncWeaponLook,
-    setFrozen(flag) {
-      iceCage.visible = !!flag;
-    },
-    playVfx(type, color = "#5deaff") {
-      if (disposed) return;
-      if (type === "player-attack") {
-        fireBolt(playerGroup.position.clone().add(new THREE.Vector3(0.85, 0, 0)), enemyGroup.position, color);
-      } else if (type === "player-shield") {
-        shieldFlash = 1.0;
-      } else if (type === "enemy-attack") {
-        fireBolt(enemyGroup.position.clone().add(new THREE.Vector3(-0.9, 0, 0)), playerGroup.position, "#f43f5e");
-      } else if (type === "victory") {
-        enemyDefeated = true;
-        burstSparks(enemyGroup.position, "#ffd54f", 26);
-      }
-    },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      disposeScene3D({ renderer, scene, rafId, resizeObserver: ro });
-    }
+function loadShooterSprites() {
+  const manifest = {
+    player: "assets/shooter/player_ship.png?v=cg-v23",
+    drone: "assets/shooter/enemy_drone.png?v=cg-v23",
+    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v23",
+    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v23",
+    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v23",
+    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v23"
   };
+  const sprites = {};
+  Object.entries(manifest).forEach(([key, src]) => {
+    const img = new Image();
+    img.src = src;
+    sprites[key] = img;
+  });
+  return sprites;
+}
+
+function bossSpriteKey(type) {
+  if (type === "thermal") return "boss_thermal";
+  if (type === "cryo" || type === "magnetic") return "boss_cryo";
+  return "boss_gravity";
 }
 
 function mount({ container, modules, loadout, unlocked, battleNumber, buffs = null, enemyConfig = null, homePerks = null, onExit, onResult }) {
   window.ISLAND_MAP?.setPaused?.(true);
 
   const enemy = enemyConfig || getBossForWave(1);
-  const hull = modules.find((module) => module.id === loadout.船体);
-  const engine = modules.find((module) => module.id === loadout.引擎);
-  let weapon = modules.find((module) => module.id === loadout.武器);
-  const gadget = loadout.外挂 ? modules.find((module) => module.id === loadout.外挂) : null;
-  let gadgetUsed = false;
+  const hull = modules.find((m) => m.id === loadout.船体) || modules.find((m) => m.slot === "船体");
+  const engine = modules.find((m) => m.id === loadout.引擎) || modules.find((m) => m.slot === "引擎");
+  let weapon = modules.find((m) => m.id === loadout.武器) || modules.find((m) => m.slot === "武器");
+  const gadget = loadout.外挂 ? modules.find((m) => m.id === loadout.外挂) : null;
 
+  // Consume pre-battle buffs safely into real-time combat modifiers
   const bonusHp = homePerks?.bonusHp || 0;
   const bonusShield = homePerks?.bonusShield || 0;
   const overchargeAtk = buffs?.overchargeAtk || 0;
   if (buffs?.overchargeAtk) buffs.overchargeAtk = 0;
-  const bonusDamage = (homePerks?.bonusDamage || 0) + overchargeAtk;
+  const hasFruitPower = !!buffs?.fruitPower;
+  if (buffs?.fruitPower) buffs.fruitPower = false;
+  const bonusDamage = (homePerks?.bonusDamage || 0) + overchargeAtk + (hasFruitPower ? 4 : 0);
   const bonusEnergy = homePerks?.bonusEnergy || 0;
   const challengeShield = buffs?.challengeShield || 0;
   if (buffs?.challengeShield) buffs.challengeShield = 0;
   const bossShieldBreak = buffs?.bossShieldBreak || 0;
   if (buffs?.bossShieldBreak) buffs.bossShieldBreak = 0;
-  let hasFirstCrit = !!buffs?.firstStrikeCrit;
+  const firstCritReady = !!buffs?.firstStrikeCrit;
   if (buffs?.firstStrikeCrit) buffs.firstStrikeCrit = false;
-  const shieldCardBonus = buffs?.glitchGuard ? 10 : 0;
+  const glitchGuard = buffs?.glitchGuard ? 10 : 0;
   if (buffs?.glitchGuard) buffs.glitchGuard = false;
-
-  const maxPlayerHp = hull.hp + bonusHp;
-  const maxPlayerShield = Math.max(1, 8 + engine.speed + bonusShield + challengeShield + shieldCardBonus);
-  const hasFruitPower = !!buffs?.fruitPower;
-  if (buffs?.fruitPower) buffs.fruitPower = false;
-
-  let playerHp = maxPlayerHp;
-  let playerShield = Math.min(maxPlayerShield, (buffs?.frostArmor ? 10 : 0) + (hasFruitPower ? 6 : 0) + bonusShield + challengeShield + shieldCardBonus);
-  let energy = Math.min(100, 30 + bonusEnergy);
-  let enemyHp = enemy.hp;
-  let enemyShield = Math.max(0, Math.round(enemy.shield * (1 - bossShieldBreak)));
-  let enemyFrozen = !!buffs?.frostArmor;
-  let hasFlameBuff = !!buffs?.flameShield;
+  const frostArmor = !!buffs?.frostArmor;
   if (buffs?.frostArmor) buffs.frostArmor = false;
-  let round = 1;
-  let locked = false;
-  let ended = false;
+  const flameShield = !!buffs?.flameShield;
+  if (buffs?.flameShield) buffs.flameShield = false;
+
+  const HP_SCALE = 5;
+  const SHIELD_SCALE = 4;
+  const maxPlayerHp = Math.max(80, Math.round((hull.hp + bonusHp) * HP_SCALE));
+  const maxPlayerShield = Math.max(24, Math.round((8 + engine.speed + bonusShield + challengeShield + glitchGuard) * SHIELD_SCALE));
+  const startShield = Math.min(
+    maxPlayerShield,
+    Math.round(((frostArmor ? 10 : 0) + (hasFruitPower ? 6 : 0) + bonusShield + challengeShield + glitchGuard + 4) * SHIELD_SCALE)
+  );
+
+  const unlockedWeapons = modules.filter((m) => m.slot === "武器" && unlocked.includes(m.id));
+  const ultProfile = GADGET_PROFILES[gadget?.id] || GADGET_PROFILES.default;
+  const sprites = loadShooterSprites();
+
+  const bossMaxHp = Math.max(240, Math.round(enemy.hp * 12.5));
+  const bossMaxShield = Math.max(0, Math.round(enemy.shield * (1 - bossShieldBreak) * 9.5));
+
+  container.innerHTML =
+    '<div class="shooter-root">' +
+      '<canvas class="shooter-canvas"></canvas>' +
+      '<header class="shooter-hud-top">' +
+        '<div class="shooter-boss-card">' +
+          '<div class="shooter-boss-head">' +
+            '<span class="shooter-tier-tag">' + (enemy.bossFloor ? t("第 {floor} 关", { floor: enemy.bossFloor }) : t("第 {wave} 波", { wave: enemy.wave || 1 })) + ' · #' + battleNumber + '</span>' +
+            '<b id="shooter-target-name"></b>' +
+            '<span class="shooter-weak-pill" id="shooter-weak-pill"></span>' +
+          '</div>' +
+          '<div class="shooter-bars">' +
+            '<div class="shooter-bar is-boss-hp"><i id="shooter-boss-hp-fill"></i><span id="shooter-boss-hp-text"></span></div>' +
+            '<div class="shooter-bar is-boss-sh"><i id="shooter-boss-sh-fill"></i></div>' +
+          '</div>' +
+        '</div>' +
+        '<button type="button" class="shooter-retreat-btn" id="shooter-retreat">' + t("撤退") + '</button>' +
+      '</header>' +
+      '<div class="shooter-banner" id="shooter-banner"></div>' +
+      '<footer class="shooter-hud-bottom">' +
+        '<div class="shooter-player-meters">' +
+          '<div class="shooter-meter-chip"><span>❤️</span><div class="shooter-bar is-hp"><i id="shooter-p-hp"></i><b id="shooter-p-hp-val"></b></div></div>' +
+          '<div class="shooter-meter-chip"><span>🛡️</span><div class="shooter-bar is-sh"><i id="shooter-p-sh"></i><b id="shooter-p-sh-val"></b></div></div>' +
+          '<div class="shooter-meter-chip"><span>⚡</span><div class="shooter-bar is-en"><i id="shooter-p-en"></i><b id="shooter-p-en-val"></b></div></div>' +
+        '</div>' +
+        '<div class="shooter-controls-row">' +
+          '<div class="shooter-weapons-strip" id="shooter-weapons"></div>' +
+          '<button type="button" class="shooter-ult-btn" id="shooter-ult">' +
+            '<span class="shooter-ult-icon">' + (gadget ? gadget.emoji : "💥") + '</span>' +
+            '<b id="shooter-ult-label">' + t(gadget ? gadget.name : "全弹超载") + '</b>' +
+            '<small id="shooter-ult-cost"></small>' +
+          '</button>' +
+        '</div>' +
+      '</footer>' +
+      '<div class="shooter-result-modal" id="shooter-result" hidden>' +
+        '<div class="shooter-result-card">' +
+          '<div class="shooter-result-icon" id="shooter-res-icon">🏆</div>' +
+          '<h3 id="shooter-res-title"></h3>' +
+          '<p id="shooter-res-detail"></p>' +
+          '<div class="shooter-res-stats" id="shooter-res-stats"></div>' +
+          '<button type="button" class="primary-button" id="shooter-finish"></button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+  const root = container.querySelector(".shooter-root");
+  const canvas = container.querySelector(".shooter-canvas");
+  const ctx = canvas.getContext("2d");
+
+  let viewW = 390;
+  let viewH = 844;
   let active = true;
-  let lastResult = null;
-  let unsubscribeLang = null;
+  let ended = false;
+  let resultSent = false;
+  let rafId = 0;
 
-  const sceneHost = document.createElement("div");
-  sceneHost.style.cssText = "position:absolute;inset:0;width:100%;height:100%;z-index:0;";
-  const stage3d = createBattleStage3D(sceneHost, { hull, engine, initialWeapon: weapon, enemy });
-  stage3d?.setFrozen(enemyFrozen);
-
-  const exit = () => {
-    active = false;
-    unsubscribeLang?.();
-    unsubscribeLang = null;
-    stage3d?.dispose();
-    window.ISLAND_MAP?.setPaused?.(false);
-    onExit();
+  // Game simulation state
+  const state = {
+    elapsed: 0,
+    phase: 1, // 1: escort wave 1, 2: escort wave 2, 3: boss battle
+    waveTimer: 0,
+    phaseBannerLeft: 2.3,
+    phaseBannerText: t("⚠ 第一波护航敌机接近中 · 拖动战机闪避弹幕"),
+    kills: 0,
+    orbsCollected: 0,
+    shakeLeft: 0,
+    shakeAmp: 0,
+    fireCooldown: 0.08,
+    bonusDamage,
+    firstCritReady,
+    hasFlameBuff: flameShield,
+    overdriveLeft: 0,
+    chillAllLeft: frostArmor ? 2.4 : 0,
+    gadgetFreeCharge: !!gadget,
+    player: {
+      x: 195,
+      y: 640,
+      hp: maxPlayerHp,
+      maxHp: maxPlayerHp,
+      shield: startShield,
+      maxShield: maxPlayerShield,
+      energy: Math.min(100, 38 + bonusEnergy),
+      invulnLeft: 0.6,
+      hitFlash: 0,
+      speed: 280 + engine.speed * 22
+    },
+    boss: null,
+    enemies: [],
+    playerBullets: [],
+    enemyBullets: [],
+    telegraphs: [],
+    pickups: [],
+    particles: [],
+    floaters: []
   };
 
-  const log = [{ key: "第 {wave} 波「{boss}」进入射程，正在锁定你的飞船。", params: { wave: enemy.wave || 1, boss: enemy.name } }];
-  if (enemy.alienParts?.length) {
-    log.push({ key: "⚠️ 外星舰已装配 {n} 件缴获配件，攻防已强化！击败可全额夺回。", params: { n: enemy.alienParts.length } });
-  }
-  if (shieldCardBonus > 0) log.push({ key: "🛡️ 护盾卡生效！开局转化为 +{shield} 飞船护盾。", params: { shield: shieldCardBonus } });
-  if (bonusHp > 0 || (homePerks?.bonusDamage || 0) > 0 || bonusShield > 0) {
-    log.push({ key: "家园加成生效：船体 +{hp}、火力 +{dmg}、初始护盾 +{shield}。", params: { hp: bonusHp, dmg: homePerks?.bonusDamage || 0, shield: bonusShield } });
-  }
-  if (bossShieldBreak > 0) log.push({ key: "📡 信号破译生效！开局直接瓦解敌舰 {pct}% 护盾。", params: { pct: Math.round(bossShieldBreak * 100) } });
-  if (challengeShield > 0) log.push({ key: "⏱️ 战前校准护盾就绪！开局获得 +{shield} 临时护盾。", params: { shield: challengeShield } });
-  if (hasFirstCrit) log.push({ key: "⚡ 战前火力校准就绪！首击造成 1.5 倍暴击伤害。" });
-  if (overchargeAtk > 0) log.push({ key: "🔥 武器过载充能生效！本战火力 +{atk}。", params: { atk: overchargeAtk } });
-  if (hasFruitPower) log.push({ key: "饱食果园果实！本战攻击 +4 且开局获得 +6 护盾。" });
-  if (enemyFrozen) log.push({ key: "暴风雪空调启动！开局获得 10 点护盾并冻结敌方！" });
-  if (hasFlameBuff) log.push({ key: "喷火扇预热就绪！下次攻击追加 +6 火焰伤害。" });
-  const pushLog = (key, params) => { log.push({ key, params }); };
+  // Starfield + cosmic clouds (4-layer parallax)
+  const starsFar = Array.from({ length: 75 }, () => ({ x: Math.random(), y: Math.random(), r: 0.8 + Math.random() * 1.1, spd: 26 + Math.random() * 24, a: 0.35 + Math.random() * 0.55 }));
+  const starsFast = Array.from({ length: 34 }, () => ({ x: Math.random(), y: Math.random(), len: 8 + Math.random() * 14, spd: 130 + Math.random() * 110, a: 0.18 + Math.random() * 0.35 }));
+  const nebulaClouds = [
+    { x: 0.25, y: 0.18, rx: 0.45, spd: 12, col: (SHOOTER_ELEMENTS[enemy.type] || SHOOTER_ELEMENTS.gravity).color },
+    { x: 0.78, y: 0.48, rx: 0.42, spd: 16, col: "#38bdf8" },
+    { x: 0.36, y: 0.82, rx: 0.48, spd: 10, col: "#818cf8" }
+  ];
 
-  function formatLog(entry) {
-    if (typeof entry === "string") return t(entry);
-    const params = entry.params ? { ...entry.params } : undefined;
-    if (params) {
-      if (params.weaponName) params.weaponName = t(params.weaponName);
-      if (params.actionName) params.actionName = t(params.actionName);
-      if (params.elementName) params.elementName = t(params.elementName);
-      if (params.targetElement) params.targetElement = t(params.targetElement);
-      if (params.boss) params.boss = t(params.boss);
-    }
-    return t(entry.key, params);
-  }
-
-  function multiplierFor(type) {
-    if (counters[type] === enemy.type) return 1.5;
-    if (counters[enemy.type] === type) return 0.65;
-    return 1;
-  }
-
-  function bar(label, value, max, color) {
-    const percent = Math.max(0, Math.min(100, Math.round((value / max) * 100)));
-    return '<div class="combat-meter"><div><b>' + label + '</b><span>' + value + '/' + max + '</span></div><i><span style="width:' + percent + '%;background:' + color + '"></span></i></div>';
-  }
-
-  function render(result) {
-    if (result !== undefined) lastResult = result;
-    stage3d?.setFrozen(enemyFrozen);
-    const weaponButtons = modules
-      .filter((module) => module.slot === "武器" && unlocked.includes(module.id))
-      .map((module) => {
-        const typeKeyMap = { magnetic: "磁能", thermal: "热能", gravity: "引力", cryo: "冷凝", bio: "生物能", pulse: "脉冲" };
-        const weaponTypeLabel = t(typeKeyMap[module.type] || "脉冲");
-        return '<button type="button" aria-pressed="' + (module.id === weapon.id) + '" class="combat-weapon ' + (module.id === weapon.id ? "is-selected" : "") + '" data-weapon="' + module.id + '"><b>' + module.emoji + ' ' + t(module.name) + '</b><small>' + t("火力 {damage} · {kind}", { damage: module.damage + bonusDamage + (hasFruitPower ? 4 : 0), kind: weaponTypeLabel }) + '</small><em>' + t(module.id === weapon.id ? "已选中 · 用下方攻击按钮开火" : "点击切换为本回合武器") + '</em></button>';
-      })
-      .join("");
-
-    const gadgetButton = gadget
-      ? '<button class="combat-action energy-skill" data-action="gadget" ' + (gadgetUsed ? "disabled" : "") + '><b>' + gadget.emoji + ' ' + t(gadget.name) + '</b><small>' + t(gadget.gadgetDesc) + '</small><em>' + t(gadgetUsed ? "本战已使用" : "外挂绝技 · 限1次") + '</em></button>'
-      : "";
-
-    const skillButtons = energySkills.map((skill) => {
-      const countered = counters[skill.id] === enemy.type;
-      const resisted = counters[enemy.type] === skill.id;
-      const relation = t(countered ? "克制 +50% · 双倍破盾" : resisted ? "受克 -35%" : "普通伤害");
-      return '<button class="combat-action energy-skill ' + skill.id + '" data-action="' + skill.id + '" ' + (energy < skill.cost ? "disabled" : "") + '><b>' + skill.icon + ' ' + t(skill.label) + '</b><small>' + t(skill.detail) + '</small><em>' + t("{cost} 能量 · {relation}", { cost: skill.cost, relation }) + '</em></button>';
-    }).join("");
-
-    const enemyTypeName = t(elements[enemy.type].name);
-    const enemyWeakName = t(elements[enemy.weak].name);
-    const weaponTotalDmg = weapon.damage + bonusDamage + (hasFruitPower ? 4 : 0);
-
-    const diffIcon = enemy.difficultyIcon || "🟢";
-    const diffCls = "is-" + (enemy.difficulty || "normal");
-    const diffBadge = '<span class="boss-tier-pill ' + diffCls + '">' + diffIcon + ' ' + t(enemy.difficultyLabel || "普通星舰") + '</span>';
-
-    container.innerHTML = '<div class="combat-screen">' +
-      '<header class="combat-header"><div><span class="step-label">' + (enemy.bossFloor ? t("第 {floor} 关守门星舰 · 第 {n} 次出击", { floor: enemy.bossFloor, n: battleNumber }) : t("第 {wave} 波防卫 · 第 {n} 次出击", { wave: enemy.wave || 1, n: battleNumber })) + ' ' + diffBadge + '</span><h2>' + (lastResult ? t(lastResult.won ? "{boss} 已击退" : "飞船撤出战场", { boss: t(enemy.name) }) : t("迎战：{boss}", { boss: t(enemy.name) })) + '</h2></div><button class="item-choice" id="combat-exit">' + t("返回飞船停机坪") + '</button></header>' +
-      '<div class="combat-scene">' +
-        '<div class="combat-warning" style="z-index:2">' + t(lastResult ? (lastResult.won ? "目标解除" : "战术撤离") : "⚠ 敌舰正在充能") + '</div>' +
-      '</div>' +
-      '<div class="combat-hud"><section><b>' + t("我方状态") + '</b>' + bar(t("船体"), playerHp, maxPlayerHp, "#56bfda") + bar(t("护盾"), playerShield, maxPlayerShield, "#8e9cf0") + bar(t("能量"), energy, 100, "#e7a64d") + '</section><section><b>' + t("敌方状态") + ' ' + diffBadge + '</b>' + bar(t(enemy.name), enemyHp, enemy.hp, "#e38a78") + bar(t("护盾"), enemyShield, enemy.shield, "#8e9cf0") + '<div class="enemy-element">' + elements[enemy.type].icon + ' ' + t("{element} · 弱点：{weak}", { element: enemyTypeName, weak: enemyWeakName }) + '</div></section></div>' +
-      (lastResult ? '<div class="goal-card combat-result"><b>' + (lastResult.won ? (lastResult.rewardHeadline || t("🏆 战斗胜利 · 击退第 {wave} 波外星舰！", { wave: enemy.wave || 1 })) : t("飞船受损 · 本次没有战利品")) + '</b><p>' + (lastResult.won ? (lastResult.rewardDetail || t("战利品已带回基地，准备继续星球拓荒！")) : t("浮岛护盾受冲击并争取到 3 步重整时间，可回基地工坊打造克制武器后再战。")) + '</p></div>' :
-      '<div class="combat-controls"><div class="combat-turn"><b>' + t("第 {round} 回合", { round }) + '</b><small>' + (enemyFrozen ? t("{boss} 被冻结，趁机行动！", { boss: t(enemy.name) }) : t("{boss} 准备发动主炮齐射。", { boss: t(enemy.name) })) + '　' + t("引擎机动 {speed}", { speed: engine.speed }) + '</small></div><div class="counter-wheel">' + t("五行相克：生物 ＞ 引力 ＞ 冷凝 ＞ 热能 ＞ 磁能 ＞ 生物") + '</div><div class="combat-weapon-list"><div class="weapon-selection-note">' + t("先选武器，再点下方攻击按钮开火") + '</div>' + weaponButtons + '</div><div class="combat-actions"><button class="combat-action basic-attack" data-action="basic"><b>' + weapon.emoji + ' ' + t("{name}攻击", { name: t(weapon.name) }) + '</b><small>' + t("造成 {damage} 点伤害；攻击后回复 25 能量", { damage: weaponTotalDmg }) + '</small><em>' + t("已装备武器 · 无需能量") + '</em></button><button class="combat-action evade-action" data-action="evade"><b>🌀 ' + t("机动规避") + '</b><small>' + t("不造成伤害，生成护盾并回复能量") + '</small><em>' + t("回复 18 能量") + '</em></button>' + gadgetButton + skillButtons + '</div></div>') +
-      '<div class="combat-log"><b>' + t("交战记录") + '</b>' + log.slice(-4).map((line) => '<p>' + formatLog(line) + '</p>').join("") + '</div>' +
-      (lastResult ? '<button class="primary-button" id="combat-finish">' + t(lastResult.won ? "返回星球地图" : "返回停机坪整备") + '</button>' : '') +
-      '</div>';
-
-    // Re-attach the persistent 3D dogfight canvas seamlessly without recreating WebGL context
-    const sceneWrap = container.querySelector(".combat-scene");
-    if (sceneWrap && stage3d) sceneWrap.prepend(sceneHost);
-
-    container.querySelector("#combat-exit").onclick = exit;
-    if (lastResult) {
-      container.querySelector("#combat-finish").onclick = exit;
-      return;
-    }
-    container.querySelectorAll("[data-weapon]").forEach((button) => {
-      button.onclick = () => {
-        sfx("click");
-        weapon = modules.find((module) => module.id === button.dataset.weapon);
-        loadout.武器 = weapon.id;
-        stage3d?.setWeapon(weapon);
-        pushLog("已选中{weaponName}；点击下方“{weaponName}攻击”按钮开火。", { weaponName: weapon.name });
-        render();
-      };
-    });
-    container.querySelectorAll("[data-action]").forEach((button) => {
-      button.onclick = () => takeTurn(button.dataset.action);
-    });
-  }
-
-  async function takeTurn(action) {
-    if (!active || locked || ended) return;
-    if (action === "gadget" && (!gadget || gadgetUsed)) return;
-    const skill = energySkills.find((item) => item.id === action);
-    if (skill && energy < skill.cost) return;
-    locked = true;
-    container.querySelectorAll("[data-action], [data-weapon]").forEach((button) => { button.disabled = true; });
-
-    if (action === "evade" || (action === "gadget" && gadget?.gadgetSkill === "overclock")) {
-      sfx("shield");
-      stage3d?.playVfx("player-shield");
+  function resize() {
+    const rect = root.getBoundingClientRect();
+    viewW = Math.max(300, rect.width || window.innerWidth || 390);
+    viewH = Math.max(480, rect.height || window.innerHeight || 844);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(viewW * dpr);
+    canvas.height = Math.round(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (state.elapsed < 0.05) {
+      state.player.x = viewW * 0.5;
+      state.player.y = viewH - 185;
     } else {
-      sfx(action === "gravity" ? "shield" : "laser");
-      if (action === "gravity" || (action === "gadget" && gadget?.gadgetSkill === "blizzard")) stage3d?.playVfx("player-shield");
-      const boltColor = skill
-        ? elements[skill.id].style
-        : action === "gadget"
-        ? "#7dd3fc"
-        : (weapon.type === "bio" ? "#4ade80" : weapon.type === "cryo" ? "#38bdf8" : weapon.type === "thermal" ? "#ff7043" : weapon.type === "magnetic" ? "#60a5fa" : weapon.type === "gravity" ? "#c084fc" : "#fde047");
-      stage3d?.playVfx("player-attack", boltColor);
+      state.player.x = Math.max(28, Math.min(viewW - 28, state.player.x));
+      state.player.y = Math.max(104, Math.min(viewH - 140, state.player.y));
     }
-    await wait(360);
-    if (!active) return;
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(root);
+  resize();
 
-    const frozenBeforeAction = enemyFrozen;
-    let damage = 0;
-    let attackType = weapon.type && elements[weapon.type] ? weapon.type : null;
-    let energyGain = 0;
-    let skipEnemyAttack = false;
-    let ignoreShield = false;
-    let extraShieldBreak = 0;
-    let heal = 0;
-    let shieldGain = 0;
-
-    if (action === "basic") {
-      damage = weapon.damage + bonusDamage + (hasFruitPower ? 4 : 0);
-      attackType = weapon.type && elements[weapon.type] ? weapon.type : null;
-      energyGain = 25;
-    } else if (action === "gadget") {
-      gadgetUsed = true;
-      if (gadget.gadgetSkill === "blizzard") {
-        damage = 6;
-        attackType = "cryo";
-        shieldGain = 10;
-        skipEnemyAttack = true;
-        enemyFrozen = true;
-        pushLog("🌀❄️ 暴风雪空调全功率冷吹！护盾 +10 并冻结敌舰。");
-      } else if (gadget.gadgetSkill === "overclock") {
-        energyGain = 35;
-        shieldGain = 8;
-        pushLog("⏰ 逃跑闹钟超频！回复 35 能量并生成 8 点护盾。");
-      } else {
-        heal = 10;
-        shieldGain = 6;
-        pushLog("💡 深夜冰箱灯制冷修复！船体 +10、护盾 +6。");
+  function spawnEscortWave(waveNum) {
+    state.enemies.length = 0;
+    const margin = 46;
+    const span = viewW - margin * 2;
+    if (waveNum === 1) {
+      for (let i = 0; i < 4; i++) {
+        const homeX = margin + (span * (i + 0.5)) / 4;
+        state.enemies.push({
+          kind: "drone",
+          sprite: "drone",
+          hp: Math.round(62 + (enemy.wave || 1) * 14),
+          maxHp: Math.round(62 + (enemy.wave || 1) * 14),
+          x: homeX,
+          y: -45 - (i % 2) * 32,
+          homeX,
+          homeY: 138 + (i % 2) * 44,
+          radius: 22,
+          type: enemy.type,
+          shootCd: 0.9 + i * 0.35,
+          phase: i * 1.4,
+          hitFlash: 0
+        });
       }
-    } else if (action === "evade") {
-      const gain = 6 + engine.speed;
-      playerShield = Math.min(maxPlayerShield, playerShield + gain);
-      energyGain = 18;
-      pushLog("选择机动规避，生成 {shield} 点护盾。", { shield: gain });
+      state.enemies.push({
+        kind: "cruiser",
+        sprite: "cruiser",
+        hp: Math.round(135 + (enemy.wave || 1) * 26),
+        maxHp: Math.round(135 + (enemy.wave || 1) * 26),
+        x: viewW * 0.5,
+        y: -85,
+        homeX: viewW * 0.5,
+        homeY: 196,
+        radius: 30,
+        type: enemy.type,
+        shootCd: 1.25,
+        phase: 0.4,
+        hitFlash: 0
+      });
     } else {
-      energy -= skill.cost;
-      damage = skill.damage;
-      attackType = skill.id;
-      heal = skill.heal || 0;
-      shieldGain = skill.shield || 0;
-      skipEnemyAttack = !!skill.freeze;
-      ignoreShield = false;
-      extraShieldBreak = skill.breakShield || 0;
-      if (skill.id === "thermal" && enemyFrozen) {
-        damage += 5;
-        enemyFrozen = false;
-        pushLog("热能引爆冻结层，追加 5 点伤害。");
-      }
-      if (skill.freeze) enemyFrozen = true;
-      if (skill.id === "magnetic") {
-        const broken = Math.min(enemyShield, extraShieldBreak);
-        enemyShield -= broken;
-        pushLog("磁能脉冲削减敌方护盾 {broken} 点。", { broken });
-      }
-    }
-
-    let isCounterHit = false;
-    if (damage > 0 && attackType) {
-      const multiplier = multiplierFor(attackType);
-      isCounterHit = multiplier > 1;
-      damage = Math.round(damage * multiplier);
-      if (multiplier > 1) pushLog("{elementName}强克{targetElement}目标！+50% 伤害且双倍破盾！", { elementName: elements[attackType].name, targetElement: elements[enemy.type].name });
-      if (multiplier < 1) pushLog("{targetElement}目标抵抗{elementName}，伤害 -35%。", { targetElement: elements[enemy.type].name, elementName: elements[attackType].name });
-    }
-
-    let absorbed = 0;
-    if (damage > 0) {
-      if (hasFirstCrit) {
-        hasFirstCrit = false;
-        damage = Math.round(damage * 1.5);
-        pushLog("⚡ 战前暴击校准触发！本次伤害提升至 1.5 倍！");
-      }
-      if (hasFlameBuff) {
-        hasFlameBuff = false;
-        if (buffs) buffs.flameShield = false;
-        damage += 6;
-        pushLog("喷火扇烈焰助威，追加 6 点火焰伤害！");
-      }
-      if (!ignoreShield) {
-        if (isCounterHit && enemyShield > 0) {
-          const shieldBurn = Math.min(enemyShield, damage);
-          enemyShield -= shieldBurn;
-          absorbed = Math.min(enemyShield, Math.ceil(damage * 0.5));
-          enemyShield -= absorbed;
-          absorbed += shieldBurn;
-          const hullDmg = Math.max(0, damage - Math.ceil(absorbed * 0.5));
-          enemyHp = Math.max(0, enemyHp - hullDmg);
-        } else {
-          absorbed = Math.min(enemyShield, damage);
-          enemyShield -= absorbed;
-          enemyHp = Math.max(0, enemyHp - (damage - absorbed));
-        }
-      } else {
-        enemyHp = Math.max(0, enemyHp - damage);
-      }
-      pushLog("第 {round} 回合：用{actionName}造成 {damage} 点伤害，敌方护盾吸收 {absorbed}。", {
-        round,
-        actionName: action === "gadget" ? gadget.name : skill ? skill.label : weapon.name,
-        damage,
-        absorbed
+      [0.2, 0.5, 0.8].forEach((xf, i) => {
+        state.enemies.push({
+          kind: "drone",
+          sprite: "drone",
+          hp: Math.round(74 + (enemy.wave || 1) * 16),
+          maxHp: Math.round(74 + (enemy.wave || 1) * 16),
+          x: viewW * xf,
+          y: -48 - i * 18,
+          homeX: viewW * xf,
+          homeY: 136,
+          radius: 22,
+          type: enemy.type,
+          shootCd: 0.75 + i * 0.3,
+          phase: i * 1.9,
+          hitFlash: 0
+        });
+      });
+      [0.32, 0.68].forEach((xf, i) => {
+        state.enemies.push({
+          kind: "cruiser",
+          sprite: "cruiser",
+          hp: Math.round(155 + (enemy.wave || 1) * 30),
+          maxHp: Math.round(155 + (enemy.wave || 1) * 30),
+          x: viewW * xf,
+          y: -90,
+          homeX: viewW * xf,
+          homeY: 205,
+          radius: 31,
+          type: enemy.type,
+          shootCd: 1.1 + i * 0.45,
+          phase: i * Math.PI,
+          hitFlash: 0
+        });
       });
     }
-    playerHp = Math.min(maxPlayerHp, playerHp + heal);
-    playerShield = Math.min(maxPlayerShield, playerShield + shieldGain);
-    energy = Math.min(100, energy + energyGain);
-
-    if (enemyHp <= 0) {
-      ended = true;
-      sfx("victory");
-      stage3d?.playVfx("victory");
-      pushLog("{boss}失去动力，战斗结束。", { boss: enemy.name });
-      const resPayload = { won: true, enemy };
-      onResult(resPayload);
-      render(resPayload);
-      return;
-    }
-
-    if (skipEnemyAttack) {
-      enemyFrozen = true;
-      stage3d?.setFrozen(true);
-      pushLog("{boss}被冻结，本回合无法反击；冻结状态持续到下一次行动。", { boss: enemy.name });
-    } else if (frozenBeforeAction && skill?.id !== "thermal") {
-      enemyFrozen = false;
-      stage3d?.setFrozen(false);
-      pushLog("{boss}仍处于冻结状态，无法反击；冻结效果解除。", { boss: enemy.name });
-    } else {
-      enemyFrozen = false;
-      stage3d?.setFrozen(false);
-      stage3d?.playVfx("enemy-attack");
-      await wait(320);
-      if (!active) return;
-      const rawAttack = Math.max(2, enemy.attack - hull.armor);
-      const blocked = Math.min(playerShield, rawAttack);
-      playerShield -= blocked;
-      playerHp = Math.max(0, playerHp - (rawAttack - blocked));
-      pushLog("{boss}反击 {rawAttack} 点，护盾挡下 {blocked} 点。", { boss: enemy.name, rawAttack, blocked });
-    }
-
-    if (playerHp <= 0) {
-      ended = true;
-      sfx("error");
-      pushLog("飞船耐久耗尽，自动撤离。");
-      const resPayload = { won: false, enemy };
-      onResult(resPayload);
-      render(resPayload);
-      return;
-    }
-    round += 1;
-    locked = false;
-    render();
   }
 
-  unsubscribeLang = window.I18N?.onLangChange(() => {
-    if (active) render();
+  function spawnBoss() {
+    state.phase = 3;
+    const boss = {
+      name: enemy.name,
+      wave: enemy.wave || 1,
+      difficulty: enemy.difficulty || "normal",
+      type: enemy.type,
+      sprite: bossSpriteKey(enemy.type),
+      x: viewW * 0.5,
+      y: -110,
+      targetY: 168,
+      radius: Math.round(54 * Math.min(1.22, enemy.scale || 1)),
+      hp: bossMaxHp,
+      maxHp: bossMaxHp,
+      shield: bossMaxShield,
+      maxShield: bossMaxShield,
+      bulletDamage: Math.max(10, Math.round(enemy.attack * 1.75)),
+      bulletColor: enemy.domeColor || "#f43f5e",
+      patternCd: 1.35,
+      patternIdx: 0,
+      enraged: false,
+      hitFlash: 0
+    };
+    state.boss = boss;
+    state.phaseBannerText = "⚠️ " + t("迎战：{boss}", { boss: t(enemy.name) });
+    state.phaseBannerLeft = 2.6;
+    triggerShake(0.32, 6);
+    sfx("click");
+  }
+
+  spawnEscortWave(1);
+
+  function triggerShake(dur, amp) {
+    state.shakeLeft = Math.max(state.shakeLeft, dur);
+    state.shakeAmp = Math.max(state.shakeAmp, amp);
+  }
+
+  function addExplosion(x, y, col = "#fb923c", count = 16, shock = true) {
+    if (shock) {
+      state.particles.push({ kind: "ring", x, y, r: 8, maxR: 54, col, age: 0, life: 0.36 });
+    }
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 55 + Math.random() * 195;
+      state.particles.push({
+        kind: "spark", x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        r: 2 + Math.random() * 3.5, col, age: 0, life: 0.3 + Math.random() * 0.32
+      });
+    }
+  }
+
+  function addFloater(x, y, text, color = "#fde047") {
+    if (state.floaters.length > 24) state.floaters.shift();
+    state.floaters.push({ x, y, text, color, age: 0, life: 0.72 });
+  }
+
+  function dropOrbs(x, y, count = 3) {
+    for (let i = 0; i < count; i++) {
+      const isEnergy = i % 2 === 1;
+      state.pickups.push({
+        kind: isEnergy ? "energy" : "star",
+        x: x + (Math.random() - 0.5) * 26,
+        y: y + (Math.random() - 0.5) * 18,
+        vx: (Math.random() - 0.5) * 75,
+        vy: -55 + Math.random() * 35,
+        age: 0
+      });
+    }
+  }
+
+  function damageTarget(target, rawDmg, elemType, isBoss = false) {
+    const mult = getElementMultiplier(elemType, target.type);
+    const dmg = Math.max(2, Math.round(rawDmg * mult));
+    let rem = dmg;
+    target.hitFlash = 0.09;
+    if (target.shield > 0) {
+      const shieldMult = mult > 1.2 ? 1.55 : 1;
+      const shHit = Math.min(target.shield, Math.round(rem * shieldMult));
+      target.shield = Math.max(0, target.shield - shHit);
+      rem = Math.max(0, rem - Math.round(shHit / shieldMult));
+    }
+    if (rem > 0) target.hp = Math.max(0, target.hp - rem);
+    if (Math.random() < (isBoss ? 0.45 : 0.75)) {
+      const label = mult > 1.2 ? "🔥 " + dmg : mult < 0.8 ? dmg : "-" + dmg;
+      const col = mult > 1.2 ? "#4ade80" : mult < 0.8 ? "#94a3b8" : "#fde047";
+      addFloater(target.x + (Math.random() - 0.5) * 28, target.y - 12, label, col);
+    }
+  }
+
+  function hitPlayer(rawDmg) {
+    const p = state.player;
+    if (p.invulnLeft > 0 || ended) return;
+    p.invulnLeft = 0.42;
+    p.hitFlash = 0.2;
+    triggerShake(0.22, 5.5);
+    sfx("fault");
+    let dmg = Math.max(6, Math.round(rawDmg));
+    if (p.shield > 0) {
+      const absorb = Math.min(p.shield, dmg);
+      p.shield -= absorb;
+      dmg -= absorb;
+    }
+    if (dmg > 0) p.hp = Math.max(0, p.hp - dmg);
+    addExplosion(p.x, p.y, "#f43f5e", 10, false);
+    addFloater(p.x, p.y - 24, "-" + Math.round(rawDmg), "#fda4af");
+    if (p.hp <= 0) finishCombat(false);
+  }
+
+  function triggerUltimate() {
+    if (ended) return;
+    const canFreeGadget = state.gadgetFreeCharge && gadget;
+    if (!canFreeGadget && state.player.energy < 100) return;
+    if (canFreeGadget) {
+      state.gadgetFreeCharge = false;
+    } else {
+      state.player.energy = 0;
+    }
+    sfx("victory");
+    triggerShake(0.4, 8);
+    state.enemyBullets.length = 0;
+    state.telegraphs.length = 0;
+    state.chillAllLeft = Math.max(state.chillAllLeft, ultProfile.freezeSec);
+    state.overdriveLeft = Math.max(state.overdriveLeft, ultProfile.overdriveSec);
+    state.player.shield = Math.min(state.player.maxShield, state.player.shield + ultProfile.shieldGain);
+    state.player.hp = Math.min(state.player.maxHp, state.player.hp + Math.round(state.player.maxHp * ultProfile.healRatio));
+    state.phaseBannerText = t(ultProfile.banner);
+    state.phaseBannerLeft = 2.4;
+    addExplosion(state.player.x, state.player.y, ultProfile.color, 26, true);
+
+    const blast = Math.max(45, Math.round((weapon.damage + state.bonusDamage) * 5.2));
+    state.enemies.forEach((foe) => {
+      damageTarget(foe, blast, weapon.type, false);
+      addExplosion(foe.x, foe.y, ultProfile.color, 10, false);
+    });
+    if (state.boss) {
+      damageTarget(state.boss, Math.max(blast, Math.round(state.boss.maxHp * ultProfile.blastRatio)), weapon.type, true);
+      addExplosion(state.boss.x, state.boss.y, ultProfile.color, 22, true);
+    }
+    renderHudDynamic();
+  }
+
+  function finishCombat(won) {
+    if (ended) return;
+    ended = true;
+    const payload = { won, wave: enemy.wave || 1, rounds: Math.max(1, Math.round(state.elapsed)) };
+    if (won) {
+      sfx("victory");
+      if (state.boss) addExplosion(state.boss.x, state.boss.y, "#fde047", 36, true);
+    }
+    if (!resultSent) {
+      resultSent = true;
+      onResult?.(payload);
+    }
+    const modal = container.querySelector("#shooter-result");
+    container.querySelector("#shooter-res-icon").textContent = won ? "🏆" : "🛠️";
+    container.querySelector("#shooter-res-title").textContent =
+      payload.rewardHeadline || t(won ? "🏆 战斗胜利 · 击退第 {wave} 波外星舰！" : "飞船受损 · 本次没有战利品", { wave: enemy.wave || 1 });
+    container.querySelector("#shooter-res-detail").textContent =
+      payload.rewardDetail || t(won ? "战利品已带回基地，准备继续星球拓荒！" : "浮岛护盾受冲击并争取到 3 步重整时间，可回基地工坊打造克制武器后再战。");
+    container.querySelector("#shooter-res-stats").innerHTML =
+      '<span>⏱️ ' + state.elapsed.toFixed(1) + 's</span>' +
+      '<span>👾 ' + state.kills + '</span>' +
+      '<span>✨ ' + state.orbsCollected + '</span>';
+    container.querySelector("#shooter-finish").textContent = t(won ? "返回星球地图" : "返回停机坪整备");
+    modal.hidden = false;
+  }
+
+  // Input handlers: 1-finger relative touch/mouse drag + keyboard
+  let activePointerId = null;
+  let lastPtrX = 0;
+  let lastPtrY = 0;
+  const keysDown = new Set();
+
+  function onPointerDown(e) {
+    if (ended || e.target.closest("button")) return;
+    activePointerId = e.pointerId;
+    lastPtrX = e.clientX;
+    lastPtrY = e.clientY;
+    canvas.setPointerCapture?.(e.pointerId);
+  }
+  function onPointerMove(e) {
+    if (ended || e.pointerId !== activePointerId) return;
+    const dx = (e.clientX - lastPtrX) * 1.12;
+    const dy = (e.clientY - lastPtrY) * 1.12;
+    lastPtrX = e.clientX;
+    lastPtrY = e.clientY;
+    state.player.x = Math.max(26, Math.min(viewW - 26, state.player.x + dx));
+    state.player.y = Math.max(106, Math.min(viewH - 138, state.player.y + dy));
+  }
+  function onPointerUp(e) {
+    if (e.pointerId === activePointerId) activePointerId = null;
+  }
+  function onKeyDown(e) {
+    if (!active || ended) return;
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault();
+    keysDown.add(e.key.toLowerCase());
+    if (e.key === " " || e.key.toLowerCase() === "e") triggerUltimate();
+    const num = Number(e.key);
+    if (num >= 1 && num <= unlockedWeapons.length) selectWeapon(unlockedWeapons[num - 1].id);
+  }
+  function onKeyUp(e) {
+    keysDown.delete(e.key.toLowerCase());
+  }
+
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerUp);
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+
+  function selectWeapon(weaponId) {
+    const nextW = unlockedWeapons.find((w) => w.id === weaponId);
+    if (!nextW || nextW.id === weapon.id) return;
+    weapon = nextW;
+    sfx("click");
+    renderWeaponButtons();
+  }
+
+  function renderWeaponButtons() {
+    const strip = container.querySelector("#shooter-weapons");
+    if (!strip) return;
+    strip.innerHTML = unlockedWeapons.map((w) => {
+      const mult = getElementMultiplier(w.type, enemy.type);
+      const badge = mult > 1.2 ? '<em class="is-super">+50%</em>' : mult < 0.8 ? '<em class="is-weak">-35%</em>' : "";
+      return (
+        '<button type="button" class="shooter-wpn-btn' + (w.id === weapon.id ? " is-active" : "") + '" data-wpn="' + w.id + '">' +
+          '<span>' + w.emoji + '</span>' +
+          '<small>' + t(w.name) + '</small>' +
+          badge +
+        '</button>'
+      );
+    }).join("");
+    strip.querySelectorAll("[data-wpn]").forEach((btn) => {
+      btn.onclick = () => selectWeapon(btn.dataset.wpn);
+    });
+  }
+
+  function renderHudStatic() {
+    const weakEl = SHOOTER_ELEMENTS[enemy.weak] || SHOOTER_ELEMENTS.bio;
+    container.querySelector("#shooter-target-name").textContent = t(enemy.name);
+    container.querySelector("#shooter-weak-pill").textContent = t("弱点：{weak}", { weak: weakEl.icon + t(weakEl.name) });
+    container.querySelector("#shooter-retreat").textContent = t("撤退");
+    container.querySelector("#shooter-ult-label").textContent = t(gadget ? gadget.name : "全弹超载");
+    renderWeaponButtons();
+  }
+
+  function renderHudDynamic() {
+    const boss = state.boss;
+    const hpEl = container.querySelector("#shooter-boss-hp-fill");
+    const shEl = container.querySelector("#shooter-boss-sh-fill");
+    const hpTxt = container.querySelector("#shooter-boss-hp-text");
+    if (boss) {
+      hpEl.style.width = `${Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100)).toFixed(1)}%`;
+      shEl.style.width = `${boss.maxShield > 0 ? Math.max(0, Math.min(100, (boss.shield / boss.maxShield) * 100)).toFixed(1) : 0}%`;
+      hpTxt.textContent = `${boss.hp} / ${boss.maxHp}`;
+    } else {
+      const aliveHp = state.enemies.reduce((s, e) => s + e.hp, 0);
+      const totalHp = Math.max(1, state.enemies.reduce((s, e) => s + e.maxHp, 0));
+      hpEl.style.width = `${Math.max(0, Math.min(100, (aliveHp / totalHp) * 100)).toFixed(1)}%`;
+      shEl.style.width = "0%";
+      hpTxt.textContent = t("护航编队 {n}/2", { n: state.phase });
+    }
+
+    const p = state.player;
+    container.querySelector("#shooter-p-hp").style.width = `${Math.max(0, (p.hp / p.maxHp) * 100).toFixed(1)}%`;
+    container.querySelector("#shooter-p-hp-val").textContent = `${Math.ceil(p.hp)}`;
+    container.querySelector("#shooter-p-sh").style.width = `${Math.max(0, (p.shield / p.maxShield) * 100).toFixed(1)}%`;
+    container.querySelector("#shooter-p-sh-val").textContent = `${Math.ceil(p.shield)}`;
+    container.querySelector("#shooter-p-en").style.width = `${Math.max(0, Math.min(100, p.energy)).toFixed(0)}%`;
+    container.querySelector("#shooter-p-en-val").textContent = `${Math.floor(p.energy)}%`;
+
+    const ultBtn = container.querySelector("#shooter-ult");
+    const ready = (state.gadgetFreeCharge && gadget) || p.energy >= 100;
+    ultBtn.disabled = !ready;
+    ultBtn.classList.toggle("is-ready", !!ready);
+    container.querySelector("#shooter-ult-cost").textContent =
+      (state.gadgetFreeCharge && gadget) ? t("免费绝技就绪") : p.energy >= 100 ? t("点击释放！") : `${Math.floor(p.energy)}/100 ⚡`;
+
+    const bannerEl = container.querySelector("#shooter-banner");
+    if (state.phaseBannerLeft > 0) {
+      bannerEl.textContent = state.phaseBannerText;
+      bannerEl.classList.add("is-visible");
+    } else {
+      bannerEl.classList.remove("is-visible");
+    }
+  }
+
+  function updateSim(dt) {
+    state.elapsed += dt;
+    state.waveTimer += dt;
+    if (state.phaseBannerLeft > 0) state.phaseBannerLeft = Math.max(0, state.phaseBannerLeft - dt);
+    if (state.shakeLeft > 0) state.shakeLeft = Math.max(0, state.shakeLeft - dt);
+    if (state.overdriveLeft > 0) state.overdriveLeft = Math.max(0, state.overdriveLeft - dt);
+    if (state.chillAllLeft > 0) state.chillAllLeft = Math.max(0, state.chillAllLeft - dt);
+
+    const p = state.player;
+    if (p.invulnLeft > 0) p.invulnLeft = Math.max(0, p.invulnLeft - dt);
+    if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
+
+    // Keyboard movement
+    let kx = 0;
+    let ky = 0;
+    if (keysDown.has("arrowleft") || keysDown.has("a")) kx -= 1;
+    if (keysDown.has("arrowright") || keysDown.has("d")) kx += 1;
+    if (keysDown.has("arrowup") || keysDown.has("w")) ky -= 1;
+    if (keysDown.has("arrowdown") || keysDown.has("s")) ky += 1;
+    if (kx || ky) {
+      const len = Math.hypot(kx, ky) || 1;
+      p.x = Math.max(26, Math.min(viewW - 26, p.x + (kx / len) * p.speed * dt));
+      p.y = Math.max(106, Math.min(viewH - 138, p.y + (ky / len) * p.speed * dt));
+    }
+
+    // Parallax stars & clouds
+    const speedFactor = state.overdriveLeft > 0 ? 1.45 : 1;
+    starsFar.forEach((s) => { s.y = (s.y + (s.spd * speedFactor * dt) / viewH) % 1; });
+    starsFast.forEach((s) => { s.y = (s.y + (s.spd * speedFactor * dt) / viewH) % 1; });
+    nebulaClouds.forEach((cl) => { cl.y = (cl.y + (cl.spd * dt) / viewH) % 1.3; });
+
+    // Auto-fire
+    state.fireCooldown -= dt;
+    if (state.fireCooldown <= 0) {
+      state.fireCooldown = fireWeaponVolley(weapon, state);
+      p.energy = Math.min(100, p.energy + 1.8);
+    }
+
+    const foeTimeScale = state.chillAllLeft > 0 ? 0.35 : 1;
+
+    // Update Escort Enemies
+    for (let i = state.enemies.length - 1; i >= 0; i--) {
+      const foe = state.enemies[i];
+      if (foe.hitFlash > 0) foe.hitFlash = Math.max(0, foe.hitFlash - dt);
+      const swayX = Math.sin(state.elapsed * 1.45 + foe.phase) * (foe.kind === "cruiser" ? 56 : 36);
+      foe.x += (Math.max(32, Math.min(viewW - 32, foe.homeX + swayX)) - foe.x) * Math.min(1, dt * 4.5);
+      foe.y += (foe.homeY - foe.y) * Math.min(1, dt * 3.8);
+      foe.shootCd -= dt * foeTimeScale;
+      if (foe.shootCd <= 0 && foe.y > 75) {
+        foe.shootCd = foe.kind === "cruiser" ? 1.85 : 2.35;
+        const aim = Math.atan2(p.y - foe.y, p.x - foe.x);
+        const spd = 165 + (enemy.wave || 1) * 10;
+        const shots = foe.kind === "cruiser" ? [-0.2, 0, 0.2] : [0];
+        shots.forEach((off) => {
+          state.enemyBullets.push({
+            x: foe.x, y: foe.y + 18, vx: Math.cos(aim + off) * spd, vy: Math.sin(aim + off) * spd,
+            r: 5.5, color: foe.kind === "cruiser" ? "#fb923c" : "#f43f5e",
+            damage: Math.max(8, Math.round(enemy.attack * 1.3)), age: 0
+          });
+        });
+      }
+      if (foe.hp <= 0) {
+        state.kills++;
+        addExplosion(foe.x, foe.y, "#fb923c", 18, true);
+        dropOrbs(foe.x, foe.y, foe.kind === "cruiser" ? 5 : 3);
+        p.energy = Math.min(100, p.energy + (foe.kind === "cruiser" ? 12 : 7));
+        sfx("assemble");
+        state.enemies.splice(i, 1);
+      }
+    }
+
+    // Wave transition
+    if (state.phase === 1 && state.enemies.length === 0) {
+      state.phase = 2;
+      state.phaseBannerText = t("⚠ 第二波重装战舰逼近 · 拾取星能充能绝技");
+      state.phaseBannerLeft = 2.2;
+      spawnEscortWave(2);
+    } else if (state.phase === 2 && state.enemies.length === 0) {
+      spawnBoss();
+    }
+
+    // Boss logic
+    const boss = state.boss;
+    if (boss) {
+      if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt);
+      boss.y += (boss.targetY - boss.y) * Math.min(1, dt * 3.0);
+      const ampX = Math.max(55, viewW * 0.5 - boss.radius - 26);
+      boss.x = viewW * 0.5 + Math.sin(state.elapsed * (boss.enraged ? 1.05 : 0.72)) * ampX;
+      if (!boss.enraged && boss.hp < boss.maxHp * 0.45) {
+        boss.enraged = true;
+        state.phaseBannerText = t("🔥 敌舰狂暴超载 · 弹幕密度提升！");
+        state.phaseBannerLeft = 2.2;
+        addExplosion(boss.x, boss.y, "#c084fc", 18, true);
+      }
+      boss.patternCd -= dt * foeTimeScale;
+      if (boss.patternCd <= 0 && boss.y > 95) {
+        spawnBossPattern(boss, state, boss.patternIdx++);
+        boss.patternCd = boss.enraged ? 1.12 : 1.48;
+      }
+      if (boss.hp <= 0) {
+        state.kills++;
+        finishCombat(true);
+        return;
+      }
+    }
+
+    // Update Player Bullets & Collisions
+    const allTargets = boss ? [...state.enemies, boss] : state.enemies;
+    for (let i = state.playerBullets.length - 1; i >= 0; i--) {
+      const b = state.playerBullets[i];
+      b.age += dt;
+      if (b.wave) b.x += Math.cos(b.age * 16 + b.wavePhase) * 95 * dt;
+      if (b.homing && allTargets.length > 0) {
+        let best = allTargets[0];
+        let bestD = Infinity;
+        allTargets.forEach((tg) => {
+          const d = (tg.x - b.x) ** 2 + (tg.y - b.y) ** 2;
+          if (d < bestD) { bestD = d; best = tg; }
+        });
+        const desired = Math.atan2(best.y - b.y, best.x - b.x);
+        const cur = Math.atan2(b.vy, b.vx);
+        let diff = desired - cur;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const turn = Math.max(-b.homing * dt, Math.min(b.homing * dt, diff));
+        const spd = Math.hypot(b.vx, b.vy);
+        b.vx = Math.cos(cur + turn) * spd;
+        b.vy = Math.sin(cur + turn) * spd;
+      }
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      if (b.age > b.maxAge || b.y < -40 || b.x < -40 || b.x > viewW + 40) {
+        state.playerBullets.splice(i, 1);
+        continue;
+      }
+      for (let j = 0; j < allTargets.length; j++) {
+        const tg = allTargets[j];
+        if (Math.hypot(tg.x - b.x, tg.y - b.y) <= tg.radius + b.r) {
+          const isB = tg === boss;
+          damageTarget(tg, b.damage, b.type, isB);
+          if (b.chillSec) state.chillAllLeft = Math.max(state.chillAllLeft, b.chillSec * 0.45);
+          if (b.splash) {
+            state.particles.push({ kind: "ring", x: b.x, y: b.y, r: 4, maxR: b.splash * 0.65, col: b.color, age: 0, life: 0.2 });
+          } else {
+            state.particles.push({ kind: "spark", x: b.x, y: b.y, vx: (Math.random() - 0.5) * 90, vy: 45, r: 2.5, col: b.color, age: 0, life: 0.16 });
+          }
+          state.playerBullets.splice(i, 1);
+          break;
+        }
+      }
+    }
+
+    // Update Enemy Bullets
+    for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
+      const eb = state.enemyBullets[i];
+      eb.age += dt;
+      eb.x += eb.vx * dt * foeTimeScale;
+      eb.y += eb.vy * dt * foeTimeScale;
+      if (eb.y > viewH + 30 || eb.y < -30 || eb.x < -30 || eb.x > viewW + 30) {
+        state.enemyBullets.splice(i, 1);
+        continue;
+      }
+      if (Math.hypot(eb.x - p.x, eb.y - p.y) <= eb.r + 5.5) {
+        state.enemyBullets.splice(i, 1);
+        hitPlayer(eb.damage);
+        if (ended) return;
+      }
+    }
+
+    // Update Telegraphed Laser Beams
+    for (let i = state.telegraphs.length - 1; i >= 0; i--) {
+      const tl = state.telegraphs[i];
+      tl.age += dt * foeTimeScale;
+      const total = tl.warnDuration + tl.fireDuration;
+      if (tl.age >= tl.warnDuration && !tl.ticked) {
+        tl.ticked = true;
+        triggerShake(0.18, 4.5);
+        if (Math.abs(p.x - tl.x) <= tl.width * 0.48) hitPlayer(tl.damage);
+      }
+      if (tl.age >= total) state.telegraphs.splice(i, 1);
+    }
+
+    // Magnetic Pickups
+    const magDist = 96 + (WEAPON_PROFILES[weapon.id]?.magnetBonus || 0);
+    for (let i = state.pickups.length - 1; i >= 0; i--) {
+      const pk = state.pickups[i];
+      pk.age += dt;
+      pk.vy = Math.min(130, pk.vy + 165 * dt);
+      const dx = p.x - pk.x;
+      const dy = p.y - pk.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < magDist) {
+        const pull = 390 * dt;
+        pk.x += (dx / Math.max(1, dist)) * pull;
+        pk.y += (dy / Math.max(1, dist)) * pull;
+      } else {
+        pk.x += pk.vx * dt;
+        pk.y += pk.vy * dt;
+      }
+      if (dist < 22) {
+        state.orbsCollected++;
+        p.energy = Math.min(100, p.energy + (pk.kind === "energy" ? 13 : 8));
+        p.shield = Math.min(p.maxShield, p.shield + 4);
+        state.pickups.splice(i, 1);
+      } else if (pk.y > viewH + 30) {
+        state.pickups.splice(i, 1);
+      }
+    }
+
+    // Particles & Floaters
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.age += dt;
+      if (pt.age >= pt.life) { state.particles.splice(i, 1); continue; }
+      if (pt.kind === "spark") { pt.x += pt.vx * dt; pt.y += pt.vy * dt; }
+    }
+    for (let i = state.floaters.length - 1; i >= 0; i--) {
+      const fl = state.floaters[i];
+      fl.age += dt;
+      fl.y -= 36 * dt;
+      if (fl.age >= fl.life) state.floaters.splice(i, 1);
+    }
+  }
+
+  function drawSprite(key, x, y, size, hitFlash = 0, chilled = false) {
+    const img = sprites[key];
+    ctx.save();
+    ctx.translate(x, y);
+    if (hitFlash > 0) ctx.filter = "brightness(1.85)";
+    else if (chilled) ctx.filter = "hue-rotate(15deg) saturate(1.4) brightness(1.15)";
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.drawImage(img, -size * 0.5, -size * 0.5, size, size);
+    } else {
+      ctx.fillStyle = key === "player" ? "#38bdf8" : "#f43f5e";
+      ctx.beginPath();
+      ctx.arc(0, 0, size * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawFrame() {
+    ctx.save();
+    if (state.shakeLeft > 0) {
+      ctx.translate((Math.random() - 0.5) * state.shakeAmp * 2, (Math.random() - 0.5) * state.shakeAmp * 2);
+    }
+
+    // 1. Deep-space backdrop gradient + scrolling nebula + 2 star layers
+    const bg = ctx.createLinearGradient(0, 0, 0, viewH);
+    bg.addColorStop(0, "#050b1a");
+    bg.addColorStop(0.55, "#09152d");
+    bg.addColorStop(1, "#0f1e3d");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    nebulaClouds.forEach((cl) => {
+      const cy = ((cl.y % 1.3) - 0.15) * viewH;
+      const cx = cl.x * viewW;
+      const rad = cl.rx * viewW;
+      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+      grad.addColorStop(0, cl.col + "24");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+    });
+
+    const pShift = (state.player.x / Math.max(1, viewW) - 0.5) * 18;
+    ctx.fillStyle = "#dbeafe";
+    starsFar.forEach((s) => {
+      ctx.globalAlpha = s.a;
+      ctx.fillRect(s.x * viewW - pShift * 0.4, s.y * viewH, s.r * 1.4, s.r * 1.4);
+    });
+    ctx.strokeStyle = "#93c5fd";
+    ctx.lineWidth = 1.2;
+    starsFast.forEach((s) => {
+      ctx.globalAlpha = s.a;
+      const sx = s.x * viewW - pShift;
+      const sy = s.y * viewH;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx, sy + s.len);
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+
+    // 2. Telegraphs & Laser Beams
+    state.telegraphs.forEach((tl) => {
+      if (tl.age < tl.warnDuration) {
+        const pulse = 0.35 + 0.35 * Math.sin(tl.age * 24);
+        ctx.fillStyle = `rgba(244, 63, 94, ${pulse * 0.25})`;
+        ctx.fillRect(tl.x - tl.width * 0.5, tl.y0, tl.width, viewH - tl.y0);
+        ctx.strokeStyle = `rgba(253, 164, 175, ${0.5 + pulse * 0.5})`;
+        ctx.setLineDash([7, 7]);
+        ctx.beginPath();
+        ctx.moveTo(tl.x, tl.y0);
+        ctx.lineTo(tl.x, viewH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        const alpha = Math.max(0, 1 - (tl.age - tl.warnDuration) / tl.fireDuration);
+        ctx.fillStyle = `rgba(251, 113, 133, ${alpha * 0.85})`;
+        ctx.fillRect(tl.x - tl.width * 0.5, tl.y0, tl.width, viewH - tl.y0);
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+        ctx.fillRect(tl.x - tl.width * 0.2, tl.y0, tl.width * 0.4, viewH - tl.y0);
+      }
+    });
+
+    // 3. Pickups
+    state.pickups.forEach((pk) => {
+      ctx.save();
+      ctx.translate(pk.x, pk.y);
+      const pulse = 1 + Math.sin(pk.age * 8) * 0.14;
+      ctx.scale(pulse, pulse);
+      ctx.fillStyle = pk.kind === "energy" ? "rgba(56, 189, 248, 0.35)" : "rgba(250, 204, 21, 0.35)";
+      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = pk.kind === "energy" ? "#7dd3fc" : "#fde047";
+      ctx.font = "900 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(pk.kind === "energy" ? "⚡" : "★", 0, 1);
+      ctx.restore();
+    });
+
+    // 4. Player Bullets
+    state.playerBullets.forEach((b) => {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.fillStyle = b.color;
+      ctx.shadowColor = b.color;
+      ctx.shadowBlur = b.crit ? 14 : 8;
+      if (b.shape === "ring") {
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.stroke();
+      } else if (b.shape === "orb" || b.shape === "plasma") {
+        ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(0, 0, b.r * 0.42, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const ang = Math.atan2(b.vy, b.vx) + Math.PI * 0.5;
+        ctx.rotate(ang);
+        ctx.fillRect(-b.r * 0.36, -b.r * 1.4, b.r * 0.72, b.r * 2.8);
+      }
+      ctx.restore();
+    });
+
+    // 5. Enemies & Boss
+    state.enemies.forEach((foe) => {
+      const sz = foe.kind === "cruiser" ? 72 : 52;
+      drawSprite(foe.sprite, foe.x, foe.y, sz, foe.hitFlash, state.chillAllLeft > 0);
+      if (foe.hp < foe.maxHp) {
+        const w = 36;
+        ctx.fillStyle = "rgba(15,23,42,0.75)";
+        ctx.fillRect(foe.x - w * 0.5, foe.y - sz * 0.52, w, 4);
+        ctx.fillStyle = "#fb7185";
+        ctx.fillRect(foe.x - w * 0.5, foe.y - sz * 0.52, w * Math.max(0, foe.hp / foe.maxHp), 4);
+      }
+    });
+    if (state.boss) {
+      const b = state.boss;
+      drawSprite(b.sprite, b.x, b.y, b.radius * 2.35, b.hitFlash, state.chillAllLeft > 0);
+      if (b.shield > 0) {
+        ctx.strokeStyle = "rgba(125, 211, 252, 0.55)";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius + 8, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // 6. Player Ship + Shield Aura + Crisp Hitbox Core
+    const p = state.player;
+    if (p.invulnLeft <= 0 || Math.floor(state.elapsed * 20) % 2 === 0) {
+      drawSprite("player", p.x, p.y, 70, p.hitFlash, false);
+    }
+    if (p.shield > 0) {
+      ctx.strokeStyle = state.overdriveLeft > 0 ? "rgba(250, 204, 21, 0.65)" : "rgba(56, 189, 248, 0.42)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 35, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Crisp dodging hitbox indicator
+    ctx.fillStyle = "#ffffff";
+    ctx.shadowColor = "#38bdf8";
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // 7. Enemy Bullets (high-contrast glowing cores on top of ships)
+    state.enemyBullets.forEach((eb) => {
+      ctx.fillStyle = eb.color;
+      ctx.beginPath(); ctx.arc(eb.x, eb.y, eb.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff7ed";
+      ctx.beginPath(); ctx.arc(eb.x, eb.y, eb.r * 0.48, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // 8. Particles & Floating Damage Numbers
+    state.particles.forEach((pt) => {
+      const k = 1 - pt.age / pt.life;
+      ctx.globalAlpha = k;
+      if (pt.kind === "ring") {
+        ctx.strokeStyle = pt.col;
+        ctx.lineWidth = 3 * k;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r + (pt.maxR - pt.r) * (pt.age / pt.life), 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = pt.col;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * k, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+    ctx.globalAlpha = 1;
+
+    ctx.textAlign = "center";
+    ctx.font = "900 13px sans-serif";
+    state.floaters.forEach((fl) => {
+      ctx.globalAlpha = Math.max(0, 1 - fl.age / fl.life);
+      ctx.fillStyle = fl.color;
+      ctx.strokeStyle = "rgba(4, 12, 24, 0.85)";
+      ctx.lineWidth = 3;
+      ctx.strokeText(fl.text, fl.x, fl.y);
+      ctx.fillText(fl.text, fl.x, fl.y);
+    });
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  let prevMs = performance.now();
+  function loop(now) {
+    if (!active) return;
+    rafId = requestAnimationFrame(loop);
+    const dt = Math.min(0.05, Math.max(0.001, (now - prevMs) / 1000));
+    prevMs = now;
+    if (!ended && !window.SDK_MANAGER?.isPaused?.()) {
+      updateSim(dt);
+      renderHudDynamic();
+    }
+    drawFrame();
+  }
+
+  function exit() {
+    if (!active) return;
+    active = false;
+    cancelAnimationFrame(rafId);
+    ro.disconnect();
+    canvas.removeEventListener("pointerdown", onPointerDown);
+    canvas.removeEventListener("pointermove", onPointerMove);
+    canvas.removeEventListener("pointerup", onPointerUp);
+    canvas.removeEventListener("pointercancel", onPointerUp);
+    window.removeEventListener("keydown", onKeyDown);
+    window.removeEventListener("keyup", onKeyUp);
+    unsubscribeLang?.();
+    window.ISLAND_MAP?.setPaused?.(false);
+    onExit?.();
+  }
+
+  container.querySelector("#shooter-retreat").onclick = () => { sfx("click"); exit(); };
+  container.querySelector("#shooter-ult").onclick = () => triggerUltimate();
+  container.querySelector("#shooter-finish").onclick = () => { sfx("click"); exit(); };
+
+  const unsubscribeLang = window.onLanguageChange?.(() => {
+    renderHudStatic();
+    renderHudDynamic();
   });
 
-  render(null);
+  renderHudStatic();
+  renderHudDynamic();
+  rafId = requestAnimationFrame(loop);
+
+  return { exit };
 }
 
 window.BATTLE_SCENE = { mount, getBossForWave, getBossForPlanetFloor };
