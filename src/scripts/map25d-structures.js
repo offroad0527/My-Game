@@ -22,7 +22,7 @@ export function renderStageStructureHtml(spec, tileLevel = 1, isLocked = false, 
 
   return (
     `<span class="map25d-ao-shadow${isFinale ? " is-large" : ""}"></span>` +
-    `<img class="map25d-prop-img ${cfg.anim}" src="assets/props/${cfg.file}?v=cg-v23" style="--prop-w:${cfg.w}px;--prop-h:${cfg.h}px" draggable="false" alt="">` +
+    `<img class="map25d-prop-img ${cfg.anim}" src="assets/props/${cfg.file}?v=cg-v24" style="--prop-w:${cfg.w}px;--prop-h:${cfg.h}px" draggable="false" alt="">` +
     `<span class="map25d-num-stone${bossRing}">${floor}${stars}</span>`
   );
 }
@@ -32,14 +32,14 @@ export function renderLandmarkHtml(type, opts = {}) {
     const damaged = (opts.islandIntegrity ?? 100) < 100;
     return (
       `<span class="map25d-ao-shadow is-large"></span>` +
-      `<img class="map25d-prop-img anim-home" src="assets/props/home_cottage.png?v=cg-v23" style="--prop-w:84px;--prop-h:74px" draggable="false" alt="">` +
+      `<img class="map25d-prop-img anim-home" src="assets/props/home_cottage.png?v=cg-v24" style="--prop-w:84px;--prop-h:74px" draggable="false" alt="">` +
       (damaged ? '<span class="map25d-smoke-dot" aria-hidden="true">💨</span>' : "")
     );
   }
   if (type === "pad") {
     return (
       `<span class="map25d-ao-shadow is-large"></span>` +
-      `<img class="map25d-prop-img anim-pad" src="assets/props/landing_pad.png?v=cg-v23" style="--prop-w:78px;--prop-h:68px" draggable="false" alt="">`
+      `<img class="map25d-prop-img anim-pad" src="assets/props/landing_pad.png?v=cg-v24" style="--prop-w:78px;--prop-h:68px" draggable="false" alt="">`
     );
   }
   if (type === "pavilion") {
@@ -47,17 +47,17 @@ export function renderLandmarkHtml(type, opts = {}) {
     return (
       `<span class="map25d-ao-shadow"></span>` +
       (awake ? '<span class="map25d-pavilion-aura" aria-hidden="true"></span>' : "") +
-      `<img class="map25d-prop-img ${awake ? "anim-float" : ""}" src="assets/props/golden_pavilion.png?v=cg-v23" style="--prop-w:60px;--prop-h:62px" draggable="false" alt="">`
+      `<img class="map25d-prop-img ${awake ? "anim-float" : ""}" src="assets/props/golden_pavilion.png?v=cg-v24" style="--prop-w:60px;--prop-h:62px" draggable="false" alt="">`
     );
   }
   return (
-    `<img class="map25d-prop-img anim-float" src="assets/props/ufo.png?v=cg-v23" style="--prop-w:80px;--prop-h:62px" draggable="false" alt="">`
+    `<img class="map25d-prop-img anim-float" src="assets/props/ufo.png?v=cg-v24" style="--prop-w:80px;--prop-h:62px" draggable="false" alt="">`
   );
 }
 
 export function renderExplorerHtml() {
   return (
     `<span class="map25d-ao-shadow is-tiny"></span>` +
-    `<img class="map25d-explorer-img" src="assets/props/explorer.png?v=cg-v23" draggable="false" alt="">`
+    `<img class="map25d-explorer-img" src="assets/props/explorer.png?v=cg-v24" draggable="false" alt="">`
   );
 }

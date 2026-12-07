@@ -1299,7 +1299,7 @@ function open(k, floorOverride = null, openOpts = {}) {
   const sysCtx = getSystemCtx();
   if (k === "森林关") { showForest(false, getFloorSpec(activeFloorNum).season); renderGuide(); return; }
   if (k === "悠闲格") { journey.restUntil = Date.now() + J.REST_MS; journey.restPetted = false; showRest(); return; }
-  if (k === "建筑格" || k === "家园") { openBaseHub3D(openOpts.baseTab || "command"); return; }
+  if (k === "建筑格" || k === "家园") { openBaseHub3D(openOpts.baseTab || null); return; }
   if (k === "探险格") { window.TILE_EVENTS?.showExploreHub(sysCtx); return; }
 
   let titleState = { key: k };

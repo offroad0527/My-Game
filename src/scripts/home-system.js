@@ -140,20 +140,34 @@
       const prosperityHp = Math.floor(prosperity / 20) * 5;
       const prosperityArmor = Math.floor(prosperity / 20);
 
-      const plotsMarkup = plots.length
-        ? '<div class="orchard-plots">' + plots.map((plot, idx) => {
-            const st = orchardPlotStatus(plot, now);
-            const clockText = st.mature ? t("可收获！") : t("成熟倒计时：{time}", { time: timeLabel(st.remain) });
-            return '<div class="orchard-plot ' + (st.mature ? "is-mature" : "") + '">' +
-              '<span>' + st.icon + ' <b>#' + (idx + 1) + ' ' + t(st.stageName) + '</b> <small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + clockText + '</small></span>' +
-              '<div class="orchard-plot-actions">' +
-                (st.mature
-                  ? '<button class="item-choice" data-harvest-plot="' + plot.id + '">🍎 ' + t("收获 (+3 体力 +果实 +种子)") + '</button>'
-                  : '<button class="item-choice" data-fertilize-plot="' + plot.id + '" ' + (!journey.garden.flowers ? "disabled" : "") + '>🌼 ' + t("花卉施肥 (-3分)") + '</button>') +
-              '</div>' +
-            '</div>';
-          }).join("") + '</div>'
-        : '<p class="progress-copy">' + t("春季森林收集树苗后，可在家门口种下并长成结果果树！") + '</p>';
+      const renderFarmGridHtml = (plotsList, forHomeBody = false) => {
+        const attrKey = forHomeBody ? "data-home-plot" : "data-farm-plot";
+        const emptyAttr = forHomeBody ? "data-home-plant" : "data-farm-plant";
+        return '<div class="farm-grid">' + Array.from({ length: 6 }, (_, idx) => {
+          const plot = plotsList[idx];
+          if (!plot) {
+            return '<button type="button" class="farm-plot is-empty" ' + emptyAttr + '="' + idx + '" ' + (!journey.garden.saplings ? "disabled" : "") + '>' +
+              '<span class="farm-tag">' + (journey.garden.saplings > 0 ? '+ ' + t("播种") : t("缺苗")) + '</span>' +
+              '<div class="farm-soil-mound"><span class="farm-plus">🌱</span></div>' +
+              '<small>' + t("肥沃土地 #{n}", { n: idx + 1 }) + '</small>' +
+            '</button>';
+          }
+          const st = orchardPlotStatus(plot, now);
+          const cycle = Math.max(1000, plot.cycleMs || ORCHARD_CYCLE_MS);
+          const pct = Math.min(100, Math.max(6, Math.round(((now - (plot.plantedAt || now)) / cycle) * 100)));
+          const cropFile = st.mature ? "crop_fruit.png" : pct >= 66 ? "crop_bloom.png" : pct >= 32 ? "crop_branch.png" : "crop_sprout.png";
+          return '<button type="button" class="farm-plot ' + (st.mature ? "is-mature" : "is-growing") + '" ' + attrKey + '="' + plot.id + '" data-mode="' + (st.mature ? "harvest" : "fertilize") + '">' +
+            '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
+              (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
+            '</span>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v24" draggable="false" alt=""></div>' +
+            '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
+            '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
+          '</button>';
+        }).join("") + '</div>';
+      };
+
+      const plotsMarkup = renderFarmGridHtml(plots, true);
 
       const homePerks = getHomePerks();
       const perkBadges = [
@@ -285,33 +299,37 @@
         curOrchardFb = { key: "🍎 果实备战能量充盈！下场战斗攻击 +4、开局护盾 +6。" };
         tickJourney(); saveGame(); renderHomeBody();
       });
-      $("event-content").querySelectorAll("[data-fertilize-plot]").forEach(btn => btn.onclick = () => {
-        if (!journey.garden.flowers) return;
-        const pid = Number(btn.dataset.fertilizePlot);
-        const plot = journey.garden.plots.find(p => p.id === pid);
-        if (!plot) return;
+      $("event-content").querySelectorAll("[data-home-plant]").forEach(btn => btn.onclick = () => {
+        if (!journey.garden.saplings || (journey.garden.plots || []).length >= 6) return;
         sfx("assemble");
-        journey.garden.flowers--;
-        plot.plantedAt -= 180000;
-        curOrchardFb = { key: "施入芬芳花肥，成熟周期缩短 3 分钟！" };
+        journey.garden.saplings--;
+        journey.garden.planted = Math.min(6, (journey.garden.plots || []).length + 1);
+        journey.garden.plots.push({ id: Date.now() + Math.floor(Math.random() * 999), plantedAt: Date.now(), cycleMs: ORCHARD_CYCLE_MS });
+        curOrchardFb = { key: "种下新树苗！每 10 分钟自然成熟挂果（可用夏季花卉加速）。" };
         board(); saveGame(); renderHomeBody();
       });
-      $("event-content").querySelectorAll("[data-harvest-plot]").forEach(btn => btn.onclick = () => {
-        const pid = Number(btn.dataset.harvestPlot);
+      $("event-content").querySelectorAll("[data-home-plot]").forEach(btn => btn.onclick = () => {
+        const pid = Number(btn.dataset.homePlot);
         const plot = journey.garden.plots.find(p => p.id === pid);
-        if (!plot || !orchardPlotStatus(plot).mature) return;
-        sfx("victory"); sdk?.happytime?.();
-        plot.plantedAt = Date.now();
-        journey.garden.fruits += 1;
-        journey.garden.saplings += 1;
-        journey.energy = J.normalizeEnergy(journey.energy);
-        const gain = Math.min(3, J.CAP - journey.energy.value);
-        if (gain > 0) journey.energy = J.addEnergy(journey.energy, gain);
-        else addStars(2);
-        curOrchardFb = gain > 0
-          ? { key: "果实大丰收！体力 +{gain}、果实 ×1、树苗 ×1，果树开启下一轮生长。", params: { gain } }
-          : { key: "果实大丰收（体力已满转为 +2 星）！收获果实 ×1、树苗 ×1。" };
-        tickJourney(); board(); saveGame(); renderHomeBody();
+        if (!plot) return;
+        if (btn.dataset.mode === "harvest" && orchardPlotStatus(plot).mature) {
+          sfx("victory"); sdk?.happytime?.();
+          plot.plantedAt = Date.now();
+          journey.garden.fruits += 1;
+          journey.garden.saplings += 1;
+          journey.energy = J.normalizeEnergy(journey.energy);
+          const gain = Math.min(3, J.CAP - journey.energy.value);
+          if (gain > 0) journey.energy = J.addEnergy(journey.energy, gain);
+          else addStars(2);
+          curOrchardFb = { key: "果实丰收！获得 🍎 果实×1、🌱 树苗×1。" };
+          tickJourney(); board(); saveGame(); renderHomeBody();
+        } else if (journey.garden.flowers > 0) {
+          sfx("assemble");
+          journey.garden.flowers--;
+          plot.plantedAt -= 180000;
+          curOrchardFb = { key: "施入芬芳花肥，成熟周期缩短 3 分钟！" };
+          board(); saveGame(); renderHomeBody();
+        }
       });
 
       if (nxt) $("build-home").onclick = () => {
@@ -447,48 +465,118 @@
       }
 
       if (tab === "greenhouse") {
+        drawerEl.classList.add("is-farm-drawer");
         const now = Date.now();
         const plots = journey.garden?.plots || [];
         const ghLv = journey.baseBuildings?.greenhouse || 0;
-        const plotsMarkup = plots.length
-          ? '<div class="orchard-plots">' + plots.map((plot, idx) => {
-              const st = orchardPlotStatus(plot, now);
-              const clockText = st.mature ? t("可收获！") : t("成熟倒计时：{time}", { time: timeLabel(st.remain) });
-              return '<div class="orchard-plot ' + (st.mature ? "is-mature" : "") + '">' +
-                '<span>' + st.icon + ' <b>#' + (idx + 1) + ' ' + t(st.stageName) + '</b> <small>' + clockText + '</small></span>' +
-                '<div class="orchard-plot-actions">' +
-                  (st.mature
-                    ? '<button class="item-choice" data-gh-harvest="' + plot.id + '">🍎 ' + t("收获 (+3体力+果实)") + '</button>'
-                    : '<button class="item-choice" data-gh-fert="' + plot.id + '" ' + (!journey.garden.flowers ? "disabled" : "") + '>🌼 ' + t("施花肥 (-3分)") + '</button>') +
-                '</div>' +
-              '</div>';
-            }).join("") + '</div>'
-          : '<p class="progress-copy">' + t("生态温室可培育从各星球收集的树苗，成熟后提供体力与战前增益！") + '</p>';
+        const maturePlots = plots.filter((p) => orchardPlotStatus(p, now).mature);
+
+        const cellsHtml = Array.from({ length: 6 }, (_, idx) => {
+          const plot = plots[idx];
+          if (!plot) {
+            return '<button type="button" class="farm-plot is-empty" data-farm-plant="' + idx + '" ' + (!journey.garden.saplings ? "disabled" : "") + '>' +
+              '<span class="farm-tag">' + (journey.garden.saplings > 0 ? '+ ' + t("播种") : t("缺苗")) + '</span>' +
+              '<div class="farm-soil-mound"><span class="farm-plus">🌱</span></div>' +
+              '<small>' + t("肥沃土地 #{n}", { n: idx + 1 }) + '</small>' +
+            '</button>';
+          }
+          const st = orchardPlotStatus(plot, now);
+          const cycle = Math.max(1000, plot.cycleMs || ORCHARD_CYCLE_MS);
+          const pct = Math.min(100, Math.max(6, Math.round(((now - (plot.plantedAt || now)) / cycle) * 100)));
+          const cropFile = st.mature ? "crop_fruit.png" : pct >= 66 ? "crop_bloom.png" : pct >= 32 ? "crop_branch.png" : "crop_sprout.png";
+          return '<button type="button" class="farm-plot ' + (st.mature ? "is-mature" : "is-growing") + '" data-farm-plot="' + plot.id + '" data-mode="' + (st.mature ? "harvest" : "fertilize") + '">' +
+            '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
+              (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
+            '</span>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v24" draggable="false" alt=""></div>' +
+            '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
+            '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
+          '</button>';
+        }).join("");
 
         drawerEl.innerHTML = closeBtn +
-          '<h3>🌱 ' + t("生态温室舱 · Lv.{lv}/3", { lv: ghLv }) + '</h3>' +
-          '<p>' + t("树苗 ×{saplings} · 种植位 {planted}/6 · 花卉 ×{flowers} · 果实 ×{fruits}", {
-            saplings: journey.garden.saplings, planted: plots.length, flowers: journey.garden.flowers, fruits: journey.garden.fruits
-          }) + '</p>' +
-          plotsMarkup +
-          '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">' +
-            '<button id="gh-plant" class="item-choice" ' + (!journey.garden.saplings || plots.length >= 6 ? "disabled" : "") + '>🌱 ' + t(plots.length >= 6 ? "温室已满 (6/6)" : "种下一棵树苗") + '</button>' +
-            '<button id="gh-eat" class="item-choice" ' + (!journey.garden.fruits || journey.energy.value >= J.CAP ? "disabled" : "") + '>🍎 ' + t("吃 1 颗果实 (+2 体力)") + '</button>' +
-            '<button id="gh-buff" class="item-choice" ' + (!journey.garden.fruits || journey.buffs.fruitPower ? "disabled" : "") + '>⚔️ ' + t(journey.buffs.fruitPower ? "战前果实增益已激活" : "备战果实 (下战攻+4 盾+6)") + '</button>' +
-          '</div>' +
-          (feedbackMsg ? '<p class="tool-status" style="margin-top:6px">' + t(feedbackMsg.key, resolveParams(feedbackMsg.params)) + '</p>' : "");
+          '<div class="farm-stage">' +
+            '<div class="farm-header">' +
+              '<h3>🌱 ' + t("生态温室舱 · Lv.{lv}/3", { lv: ghLv }) + '</h3>' +
+              '<div class="farm-res-pills">' +
+                '<span>🌱 ' + journey.garden.saplings + '</span>' +
+                '<span>🌻 ' + journey.garden.flowers + '</span>' +
+                '<span>🍎 ' + journey.garden.fruits + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<p class="farm-hint">' + t("点击空地播种树苗 · 点击幼苗施花肥（-3分）· 成熟红果轻点直接采摘！") + '</p>' +
+            '<div class="farm-grid">' + cellsHtml + '</div>' +
+            '<div class="farm-actions">' +
+              (maturePlots.length
+                ? '<button type="button" id="gh-harvest-all" class="farm-btn is-gold">🌟 ' + t("一键收获 ({n})", { n: maturePlots.length }) + '</button>'
+                : '') +
+              '<button type="button" id="gh-eat" class="farm-btn" ' + (!journey.garden.fruits || journey.energy.value >= J.CAP ? "disabled" : "") + '>🍎 ' + t("吃果 +2体力") + '</button>' +
+              '<button type="button" id="gh-buff" class="farm-btn" ' + (!journey.garden.fruits || journey.buffs.fruitPower ? "disabled" : "") + '>⚔️ ' + t(journey.buffs.fruitPower ? "已激活 +4攻+6盾" : "备战 +4攻+6盾") + '</button>' +
+            '</div>' +
+            (feedbackMsg ? '<p class="tool-status" style="margin:6px 0 0;color:#fde68a">' + t(feedbackMsg.key, resolveParams(feedbackMsg.params)) + '</p>' : "") +
+          '</div>';
 
         drawerEl.querySelector("#base-drawer-close").onclick = () => onCloseDrawer?.();
-        drawerEl.querySelector("#gh-plant").onclick = () => {
-          if (!journey.garden.saplings || plots.length >= 6) return;
-          sfx("assemble");
-          journey.garden.saplings--;
-          journey.garden.planted = Math.min(6, plots.length + 1);
-          const speedup = (journey.baseBuildings?.greenhouse || 0) * 60000;
-          journey.garden.plots.push({ id: Date.now() + Math.floor(Math.random() * 999), plantedAt: Date.now(), cycleMs: Math.max(240000, ORCHARD_CYCLE_MS - speedup) });
-          feedbackMsg = { key: "已在温室种下新树苗！" };
-          board(); saveGame(); onRefresh3D?.();
-        };
+        drawerEl.querySelectorAll("[data-farm-plant]").forEach((btn) => {
+          btn.onclick = () => {
+            if (!journey.garden.saplings || plots.length >= 6) return;
+            sfx("assemble");
+            journey.garden.saplings--;
+            journey.garden.planted = Math.min(6, plots.length + 1);
+            const speedup = (journey.baseBuildings?.greenhouse || 0) * 60000;
+            journey.garden.plots.push({ id: Date.now() + Math.floor(Math.random() * 999), plantedAt: Date.now(), cycleMs: Math.max(240000, ORCHARD_CYCLE_MS - speedup) });
+            feedbackMsg = { key: "已在温室种下新树苗！" };
+            board(); saveGame(); onRefresh3D?.();
+          };
+        });
+        drawerEl.querySelectorAll("[data-farm-plot]").forEach((btn) => {
+          btn.onclick = () => {
+            const p = plots.find((x) => x.id === Number(btn.dataset.farmPlot));
+            if (!p) return;
+            if (btn.dataset.mode === "harvest" && orchardPlotStatus(p).mature) {
+              sfx("victory"); sdk?.happytime?.();
+              p.plantedAt = Date.now();
+              journey.garden.fruits += 1;
+              journey.garden.saplings += 1;
+              journey.energy = J.normalizeEnergy(journey.energy);
+              const g = Math.min(3, J.CAP - journey.energy.value);
+              if (g > 0) journey.energy = J.addEnergy(journey.energy, g);
+              else addStars(2);
+              feedbackMsg = { key: "果实丰收！果实 ×1、树苗 ×1。" };
+              tickJourney(); board(); saveGame(); redraw();
+            } else {
+              if (!journey.garden.flowers) {
+                sfx("error");
+                feedbackMsg = { key: "暂无花卉肥料，探索关卡可获得🌻花卉！" };
+                redraw();
+                return;
+              }
+              sfx("assemble");
+              journey.garden.flowers--;
+              p.plantedAt -= 180000;
+              feedbackMsg = { key: "施入芬芳花肥，成熟周期缩短 3 分钟！" };
+              board(); saveGame(); redraw();
+            }
+          };
+        });
+        drawerEl.querySelector("#gh-harvest-all")?.addEventListener("click", () => {
+          let harvested = 0;
+          plots.forEach((p) => {
+            if (!orchardPlotStatus(p).mature) return;
+            harvested++;
+            p.plantedAt = Date.now();
+            journey.garden.fruits += 1;
+            journey.garden.saplings += 1;
+            journey.energy = J.normalizeEnergy(journey.energy);
+            const g = Math.min(3, J.CAP - journey.energy.value);
+            if (g > 0) journey.energy = J.addEnergy(journey.energy, g);
+            else addStars(2);
+          });
+          if (!harvested) return;
+          sfx("victory"); sdk?.happytime?.();
+          feedbackMsg = { key: "一键丰收 {n} 块地！果实 +{n}、树苗 +{n}。", params: { n: harvested } };
+          tickJourney(); board(); saveGame(); redraw();
+        });
         drawerEl.querySelector("#gh-eat").onclick = () => {
           journey.energy = J.normalizeEnergy(journey.energy);
           const gain = Math.min(2, J.CAP - journey.energy.value);
@@ -507,36 +595,10 @@
           feedbackMsg = { key: "🍎 果实备战能量充盈！下场战斗攻击 +4、开局护盾 +6。" };
           tickJourney(); saveGame(); redraw();
         };
-        drawerEl.querySelectorAll("[data-gh-fert]").forEach((b) => {
-          b.onclick = () => {
-            const p = plots.find((x) => x.id === Number(b.dataset.ghFert));
-            if (!p || !journey.garden.flowers) return;
-            sfx("assemble");
-            journey.garden.flowers--;
-            p.plantedAt -= 180000;
-            feedbackMsg = { key: "施入芬芳花肥，成熟周期缩短 3 分钟！" };
-            board(); saveGame(); redraw();
-          };
-        });
-        drawerEl.querySelectorAll("[data-gh-harvest]").forEach((b) => {
-          b.onclick = () => {
-            const p = plots.find((x) => x.id === Number(b.dataset.ghHarvest));
-            if (!p || !orchardPlotStatus(p).mature) return;
-            sfx("victory"); sdk?.happytime?.();
-            p.plantedAt = Date.now();
-            journey.garden.fruits += 1;
-            journey.garden.saplings += 1;
-            journey.energy = J.normalizeEnergy(journey.energy);
-            const g = Math.min(3, J.CAP - journey.energy.value);
-            if (g > 0) journey.energy = J.addEnergy(journey.energy, g);
-            else addStars(2);
-            feedbackMsg = { key: "果实丰收！果实 ×1、树苗 ×1。" };
-            tickJourney(); board(); saveGame(); redraw();
-          };
-        });
         return;
       }
 
+      drawerEl.classList.remove("is-farm-drawer");
       // Default tab === "command"
       const facilities = C.BASE_FACILITIES || [];
       const facHtml = facilities.map((fac) => {

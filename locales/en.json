@@ -1855,5 +1855,18 @@
   "弱点：{weak}": "Weak: {weak}",
   "护航编队 {n}/2": "Escort {n}/2",
   "免费绝技就绪": "Gadget Ready",
-  "点击释放！": "Tap to Fire!"
+  "点击释放！": "Tap to Fire!",
+  "播种": "Plant",
+  "缺苗": "No Seed",
+  "肥沃土地 #{n}": "Fertile Plot #{n}",
+  "采摘": "Harvest",
+  "点击收获": "Tap to Harvest",
+  "点击空地播种树苗 · 点击幼苗施花肥（-3分）· 成熟红果轻点直接采摘！": "Tap empty soil to plant · Tap sprout to fertilize (-3m) · Tap ripe fruit to harvest!",
+  "一键收获 ({n})": "Harvest All ({n})",
+  "吃果 +2体力": "Eat (+2⚡)",
+  "已激活 +4攻+6盾": "Active +4 Atk +6 Shield",
+  "备战 +4攻+6盾": "Buff (+4 Atk +6 Shield)",
+  "暂无花卉肥料，探索关卡可获得🌻花卉！": "No flower fertilizer yet — explore stages to gather 🌻 flowers!",
+  "一键丰收 {n} 块地！果实 +{n}、树苗 +{n}。": "Harvested {n} plots! +{n} fruits & +{n} saplings.",
+  "果实丰收！获得 🍎 果实×1、🌱 树苗×1。": "Harvested! +1 🍎 Fruit & +1 🌱 Sapling."
 }
