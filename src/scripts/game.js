@@ -365,6 +365,7 @@ function loadJourney() {
     if (data.conqueredPlanets && typeof data.conqueredPlanets === "object") {
       journey.conqueredPlanets = { ...data.conqueredPlanets };
     }
+    if (data.pavilionClaims && typeof data.pavilionClaims === "object") journey.pavilionClaims = { ...data.pavilionClaims };
     if (Array.isArray(data.unlockedPlanets) && data.unlockedPlanets.length) {
       journey.unlockedPlanets = [...new Set(data.unlockedPlanets.map(Number).filter((n) => Number.isInteger(n) && n >= 1))];
     }
@@ -1197,7 +1198,7 @@ function board() {
     islandIntegrity: journey.islandIntegrity, matureTrees,
     yardDecors: journey.yardGrid,
     yardPlacements: journey.yardPlacements,
-    season: p.season ?? fSpec.season,
+    season: p.season ?? fSpec.season, planetCleared: !!(journey.conqueredPlanets?.[p.id] || st.cleared),
     threatWave: th.wave, threatRatio, threatAlert: !!th.alertActive, threatColor: boss.domeColor || "#a855f7"
   });
   renderThreatBar();
@@ -1368,6 +1369,7 @@ window.addEventListener("island-threat-selected", () => {
   sfx("click");
   open("飞船工坊");
 });
+window.addEventListener("island-pavilion-selected", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); window.HUD_PANELS?.openHiddenPavilion?.(getSystemCtx()); });
 
 const enterPreviewTile = floorOrIndex => {
   if (isMoving || !$("event-card").hidden) return;

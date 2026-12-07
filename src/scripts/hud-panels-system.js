@@ -714,6 +714,75 @@
     renderModal();
   }
 
+  function openHiddenPavilion(ctx) {
+    const {
+      $, t, sfx, J, addStars, getJourney, getActivePlanet, getPlanetState, getResName,
+      renderInventory, board, tickJourney, saveGame, closeEventOverlay
+    } = ctx;
+    const journey = getJourney();
+    const p = getActivePlanet ? getActivePlanet() : { id: 1, name: "漂流樱云母星", floors: 15 };
+    const st = getPlanetState ? getPlanetState(p.id) : journey;
+    const card = $("event-card");
+    card.hidden = false;
+    card.dataset.kind = "秘境金亭";
+    card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
+    document.querySelectorAll(".replay-levels,.challenge-skip,.tile-upgrade-bar").forEach((el) => el.remove());
+
+    const renderModal = () => {
+      const floorMax = p.floors || 15;
+      const m1 = !!(journey.conqueredPlanets?.[p.id] || (st.highestFloor || 1) >= floorMax);
+      const m2 = (journey.homeLevel || 0) >= 2;
+      const upCount = Object.values(st.floorLevels || {}).filter((v) => Number(v) >= 2).length;
+      const m3 = upCount >= 3;
+      const unlocked = m1 && m2 && m3;
+      const todayKey = new Date().toISOString().slice(0, 10);
+      journey.pavilionClaims = journey.pavilionClaims || {};
+      const claimed = journey.pavilionClaims[p.id] === todayKey;
+
+      $("event-type").textContent = t("隐藏星球奇观 · 秘境金亭");
+      $("event-title").textContent = unlocked ? "🏯 " + t("云顶樱花金凉亭（已觉醒）") : "🌫️ " + t("沉睡的云顶樱花金凉亭");
+      $("event-description").textContent = unlocked
+        ? t("整座浮空山已重焕全部色彩！每天可在此领取秘境贡礼。")
+        : t("达成以下全部 3 项星球复苏条件即可唤醒隐藏金凉亭，解锁每日秘境贡礼：");
+      $("event-content").innerHTML =
+        '<div class="home-ladder">' +
+          `<div class="home-tier ${m1 ? "is-done" : "is-next"}"><span>${m1 ? "✅" : "⏳"} ${t("推进至第 {n} 层唤醒全山生机", { n: floorMax })}</span><span class="home-tier-badge">${Math.min(floorMax, st.highestFloor || 1)}/${floorMax}</span></div>` +
+          `<div class="home-tier ${m2 ? "is-done" : "is-next"}"><span>${m2 ? "✅" : "⏳"} ${t("星际基地建造至 Lv.2 及以上")}</span><span class="home-tier-badge">Lv.${journey.homeLevel || 0}/2</span></div>` +
+          `<div class="home-tier ${m3 ? "is-done" : "is-next"}"><span>${m3 ? "✅" : "⏳"} ${t("至少强化 3 处山阶关卡节点")}</span><span class="home-tier-badge">${Math.min(3, upCount)}/3</span></div>` +
+        '</div>' +
+        '<div class="goal-card" style="margin-top:10px">' +
+          `<b>🎁 ${t("每日秘境贡礼")}</b>` +
+          `<p>+8 ★ · +6 ⚡ · +1 ${t(getResName("warpCoil"))}</p>` +
+          (unlocked
+            ? `<button type="button" id="claim-pavilion-btn" class="primary-button" ${claimed ? "disabled" : ""}>${claimed ? "✅ " + t("今日已领取秘境贡礼") : "✨ " + t("领取今日秘境贡礼")}</button>`
+            : `<small>🔒 ${t("唤醒全部 3 项复苏条件后即可在此领取")}</small>`) +
+        '</div>';
+      $("finish-event").hidden = false;
+      $("finish-event").disabled = false;
+      $("finish-event").textContent = t("返回山岛");
+      const claimBtn = $("claim-pavilion-btn");
+      if (claimBtn && !claimed) {
+        claimBtn.onclick = () => {
+          journey.pavilionClaims[p.id] = todayKey;
+          addStars(8);
+          journey.energy = J.addEnergy(journey.energy, 6);
+          journey.shipParts = journey.shipParts || { plasmaCore: 0, titaniumPlate: 0, warpCoil: 0, alloyBeam: 0 };
+          journey.shipParts.warpCoil = (journey.shipParts.warpCoil || 0) + 1;
+          sfx("victory");
+          window.ISLAND_MAP?.playEffect?.("upgrade-glow");
+          window.ISLAND_MAP?.playFloorBurst?.(7, "+8★ +6⚡", "#fde047");
+          renderInventory();
+          board();
+          tickJourney();
+          saveGame();
+          renderModal();
+        };
+      }
+    };
+    ctx.setActiveEventRefresh?.(renderModal);
+    renderModal();
+  }
+
   window.HUD_PANELS = Object.freeze({
     energyPanel,
     renderGuide,
@@ -726,6 +795,7 @@
     showIslandCrash,
     renderTileUpgradeBar,
     renderTileTip,
-    showPlanetConqueredModal
+    showPlanetConqueredModal,
+    openHiddenPavilion
   });
 })();

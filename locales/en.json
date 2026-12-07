@@ -1826,5 +1826,19 @@
   "耐久 +14 · 护盾 +8": "HP +14 · Shield +8",
   "开局能量 +5 · 果实更易成熟": "Start Energy +5 · Faster Growth",
   "开局能量 +10 · 浮岛生命 +6": "Start Energy +10 · Island HP +6",
-  "能量 +15 · 浮岛生命 +12": "Energy +15 · Island HP +12"
+  "能量 +15 · 浮岛生命 +12": "Energy +15 · Island HP +12",
+  "云顶樱花金凉亭": "Summit Sakura Golden Pavilion",
+  "隐藏星球奇观 · 秘境金亭": "Hidden Planet Wonder · Golden Pavilion",
+  "云顶樱花金凉亭（已觉醒）": "Summit Golden Pavilion (Awakened)",
+  "沉睡的云顶樱花金凉亭": "Dormant Summit Golden Pavilion",
+  "整座浮空山已重焕全部色彩！每天可在此领取秘境贡礼。": "The entire floating mountain is radiant again! Claim your daily tribute here.",
+  "达成以下全部 3 项星球复苏条件即可唤醒隐藏金凉亭，解锁每日秘境贡礼：": "Complete all 3 restoration milestones below to awaken the Hidden Golden Pavilion:",
+  "推进至第 {n} 层唤醒全山生机": "Reach floor {n} to restore full mountain color",
+  "星际基地建造至 Lv.2 及以上": "Upgrade Star Base to Lv.2+",
+  "至少强化 3 处山阶关卡节点": "Upgrade at least 3 stair stage nodes",
+  "每日秘境贡礼": "Daily Pavilion Tribute",
+  "今日已领取秘境贡礼": "Claimed Today",
+  "领取今日秘境贡礼": "Claim Daily Tribute",
+  "唤醒全部 3 项复苏条件后即可在此领取": "Awaken all 3 milestones to claim here",
+  "返回山岛": "Return to Mountain"
 }

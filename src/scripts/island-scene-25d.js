@@ -1,6 +1,6 @@
-/* 2.5D illustrated floating-mountain diorama for Planet 1 with inlaid custom-shaped structures. */
-import { t, onLangChange } from "./i18n.js?v=cg-v21";
-import { renderStageStructureSvg, renderLandmarkSvg, renderExplorerSvg } from "./map25d-structures.js?v=cg-v21";
+/* 2.5D illustrated floating-mountain diorama for Planet 1 with unified props & color revival. */
+import { t, onLangChange } from "./i18n.js?v=cg-v22";
+import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v22";
 
 const ART_WIDTH = 768;
 const ART_HEIGHT = 1376;
@@ -9,6 +9,7 @@ const ART_RATIO = ART_WIDTH / ART_HEIGHT;
 const HOME_COORD = [0.220, 0.722];
 const PAD_COORD = [0.758, 0.720];
 const UFO_COORD = [0.505, 0.105];
+const PAVILION_COORD = [0.818, 0.448];
 
 const FLOOR_COORDS = [
   [0.430, 0.722], // F1: front meadow right before stair foot
@@ -17,15 +18,15 @@ const FLOOR_COORDS = [
   [0.618, 0.562], // F4: upper-lower stair curve
   [0.525, 0.505], // F5: right broad middle grassy terrace (Boss)
   [0.368, 0.498], // F6: left broad middle grassy terrace
-  [0.752, 0.448], // F7: right open grassy cliff shelf
-  [0.608, 0.435], // F8: foot of upper-mid staircase
+  [0.678, 0.464], // F7: inner right grassy cliff shelf (beside Hidden Golden Pavilion)
+  [0.602, 0.432], // F8: foot of upper-mid staircase
   [0.492, 0.405], // F9: mid-upper staircase terrace
-  [0.395, 0.388], // F10: upper waterfall rock ledge (Boss)
-  [0.450, 0.352], // F11: switchback terrace below sakura tree
-  [0.538, 0.328], // F12: right switchback turn
-  [0.656, 0.334], // F13: grassy perch next to right sakura tree
-  [0.422, 0.298], // F14: final steps below summit plaza
-  [0.505, 0.258]  // F15: grand circular summit plaza (Finale)
+  [0.380, 0.396], // F10: upper waterfall rock ledge (Boss)
+  [0.458, 0.348], // F11: switchback terrace below sakura tree
+  [0.558, 0.324], // F12: right switchback turn
+  [0.668, 0.336], // F13: grassy perch next to right sakura tree
+  [0.388, 0.304], // F14: final steps below summit plaza
+  [0.510, 0.252]  // F15: grand circular summit plaza (Finale)
 ];
 
 const WATERFALLS = [
@@ -44,23 +45,16 @@ const CLOUD_PUFFS = [
   { x: 0.88, y: 0.30, rx: 0.13, ry: 0.028, phase: 5.1, parallax: 0.9 }
 ];
 
-function createPetals(count = 32) {
+function createPetals(count = 30) {
   return Array.from({ length: count }, (_, i) => ({
-    x: (i * 0.173) % 1,
-    y: (i * 0.271) % 1,
-    size: 2.2 + (i % 4) * 1.0,
-    vx: -0.011 - (i % 3) * 0.006,
-    vy: 0.026 + (i % 5) * 0.008,
-    phase: i * 0.7
+    x: (i * 0.173) % 1, y: (i * 0.271) % 1,
+    size: 2.2 + (i % 4) * 1.0, vx: -0.011 - (i % 3) * 0.006, vy: 0.026 + (i % 5) * 0.008, phase: i * 0.7
   }));
 }
 
-function createFireflies(count = 18) {
+function createFireflies(count = 20) {
   return Array.from({ length: count }, (_, i) => ({
-    x: 0.16 + ((i * 0.19) % 0.68),
-    y: 0.24 + ((i * 0.23) % 0.56),
-    r: 1.3 + (i % 3) * 0.6,
-    phase: i * 1.15
+    x: 0.16 + ((i * 0.19) % 0.68), y: 0.24 + ((i * 0.23) % 0.56), r: 1.3 + (i % 3) * 0.6, phase: i * 1.15
   }));
 }
 
@@ -69,7 +63,8 @@ export function createSakura25DMap(container) {
   host.className = "island-25d-host";
   host.innerHTML =
     '<div class="island-25d-stage">' +
-      '<img class="island-25d-art" src="assets/planet-sakura-mountain.jpg?v=cg-v21" draggable="false" alt="">' +
+      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v22" draggable="false" alt="">' +
+      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v22" draggable="false" alt="">' +
       '<canvas class="island-25d-fx"></canvas>' +
       '<div class="island-25d-nodes"></div>' +
       '<div class="map25d-popups"></div>' +
@@ -77,13 +72,14 @@ export function createSakura25DMap(container) {
   container.appendChild(host);
 
   const stage = host.querySelector(".island-25d-stage");
+  const vividArt = host.querySelector(".island-25d-art.is-vivid");
   const canvas = host.querySelector(".island-25d-fx");
   const ctx = canvas.getContext("2d");
   const nodesLayer = host.querySelector(".island-25d-nodes");
   const popupsLayer = host.querySelector(".map25d-popups");
 
-  let stageW = 390;
-  let stageH = 699;
+  let stageW = 392;
+  let stageH = 702;
   let zoom = 1;
   let zoomGoal = 1;
   let panX = 0;
@@ -98,20 +94,23 @@ export function createSakura25DMap(container) {
   let suppressClickUntil = 0;
   let selectedFloor = null;
   let selectedLandmark = null;
+  let reviveProgress = 0;
+  let reviveGoal = 0;
   let activeEffects = [];
   let highlightedFloors = new Map();
   let lastRenderOpts = null;
 
-  const petals = createPetals(32);
-  const fireflies = createFireflies(18);
+  const petals = createPetals(30);
+  const fireflies = createFireflies(20);
   const floorPieces = new Map();
   let homeBtn = null;
   let padBtn = null;
   let ufoBtn = null;
+  let pavilionBtn = null;
   let renderedLandmarkSig = "";
   let explorerEl = null;
-  let explorerX = FLOOR_COORDS[0][0];
-  let explorerY = FLOOR_COORDS[0][1];
+  let explorerX = FLOOR_COORDS[0][0] + 0.036;
+  let explorerY = FLOOR_COORDS[0][1] + 0.014;
   let explorerFromX = explorerX;
   let explorerFromY = explorerY;
   let explorerToX = explorerX;
@@ -130,6 +129,7 @@ export function createSakura25DMap(container) {
     homeBtn?.classList.toggle("is-selected", selectedLandmark === "home");
     padBtn?.classList.toggle("is-selected", selectedLandmark === "pad");
     ufoBtn?.classList.toggle("is-selected", selectedLandmark === "ufo");
+    pavilionBtn?.classList.toggle("is-selected", selectedLandmark === "pavilion");
   }
 
   function clearSelection() {
@@ -142,8 +142,8 @@ export function createSakura25DMap(container) {
   function clampPan(px, py, z = zoomGoal) {
     const vw = host.clientWidth || 390;
     const vh = host.clientHeight || 844;
-    const maxX = Math.max(18, (stageW * z - vw) * 0.5 + 24);
-    const maxY = Math.max(48, Math.abs(stageH * z - vh) * 0.5 + 72);
+    const maxX = z <= 1.01 ? 0 : Math.max(0, (stageW * z - vw) * 0.5);
+    const maxY = Math.max(24, Math.abs(stageH * z - vh) * 0.5 + 36);
     return [Math.max(-maxX, Math.min(maxX, px)), Math.max(-maxY, Math.min(maxY, py))];
   }
 
@@ -151,8 +151,8 @@ export function createSakura25DMap(container) {
     const w = Math.max(240, host.clientWidth || container.clientWidth || 390);
     const h = Math.max(320, host.clientHeight || container.clientHeight || 844);
     if (w / h < 0.72) {
-      stageW = w;
-      stageH = Math.round(w / ART_RATIO);
+      stageW = Math.ceil(w + 2);
+      stageH = Math.round(stageW / ART_RATIO);
     } else {
       stageH = Math.round(h * 0.98);
       stageW = Math.round(stageH * ART_RATIO);
@@ -197,7 +197,7 @@ export function createSakura25DMap(container) {
           selectedLandmark = null;
           applySelectionClasses();
         }
-      }, 1100);
+      }, 1150);
       onPick();
     });
     nodesLayer.appendChild(btn);
@@ -220,10 +220,15 @@ export function createSakura25DMap(container) {
         window.dispatchEvent(new CustomEvent("island-threat-selected"));
       });
     }
+    if (!pavilionBtn) {
+      pavilionBtn = makeLandmarkBtn("pavilion", PAVILION_COORD, Math.round(PAVILION_COORD[1] * 100), () => {
+        window.dispatchEvent(new CustomEvent("island-pavilion-selected"));
+      });
+    }
     if (!explorerEl) {
       explorerEl = document.createElement("div");
       explorerEl.className = "map25d-explorer";
-      explorerEl.innerHTML = renderExplorerSvg();
+      explorerEl.innerHTML = renderExplorerHtml();
       nodesLayer.appendChild(explorerEl);
     }
 
@@ -232,7 +237,7 @@ export function createSakura25DMap(container) {
       if (floorPieces.has(f)) continue;
       const [fx, fy] = getFloorCoord(f);
       const spec = getFloorSpec ? getFloorSpec(f, planetId) : window.GAME_CATALOG?.getFloorSpec?.(f, planetId) || { kind: "补给岛" };
-      const depthScale = f === cap ? 1.16 : (1.08 - ((fy - 0.25) <= 0 ? 0 : (0.73 - fy) * 0.42));
+      const depthScale = f === cap ? 1.1 : (1.04 - Math.max(0, 0.73 - fy) * 0.44);
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "map25d-piece";
@@ -255,26 +260,23 @@ export function createSakura25DMap(container) {
   }
 
   function updateAccessibilityLabels() {
-    if (homeBtn) {
-      const label = t("星际基地");
-      homeBtn.title = label;
-      homeBtn.setAttribute("aria-label", label);
-    }
-    if (padBtn) {
-      const label = t("停机坪");
-      padBtn.title = label;
-      padBtn.setAttribute("aria-label", label);
-    }
-    if (ufoBtn) {
-      const label = t("停机坪");
-      ufoBtn.title = label;
-      ufoBtn.setAttribute("aria-label", label);
-    }
+    if (homeBtn) { const l = t("星际基地"); homeBtn.title = l; homeBtn.setAttribute("aria-label", l); }
+    if (padBtn) { const l = t("停机坪"); padBtn.title = l; padBtn.setAttribute("aria-label", l); }
+    if (ufoBtn) { const l = t("停机坪"); ufoBtn.title = l; ufoBtn.setAttribute("aria-label", l); }
+    if (pavilionBtn) { const l = t("云顶樱花金凉亭"); pavilionBtn.title = l; pavilionBtn.setAttribute("aria-label", l); }
     floorPieces.forEach(({ btn, spec }, f) => {
       const kLabel = t(spec.kind || "补给岛");
       btn.title = `${f} · ${kLabel}`;
       btn.setAttribute("aria-label", `${f} ${kLabel}`);
     });
+  }
+
+  function updateReviveMask(p) {
+    if (!vividArt) return;
+    const solid = 24 + p * 76;
+    const fade = 46 + p * 78;
+    vividArt.style.setProperty("--revive-solid", `${solid.toFixed(1)}%`);
+    vividArt.style.setProperty("--revive-fade", `${fade.toFixed(1)}%`);
   }
 
   function render(opts = {}) {
@@ -290,21 +292,36 @@ export function createSakura25DMap(container) {
       animate: shouldAnimate = false,
       homeLevel = 0,
       islandIntegrity = 100,
-      threatAlert = false
+      threatAlert = false,
+      planetCleared = false
     } = opts;
 
     ensureStaticNodes(maxFloors, getFloorSpec, planetId);
-    const clampedHighest = Math.min(FLOOR_COORDS.length, Math.max(1, Number(highestFloor) || 1));
-    const curFloor = Math.min(FLOOR_COORDS.length, Math.max(1, Number(currentFloor) || 1));
+    const cap = Math.min(FLOOR_COORDS.length, Math.max(1, Number(maxFloors) || 15));
+    const clampedHighest = Math.min(cap, Math.max(1, Number(highestFloor) || 1));
+    const curFloor = Math.min(cap, Math.max(1, Number(currentFloor) || 1));
 
-    const lmSig = `${homeLevel}|${islandIntegrity < 100 ? 1 : 0}|${threatAlert ? 1 : 0}`;
+    const upgradedCount = Object.values(floorLevels || {}).filter((lv) => Number(lv) >= 2).length;
+    const pavilionAwakened = (planetCleared || clampedHighest >= cap) && (Number(homeLevel) || 0) >= 2 && upgradedCount >= 3;
+    reviveGoal = planetCleared || clampedHighest >= cap ? 1 : (clampedHighest - 1) / Math.max(1, cap - 1);
+    if (!shouldAnimate && reviveProgress === 0 && reviveGoal > 0) {
+      reviveProgress = reviveGoal;
+      updateReviveMask(reviveProgress);
+    } else {
+      updateReviveMask(reviveProgress);
+    }
+
+    const lmSig = `${homeLevel}|${islandIntegrity < 100 ? 1 : 0}|${threatAlert ? 1 : 0}|${pavilionAwakened ? 1 : 0}`;
     if (lmSig !== renderedLandmarkSig) {
       renderedLandmarkSig = lmSig;
-      if (homeBtn) homeBtn.innerHTML = renderLandmarkSvg("home", { homeLevel, islandIntegrity });
-      if (padBtn) padBtn.innerHTML = renderLandmarkSvg("pad");
-      if (ufoBtn) ufoBtn.innerHTML = renderLandmarkSvg("ufo", { threatAlert });
+      if (homeBtn) homeBtn.innerHTML = renderLandmarkHtml("home", { homeLevel, islandIntegrity });
+      if (padBtn) padBtn.innerHTML = renderLandmarkHtml("pad");
+      if (ufoBtn) ufoBtn.innerHTML = renderLandmarkHtml("ufo", { threatAlert });
+      if (pavilionBtn) pavilionBtn.innerHTML = renderLandmarkHtml("pavilion", { awakened: pavilionAwakened });
     }
     ufoBtn?.classList.toggle("is-alert", !!threatAlert);
+    pavilionBtn?.classList.toggle("is-pavilion-locked", !pavilionAwakened);
+    pavilionBtn?.classList.toggle("is-pavilion-awakened", pavilionAwakened);
 
     floorPieces.forEach((piece, f) => {
       const { btn, spec } = piece;
@@ -315,7 +332,7 @@ export function createSakura25DMap(container) {
       const sig = `${tLv}|${isLocked ? 1 : 0}|${spec.kind}|${spec.bossTier || ""}|${spec.isPlanetFinale ? 1 : 0}`;
       if (piece.artSig !== sig) {
         piece.artSig = sig;
-        btn.innerHTML = renderStageStructureSvg(spec, tLv, isLocked, f);
+        btn.innerHTML = renderStageStructureHtml(spec, tLv, isLocked, f);
       }
       btn.classList.toggle("is-locked", isLocked);
       btn.classList.toggle("is-frontier", isFrontier);
@@ -403,6 +420,10 @@ export function createSakura25DMap(container) {
     zoom += (zoomGoal - zoom) * 0.14;
     panX += (panGoalX - panX) * 0.14;
     panY += (panGoalY - panY) * 0.14;
+    if (Math.abs(reviveGoal - reviveProgress) > 0.002) {
+      reviveProgress += (reviveGoal - reviveProgress) * 0.08;
+      updateReviveMask(reviveProgress);
+    }
 
     const nowSec = nowMs * 0.001;
     const floatY = ambientFloat ? Math.sin(nowSec * 1.45) * 3.5 : 0;
@@ -457,7 +478,27 @@ export function createSakura25DMap(container) {
       ctx.restore();
     }
 
-    // 2. UFO alert tractor beam when siege active
+    // 2. Gentle luminous revival mist sparkles along the grayscale-to-color transition belt
+    if (reviveProgress < 0.98) {
+      const beltY = 1 - (0.35 + reviveProgress * 0.62);
+      ctx.save();
+      for (let i = 0; i < 12; i++) {
+        const sx = (0.2 + ((i * 0.062 + Math.sin(nowSec * 0.4 + i) * 0.02))) * stageW;
+        const sy = (beltY + Math.sin(nowSec * 1.3 + i * 0.9) * 0.025) * stageH;
+        const r = 10 + (i % 3) * 5;
+        const a = 0.16 + Math.sin(nowSec * 2.1 + i) * 0.09;
+        const g = ctx.createRadialGradient(sx, sy, 1, sx, sy, r);
+        g.addColorStop(0, `rgba(190,255,205,${Math.max(0, a).toFixed(2)})`);
+        g.addColorStop(1, "rgba(190,255,205,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 3. UFO alert tractor beam when siege active
     if (lastRenderOpts?.threatAlert) {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
@@ -478,7 +519,7 @@ export function createSakura25DMap(container) {
       ctx.restore();
     }
 
-    // 3. Drifting foreground clouds with gentle pan parallax
+    // 4. Drifting foreground clouds with gentle parallax
     for (const c of CLOUD_PUFFS) {
       const drift = ambientFloat ? Math.sin(nowSec * 0.35 + c.phase) * 0.045 : 0;
       const cx = (c.x + drift) * stageW + panX * 0.06 * c.parallax;
@@ -495,7 +536,7 @@ export function createSakura25DMap(container) {
       ctx.fill();
     }
 
-    // 4. Falling sakura petals & subtle warm fireflies
+    // 5. Falling sakura petals & subtle warm fireflies
     const dt = 0.016;
     for (const p of petals) {
       if (ambientFloat) {
@@ -522,7 +563,7 @@ export function createSakura25DMap(container) {
       ctx.fill();
     }
 
-    // 5. Tile beacons & active battle/upgrade effects
+    // 6. Tile beacons & active effects
     highlightedFloors.forEach((until, fl) => {
       if (nowMs >= until) { highlightedFloors.delete(fl); return; }
       const [fx, fy] = getFloorCoord(fl);
@@ -651,7 +692,7 @@ export function createSakura25DMap(container) {
         const r = btn.getBoundingClientRect();
         return { floor, index: floor - 1, x: r.left + r.width / 2, y: r.top + r.height / 2 };
       });
-      return { camPos: [Number(panX.toFixed(2)), Number(panY.toFixed(2)), Number(zoom.toFixed(3))], tiles };
+      return { camPos: [Number(panX.toFixed(2)), Number(panY.toFixed(2)), Number(zoom.toFixed(3))], tiles, reviveProgress: Number(reviveProgress.toFixed(3)) };
     },
     dispose() {
       cancelAnimationFrame(rafId);
