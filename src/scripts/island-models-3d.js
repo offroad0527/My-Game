@@ -22,34 +22,117 @@ export const TILE_COLORS = {
 
 export const SEASON_THEMES = [
   {
-    sky: "#1b2e4c", hemiSky: "#d7e8ff", hemiGround: "#3b565c", sunColor: "#ffe1c4", sunIntensity: 2.9,
-    rimColor: "#8ec5ff", grass: "#6da972", topEdge: "#92c882", mountain: "#69857d", snowCap: "#f2f6ee",
-    treeColors: ["#f29ec0", "#61a874", "#ffbed6", "#4f9768", "#f4a8c5", "#6db57d"],
-    water: "#33d6e8", waterEmissive: "#0ea5c6", particleColor: "#ffb8d9", particleSpeedY: -0.55,
-    cloudColor: "#eef2ff", sailA: "#f7dfb6", sailB: "#d6ebd9", sailC: "#f6c9a8"
+    style: "sakura",
+    sky: "#89d6fb", skyTop: "#38bdf8", skyMid: "#a6e4ff", skyHorizon: "#ffd7df",
+    fog: "#cde9f9", hemiSky: "#eef7ff", hemiGround: "#3b6b57",
+    sunColor: "#fff1d0", sunIntensity: 3.1, rimColor: "#ffcae1",
+    grass: "#79d15c", topEdge: "#9ae374", mountain: "#2e9660",
+    mountainPalette: ["#278757", "#36a66b", "#4fc27c"],
+    undersideRock: "#6e5144", crystalColor: "#3af5e7",
+    snowCap: "#f7fff9", stairColor: "#ebe2cc", lanternColor: "#fde047",
+    treeColors: ["#ff9cc6", "#4eb56b", "#ffb9db", "#3c9e5f", "#ff8ebb", "#62c47c"],
+    water: "#38e8f5", waterEmissive: "#0ea5c6",
+    particleColor: "#ffc2df", particleSpeedY: -0.48,
+    cloudColor: "#fff8f3", sailA: "#fde68a", sailB: "#d1fae5", sailC: "#fbcfe8"
   },
   {
-    sky: "#163554", hemiSky: "#e6f5ff", hemiGround: "#365c52", sunColor: "#fff0bf", sunIntensity: 3.3,
-    rimColor: "#6fe0ff", grass: "#59a363", topEdge: "#7ec474", mountain: "#5a8274", snowCap: "#eaf4e8",
-    treeColors: ["#3c915d", "#51aa6e", "#2f7f50", "#62b978", "#449c64", "#54ae72"],
-    water: "#29dfed", waterEmissive: "#0fb7d4", particleColor: "#ffe680", particleSpeedY: 0.22,
-    cloudColor: "#f5f8ff", sailA: "#f7e5b4", sailB: "#ccebdc", sailC: "#f6d28e"
+    style: "ocean",
+    sky: "#52ccf5", skyTop: "#1da3e6", skyMid: "#6be0f7", skyHorizon: "#fff0c7",
+    fog: "#b9eaf7", hemiSky: "#ecfeff", hemiGround: "#2e6b6b",
+    sunColor: "#fff5d4", sunIntensity: 3.25, rimColor: "#7dd3fc",
+    grass: "#e6d4a5", topEdge: "#f3e5bc", mountain: "#2e9c9a",
+    mountainPalette: ["#248a8c", "#39b0ab", "#58ccc1"],
+    undersideRock: "#615956", crystalColor: "#42f5ff",
+    snowCap: "#f0fdff", stairColor: "#efe4ca", lanternColor: "#7dd3fc",
+    treeColors: ["#38b263", "#fb7185", "#fb923c", "#2ca65e", "#f472b6", "#22c55e"],
+    water: "#3ceeff", waterEmissive: "#0ea5e9",
+    particleColor: "#fef08a", particleSpeedY: 0.22,
+    cloudColor: "#fffdf6", sailA: "#fef08a", sailB: "#a5f3fc", sailC: "#fed7aa"
   },
   {
-    sky: "#251e37", hemiSky: "#ffd9b5", hemiGround: "#4b384c", sunColor: "#ffbe78", sunIntensity: 3.1,
-    rimColor: "#a28cff", grass: "#b58d4a", topEdge: "#d2ab5c", mountain: "#7d6864", snowCap: "#f3e3cf",
-    treeColors: ["#df6738", "#ebb044", "#c9483b", "#e68536", "#d95738", "#f0ba4d"],
-    water: "#31c9db", waterEmissive: "#0d91a8", particleColor: "#ff9e4a", particleSpeedY: -0.68,
-    cloudColor: "#f7e4d4", sailA: "#f7d49c", sailB: "#e6c5a8", sailC: "#f0a969"
+    style: "mech",
+    sky: "#f0a978", skyTop: "#3d5a99", skyMid: "#ef9a68", skyHorizon: "#fde49b",
+    fog: "#f2c8a2", hemiSky: "#ffedd5", hemiGround: "#5e3c2c",
+    sunColor: "#ffd89b", sunIntensity: 3.15, rimColor: "#fdba74",
+    grass: "#d69c49", topEdge: "#ebb45e", mountain: "#965739",
+    mountainPalette: ["#874a30", "#ab663d", "#c98249"],
+    undersideRock: "#5c3b2e", crystalColor: "#fbbf24",
+    snowCap: "#fef3c7", stairColor: "#dbc2a0", lanternColor: "#fb923c",
+    treeColors: ["#ea580c", "#f59e0b", "#dc2626", "#fbbf24", "#d97706", "#ef4444"],
+    water: "#fb923c", waterEmissive: "#ea580c",
+    particleColor: "#fdba74", particleSpeedY: -0.58,
+    cloudColor: "#ffeedd", sailA: "#fde68a", sailB: "#fed7aa", sailC: "#fca5a5"
   },
   {
-    sky: "#13233b", hemiSky: "#cde4ff", hemiGround: "#2e466b", sunColor: "#e2f0ff", sunIntensity: 2.75,
-    rimColor: "#7dd3fc", grass: "#d6e9f8", topEdge: "#eef7ff", mountain: "#5b7391", snowCap: "#ffffff",
-    treeColors: ["#e6f4ff", "#8eb7d9", "#ffffff", "#7ba6cc", "#dbeeff", "#9bc4e2"],
-    water: "#38e8ff", waterEmissive: "#14b8d4", particleColor: "#e8f6ff", particleSpeedY: -0.82,
-    cloudColor: "#e5effc", sailA: "#d9ecff", sailB: "#c8e0f5", sailC: "#b4d5f2"
+    style: "frost",
+    sky: "#62b5f7", skyTop: "#1d4ed8", skyMid: "#38bdf8", skyHorizon: "#c4b5fd",
+    fog: "#aed9fc", hemiSky: "#eff6ff", hemiGround: "#314e78",
+    sunColor: "#e6f2ff", sunIntensity: 2.95, rimColor: "#a5b4fc",
+    grass: "#e6f3ff", topEdge: "#ffffff", mountain: "#5d9be6",
+    mountainPalette: ["#4884cf", "#6eb2f2", "#a8d5fc"],
+    undersideRock: "#3b5278", crystalColor: "#67e8f9",
+    snowCap: "#ffffff", stairColor: "#dbeafe", lanternColor: "#67e8f9",
+    treeColors: ["#e0f2fe", "#7dd3fc", "#ffffff", "#93c5fd", "#bae6fd", "#c4b5fd"],
+    water: "#67e8f9", waterEmissive: "#06b6d4",
+    particleColor: "#e0f2fe", particleSpeedY: -0.72,
+    cloudColor: "#f0f9ff", sailA: "#e0f2fe", sailB: "#c4b5fd", sailC: "#bae6fd"
   }
 ];
+
+export function getMountainFloorPos(floor = 1, maxFloors = 15) {
+  const cap = Math.max(5, Math.floor(Number(maxFloors) || 15));
+  const f = Math.max(1, Math.min(cap, Math.floor(Number(floor) || 1)));
+  const totalHeight = 8.2 + cap * 0.44;
+  if (f === cap) {
+    return { x: 0, y: 2.25 + totalHeight + 0.35, z: 0, angle: 0, radius: 0, isSummit: true };
+  }
+  const progress = (f - 1) / Math.max(1, cap - 1);
+  const radius = 4.45 - progress * 2.25;
+  const angle = 0.72 + (f - 1) * 0.64;
+  return {
+    x: Math.cos(angle) * radius,
+    y: 2.05 + progress * totalHeight,
+    z: Math.sin(angle) * (radius * 0.9),
+    angle,
+    radius,
+    isSummit: false
+  };
+}
+
+function drawSkyGradient(canvas, theme) {
+  const ctx = canvas.getContext("2d");
+  const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  g.addColorStop(0, theme.skyTop || "#38bdf8");
+  g.addColorStop(0.52, theme.skyMid || "#a6e4ff");
+  g.addColorStop(1, theme.skyHorizon || "#ffd7df");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const sun = ctx.createRadialGradient(canvas.width * 0.76, canvas.height * 0.24, 6, canvas.width * 0.76, canvas.height * 0.24, 95);
+  sun.addColorStop(0, "rgba(255,252,225,0.68)");
+  sun.addColorStop(1, "rgba(255,252,225,0)");
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+export function createSkyDome(theme) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  drawSkyGradient(canvas, theme);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, depthWrite: false, fog: false });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(62, 24, 16), mat);
+  mesh.userData.skyCanvas = canvas;
+  mesh.userData.skyTex = tex;
+  return mesh;
+}
+
+export function updateSkyDome(skyDome, theme) {
+  if (!skyDome?.userData?.skyCanvas || !skyDome.userData.skyTex) return;
+  drawSkyGradient(skyDome.userData.skyCanvas, theme);
+  skyDome.userData.skyTex.needsUpdate = true;
+}
 
 function flatMat(color, roughness = 0.88) {
   return new THREE.MeshStandardMaterial({ color, roughness, flatShading: true });
@@ -59,7 +142,8 @@ export function buildHomePlazaGroup({
   level, style, furniture, gardenTrees, islandIntegrity, matureTrees, yardDecors, yardPlacements, drawFittedText, t
 }) {
   const homeGroup = new THREE.Group();
-  homeGroup.position.set(0.05, 2.66, 0.15);
+  homeGroup.position.set(-2.45, 1.66, 3.25);
+  homeGroup.scale.setScalar(0.8);
   const homeDamageSmoke = [];
   const part = (geometry, color, x, y, z) => {
     const mesh = new THREE.Mesh(geometry, flatMat(color));
@@ -283,5 +367,241 @@ export function buildFloorUpgradeDecor(level = 1, accent = "#38bdf8") {
   );
   beam.position.y = 0.92;
   g.add(beam);
+  return g;
+}
+
+export function buildSkyMountainGroup(seasonIdx = 0, maxFloors = 15, createGlowSpriteFn = null) {
+  const s = ((Number(seasonIdx) || 0) % 4 + 4) % 4;
+  const theme = SEASON_THEMES[s];
+  const cap = Math.max(5, Math.floor(Number(maxFloors) || 15));
+  const totalHeight = 8.2 + cap * 0.44;
+  const group = new THREE.Group();
+  const spinGears = [];
+  const waterfalls = [];
+  const mistSprites = [];
+  const clouds = [];
+  let auroraHalo = null;
+
+  const addPart = (geo, matOrCol, pos, opts = {}) => {
+    const mat = typeof matOrCol === "string" ? flatMat(matOrCol, opts.roughness ?? 0.88) : matOrCol;
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(...pos);
+    if (opts.rotation) mesh.rotation.set(...opts.rotation);
+    if (opts.scale) mesh.scale.set(...opts.scale);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  };
+
+  // Base floating island & faceted crystal underside
+  addPart(new THREE.CylinderGeometry(4.95, 4.65, 0.46, 14), theme.grass, [0, 1.42, 0], { scale: [1, 1, 0.9] });
+  addPart(new THREE.CylinderGeometry(4.62, 3.85, 0.92, 12), theme.undersideRock, [0, 0.78, 0], { scale: [1, 1, 0.9] });
+  addPart(new THREE.ConeGeometry(3.75, 4.1, 10), theme.undersideRock, [0, -1.65, 0], { rotation: [Math.PI, 0.2, 0], scale: [1, 1, 0.9] });
+
+  const crystalMat = new THREE.MeshStandardMaterial({
+    color: theme.crystalColor,
+    emissive: theme.crystalColor,
+    emissiveIntensity: 0.7,
+    roughness: 0.22,
+    flatShading: true
+  });
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI * 2) / 10 + 0.2;
+    const r = 2.1 + (i % 3) * 0.65;
+    addPart(new THREE.ConeGeometry(0.32 + (i % 2) * 0.14, 1.45 + (i % 3) * 0.35, 5), crystalMat, [
+      Math.cos(a) * r, -0.8 - (i % 3) * 0.48, Math.sin(a) * r * 0.88
+    ], { rotation: [Math.PI + 0.14 * (i % 2 ? 1 : -1), a, 0.18] });
+  }
+
+  // Central layered faceted mountain spine rising behind/inside the staircase spiral
+  const strata = 8;
+  const pal = theme.mountainPalette || [theme.mountain];
+  for (let k = 0; k < strata; k++) {
+    const t0 = k / strata;
+    const rBot = 3.85 - t0 * 2.25;
+    const rTop = Math.max(0.95, rBot - 0.36);
+    const segH = (totalHeight + 0.6) / strata;
+    const yPos = 1.68 + k * segH + segH * 0.5;
+    const col = pal[k % pal.length];
+    addPart(new THREE.CylinderGeometry(rTop, rBot, segH + 0.32, 7 + (k % 3)), col, [0, yPos, 0], {
+      rotation: [0, k * 0.42, 0],
+      scale: [1, 1, 0.9]
+    });
+    if (k < strata - 1) {
+      const shelfA = k * 1.15 + 0.4;
+      const shelfR = rBot * 0.72;
+      addPart(new THREE.CylinderGeometry(rTop * 0.45, rTop * 0.52, 0.26, 7), theme.topEdge, [
+        Math.cos(shelfA) * shelfR * 0.35, yPos + segH * 0.38, Math.sin(shelfA) * shelfR * 0.32
+      ]);
+    }
+  }
+  addPart(new THREE.ConeGeometry(1.42, 1.9, 7), theme.snowCap || pal[2], [0, 2.2 + totalHeight - 0.25, 0], { rotation: [0, 0.4, 0] });
+
+  // Water / Energy cascades flowing down mountain cliffs & tumbling off base rim
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: theme.water,
+    emissive: theme.waterEmissive,
+    emissiveIntensity: 0.68,
+    roughness: 0.18,
+    transparent: true,
+    opacity: 0.86,
+    side: THREE.DoubleSide
+  });
+  for (let w = 0; w < 3; w++) {
+    const baseY = 2.8 + w * (totalHeight * 0.26);
+    const ang = -0.7 + w * 2.15;
+    const rad = 3.2 - w * 0.45;
+    const fallH = 2.4 + (w === 0 ? 0.8 : 0);
+    const fall = new THREE.Mesh(new THREE.PlaneGeometry(0.48, fallH), waterMat);
+    fall.position.set(Math.cos(ang) * rad, baseY, Math.sin(ang) * rad * 0.9);
+    fall.lookAt(Math.cos(ang) * (rad + 2), baseY, Math.sin(ang) * (rad + 2) * 0.9);
+    group.add(fall);
+    waterfalls.push({ mesh: fall, baseY, phase: w * 1.3 });
+    if (createGlowSpriteFn) {
+      const mist = createGlowSpriteFn(theme.water, 1.1, 0.52);
+      mist.position.set(fall.position.x, baseY - fallH * 0.46, fall.position.z);
+      group.add(mist);
+      mistSprites.push({ sprite: mist, phase: w * 1.1 });
+    }
+  }
+  // Base rim overflow waterfalls into clouds
+  [[-3.85, 1.75], [3.65, 1.9]].forEach(([fx, fz], idx) => {
+    const rimFall = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 3.1), waterMat);
+    rimFall.position.set(fx, -0.05, fz);
+    rimFall.lookAt(fx * 1.4, -0.05, fz * 1.4);
+    group.add(rimFall);
+    waterfalls.push({ mesh: rimFall, baseY: -0.05, phase: 4 + idx });
+  });
+
+  // Theme-specific cliff landmarks across all 4 planets
+  const treePalette = theme.treeColors || ["#4eb56b"];
+  for (let i = 0; i < 14; i++) {
+    const tProg = (i % 7) / 7;
+    const a = i * 1.48 + 0.5;
+    const r = (4.15 - tProg * 2.0) * 0.96;
+    const ty = 1.72 + tProg * (totalHeight * 0.82);
+    const tx = Math.cos(a) * r;
+    const tz = Math.sin(a) * r * 0.9;
+    const col = treePalette[i % treePalette.length];
+    if (theme.style === "frost" && i % 3 === 0) {
+      addPart(new THREE.ConeGeometry(0.24, 1.15, 5), crystalMat, [tx, ty + 0.52, tz], { rotation: [0.15, a, -0.15] });
+    } else if (theme.style === "ocean" && i % 3 === 0) {
+      addPart(new THREE.DodecahedronGeometry(0.24, 0), col, [tx, ty + 0.18, tz]);
+      addPart(new THREE.CylinderGeometry(0.05, 0.08, 0.55, 5), "#a16207", [tx + 0.14, ty + 0.25, tz]);
+      addPart(new THREE.ConeGeometry(0.32, 0.24, 6), "#22c55e", [tx + 0.14, ty + 0.56, tz]);
+    } else {
+      addPart(new THREE.CylinderGeometry(0.05, 0.08, 0.34, 5), "#7c553b", [tx, ty + 0.16, tz]);
+      addPart(theme.style === "sakura" && i % 2 === 0 ? new THREE.DodecahedronGeometry(0.3, 0) : new THREE.ConeGeometry(0.3, 0.72, 6), col, [tx, ty + 0.52, tz]);
+    }
+  }
+
+  if (theme.style === "mech") {
+    [[-2.9, 4.4, 1.2], [2.7, 6.8, -1.0], [-1.8, 10.1, -1.4]].forEach(([gx, gy, gz], idx) => {
+      const gearGrp = new THREE.Group();
+      gearGrp.position.set(gx, gy, gz);
+      gearGrp.lookAt(gx * 2, gy, gz * 2);
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.75 - idx * 0.1, 0.16, 6, 12), flatMat("#f59e0b", 0.35));
+      gearGrp.add(wheel);
+      for (let t = 0; t < 8; t++) {
+        const ta = (t * Math.PI) / 4;
+        const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.2), flatMat("#fbbf24", 0.3));
+        tooth.position.set(Math.cos(ta) * (0.85 - idx * 0.1), Math.sin(ta) * (0.85 - idx * 0.1), 0);
+        gearGrp.add(tooth);
+      }
+      group.add(gearGrp);
+      spinGears.push({ mesh: gearGrp, speed: idx % 2 ? -0.7 : 0.7 });
+    });
+  }
+
+  if (theme.style === "frost") {
+    auroraHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(2.6, 0.11, 8, 36),
+      new THREE.MeshBasicMaterial({ color: "#a5b4fc", transparent: true, opacity: 0.42 })
+    );
+    auroraHalo.rotation.x = Math.PI / 2 - 0.18;
+    auroraHalo.position.set(0, totalHeight + 1.2, 0);
+    group.add(auroraHalo);
+  }
+
+  // Fluffy sunlit clouds floating around bottom & mid levels
+  const cloudMat = new THREE.MeshStandardMaterial({ color: theme.cloudColor, roughness: 0.95, transparent: true, opacity: 0.9 });
+  [
+    [-6.8, 0.2, -2.1, 1.2], [-5.9, -0.1, -1.4, 0.95], [6.6, 0.5, -1.8, 1.15],
+    [7.5, 0.1, -0.9, 0.9], [-5.8, 5.2, 2.5, 1.05], [5.8, 7.6, 2.2, 1.0], [0.2, -3.5, 3.2, 1.35]
+  ].forEach(([cx, cy, cz, sc], idx) => {
+    const cl = new THREE.Group();
+    cl.position.set(cx, cy, cz);
+    [[0, 0, 0, 1.0], [0.85, -0.1, 0.2, 0.75], [-0.8, -0.12, -0.15, 0.72]].forEach(([px, py, pz, r]) => {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(r * 0.75 * sc, 9, 7), cloudMat);
+      puff.scale.set(1.25, 0.68, 0.95);
+      puff.position.set(px * sc, py * sc, pz * sc);
+      cl.add(puff);
+    });
+    group.add(cl);
+    clouds.push({ mesh: cl, baseX: cx, phase: idx * 0.9 });
+  });
+
+  return { group, animatedRefs: { spinGears, waterfalls, mistSprites, auroraHalo, clouds } };
+}
+
+export function buildStaircaseSpan(pA, pB, theme) {
+  const g = new THREE.Group();
+  const stepMat = flatMat(theme?.stairColor || "#ebe2cc", 0.82);
+  const postMat = flatMat("#8c6244", 0.88);
+  const lanternMat = new THREE.MeshStandardMaterial({
+    color: theme?.lanternColor || "#fde047",
+    emissive: theme?.lanternColor || "#fde047",
+    emissiveIntensity: 1.05,
+    roughness: 0.2
+  });
+
+  const endRadius = pB.isSummit ? 0.95 : pB.radius;
+  const endAngle = pB.isSummit ? pA.angle + 0.55 : pB.angle;
+  const steps = 8;
+  for (let i = 1; i <= steps; i++) {
+    const k = i / (steps + 1);
+    const r = pA.radius + (endRadius - pA.radius) * k;
+    const ang = pA.angle + (endAngle - pA.angle) * k;
+    const x = Math.cos(ang) * r;
+    const z = Math.sin(ang) * (r * 0.9);
+    const y = pA.y + (pB.y - pA.y) * k;
+
+    const tread = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.58), stepMat);
+    tread.position.set(x, y - 0.04, z);
+    tread.rotation.y = -ang + Math.PI / 2;
+    tread.castShadow = true;
+    tread.receiveShadow = true;
+    g.add(tread);
+
+    if (i === 2 || i === 6) {
+      const outX = x + Math.cos(ang) * 0.24;
+      const outZ = z + Math.sin(ang) * 0.22;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.36, 5), postMat);
+      post.position.set(outX, y + 0.16, outZ);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 5), lanternMat);
+      bulb.position.set(outX, y + 0.38, outZ);
+      g.add(post, bulb);
+    }
+  }
+  return g;
+}
+
+export function buildSummitShrine(theme) {
+  const g = new THREE.Group();
+  const goldMat = new THREE.MeshStandardMaterial({ color: "#fbbf24", emissive: "#d97706", emissiveIntensity: 0.45, metalness: 0.55, roughness: 0.28 });
+  const gemMat = new THREE.MeshStandardMaterial({ color: theme?.crystalColor || "#38bdf8", emissive: theme?.crystalColor || "#38bdf8", emissiveIntensity: 1.15, roughness: 0.15 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.08, 0.2, 8), goldMat);
+  base.position.y = 0.22;
+  g.add(base);
+  [[-0.62, -0.42], [0.62, -0.42], [-0.62, 0.42], [0.62, 0.42]].forEach(([px, pz]) => {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.85, 6), goldMat);
+    col.position.set(px, 0.7, pz);
+    g.add(col);
+  });
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), gemMat);
+  gem.position.y = 1.05;
+  gem.userData.floatingGem = true;
+  g.add(gem);
   return g;
 }

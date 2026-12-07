@@ -253,7 +253,7 @@
     const pwrCls = myPwr >= bossPwr ? "is-strong" : "is-warn";
     const hpCls = hpPct > 55 ? "is-ok" : hpPct > 25 ? "is-mid" : "is-low";
     const pName = planet.nameParams ? t(planet.name, planet.nameParams) : t(planet.name);
-    const chLabel = planet.emoji + " " + pName + " · " + highestFloor + "/" + planet.floors;
+    const chLabel = '<span class="chapter-name">' + planet.emoji + " " + pName + '</span><span class="chapter-floor">' + highestFloor + "/" + planet.floors + '</span>';
     const diffIcon = boss.difficultyIcon || "🟢";
     bar.classList.toggle("is-alert", !!th.alertActive);
     bar.innerHTML =

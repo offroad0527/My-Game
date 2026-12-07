@@ -6,21 +6,24 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v17";
-import { applyDioramaEnv, createGlowSprite, createPopupSprite } from "./scene3d-shared.js?v=cg-v17";
+import { t, onLangChange } from "./i18n.js?v=cg-v18";
+import { applyDioramaEnv, createGlowSprite, createPopupSprite } from "./scene3d-shared.js?v=cg-v18";
 
-import { TILE_COLORS, SEASON_THEMES, buildHomePlazaGroup, buildFloorUpgradeDecor } from "./island-models-3d.js?v=cg-v17";
+import {
+  TILE_COLORS,
+  SEASON_THEMES,
+  buildHomePlazaGroup,
+  buildFloorUpgradeDecor,
+  getMountainFloorPos,
+  createSkyDome,
+  updateSkyDome,
+  buildSkyMountainGroup,
+  buildStaircaseSpan,
+  buildSummitShrine
+} from "./island-models-3d.js?v=cg-v18";
 
 function getFloorPos(floor) {
-  const f = Math.max(1, Math.floor(Number(floor) || 1));
-  const angle = -Math.PI * 0.35 + (f - 1) * 0.78;
-  const radius = 4.45 + Math.sin((f - 1) * 0.55) * 0.45;
-  return {
-    x: Math.cos(angle) * radius,
-    y: 2.25 + (f - 1) * 0.96,
-    z: Math.sin(angle) * (radius * 0.86),
-    angle
-  };
+  return getMountainFloorPos(floor, currentMaxFloors);
 }
 
 let scene;
@@ -50,6 +53,10 @@ let unsubscribeLang = null;
 let paused = false;
 let currentSeason = -1;
 let alienThreat = null;
+let skyDome = null;
+let mountainGroup = null;
+let renderedMountainKey = "";
+let mountainAnimRefs = { spinGears: [], waterfalls: [], mistSprites: [], auroraHalo: null, clouds: [] };
 let currentPlanetId = 1;
 let currentMaxFloors = 15;
 let currentHighestFloor = 1;
@@ -137,230 +144,27 @@ function addMesh(geometry, color, position, options = {}) {
   return mesh;
 }
 
-function addBeam(start, end, radius, color) {
-  const from = new THREE.Vector3(...start);
-  const to = new THREE.Vector3(...end);
-  const direction = new THREE.Vector3().subVectors(to, from);
-  const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius, direction.length(), 6),
-    material(color),
-  );
-  beam.position.copy(from).add(to).multiplyScalar(0.5);
-  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
-  beam.castShadow = true;
-  scene.add(beam);
-  return beam;
-}
-
-function addTriangle(points, color, z) {
-  const shape = new THREE.Shape();
-  shape.moveTo(points[0][0], points[0][1]);
-  points.slice(1).forEach(([x, y]) => shape.lineTo(x, y));
-  shape.closePath();
-  const mesh = new THREE.Mesh(
-    new THREE.ShapeGeometry(shape),
-    new THREE.MeshStandardMaterial({
-      color,
-      side: THREE.DoubleSide,
-      roughness: 0.76,
-      flatShading: true,
-    }),
-  );
-  mesh.position.z = z;
-  mesh.castShadow = true;
-  scene.add(mesh);
-  return mesh;
-}
-
-function addTree(x, z, scale = 1, baseY = 2.18) {
-  addMesh(new THREE.CylinderGeometry(0.07, 0.1, 0.38, 5), "#8b6548", [x, baseY + 0.18, z], {
-    scale: [scale, scale, scale],
-  });
-  const crown = addMesh(new THREE.ConeGeometry(0.38, 0.92, 6), "#397e66", [x, baseY + 0.68, z]);
-  crown.scale.set(scale, scale, scale);
-  seasonRefs.treeCrownMats.push(crown.material);
-}
-
-function addIsland() {
-  seasonRefs.peakMats = [];
-  seasonRefs.snowCapMats = [];
-  seasonRefs.treeCrownMats = [];
-  seasonRefs.waterfalls = [];
-  seasonRefs.mistSprites = [];
-
-  // Multi-tiered terraced plateau supporting the spiral staircase and upper Home plaza
-  const grass = addMesh(
-    new THREE.CylinderGeometry(4.78, 4.5, 0.42, 14, 1),
-    "#6da972",
-    [0, 1.38, 0],
-    { scale: [1, 1, 0.84] },
-  );
-  seasonRefs.grassMat = grass.material;
-
-  addMesh(
-    new THREE.CylinderGeometry(4.58, 3.98, 0.78, 12, 1),
-    "#5b6d99",
-    [0, 0.82, 0],
-    { scale: [1, 1, 0.84] },
-  );
-  addMesh(
-    new THREE.CylinderGeometry(3.98, 2.9, 1.05, 10, 1),
-    "#445888",
-    [0, -0.05, 0],
-    { scale: [1, 1, 0.84] },
-  );
-  const underside = addMesh(new THREE.ConeGeometry(3.0, 3.6, 10, 1), "#2f426e", [0, -2.1, 0], {
-    rotation: [Math.PI, 0.17, 0],
-    scale: [1, 1, 0.84],
-  });
-  underside.material.flatShading = true;
-
-  // Faceted cliff crystals hang below the island rim.
-  const crystals = [
-    [-2.9, -0.6, -1.8, "#596e9e"], [-1.7, -1.4, -2.4, "#385287"],
-    [0.2, -1.6, -2.35, "#4f6798"], [2.0, -1.2, -1.9, "#3d5584"],
-    [3.0, -0.4, -1.1, "#5d6e9a"], [-3.4, -0.3, -0.4, "#475c8e"],
-    [3.2, -0.5, 0.3, "#34497a"], [-2.2, -1.3, 1.5, "#5c6c9c"],
-    [1.3, -1.3, 2.0, "#3d5588"],
-  ];
-  crystals.forEach(([x, y, z, color], index) => {
-    addMesh(
-      new THREE.ConeGeometry(0.66 + (index % 3) * 0.12, 1.65 + (index % 2) * 0.48, 5),
-      color,
-      [x, y, z],
-      { rotation: [Math.PI, 0, (index % 4) * 0.24] },
-    );
-  });
-
-  // Mid terrace & upper cottage plaza plateau
-  const topEdge = addMesh(new THREE.CylinderGeometry(3.45, 3.85, 0.56, 14), "#92c882", [0, 1.92, 0], {
-    scale: [1, 1, 0.84],
-  });
-  seasonRefs.topEdgeMat = topEdge.material;
-
-  addMesh(new THREE.CylinderGeometry(2.15, 2.55, 0.52, 12), "#7ab57b", [0.05, 2.4, 0.12], {
-    scale: [1, 1, 0.86],
-  });
-
-  // Back ridge and snow-cut peaks.
-  const peaks = [
-    [-1.4, 3.12, -1.55, 1.05, "#69857d"],
-    [-0.3, 3.45, -1.85, 1.45, "#7e958d"],
-    [0.88, 3.15, -1.58, 1.1, "#5f7d73"],
-    [1.75, 2.95, -1.15, 0.8, "#6c877c"],
-  ];
-  peaks.forEach(([x, y, z, size, color]) => {
-    const pk = addMesh(new THREE.ConeGeometry(size * 0.62, size * 1.8, 6), color, [x, y, z]);
-    seasonRefs.peakMats.push(pk.material);
-    const sc = addMesh(new THREE.ConeGeometry(size * 0.32, size * 0.64, 6), "#eef6ee", [x - 0.06, y + size * 0.61, z + 0.03]);
-    seasonRefs.snowCapMats.push(sc.material);
-  });
-
-  // Groves on the terraced hills (shift dynamically per season).
-  [[-2.95, -0.35], [-2.55, 0.45], [-3.15, 1.0], [2.8, -0.45], [3.05, 0.35], [2.5, 0.95]].forEach(([x, z], i) => {
-    addTree(x, z - 0.25, i % 2 ? 0.88 : 1.1);
-  });
-
-  // Glowing turquoise central lagoon + luminous cascading waterfalls.
-  const water = new THREE.MeshStandardMaterial({
-    color: "#33d6e8",
-    emissive: "#0ea5c6",
-    emissiveIntensity: 0.72,
-    roughness: 0.16,
-    metalness: 0.25,
-    transparent: true,
-    opacity: 0.86,
-    side: THREE.DoubleSide,
-  });
-  seasonRefs.waterMat = water;
-
-  const lagoon = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.95, 0.08, 18), water);
-  lagoon.position.set(-1.55, 2.21, 0.85);
-  lagoon.scale.set(1.1, 1, 0.78);
-  lagoon.receiveShadow = true;
-  scene.add(lagoon);
-
-  const lagoonRim = new THREE.Mesh(
-    new THREE.TorusGeometry(1.05, 0.08, 6, 18),
-    material("#9cb5b0", 0.9)
-  );
-  lagoonRim.rotation.x = Math.PI / 2;
-  lagoonRim.scale.set(1.12, 0.79, 1);
-  lagoonRim.position.set(-1.55, 2.22, 0.85);
-  scene.add(lagoonRim);
-
-  const lagoonLight = new THREE.PointLight("#33e6ff", 1.5, 4.8, 1.6);
-  lagoonLight.position.set(-1.55, 2.55, 0.85);
-  scene.add(lagoonLight);
-  seasonRefs.lagoonLight = lagoonLight;
-
-  [[-3.65, 0.25], [3.4, 0.15], [-1.9, 1.65]].forEach(([x, z], index) => {
-    const fall = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 1.55 + index * 0.18), water);
-    fall.position.set(x, 1.18, z);
-    fall.rotation.x = -0.06;
-    fall.rotation.y = x < 0 ? -0.45 : 0.45;
-    scene.add(fall);
-    seasonRefs.waterfalls.push({ mesh: fall, baseY: 1.18, phase: index * 1.1 });
-
-    const mist = createGlowSprite("#9af3ff", 0.95, 0.48);
-    mist.position.set(x, 0.35, z + 0.06);
-    scene.add(mist);
-    seasonRefs.mistSprites.push({ sprite: mist, phase: index * 1.4 });
-  });
-}
-
-function addWingsAndSails() {
-  // Swept side wings attach to the rear half of the flying island.
-  addTriangle([[-3.2, 2.1], [-6.3, 1.0], [-4.1, 2.9], [-2.9, 2.7]], "#a7d8d0", -1.45);
-  addTriangle([[3.0, 2.2], [6.2, 1.05], [4.0, 3.0], [2.8, 2.75]], "#8fc6d0", -1.45);
-  addBeam([-5.9, 1.18, -1.38], [-3.0, 2.6, -1.38], 0.045, "#6c8e9d");
-  addBeam([5.8, 1.25, -1.38], [3.0, 2.58, -1.38], 0.045, "#6c8e9d");
-  [-0.4, 0.25, 0.9].forEach((offset) => {
-    addBeam([-5.25, 1.55 + offset * 0.17, -1.35], [-3.4, 2.43 + offset * 0.12, -1.35], 0.025, "#f0e8cb");
-    addBeam([5.25, 1.62 + offset * 0.16, -1.35], [3.4, 2.45 + offset * 0.12, -1.35], 0.025, "#f0e8cb");
-  });
-
-  // Two cloth sails stand behind the mountain ridge on visible masts.
-  addBeam([-2.7, 2.35, -2.75], [-2.7, 6.0, -2.75], 0.075, "#765f49");
-  addBeam([2.5, 2.4, -2.4], [2.5, 5.1, -2.4], 0.065, "#765f49");
-  const sA = addTriangle([[-2.62, 5.86], [-0.7, 4.12], [-2.62, 4.35]], "#f4e4b9", -2.7);
-  const sB = addTriangle([[-2.78, 5.25], [-4.25, 4.08], [-2.78, 4.0]], "#d5e9db", -2.7);
-  const sC = addTriangle([[2.57, 4.98], [4.12, 3.8], [2.57, 3.72]], "#f6d394", -2.4);
-  seasonRefs.sailMats = [sA.material, sB.material, sC.material];
-  addBeam([-2.7, 4.05, -2.68], [-0.7, 4.12, -2.68], 0.035, "#765f49");
-  addBeam([2.5, 3.76, -2.38], [4.1, 3.8, -2.38], 0.032, "#765f49");
-}
-
-function addClouds() {
-  const cloudMaterial = new THREE.MeshStandardMaterial({
-    color: "#eef2ff",
-    roughness: 1,
-    transparent: true,
-    opacity: 0.72,
-  });
-  seasonRefs.cloudMat = cloudMaterial;
-  const cloudSpots = [
-    [-7.2, -1.6, -2.5], [-6.5, -1.8, -1.8], [-5.8, -1.55, -2.7],
-    [7.0, -1.7, -2.2], [7.7, -1.9, -1.6], [6.1, -1.55, -2.8],
-    [-6.0, -3.0, 2.4], [-5.0, -3.1, 2.1], [6.0, -3.0, 2.4], [5.0, -3.2, 2.1],
-  ];
-  cloudSpots.forEach(([x, y, z], index) => {
-    const cloud = new THREE.Mesh(
-      new THREE.SphereGeometry(0.72 + (index % 3) * 0.2, 8, 6),
-      cloudMaterial,
-    );
-    cloud.scale.set(1.55, 0.45, 0.8);
-    cloud.position.set(x, y, z);
-    scene.add(cloud);
-  });
+function syncMountain(seasonIdx = 0, maxFloors = 15) {
+  if (!scene) return;
+  const key = `${seasonIdx}|${maxFloors}`;
+  if (key === renderedMountainKey && mountainGroup) return;
+  renderedMountainKey = key;
+  if (mountainGroup) {
+    scene.remove(mountainGroup);
+    disposeObjectSubtree(mountainGroup);
+  }
+  const built = buildSkyMountainGroup(seasonIdx, maxFloors, createGlowSprite);
+  mountainGroup = built.group;
+  mountainAnimRefs = built.animatedRefs;
+  scene.add(mountainGroup);
 }
 
 function addSeasonalParticles() {
-  const count = 130;
+  const count = 140;
   const positions = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
     positions[i * 3] = (Math.random() - 0.5) * 14;
-    positions[i * 3 + 1] = 1.6 + Math.random() * 5.6;
+    positions[i * 3 + 1] = 1.6 + Math.random() * 16.5;
     positions[i * 3 + 2] = (Math.random() - 0.5) * 12;
   }
   const geo = new THREE.BufferGeometry();
@@ -380,42 +184,29 @@ function addSeasonalParticles() {
 
 function applySeasonTheme(seasonIdx = 0) {
   const s = ((Number(seasonIdx) || 0) % 4 + 4) % 4;
-  if (currentSeason === s || !scene) return;
-  currentSeason = s;
+  if (!scene) return;
   const theme = SEASON_THEMES[s];
-
-  scene.background?.set(theme.sky);
-  if (scene.fog) scene.fog.color.set(theme.sky);
-  renderer?.setClearColor?.(theme.sky, 1);
-
-  if (seasonRefs.hemi) {
-    seasonRefs.hemi.color.set(theme.hemiSky);
-    seasonRefs.hemi.groundColor.set(theme.hemiGround);
+  if (currentSeason !== s) {
+    currentSeason = s;
+    scene.background?.set(theme.sky);
+    if (scene.fog) scene.fog.color.set(theme.fog || theme.sky);
+    renderer?.setClearColor?.(theme.sky, 1);
+    updateSkyDome(skyDome, theme);
+    if (seasonRefs.hemi) {
+      seasonRefs.hemi.color.set(theme.hemiSky);
+      seasonRefs.hemi.groundColor.set(theme.hemiGround);
+    }
+    if (seasonRefs.sun) {
+      seasonRefs.sun.color.set(theme.sunColor);
+      seasonRefs.sun.intensity = theme.sunIntensity;
+    }
+    if (seasonRefs.rim) {
+      seasonRefs.rim.color.set(theme.rimColor);
+    }
+    if (seasonRefs.particleMat) seasonRefs.particleMat.color.set(theme.particleColor);
+    seasonRefs.particleSpeedY = theme.particleSpeedY;
   }
-  if (seasonRefs.sun) {
-    seasonRefs.sun.color.set(theme.sunColor);
-    seasonRefs.sun.intensity = theme.sunIntensity;
-  }
-  if (seasonRefs.rim) {
-    seasonRefs.rim.color.set(theme.rimColor);
-  }
-  seasonRefs.grassMat?.color.set(theme.grass);
-  seasonRefs.topEdgeMat?.color.set(theme.topEdge);
-  seasonRefs.peakMats.forEach((m) => m.color.set(theme.mountain));
-  seasonRefs.snowCapMats.forEach((m) => m.color.set(theme.snowCap));
-  seasonRefs.treeCrownMats.forEach((m, i) => m.color.set(theme.treeColors[i % theme.treeColors.length]));
-  if (seasonRefs.waterMat) {
-    seasonRefs.waterMat.color.set(theme.water);
-    seasonRefs.waterMat.emissive.set(theme.waterEmissive);
-  }
-  if (seasonRefs.lagoonLight) seasonRefs.lagoonLight.color.set(theme.water);
-  seasonRefs.cloudMat?.color.set(theme.cloudColor);
-  seasonRefs.sailMats.forEach((m, i) => {
-    const col = i === 0 ? theme.sailA : i === 1 ? theme.sailB : theme.sailC;
-    m.color.set(col);
-  });
-  if (seasonRefs.particleMat) seasonRefs.particleMat.color.set(theme.particleColor);
-  seasonRefs.particleSpeedY = theme.particleSpeedY;
+  syncMountain(s, currentMaxFloors);
 }
 
 function makeFloorLabel(floor, kind) {
@@ -523,18 +314,31 @@ function createFloorPlatform(floor, spec) {
   group.position.set(point.x, point.y, point.z);
   group.userData.floor = floor;
   const accent = TILE_COLORS[spec.kind] || "#7396b4";
+  const theme = SEASON_THEMES[Math.max(0, currentSeason)] || SEASON_THEMES[0];
+  const deckRadius = point.isSummit ? 1.12 : 0.84;
 
-  const islandCone = new THREE.Mesh(
-    new THREE.ConeGeometry(0.76, 1.05, 8),
-    material("#526382", 0.92)
+  // Mountain cliff buttress anchoring the terrace directly into the central mountain slope
+  const buttress = new THREE.Mesh(
+    new THREE.CylinderGeometry(deckRadius * 0.96, deckRadius * 0.68, 0.72, 8),
+    material(theme.mountainPalette?.[1] || "#4e7a6d", 0.92)
   );
-  islandCone.rotation.x = Math.PI;
-  islandCone.position.y = -0.52;
-  islandCone.castShadow = true;
-  group.add(islandCone);
+  buttress.position.y = -0.32;
+  buttress.castShadow = true;
+  group.add(buttress);
+
+  if (!point.isSummit) {
+    const anchor = new THREE.Mesh(
+      new THREE.BoxGeometry(0.95, 0.56, 0.95),
+      material(theme.mountainPalette?.[0] || "#3c6858", 0.92)
+    );
+    const inDir = new THREE.Vector3(-point.x, 0, -point.z).normalize().multiplyScalar(0.55);
+    anchor.position.set(inDir.x, -0.22, inDir.z);
+    anchor.rotation.y = -point.angle;
+    group.add(anchor);
+  }
 
   const top = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.76, 0.8, 0.18, 8),
+    new THREE.CylinderGeometry(deckRadius, deckRadius * 1.03, 0.2, 8),
     material("#f4edd5")
   );
   top.position.y = 0.08;
@@ -543,15 +347,15 @@ function createFloorPlatform(floor, spec) {
   group.add(top);
 
   const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.64, 0.055, 5, 18),
-    new THREE.MeshStandardMaterial({ color: accent, roughness: 0.45 })
+    new THREE.TorusGeometry(deckRadius * 0.88, 0.055, 5, 18),
+    new THREE.MeshStandardMaterial({ color: accent, roughness: 0.42 })
   );
   rim.rotation.x = Math.PI / 2;
   rim.position.y = 0.2;
   group.add(rim);
 
   const levelRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.74, 0.045, 6, 20),
+    new THREE.TorusGeometry(deckRadius * 0.98, 0.045, 6, 20),
     new THREE.MeshStandardMaterial({ color: "#fbbf24", emissive: "#f59e0b", emissiveIntensity: 0.65, roughness: 0.25 })
   );
   levelRing.rotation.x = Math.PI / 2;
@@ -560,8 +364,8 @@ function createFloorPlatform(floor, spec) {
   group.add(levelRing);
 
   const frontierBeacon = new THREE.Mesh(
-    new THREE.TorusGeometry(0.88, 0.045, 6, 24),
-    new THREE.MeshBasicMaterial({ color: "#fb923c", transparent: true, opacity: 0.9 })
+    new THREE.TorusGeometry(deckRadius * 1.12, 0.048, 6, 24),
+    new THREE.MeshBasicMaterial({ color: "#fb923c", transparent: true, opacity: 0.92 })
   );
   frontierBeacon.rotation.x = Math.PI / 2;
   frontierBeacon.position.y = 0.26;
@@ -576,7 +380,11 @@ function createFloorPlatform(floor, spec) {
   starCrown.visible = false;
   group.add(starCrown);
 
-  tileShape(group, spec.kind);
+  if (spec.isPlanetFinale || point.isSummit) {
+    group.add(buildSummitShrine(theme));
+  } else {
+    tileShape(group, spec.kind);
+  }
   const shapeGroup = group.children[group.children.length - 1];
   const { sprite: label, redrawLabel } = makeFloorLabel(floor, spec.kind);
   group.add(label);
@@ -599,19 +407,8 @@ function disposeObjectSubtree(root) {
 function createBridgeSpan(floor) {
   const pA = getFloorPos(floor);
   const pB = getFloorPos(floor + 1);
-  const g = new THREE.Group();
-  const stoneMat = material("#d8cfb8", 0.86);
-  for (let s = 1; s <= 3; s++) {
-    const k = s / 4;
-    const step = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.08, 8), stoneMat);
-    step.position.set(
-      pA.x + (pB.x - pA.x) * k,
-      pA.y + (pB.y - pA.y) * k + 0.05,
-      pA.z + (pB.z - pA.z) * k
-    );
-    step.castShadow = true;
-    g.add(step);
-  }
+  const theme = SEASON_THEMES[Math.max(0, currentSeason)] || SEASON_THEMES[0];
+  const g = buildStaircaseSpan(pA, pB, theme);
   bridgeGroup.add(g);
   return g;
 }
@@ -942,8 +739,33 @@ function animate() {
     if (node.upgradeGroup?.userData?.orbitHalo) {
       node.upgradeGroup.userData.orbitHalo.rotation.z = nowMs * 0.0014;
     }
+    node.shapeGroup?.traverse?.((obj) => {
+      if (obj.userData.floatingGem) {
+        obj.rotation.y = nowMs * 0.0018;
+        obj.position.y = 1.05 + Math.sin(nowMs * 0.003) * 0.08;
+      }
+    });
   }
   const nowSec = nowMs * 0.001;
+  if (skyDome && camera) {
+    skyDome.position.set(0, camera.position.y * 0.45, 0);
+  }
+  for (const gear of mountainAnimRefs.spinGears) {
+    gear.mesh.rotation.z = nowSec * gear.speed;
+  }
+  for (const wf of mountainAnimRefs.waterfalls) {
+    wf.mesh.position.y = wf.baseY + Math.sin(nowSec * 3.2 + wf.phase) * 0.06;
+  }
+  for (const m of mountainAnimRefs.mistSprites) {
+    const p = 0.85 + Math.sin(nowSec * 2.6 + m.phase) * 0.16;
+    m.sprite.scale.set(p, p * 0.72, 1);
+  }
+  for (const cl of mountainAnimRefs.clouds) {
+    cl.mesh.position.x = cl.baseX + Math.sin(nowSec * 0.25 + cl.phase) * 0.42;
+  }
+  if (mountainAnimRefs.auroraHalo) {
+    mountainAnimRefs.auroraHalo.rotation.z = nowSec * 0.18;
+  }
   if (alienPushBoost > 0) alienPushBoost = Math.max(0, alienPushBoost - 0.025);
   if (alienThreat) {
     const bossPt = getFloorPos(threatState.bossFloor || 5);
@@ -1016,12 +838,13 @@ function animate() {
   if (seasonRefs.particles) {
     const pos = seasonRefs.particles.geometry.attributes.position;
     const arr = pos.array;
-    const vy = seasonRefs.particleSpeedY * 0.016;
+    const vy = seasonRefs.particleSpeedY * 0.018;
+    const topCap = 12.0 + currentMaxFloors * 0.42;
     for (let i = 0; i < arr.length; i += 3) {
       arr[i + 1] += vy;
       arr[i] += Math.sin(nowSec + i) * 0.004;
-      if (arr[i + 1] < 1.3) arr[i + 1] = 7.0;
-      if (arr[i + 1] > 7.2) arr[i + 1] = 1.6;
+      if (arr[i + 1] < 1.3) arr[i + 1] = topCap;
+      if (arr[i + 1] > topCap + 0.5) arr[i + 1] = 1.8;
     }
     pos.needsUpdate = true;
   }
@@ -1034,11 +857,15 @@ function animate() {
   renderer.render(scene, camera);
 }
 
+function getGoalTargetY(focusFloor, isMobile) {
+  return focusFloor <= 2 ? (isMobile ? 3.4 : 3.2) : getFloorPos(focusFloor).y - 0.4;
+}
+
 function setCameraPreset(isMobile) {
   if (!camera || !controls) return;
   mobileCameraMode = isMobile;
   camera.fov = isMobile ? 48 : 34;
-  camTargetGoalY = currentFocusFloor <= 2 ? (isMobile ? 1.8 : 1.9) : getFloorPos(currentFocusFloor).y - 0.4;
+  camTargetGoalY = getGoalTargetY(currentFocusFloor, isMobile);
   controls.target.set(0, camTargetGoalY, 0);
   const verticalFov = THREE.MathUtils.degToRad(camera.fov);
   const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect);
@@ -1047,10 +874,10 @@ function setCameraPreset(isMobile) {
   const direction = new THREE.Vector3(isMobile ? 9.8 : 10.6, isMobile ? 10.6 : 8.8, isMobile ? 16.5 : 15.2).normalize();
   camera.position.copy(controls.target).addScaledVector(direction, distance);
   controls.minDistance = distance * 0.65;
-  controls.maxDistance = distance * 1.55;
-  camera.far = Math.max(120, distance * 2.5);
+  controls.maxDistance = distance * 1.9;
+  camera.far = Math.max(120, distance * 2.8);
   scene.fog.near = distance + 12.0;
-  scene.fog.far = distance + 48;
+  scene.fog.far = distance + 54;
   camera.updateProjectionMatrix();
   controls.update();
 }
@@ -1134,27 +961,27 @@ function initialize(container, kinds, icons, zoneAt) {
   });
   renderer.domElement.addEventListener('pointercancel',()=>{pressed=null});
 
-  applyDioramaEnv(renderer, scene, { intensity: 0.72 });
+  applyDioramaEnv(renderer, scene, { intensity: 0.78 });
 
-  const hemi = new THREE.HemisphereLight("#d7e8ff", "#3b565c", 1.55);
+  const hemi = new THREE.HemisphereLight("#eef7ff", "#3b6b57", 1.65);
   scene.add(hemi);
   seasonRefs.hemi = hemi;
 
-  const sun = new THREE.DirectionalLight("#ffe1c4", 2.9);
-  sun.position.set(-7, 13, 8);
+  const sun = new THREE.DirectionalLight("#fff1d0", 3.1);
+  sun.position.set(-7, 15, 9);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   scene.add(sun);
   seasonRefs.sun = sun;
 
-  const rim = new THREE.DirectionalLight("#8ec5ff", 1.15);
-  rim.position.set(8, 5, -9);
+  const rim = new THREE.DirectionalLight("#ffcae1", 1.15);
+  rim.position.set(8, 6, -9);
   scene.add(rim);
   seasonRefs.rim = rim;
 
-  addIsland();
-  addWingsAndSails();
-  addClouds();
+  skyDome = createSkyDome(SEASON_THEMES[0]);
+  scene.add(skyDome);
+  syncMountain(0, currentMaxFloors);
   addSeasonalParticles();
   bridgeGroup = new THREE.Group();
   towerGroup = new THREE.Group();
@@ -1170,14 +997,14 @@ function initialize(container, kinds, icons, zoneAt) {
   });
 
   controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, 0.65, 0);
+  controls.target.set(0, 3.2, 0);
   controls.enableDamping = true;
   controls.dampingFactor = 0.07;
   controls.enablePan = false;
   controls.autoRotate = true;
-  controls.autoRotateSpeed = 0.32;
-  controls.minPolarAngle = 0.54;
-  controls.maxPolarAngle = 1.45;
+  controls.autoRotateSpeed = 0.28;
+  controls.minPolarAngle = 0.48;
+  controls.maxPolarAngle = 1.46;
   setCameraPreset(mapHost.clientWidth < 600);
 
   resizeObserver = new ResizeObserver(resize);
@@ -1208,20 +1035,21 @@ function render(container, opts = {}) {
     if (ready === false) return;
   }
   const nextPid = Math.max(1, Number(planetId) || 1);
-  if (nextPid !== currentPlanetId) {
+  const nextMax = Math.max(5, Number(maxFloors) || 15);
+  if (nextPid !== currentPlanetId || nextMax !== currentMaxFloors) {
     currentPlanetId = nextPid;
+    currentMaxFloors = nextMax;
     floorMap.forEach((node) => { towerGroup?.remove(node.group); disposeObjectSubtree(node.group); });
     floorMap.clear();
     bridgeMap.forEach((br) => { bridgeGroup?.remove(br); disposeObjectSubtree(br); });
     bridgeMap.clear();
   }
-  currentMaxFloors = Math.max(5, Number(maxFloors) || 15);
   applySeasonTheme(season);
   currentHighestFloor = Math.min(currentMaxFloors, Math.max(1, Number(highestFloor) || 1));
   currentFloorNum = Math.min(currentMaxFloors, Math.max(1, Number(currentFloor) || 1));
   currentFocusFloor = Math.min(currentMaxFloors, Math.max(0, Number(focusFloor) || 0));
   teleportModeActive = !!teleportMode;
-  camTargetGoalY = currentFocusFloor <= 2 ? (mapHost.clientWidth < 600 ? 1.8 : 1.9) : getFloorPos(currentFocusFloor).y - 0.4;
+  camTargetGoalY = getGoalTargetY(currentFocusFloor, mapHost.clientWidth < 600);
 
   threatState.wave = threatWave;
   threatState.bossFloor = Math.min(currentMaxFloors, Math.ceil(currentHighestFloor / 5) * 5);
@@ -1252,7 +1080,7 @@ window.ISLAND_MAP = Object.freeze({
   highlightTiles,
   focusFloor(floorNum) {
     currentFocusFloor = Math.max(0, Number(floorNum) || 0);
-    camTargetGoalY = currentFocusFloor <= 2 ? (mapHost?.clientWidth < 600 ? 1.8 : 1.9) : getFloorPos(currentFocusFloor).y - 0.4;
+    camTargetGoalY = getGoalTargetY(currentFocusFloor, (mapHost?.clientWidth || 800) < 600);
   },
   stepDuration: 320,
   resetCamera() {
