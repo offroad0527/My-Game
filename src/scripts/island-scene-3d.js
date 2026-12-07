@@ -6,8 +6,9 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v19";
-import { applyDioramaEnv, createGlowSprite, createPopupSprite } from "./scene3d-shared.js?v=cg-v19";
+import { t, onLangChange } from "./i18n.js?v=cg-v20";
+import { applyDioramaEnv, createGlowSprite, createPopupSprite } from "./scene3d-shared.js?v=cg-v20";
+import { createSakura25DMap } from "./island-scene-25d.js?v=cg-v20";
 
 import {
   TILE_COLORS,
@@ -20,7 +21,7 @@ import {
   buildSkyMountainGroup,
   buildStaircaseSpan,
   buildSummitShrine
-} from "./island-models-3d.js?v=cg-v19";
+} from "./island-models-3d.js?v=cg-v20";
 
 function getFloorPos(floor) {
   return getMountainFloorPos(floor, currentMaxFloors, Math.max(0, currentSeason));
@@ -51,6 +52,8 @@ let redrawHomeTag = null;
 let homeDamageSmoke = [];
 let unsubscribeLang = null;
 let paused = false;
+let view25D = null;
+let using25D = false;
 let currentSeason = -1;
 let alienThreat = null;
 let skyDome = null;
@@ -661,6 +664,7 @@ function createAlienThreat() {
 }
 
 function highlightTiles(floors = []) {
+  if (using25D && view25D) { view25D.highlightTiles(floors); return; }
   if (!scene || !Array.isArray(floors) || !floors.length) return;
   activeEffects = activeEffects.filter((fx) => {
     if (fx.type === "tile-beacon") {
@@ -690,6 +694,7 @@ function highlightTiles(floors = []) {
 }
 
 function playFloorBurst(floorNum, label, color = "#fde047") {
+  if (using25D && view25D) { view25D.playFloorBurst(floorNum, label, color); return; }
   if (!scene || !popupGroup) return;
   const pt = getFloorPos(floorNum);
   const p = createPopupSprite(label, color);
@@ -699,6 +704,7 @@ function playFloorBurst(floorNum, label, color = "#fde047") {
 }
 
 function playEffect(type) {
+  if (using25D && view25D) { view25D.playEffect(type); return; }
   if (!scene || !renderer) return;
   const now = performance.now();
   if (type === "shield-push") {
@@ -747,7 +753,7 @@ function playEffect(type) {
 
 function animate() {
   rafId = requestAnimationFrame(animate);
-  if (paused || window.SDK_MANAGER?.isPaused?.()) return;
+  if (using25D || paused || window.SDK_MANAGER?.isPaused?.()) return;
   if (camera && controls) {
     const dy = (camTargetGoalY - controls.target.y) * 0.08;
     if (Math.abs(dy) > 0.002) {
@@ -960,7 +966,7 @@ function resize() {
 function initialize(container, kinds, icons, zoneAt) {
   mapHost = container;
   container.classList.add("island-3d-host");
-  container.innerHTML = "";
+  container.querySelectorAll(".scene-fallback, canvas.island-webgl").forEach((el) => el.remove());
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color("#a9d0ed");
@@ -1093,12 +1099,45 @@ function render(container, opts = {}) {
     yardDecors = [], yardPlacements = null, season = 0,
     threatWave = 1, threatRatio = 0, threatAlert = false, threatColor = "#a855f7"
   } = opts;
+  mapHost = container;
+  container.classList.add("island-3d-host");
+  const nextPid = Math.max(1, Number(planetId) || 1);
+  const nextMax = Math.max(5, Number(maxFloors) || 15);
+  const seasonNorm = ((Number(season) || 0) % 4 + 4) % 4;
+  const want25D = seasonNorm === 0;
+  currentHighestFloor = Math.min(nextMax, Math.max(1, Number(highestFloor) || 1));
+  currentFloorNum = Math.min(nextMax, Math.max(1, Number(currentFloor) || 1));
+  currentFocusFloor = Math.min(nextMax, Math.max(0, Number(focusFloor) || 0));
+
+  if (want25D) {
+    using25D = true;
+    currentPlanetId = nextPid;
+    currentMaxFloors = nextMax;
+    currentSeason = seasonNorm;
+    if (renderer?.domElement) renderer.domElement.style.display = "none";
+    if (!view25D) view25D = createSakura25DMap(container);
+    view25D.setVisible(true);
+    view25D.setPaused(paused);
+    view25D.render(opts);
+    container.dataset.ready = "1";
+    container.dataset.planetId = String(currentPlanetId);
+    container.dataset.position = String(currentFloorNum);
+    container.dataset.highestFloor = String(currentHighestFloor);
+    container.dataset.homeLevel = String(homeLevel);
+    container.dataset.season = String(currentSeason);
+    container.dataset.threatWave = String(threatWave);
+    container.dataset.threatAlert = threatAlert ? "1" : "0";
+    return;
+  }
+
+  using25D = false;
+  view25D?.setVisible(false);
   if (!renderer) {
     const ready = initialize(container, kinds, icons, zoneAt);
     if (ready === false) return;
+  } else {
+    renderer.domElement.style.display = "";
   }
-  const nextPid = Math.max(1, Number(planetId) || 1);
-  const nextMax = Math.max(5, Number(maxFloors) || 15);
   const planetChanged = nextPid !== currentPlanetId || nextMax !== currentMaxFloors;
   if (planetChanged) {
     currentPlanetId = nextPid;
@@ -1111,9 +1150,6 @@ function render(container, opts = {}) {
     bridgeMap.forEach((br) => { bridgeGroup?.remove(br); disposeObjectSubtree(br); });
     bridgeMap.clear();
   }
-  currentHighestFloor = Math.min(currentMaxFloors, Math.max(1, Number(highestFloor) || 1));
-  currentFloorNum = Math.min(currentMaxFloors, Math.max(1, Number(currentFloor) || 1));
-  currentFocusFloor = Math.min(currentMaxFloors, Math.max(0, Number(focusFloor) || 0));
   teleportModeActive = !!teleportMode;
   if (planetChanged || modeChanged) setCameraPreset(mapHost.clientWidth < 600);
   camTargetGoalY = getGoalTargetY(currentFocusFloor, mapHost.clientWidth < 600);
@@ -1147,23 +1183,28 @@ window.ISLAND_MAP = Object.freeze({
   playFloorBurst,
   highlightTiles,
   focusFloor(floorNum) {
+    if (using25D && view25D) { view25D.focusFloor(floorNum); return; }
     currentFocusFloor = Math.max(0, Number(floorNum) || 0);
     camTargetGoalY = getGoalTargetY(currentFocusFloor, (mapHost?.clientWidth || 800) < 600);
   },
   stepDuration: 320,
   resetCamera() {
+    if (using25D && view25D) { view25D.resetCamera(); return; }
     if (!controls || !camera) return;
     setCameraPreset(mapHost.clientWidth < 600);
   },
   toggleRotate() {
+    if (using25D && view25D) return view25D.toggleRotate();
     if (!controls) return false;
     controls.autoRotate = !controls.autoRotate;
     return controls.autoRotate;
   },
   setPaused(flag) {
     paused = !!flag;
+    view25D?.setPaused(paused);
   },
   getDebugBounds() {
+    if (using25D && view25D) return view25D.getDebugBounds();
     if (!renderer || !camera) return null;
     const rect = renderer.domElement.getBoundingClientRect();
     const tiles = [...floorMap.values()].map((node) => {
@@ -1184,6 +1225,7 @@ window.addEventListener("pagehide", () => {
   cancelAnimationFrame(rafId);
   resizeObserver?.disconnect();
   unsubscribeLang?.();
+  view25D?.dispose?.();
   controls?.dispose();
   renderer?.dispose();
 });
