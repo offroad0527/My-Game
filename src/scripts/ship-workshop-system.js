@@ -540,7 +540,7 @@
     renderWorkshop(); finish();
   }
 
-  function showShipyard(ctx, applyEventHeader, setTitleState, setDescState, setFinishLabelKey) {
+  function showShipyard(ctx, applyEventHeader, setTitleState, setDescState, setFinishLabelKey, openKind = "飞船工坊") {
     const {
       $, t, sfx, sdk, C, getJourney, getMaterials, getShipUnlocked, getShipLoadout,
       getStars, addStars, getResName, getResCount, spendResCost, formatCost, formatMissingCost,
@@ -559,10 +559,96 @@
     const tacticalCards = C.TACTICAL_CARDS;
     const c = $("event-content");
 
-    setTitleState({ key: "飞船工坊" });
+    setTitleState({ key: openKind === "敌机巡逻" || openKind === "精英护航" ? openKind : "飞船工坊" });
     setDescState({ key: "用四个模块位配置飞船（含工坊奇葩混搭武器与外挂），提升战力后迎战外星舰队！" });
     setFinishLabelKey("返回棋盘");
     let inBattle = false;
+
+    function buildEncounterConfig(mode, planetId, floorNum) {
+      const fSpec = ctx.getFloorSpec?.(floorNum, planetId) || { zone: "森林", tier: 1 };
+      const elemCycle = ["gravity", "magnetic", "thermal", "cryo", "bio"];
+      const weakMap = { bio: "magnetic", gravity: "bio", cryo: "gravity", thermal: "cryo", magnetic: "thermal" };
+      const type = elemCycle[(planetId + floorNum) % elemCycle.length];
+      const weak = weakMap[type] || "bio";
+      const zoneMat = ({ 森林: "木料", 海岸: "导线", 遗迹: "齿轮" })[fSpec.zone] || "木料";
+      const isElite = mode === "elite";
+      const scale = 1 + (planetId - 1) * 0.22 + (floorNum - 1) * 0.03;
+      return {
+        name: isElite
+          ? ["铁幕护航巡洋舰", "磁暴狙击编队", "烈焰陨石前锋", "极寒拦截舰队"][(planetId + floorNum) % 4]
+          : ["外星先遣无人机", "轨道巡逻侦察队", "流萤突袭小队", "星环哨兵编队"][(planetId + floorNum) % 4],
+        combatMode: mode,
+        difficulty: isElite ? "hard" : "normal",
+        difficultyLabel: isElite ? "精英编队" : "巡逻小队",
+        difficultyIcon: isElite ? "🟠" : "🟢",
+        planetId,
+        bossFloor: floorNum,
+        wave: Math.max(1, Math.ceil(floorNum / 4)),
+        type,
+        weak,
+        zone: fSpec.zone,
+        hp: Math.round((isElite ? 32 : 20) * scale),
+        shield: Math.round((isElite ? 12 : 4) * scale),
+        attack: Math.round((isElite ? 9 : 6) * (1 + (planetId - 1) * 0.14)),
+        scale: isElite ? 1.02 : 0.92,
+        rewardStars: isElite ? 4 + Math.floor(planetId / 2) : 2 + Math.floor(planetId / 2),
+        rewardMat: zoneMat,
+        rewardMatCount: isElite ? 2 : 1,
+        dropsWreckage: isElite
+      };
+    }
+
+    function fightEncounter(mode) {
+      inBattle = true;
+      sdk?.gameplayStart?.();
+      $("event-card")?.classList.add("is-fullscreen-3d");
+      $("finish-event").hidden = true;
+      const activePid = ctx.getActivePlanet?.()?.id || 1;
+      const floorNum = ctx.getActiveFloorNum?.() || 1;
+      const enc = buildEncounterConfig(mode, activePid, floorNum);
+      const homePerks = getHomePerks();
+      let encWon = false;
+      window.BATTLE_SCENE.mount({
+        container: c, modules: shipModules, loadout: shipLoadout, unlocked: [...shipUnlocked],
+        battleNumber: getBattleCount() + 1, buffs: journey.buffs, enemyConfig: enc, homePerks,
+        onExit: () => {
+          $("event-card")?.classList.remove("is-fullscreen-3d");
+          if (encWon) {
+            finish(enc.rewardStars, { cleared: true, floorNum });
+            ctx.closeEventOverlay?.();
+          } else {
+            ctx.closeEventOverlay?.();
+          }
+          board();
+          saveGame();
+        },
+        onResult: (result) => {
+          incBattleCount(); renderGuide();
+          if (result.won) {
+            encWon = true;
+            sdk?.happytime?.();
+            addStars(enc.rewardStars);
+            materials[enc.rewardMat] += enc.rewardMatCount;
+            const drop = window.MASHUP_DATA?.grantDrop?.(journey, enc.zone || "森林");
+            let podLine = "";
+            if (enc.dropsWreckage) {
+              window.MASHUP_DATA?.addWreckagePods?.(journey, 1);
+              podLine = " · 🛸 " + t("拖回外星残骸 ×1");
+            }
+            const dropText = drop ? (" · 🧪 " + drop.item.emoji + t(drop.item.name) + " ×1") : "";
+            setPendingIslandEffect("upgrade-glow");
+            result.rewardHeadline = "🏆 " + t("第 {floor} 关空战清剿胜利！", { floor: floorNum });
+            result.rewardDetail = t("获得 +{stars} 星、{mat} ×{cnt}", { stars: enc.rewardStars, mat: t(enc.rewardMat), cnt: enc.rewardMatCount }) + dropText + podLine;
+            setBoardMessage("🎉 击退第 {floor} 关敌机！获得 +{stars} 星{extra}。", { floor: floorNum, stars: enc.rewardStars, extra: enc.dropsWreckage ? " 与外星残骸舱" : "" });
+          } else {
+            result.rewardHeadline = "🛠️ " + t("暂避锋芒 · 整备再战");
+            result.rewardDetail = t("巡逻撤退不扣基地完好度；可前往工坊混搭更强武器或利用克制属性再挑战！");
+            setBoardMessage("已从第 {floor} 关巡逻编队安全撤离，整备后可随时再战。", { floor: floorNum });
+          }
+          renderInventory(); saveGame();
+        }
+      });
+    }
 
     function drawShip() {
       inBattle = false;
@@ -699,7 +785,7 @@
       sdk?.gameplayStart?.();
       $("event-card")?.classList.add("is-fullscreen-3d");
       $("finish-event").hidden = true;
-      const waveBoss = getCurrentBoss();
+      const waveBoss = { ...getCurrentBoss(), planetId: ctx.getActivePlanet?.()?.id || 1, combatMode: "boss" };
       const homePerks = getHomePerks();
       let lastBattleWon = false;
       let conqueredPlanetOutcome = null;
@@ -815,6 +901,14 @@
       if (inBattle) applyEventHeader();
       else drawShip();
     });
+    if (openKind === "敌机巡逻") {
+      fightEncounter("skirmish");
+      return;
+    }
+    if (openKind === "精英护航") {
+      fightEncounter("elite");
+      return;
+    }
     drawShip(); finish();
   }
 

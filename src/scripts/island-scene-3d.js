@@ -6,9 +6,9 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { t, onLangChange } from "./i18n.js?v=cg-v29";
-import { applyDioramaEnv, createGlowSprite, createPopupSprite } from "./scene3d-shared.js?v=cg-v29";
-import { createSakura25DMap } from "./island-scene-25d.js?v=cg-v29";
+import { t, onLangChange } from "./i18n.js?v=cg-v30";
+import { applyDioramaEnv, createGlowSprite, createPopupSprite } from "./scene3d-shared.js?v=cg-v30";
+import { createSakura25DMap } from "./island-scene-25d.js?v=cg-v30";
 
 import {
   TILE_COLORS,
@@ -21,7 +21,7 @@ import {
   buildSkyMountainGroup,
   buildStaircaseSpan,
   buildSummitShrine
-} from "./island-models-3d.js?v=cg-v29";
+} from "./island-models-3d.js?v=cg-v30";
 
 function getFloorPos(floor) {
   return getMountainFloorPos(floor, currentMaxFloors, Math.max(0, currentSeason));

@@ -1333,13 +1333,14 @@ function open(k, floorOverride = null, openOpts = {}) {
     window.TILE_EVENTS?.showEncounterEvent(sysCtx, hooks);
   } else if (k === "故障格") {
     window.TILE_EVENTS?.showFaultEvent(sysCtx, hooks);
-  } else if (k === "飞船工坊" || k === "星舰首领") {
+  } else if (k === "飞船工坊" || k === "星舰首领" || k === "敌机巡逻" || k === "精英护航") {
     window.SHIP_WORKSHOP?.showShipyard(
       sysCtx,
       applyEventHeader,
       (next) => { titleState = next; },
       (next) => { descState = next; },
-      (lbl) => { finishLabelKey = lbl; }
+      (lbl) => { finishLabelKey = lbl; },
+      k
     );
   } else {
     sfx("victory");

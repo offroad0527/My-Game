@@ -1,13 +1,17 @@
 /* 全屏竖版街机太空射击战斗场景：护航编队 + 多阶段星舰首领 + 实弹弹道与手势拖控。 */
 import {
+  PLANET_SKY_THEMES,
+  POWERUP_TYPES,
   SHOOTER_ELEMENTS,
   SHOOTER_COUNTERS,
   WEAPON_PROFILES,
   GADGET_PROFILES,
   getElementMultiplier,
   fireWeaponVolley,
-  spawnBossPattern
-} from "./shooter-weapons.js?v=cg-v29";
+  spawnBossPattern,
+  drawPlayerBullet,
+  drawSkyBackdrop
+} from "./shooter-weapons.js?v=cg-v30";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
@@ -142,12 +146,12 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
 
 function loadShooterSprites() {
   const manifest = {
-    player: "assets/shooter/player_ship.png?v=cg-v29",
-    drone: "assets/shooter/enemy_drone.png?v=cg-v29",
-    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v29",
-    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v29",
-    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v29",
-    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v29"
+    player: "assets/shooter/player_ship.png?v=cg-v30",
+    drone: "assets/shooter/enemy_drone.png?v=cg-v30",
+    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v30",
+    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v30",
+    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v30",
+    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v30"
   };
   const sprites = {};
   Object.entries(manifest).forEach(([key, src]) => {
@@ -207,9 +211,12 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   const unlockedWeapons = modules.filter((m) => m.slot === "武器" && unlocked.includes(m.id));
   const ultProfile = GADGET_PROFILES[gadget?.id] || GADGET_PROFILES.default;
   const sprites = loadShooterSprites();
+  const combatMode = enemy.combatMode || "boss";
+  const skyTheme = PLANET_SKY_THEMES[enemy.planetId || 1] || PLANET_SKY_THEMES[1];
 
-  const bossMaxHp = Math.max(240, Math.round(enemy.hp * 12.5));
-  const bossMaxShield = Math.max(0, Math.round(enemy.shield * (1 - bossShieldBreak) * 9.5));
+  const hpFactor = combatMode === "elite" ? 6.8 : 12.5;
+  const bossMaxHp = Math.max(180, Math.round(enemy.hp * hpFactor));
+  const bossMaxShield = Math.max(0, Math.round(enemy.shield * (1 - bossShieldBreak) * (combatMode === "elite" ? 5.5 : 9.5)));
 
   container.innerHTML =
     '<div class="shooter-root">' +
@@ -219,6 +226,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
           '<div class="shooter-boss-head">' +
             '<span class="shooter-tier-tag">' + (enemy.bossFloor ? t("第 {floor} 关", { floor: enemy.bossFloor }) : t("第 {wave} 波", { wave: enemy.wave || 1 })) + ' · #' + battleNumber + '</span>' +
             '<b id="shooter-target-name"></b>' +
+            '<span class="shooter-pwr-chip" id="shooter-pwr-chip">🔥 Lv.1</span>' +
             '<span class="shooter-weak-pill" id="shooter-weak-pill"></span>' +
           '</div>' +
           '<div class="shooter-bars">' +
@@ -275,6 +283,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     phaseBannerText: t("⚠ 第一波护航敌机接近中 · 拖动战机闪避弹幕"),
     kills: 0,
     orbsCollected: 0,
+    powerLevel: 1,
+    wingmen: 0,
+    volleyCounter: 0,
     shakeLeft: 0,
     shakeAmp: 0,
     fireCooldown: 0.08,
@@ -298,6 +309,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     },
     boss: null,
     enemies: [],
+    asteroids: [],
     playerBullets: [],
     enemyBullets: [],
     telegraphs: [],
@@ -339,18 +351,19 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     state.enemies.length = 0;
     const margin = 46;
     const span = viewW - margin * 2;
+    const wScale = 1 + ((enemy.planetId || 1) - 1) * 0.16 + ((enemy.wave || 1) - 1) * 0.14;
     if (waveNum === 1) {
-      for (let i = 0; i < 4; i++) {
-        const homeX = margin + (span * (i + 0.5)) / 4;
+      for (let i = 0; i < 3; i++) {
+        const homeX = margin + (span * (i + 0.5)) / 3;
         state.enemies.push({
-          kind: "drone",
+          kind: i === 1 ? "swarmer" : "drone",
           sprite: "drone",
-          hp: Math.round(62 + (enemy.wave || 1) * 14),
-          maxHp: Math.round(62 + (enemy.wave || 1) * 14),
+          hp: Math.round((i === 1 ? 54 : 60) * wScale),
+          maxHp: Math.round((i === 1 ? 54 : 60) * wScale),
           x: homeX,
-          y: -45 - (i % 2) * 32,
+          y: -45 - i * 24,
           homeX,
-          homeY: 138 + (i % 2) * 44,
+          homeY: 132 + (i % 2) * 38,
           radius: 22,
           type: enemy.type,
           shootCd: 0.9 + i * 0.35,
@@ -358,78 +371,120 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
           hitFlash: 0
         });
       }
-      state.enemies.push({
-        kind: "cruiser",
-        sprite: "cruiser",
-        hp: Math.round(135 + (enemy.wave || 1) * 26),
-        maxHp: Math.round(135 + (enemy.wave || 1) * 26),
-        x: viewW * 0.5,
-        y: -85,
-        homeX: viewW * 0.5,
-        homeY: 196,
-        radius: 30,
-        type: enemy.type,
-        shootCd: 1.25,
-        phase: 0.4,
-        hitFlash: 0
-      });
-    } else {
-      [0.2, 0.5, 0.8].forEach((xf, i) => {
-        state.enemies.push({
-          kind: "drone",
-          sprite: "drone",
-          hp: Math.round(74 + (enemy.wave || 1) * 16),
-          maxHp: Math.round(74 + (enemy.wave || 1) * 16),
-          x: viewW * xf,
-          y: -48 - i * 18,
-          homeX: viewW * xf,
-          homeY: 136,
-          radius: 22,
-          type: enemy.type,
-          shootCd: 0.75 + i * 0.3,
-          phase: i * 1.9,
-          hitFlash: 0
-        });
-      });
-      [0.32, 0.68].forEach((xf, i) => {
+      if (combatMode !== "skirmish") {
         state.enemies.push({
           kind: "cruiser",
           sprite: "cruiser",
-          hp: Math.round(155 + (enemy.wave || 1) * 30),
-          maxHp: Math.round(155 + (enemy.wave || 1) * 30),
+          hp: Math.round(125 * wScale),
+          maxHp: Math.round(125 * wScale),
+          x: viewW * 0.5,
+          y: -85,
+          homeX: viewW * 0.5,
+          homeY: 196,
+          radius: 30,
+          type: enemy.type,
+          shootCd: 1.25,
+          phase: 0.4,
+          hitFlash: 0
+        });
+      }
+      if (combatMode === "elite" || combatMode === "boss") {
+        spawnAsteroidWave(2);
+      }
+    } else {
+      // Wave 2 introduces Snipers + Swarmers + Cruisers
+      [0.18, 0.82].forEach((xf, i) => {
+        state.enemies.push({
+          kind: "sniper",
+          sprite: "drone",
+          hp: Math.round(78 * wScale),
+          maxHp: Math.round(78 * wScale),
+          x: viewW * xf,
+          y: -55 - i * 18,
+          homeX: viewW * xf,
+          homeY: 130,
+          radius: 23,
+          type: enemy.type,
+          shootCd: 1.5 + i * 0.9,
+          phase: i * 2.1,
+          hitFlash: 0
+        });
+      });
+      state.enemies.push({
+        kind: "swarmer",
+        sprite: "drone",
+        hp: Math.round(62 * wScale),
+        maxHp: Math.round(62 * wScale),
+        x: viewW * 0.5,
+        y: -42,
+        homeX: viewW * 0.5,
+        homeY: 158,
+        radius: 21,
+        type: enemy.type,
+        shootCd: 0.95,
+        phase: 0.8,
+        hitFlash: 0
+      });
+      const crSpots = combatMode === "skirmish" ? [0.5] : [0.33, 0.67];
+      crSpots.forEach((xf, i) => {
+        state.enemies.push({
+          kind: "cruiser",
+          sprite: "cruiser",
+          hp: Math.round(145 * wScale),
+          maxHp: Math.round(145 * wScale),
           x: viewW * xf,
           y: -90,
           homeX: viewW * xf,
           homeY: 205,
-          radius: 31,
+          radius: 30,
           type: enemy.type,
-          shootCd: 1.1 + i * 0.45,
+          shootCd: 1.15 + i * 0.45,
           phase: i * Math.PI,
           hitFlash: 0
         });
+      });
+      spawnAsteroidWave(combatMode === "skirmish" ? 1 : 3);
+    }
+  }
+
+  function spawnAsteroidWave(count = 2) {
+    for (let i = 0; i < count; i++) {
+      state.asteroids.push({
+        x: 42 + ((i + 0.5) / count) * (viewW - 84) + (Math.random() - 0.5) * 32,
+        y: -40 - i * 55,
+        vy: 58 + Math.random() * 28,
+        vx: (Math.random() - 0.5) * 26,
+        radius: 20 + (i % 2) * 5,
+        hp: Math.round(45 + (enemy.planetId || 1) * 14),
+        maxHp: Math.round(45 + (enemy.planetId || 1) * 14),
+        rot: Math.random() * Math.PI * 2,
+        rotSpd: (Math.random() - 0.5) * 1.8,
+        type: "gravity",
+        hitFlash: 0
       });
     }
   }
 
   function spawnBoss() {
     state.phase = 3;
+    const isMini = combatMode === "elite";
     const boss = {
       name: enemy.name,
       wave: enemy.wave || 1,
       difficulty: enemy.difficulty || "normal",
       type: enemy.type,
-      sprite: bossSpriteKey(enemy.type),
+      sprite: isMini ? "cruiser" : bossSpriteKey(enemy.type),
       x: viewW * 0.5,
       y: -110,
-      targetY: 168,
-      radius: Math.round(54 * Math.min(1.22, enemy.scale || 1)),
+      targetY: isMini ? 162 : 168,
+      radius: isMini ? 42 : Math.round(54 * Math.min(1.22, enemy.scale || 1)),
       hp: bossMaxHp,
       maxHp: bossMaxHp,
       shield: bossMaxShield,
       maxShield: bossMaxShield,
-      bulletDamage: Math.max(10, Math.round(enemy.attack * 1.75)),
+      bulletDamage: Math.max(10, Math.round(enemy.attack * (isMini ? 1.45 : 1.75))),
       bulletColor: enemy.domeColor || "#f43f5e",
-      patternCd: 1.35,
+      patternCd: isMini ? 1.25 : 1.35,
       patternIdx: 0,
       enraged: false,
       hitFlash: 0
@@ -465,6 +520,22 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   function addFloater(x, y, text, color = "#fde047") {
     if (state.floaters.length > 24) state.floaters.shift();
     state.floaters.push({ x, y, text, color, age: 0, life: 0.72 });
+  }
+
+  function spawnPowerUp(x, y, forcedKind = null) {
+    const pool = state.powerLevel < 3
+      ? (state.wingmen < 2 ? ["power", "wingman", "shield", "overdrive"] : ["power", "shield", "overdrive"])
+      : (state.wingmen < 2 ? ["wingman", "shield", "overdrive"] : ["shield", "overdrive"]);
+    const kind = forcedKind || pool[Math.floor(Math.random() * pool.length)];
+    state.pickups.push({
+      kind,
+      isPowerUp: true,
+      x,
+      y,
+      vx: (Math.random() - 0.5) * 42,
+      vy: -65,
+      age: 0
+    });
   }
 
   function dropOrbs(x, y, count = 3) {
@@ -675,6 +746,10 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       hpTxt.textContent = t("护航编队 {n}/2", { n: state.phase });
     }
 
+    const pwrEl = container.querySelector("#shooter-pwr-chip");
+    if (pwrEl) {
+      pwrEl.textContent = `🔥 Lv.${state.powerLevel}` + (state.wingmen > 0 ? ` · 🤖×${state.wingmen}` : "");
+    }
     const p = state.player;
     container.querySelector("#shooter-p-hp").style.width = `${Math.max(0, (p.hp / p.maxHp) * 100).toFixed(1)}%`;
     container.querySelector("#shooter-p-hp-val").textContent = `${Math.ceil(p.hp)}`;
@@ -739,44 +814,97 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
 
     const foeTimeScale = state.chillAllLeft > 0 ? 0.35 : 1;
 
-    // Update Escort Enemies
+    // Update Escort Enemies (drone / swarmer / sniper / cruiser)
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const foe = state.enemies[i];
       if (foe.hitFlash > 0) foe.hitFlash = Math.max(0, foe.hitFlash - dt);
-      const swayX = Math.sin(state.elapsed * 1.45 + foe.phase) * (foe.kind === "cruiser" ? 56 : 36);
-      foe.x += (Math.max(32, Math.min(viewW - 32, foe.homeX + swayX)) - foe.x) * Math.min(1, dt * 4.5);
-      foe.y += (foe.homeY - foe.y) * Math.min(1, dt * 3.8);
+      if (foe.kind === "swarmer") {
+        foe.x = Math.max(28, Math.min(viewW - 28, foe.homeX + Math.sin(state.elapsed * 3.1 + foe.phase) * 78));
+        foe.y += (82 + (enemy.planetId || 1) * 8) * dt * foeTimeScale;
+        if (foe.y > viewH - 130) {
+          foe.y = -32;
+          foe.homeX = 50 + Math.random() * (viewW - 100);
+        }
+      } else {
+        const swayAmp = foe.kind === "cruiser" ? 56 : foe.kind === "sniper" ? 28 : 36;
+        const swayX = Math.sin(state.elapsed * 1.45 + foe.phase) * swayAmp;
+        foe.x += (Math.max(32, Math.min(viewW - 32, foe.homeX + swayX)) - foe.x) * Math.min(1, dt * 4.5);
+        foe.y += (foe.homeY - foe.y) * Math.min(1, dt * 3.8);
+      }
       foe.shootCd -= dt * foeTimeScale;
-      if (foe.shootCd <= 0 && foe.y > 75) {
-        foe.shootCd = foe.kind === "cruiser" ? 1.85 : 2.35;
-        const aim = Math.atan2(p.y - foe.y, p.x - foe.x);
-        const spd = 165 + (enemy.wave || 1) * 10;
-        const shots = foe.kind === "cruiser" ? [-0.2, 0, 0.2] : [0];
-        shots.forEach((off) => {
-          state.enemyBullets.push({
-            x: foe.x, y: foe.y + 18, vx: Math.cos(aim + off) * spd, vy: Math.sin(aim + off) * spd,
-            r: 5.5, color: foe.kind === "cruiser" ? "#fb923c" : "#f43f5e",
-            damage: Math.max(8, Math.round(enemy.attack * 1.3)), age: 0
+      if (foe.shootCd <= 0 && foe.y > 70) {
+        if (foe.kind === "sniper") {
+          foe.shootCd = 3.2;
+          state.telegraphs.push({
+            x: p.x, y0: foe.y + 18, width: 26, warnDuration: 1.05, fireDuration: 0.36,
+            age: 0, damage: Math.max(10, Math.round(enemy.attack * 1.6)), color: "#fb7185", ticked: false
           });
-        });
+        } else {
+          foe.shootCd = foe.kind === "cruiser" ? 1.8 : foe.kind === "swarmer" ? 1.55 : 2.3;
+          const aim = Math.atan2(p.y - foe.y, p.x - foe.x);
+          const spd = 165 + (enemy.wave || 1) * 10;
+          const shots = foe.kind === "cruiser" ? [-0.2, 0, 0.2] : [0];
+          shots.forEach((off) => {
+            state.enemyBullets.push({
+              x: foe.x, y: foe.y + 18, vx: Math.cos(aim + off) * spd, vy: Math.sin(aim + off) * spd,
+              r: 5.5, color: foe.kind === "cruiser" ? "#fb923c" : foe.kind === "swarmer" ? "#fde047" : "#f43f5e",
+              damage: Math.max(8, Math.round(enemy.attack * 1.25)), age: 0
+            });
+          });
+        }
       }
       if (foe.hp <= 0) {
         state.kills++;
         addExplosion(foe.x, foe.y, "#fb923c", 18, true);
         dropOrbs(foe.x, foe.y, foe.kind === "cruiser" ? 5 : 3);
+        if ((foe.kind === "cruiser" || foe.kind === "sniper") && Math.random() < 0.55) {
+          spawnPowerUp(foe.x, foe.y);
+        }
         p.energy = Math.min(100, p.energy + (foe.kind === "cruiser" ? 12 : 7));
         sfx("assemble");
         state.enemies.splice(i, 1);
       }
     }
 
+    // Drifting Destructible Asteroids
+    for (let i = state.asteroids.length - 1; i >= 0; i--) {
+      const ast = state.asteroids[i];
+      if (ast.hitFlash > 0) ast.hitFlash = Math.max(0, ast.hitFlash - dt);
+      ast.x += ast.vx * dt * foeTimeScale;
+      ast.y += ast.vy * dt * foeTimeScale;
+      ast.rot += ast.rotSpd * dt;
+      if (ast.x < ast.radius || ast.x > viewW - ast.radius) ast.vx *= -1;
+      if (Math.hypot(ast.x - p.x, ast.y - p.y) <= ast.radius + 14) {
+        addExplosion(ast.x, ast.y, "#94a3b8", 14, false);
+        hitPlayer(Math.max(10, Math.round(enemy.attack * 1.4)));
+        state.asteroids.splice(i, 1);
+        if (ended) return;
+        continue;
+      }
+      if (ast.hp <= 0) {
+        state.kills++;
+        addExplosion(ast.x, ast.y, "#cbd5e1", 14, true);
+        dropOrbs(ast.x, ast.y, 3);
+        if (Math.random() < 0.4) spawnPowerUp(ast.x, ast.y);
+        sfx("dismantle");
+        state.asteroids.splice(i, 1);
+        continue;
+      }
+      if (ast.y > viewH + 40) state.asteroids.splice(i, 1);
+    }
+
     // Wave transition
     if (state.phase === 1 && state.enemies.length === 0) {
       state.phase = 2;
-      state.phaseBannerText = t("⚠ 第二波重装战舰逼近 · 拾取星能充能绝技");
+      state.phaseBannerText = t("⚠ 第二波精英突防 · 击落敌机赢火力强化");
       state.phaseBannerLeft = 2.2;
+      spawnPowerUp(viewW * 0.5, 165, state.powerLevel < 2 ? "power" : "wingman");
       spawnEscortWave(2);
     } else if (state.phase === 2 && state.enemies.length === 0) {
+      if (combatMode === "skirmish") {
+        finishCombat(true);
+        return;
+      }
       spawnBoss();
     }
 
@@ -787,11 +915,20 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       boss.y += (boss.targetY - boss.y) * Math.min(1, dt * 3.0);
       const ampX = Math.max(55, viewW * 0.5 - boss.radius - 26);
       boss.x = viewW * 0.5 + Math.sin(state.elapsed * (boss.enraged ? 1.05 : 0.72)) * ampX;
-      if (!boss.enraged && boss.hp < boss.maxHp * 0.45) {
+      if (!boss.enraged && boss.hp < boss.maxHp * 0.48) {
         boss.enraged = true;
-        state.phaseBannerText = t("🔥 敌舰狂暴超载 · 弹幕密度提升！");
+        state.phaseBannerText = t("🔥 敌舰狂暴超载 · 召唤伏兵护卫！");
         state.phaseBannerLeft = 2.2;
         addExplosion(boss.x, boss.y, "#c084fc", 18, true);
+        if (combatMode === "boss" && state.enemies.length < 2) {
+          [0.24, 0.76].forEach((xf, idx) => {
+            state.enemies.push({
+              kind: "swarmer", sprite: "drone", hp: 58, maxHp: 58,
+              x: viewW * xf, y: -35, homeX: viewW * xf, homeY: 145,
+              radius: 21, type: enemy.type, shootCd: 1.0 + idx * 0.4, phase: idx * 1.5, hitFlash: 0
+            });
+          });
+        }
       }
       boss.patternCd -= dt * foeTimeScale;
       if (boss.patternCd <= 0 && boss.y > 95) {
@@ -805,8 +942,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       }
     }
 
-    // Update Player Bullets & Collisions
-    const allTargets = boss ? [...state.enemies, boss] : state.enemies;
+    // Update Player Bullets & Collisions (Enemies + Asteroids + Boss)
+    const allTargets = [...state.enemies, ...state.asteroids, ...(boss ? [boss] : [])];
     for (let i = state.playerBullets.length - 1; i >= 0; i--) {
       const b = state.playerBullets[i];
       b.age += dt;
@@ -898,10 +1035,29 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         pk.x += pk.vx * dt;
         pk.y += pk.vy * dt;
       }
-      if (dist < 22) {
+      if (dist < 24) {
         state.orbsCollected++;
-        p.energy = Math.min(100, p.energy + (pk.kind === "energy" ? 13 : 8));
-        p.shield = Math.min(p.maxShield, p.shield + 4);
+        if (pk.isPowerUp) {
+          const meta = POWERUP_TYPES[pk.kind] || POWERUP_TYPES.overdrive;
+          sfx("victory");
+          if (pk.kind === "power") {
+            state.powerLevel = Math.min(3, (state.powerLevel || 1) + 1);
+            addFloater(p.x, p.y - 26, t(meta.label, { lv: state.powerLevel }), meta.color);
+          } else if (pk.kind === "wingman") {
+            state.wingmen = Math.min(2, (state.wingmen || 0) + 1);
+            addFloater(p.x, p.y - 26, t(meta.label, { n: state.wingmen }), meta.color);
+          } else if (pk.kind === "shield") {
+            p.shield = Math.min(p.maxShield, p.shield + Math.round(p.maxShield * 0.45));
+            addFloater(p.x, p.y - 26, t(meta.label), meta.color);
+          } else {
+            state.overdriveLeft = Math.max(state.overdriveLeft, 4.5);
+            addFloater(p.x, p.y - 26, t(meta.label), meta.color);
+          }
+          state.particles.push({ kind: "ring", x: p.x, y: p.y, r: 8, maxR: 48, col: meta.color, age: 0, life: 0.3 });
+        } else {
+          p.energy = Math.min(100, p.energy + (pk.kind === "energy" ? 13 : 8));
+          p.shield = Math.min(p.maxShield, p.shield + 4);
+        }
         state.pickups.splice(i, 1);
       } else if (pk.y > viewH + 30) {
         state.pickups.splice(i, 1);
@@ -946,43 +1102,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       ctx.translate((Math.random() - 0.5) * state.shakeAmp * 2, (Math.random() - 0.5) * state.shakeAmp * 2);
     }
 
-    // 1. Deep-space backdrop gradient + scrolling nebula + 2 star layers
-    const bg = ctx.createLinearGradient(0, 0, 0, viewH);
-    bg.addColorStop(0, "#050b1a");
-    bg.addColorStop(0.55, "#09152d");
-    bg.addColorStop(1, "#0f1e3d");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, viewW, viewH);
-
-    nebulaClouds.forEach((cl) => {
-      const cy = ((cl.y % 1.3) - 0.15) * viewH;
-      const cx = cl.x * viewW;
-      const rad = cl.rx * viewW;
-      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
-      grad.addColorStop(0, cl.col + "24");
-      grad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = grad;
-      ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
-    });
-
-    const pShift = (state.player.x / Math.max(1, viewW) - 0.5) * 18;
-    ctx.fillStyle = "#dbeafe";
-    starsFar.forEach((s) => {
-      ctx.globalAlpha = s.a;
-      ctx.fillRect(s.x * viewW - pShift * 0.4, s.y * viewH, s.r * 1.4, s.r * 1.4);
-    });
-    ctx.strokeStyle = "#93c5fd";
-    ctx.lineWidth = 1.2;
-    starsFast.forEach((s) => {
-      ctx.globalAlpha = s.a;
-      const sx = s.x * viewW - pShift;
-      const sy = s.y * viewH;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(sx, sy + s.len);
-      ctx.stroke();
-    });
-    ctx.globalAlpha = 1;
+    // 1. Planet-themed orbital deep-space backdrop + aurora + frost overlay
+    drawSkyBackdrop(ctx, viewW, viewH, skyTheme, state, starsFar, starsFast, nebulaClouds);
 
     // 2. Telegraphs & Laser Beams
     state.telegraphs.forEach((tl) => {
@@ -1006,49 +1127,72 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       }
     });
 
-    // 3. Pickups
+    // 3. Pickups & Power-Up Capsules
     state.pickups.forEach((pk) => {
       ctx.save();
       ctx.translate(pk.x, pk.y);
       const pulse = 1 + Math.sin(pk.age * 8) * 0.14;
       ctx.scale(pulse, pulse);
-      ctx.fillStyle = pk.kind === "energy" ? "rgba(56, 189, 248, 0.35)" : "rgba(250, 204, 21, 0.35)";
-      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = pk.kind === "energy" ? "#7dd3fc" : "#fde047";
-      ctx.font = "900 13px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(pk.kind === "energy" ? "⚡" : "★", 0, 1);
-      ctx.restore();
-    });
-
-    // 4. Player Bullets
-    state.playerBullets.forEach((b) => {
-      ctx.save();
-      ctx.translate(b.x, b.y);
-      ctx.fillStyle = b.color;
-      ctx.shadowColor = b.color;
-      ctx.shadowBlur = b.crit ? 14 : 8;
-      if (b.shape === "ring") {
-        ctx.strokeStyle = b.color;
-        ctx.lineWidth = 2.6;
-        ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.stroke();
-      } else if (b.shape === "orb" || b.shape === "plasma") {
-        ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath(); ctx.arc(0, 0, b.r * 0.42, 0, Math.PI * 2); ctx.fill();
+      if (pk.isPowerUp) {
+        const meta = POWERUP_TYPES[pk.kind] || POWERUP_TYPES.overdrive;
+        ctx.fillStyle = meta.glow;
+        ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = meta.color;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.font = "900 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#fff";
+        ctx.fillText(meta.icon, 0, 1);
       } else {
-        const ang = Math.atan2(b.vy, b.vx) + Math.PI * 0.5;
-        ctx.rotate(ang);
-        ctx.fillRect(-b.r * 0.36, -b.r * 1.4, b.r * 0.72, b.r * 2.8);
+        ctx.fillStyle = pk.kind === "energy" ? "rgba(56, 189, 248, 0.35)" : "rgba(250, 204, 21, 0.35)";
+        ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = pk.kind === "energy" ? "#7dd3fc" : "#fde047";
+        ctx.font = "900 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(pk.kind === "energy" ? "⚡" : "★", 0, 1);
       }
       ctx.restore();
     });
 
-    // 5. Enemies & Boss
+    // 4. Player Bullets (incl. custom Flame Cone, Toast Missile & Sonic Ring VFX)
+    state.playerBullets.forEach((b) => drawPlayerBullet(ctx, b));
+
+    // 5. Asteroids, Enemies & Boss
+    state.asteroids.forEach((ast) => {
+      ctx.save();
+      ctx.translate(ast.x, ast.y);
+      ctx.rotate(ast.rot);
+      ctx.fillStyle = ast.hitFlash > 0 ? "#cbd5e1" : "#64748b";
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        const rr = ast.radius * (i % 2 === 0 ? 1.0 : 0.78);
+        if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
+
     state.enemies.forEach((foe) => {
       const sz = foe.kind === "cruiser" ? 72 : 52;
       drawSprite(foe.sprite, foe.x, foe.y, sz, foe.hitFlash, state.chillAllLeft > 0);
+      if (foe.kind === "sniper") {
+        ctx.fillStyle = "#fb7185";
+        ctx.beginPath(); ctx.arc(foe.x, foe.y + 8, 4.5, 0, Math.PI * 2); ctx.fill();
+      } else if (foe.kind === "swarmer") {
+        ctx.strokeStyle = "rgba(253,224,71,0.55)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(foe.x, foe.y, 16, 0, Math.PI * 2); ctx.stroke();
+      }
       if (foe.hp < foe.maxHp) {
         const w = 36;
         ctx.fillStyle = "rgba(15,23,42,0.75)";
@@ -1069,8 +1213,25 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       }
     }
 
-    // 6. Player Ship + Shield Aura + Crisp Hitbox Core
+    // 6. Player Ship + Wingman Drones + Shield Aura + Crisp Hitbox Core
     const p = state.player;
+    const wingCount = Math.max(0, Math.min(2, state.wingmen || 0));
+    if (wingCount > 0) {
+      const wOffs = wingCount === 1 ? [-42] : [-42, 42];
+      wOffs.forEach((ox, idx) => {
+        const wx = p.x + ox;
+        const wy = p.y + 8 + Math.sin(state.elapsed * 5 + idx * 2) * 3;
+        ctx.save();
+        ctx.translate(wx, wy);
+        ctx.fillStyle = "#0ea5e9";
+        ctx.strokeStyle = "#bae6fd";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -10); ctx.lineTo(8, 7); ctx.lineTo(-8, 7); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      });
+    }
     if (p.invulnLeft <= 0 || Math.floor(state.elapsed * 20) % 2 === 0) {
       drawSprite("player", p.x, p.y, 70, p.hitFlash, false);
     }

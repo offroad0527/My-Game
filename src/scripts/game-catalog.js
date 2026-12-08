@@ -16,7 +16,9 @@
     "补给岛": "💎",
     "炮台岛": "⚡",
     "星门机关": "🔮",
-    "星舰首领": "🛸"
+    "星舰首领": "🛸",
+    "敌机巡逻": "🛸",
+    "精英护航": "👾"
   };
 
   const ELEMENT_META = {
@@ -272,23 +274,24 @@
     const tier = Math.ceil(f / 5);
     const step = ((f - 1) % 5) + 1;
     const season = planet.season;
-    const sky = SKY_LAYERS[season];
     const bossTier = getBossTierForFloor(f) || (f === planet.floors ? "hard" : null);
-    let kind = "补给岛";
+    let kind = "敌机巡逻";
     let zone = ["森林", "海岸", "遗迹"][(planet.id + tier + step) % 3];
     if (f === planet.floors || f % 5 === 0) {
       kind = "星舰首领";
       zone = "遗迹";
     } else if (step === 1) {
-      kind = (tier + planet.id) % 2 === 0 ? "森林关" : "探险格";
-      zone = kind === "森林关" ? "森林" : ((planet.id + tier) % 2 === 0 ? "海岸" : "遗迹");
+      kind = "敌机巡逻";
     } else if (step === 2) {
-      kind = (tier + planet.id) % 2 === 0 ? "补给岛" : "炮台岛";
+      kind = (tier + planet.id) % 2 === 0 ? "森林关" : (tier % 3 === 0 ? "探险格" : "补给岛");
+      zone = kind === "森林关" ? "森林" : kind === "探险格" ? ((planet.id + tier) % 2 === 0 ? "海岸" : "遗迹") : zone;
     } else if (step === 3) {
-      kind = tier % 3 === 0 ? "工坊关" : "物品关";
+      kind = "精英护航";
     } else if (step === 4) {
-      kind = (tier + planet.id) % 2 === 0 ? "故障格" : "星门机关";
+      kind = tier % 3 === 0 ? "工坊关" : ((tier + planet.id) % 2 === 0 ? "物品关" : ((tier + planet.id) % 4 === 1 ? "炮台岛" : "星门机关"));
     }
+    const isBoss = kind === "星舰首领";
+    const combatMode = isBoss ? "boss" : (kind === "敌机巡逻" ? "skirmish" : kind === "精英护航" ? "elite" : null);
     return {
       planetId: planet.id,
       maxFloors: planet.floors,
@@ -301,13 +304,16 @@
       zone,
       icon: ICONS[kind] || "🏝️",
       isInstant: kind === "补给岛" || kind === "炮台岛",
-      isBoss: kind === "星舰首领",
+      isBoss,
+      combatMode,
       bossTier,
       isPlanetFinale: f === planet.floors
     };
   }
 
   const TILE_DESCRIPTIONS = {
+    "敌机巡逻": "外星巡逻编队空战：击退先锋敌机赢取星币、区域材料与混搭材料！",
+    "精英护航": "高能精英拦截战：迎战激光狙击艇、冲锋蜂群与陨石阵，击败必获星币并拖回外星残骸舱！",
     "森林关": "四季森林：春采树苗、夏采花、秋摘果、冬限时砍木料。",
     "物品关": "残骸拾荒：搜集混搭材料与外星残骸舱，带回基地工坊深度拆解。",
     "奇遇格": "邂逅星际商人或战备补给箱，兑换稀有零件与策略卡。",

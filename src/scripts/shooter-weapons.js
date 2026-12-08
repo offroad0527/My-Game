@@ -1,5 +1,35 @@
 /* Real-time vertical space shooter weapon ballistics, gadget ultimates, and boss bullet patterns. */
 
+export const PLANET_SKY_THEMES = {
+  1: {
+    top: "#090b22", mid: "#1b1638", bot: "#311d42",
+    star: "#fce7f3", streak: "#f9a8d4", nebA: "#f472b6", nebB: "#fbbf24",
+    ringCol: "rgba(244,114,182,0.16)", horizonCol: "rgba(251,191,36,0.18)"
+  },
+  2: {
+    top: "#031024", mid: "#072546", bot: "#0d3d61",
+    star: "#e0f2fe", streak: "#38bdf8", nebA: "#38bdf8", nebB: "#2dd4bf",
+    ringCol: "rgba(56,189,248,0.22)", horizonCol: "rgba(45,212,191,0.2)"
+  },
+  3: {
+    top: "#160c1d", mid: "#2a1729", bot: "#422524",
+    star: "#fef3c7", streak: "#fb923c", nebA: "#f59e0b", nebB: "#fb7185",
+    ringCol: "rgba(251,191,36,0.18)", horizonCol: "rgba(249,115,22,0.2)"
+  },
+  4: {
+    top: "#05091e", mid: "#0b1e42", bot: "#103252",
+    star: "#ecfeff", streak: "#67e8f9", nebA: "#34d399", nebB: "#67e8f9",
+    ringCol: "rgba(103,232,249,0.2)", horizonCol: "rgba(52,211,153,0.22)", aurora: true
+  }
+};
+
+export const POWERUP_TYPES = {
+  power: { id: "power", icon: "🔥", tag: "P", color: "#fb923c", glow: "rgba(251,146,60,0.45)", label: "火力强化 Lv.{lv}！" },
+  wingman: { id: "wingman", icon: "🤖", tag: "W", color: "#38bdf8", glow: "rgba(56,189,248,0.45)", label: "浮游僚机 ×{n} 上线！" },
+  shield: { id: "shield", icon: "🛡️", tag: "S", color: "#4ade80", glow: "rgba(74,222,128,0.45)", label: "护盾紧急充能！" },
+  overdrive: { id: "overdrive", icon: "⚡", tag: "O", color: "#fde047", glow: "rgba(250,204,21,0.45)", label: "武器超频暴走！" }
+};
+
 export const SHOOTER_ELEMENTS = {
   bio: { name: "生物能", icon: "🌱", color: "#4ade80", glow: "rgba(74, 222, 128, 0.55)" },
   thermal: { name: "热能", icon: "🔥", color: "#fb923c", glow: "rgba(251, 146, 60, 0.55)" },
@@ -110,7 +140,9 @@ export function fireWeaponVolley(weapon, state) {
   const boostMult = (state.hasFlameBuff ? 1.25 : 1) * (state.overdriveLeft > 0 ? 1.32 : 1);
   const firstCrit = !!state.firstCritReady;
   if (firstCrit) state.firstCritReady = false;
-  const volleyDmg = basePower * boostMult * (firstCrit ? 1.5 : 1);
+  const pwrLv = Math.max(1, Math.min(3, state.powerLevel || 1));
+  const pwrMult = pwrLv >= 3 ? 1.36 : pwrLv === 2 ? 1.18 : 1;
+  const volleyDmg = basePower * boostMult * pwrMult * (firstCrit ? 1.5 : 1);
   if (state.hasFlameBuff) state.hasFlameBuff = false;
 
   const bullets = state.playerBullets;
@@ -163,7 +195,7 @@ export function fireWeaponVolley(weapon, state) {
   } else if (prof.pattern === "fan5") {
     [-0.36, -0.18, 0, 0.18, 0.36].forEach((a) => {
       spawnShot(bullets, {
-        x: px + a * 26, y: py, vx: Math.sin(a) * spd, vy: -Math.cos(a) * spd, r: 7,
+        x: px + a * 26, y: py, vx: Math.sin(a) * spd, vy: -Math.cos(a) * spd, r: 7.5,
         damage: volleyDmg * 0.29, type: elemType, color: prof.color, trail: prof.trail,
         shape: prof.shape, maxRange: prof.maxRange, crit: firstCrit
       });
@@ -186,7 +218,176 @@ export function fireWeaponVolley(weapon, state) {
     });
   }
 
+  // Power-Up Level 2 & 3 extra flanking shots
+  if (pwrLv >= 2) {
+    [-0.28, 0.28].forEach((ang) => {
+      spawnShot(bullets, {
+        x: px + Math.sign(ang) * 20, y: py + 4, vx: Math.sin(ang) * spd * 0.9, vy: -Math.cos(ang) * spd * 0.9,
+        r: 5, damage: volleyDmg * 0.26, type: elemType, color: prof.color, trail: prof.trail, shape: "bolt"
+      });
+    });
+  }
+  if (pwrLv >= 3) {
+    [-0.45, 0.45].forEach((ang) => {
+      spawnShot(bullets, {
+        x: px + Math.sign(ang) * 26, y: py + 8, vx: Math.sin(ang) * spd * 0.85, vy: -Math.cos(ang) * spd * 0.85,
+        r: 5.5, damage: volleyDmg * 0.28, type: elemType, color: "#fde047", trail: prof.color, shape: "bolt", homing: 2.2
+      });
+    });
+  }
+
+  // Wingman Drones support volley
+  const wingCount = Math.max(0, Math.min(2, state.wingmen || 0));
+  if (wingCount > 0 && ((state.volleyCounter = (state.volleyCounter || 0) + 1) % 2 === 0)) {
+    const offsets = wingCount === 1 ? [-42] : [-42, 42];
+    offsets.forEach((ox) => {
+      spawnShot(bullets, {
+        x: px + ox, y: py + 26, vx: 0, vy: -720, r: 5,
+        damage: Math.max(7, volleyDmg * 0.32), type: elemType, color: "#38bdf8", trail: "#bae6fd", shape: "lance"
+      });
+    });
+  }
+
   return prof.cadence / (state.overdriveLeft > 0 ? 1.55 : 1);
+}
+
+export function drawPlayerBullet(ctx, b) {
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.fillStyle = b.color;
+  ctx.shadowColor = b.color;
+  ctx.shadowBlur = b.crit ? 14 : 8;
+  if (b.shape === "flame") {
+    const ang = Math.atan2(b.vy, b.vx) + Math.PI * 0.5;
+    ctx.rotate(ang);
+    const flicker = 0.85 + Math.sin(b.age * 35) * 0.18;
+    const grd = ctx.createRadialGradient(0, -2, 1, 0, 2, b.r * 1.9);
+    grd.addColorStop(0, "#fffbeb");
+    grd.addColorStop(0.42, "#facc15");
+    grd.addColorStop(0.78, "#f97316");
+    grd.addColorStop(1, "rgba(239,68,68,0)");
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, b.r * 0.95 * flicker, b.r * 1.85, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (b.shape === "missile") {
+    const ang = Math.atan2(b.vy, b.vx) + Math.PI * 0.5;
+    ctx.rotate(ang);
+    // Rocket flame plume
+    ctx.fillStyle = "#f97316";
+    ctx.beginPath();
+    ctx.moveTo(-4, 7);
+    ctx.lineTo(4, 7);
+    ctx.lineTo(0, 15 + Math.sin(b.age * 40) * 3);
+    ctx.closePath();
+    ctx.fill();
+    // Golden toast slice body
+    ctx.fillStyle = "#eab308";
+    ctx.fillRect(-6, -7, 12, 14);
+    ctx.fillStyle = "#fef08a";
+    ctx.fillRect(-4, -5, 8, 10);
+  } else if (b.shape === "ring") {
+    ctx.strokeStyle = b.color;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.arc(0, 0, b.r * 0.5, 0, Math.PI * 2); ctx.stroke();
+  } else if (b.shape === "orb" || b.shape === "plasma") {
+    ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(0, 0, b.r * 0.42, 0, Math.PI * 2); ctx.fill();
+  } else {
+    const ang = Math.atan2(b.vy, b.vx) + Math.PI * 0.5;
+    ctx.rotate(ang);
+    ctx.fillRect(-b.r * 0.36, -b.r * 1.4, b.r * 0.72, b.r * 2.8);
+  }
+  ctx.restore();
+}
+
+export function drawSkyBackdrop(ctx, viewW, viewH, theme, state, starsFar, starsFast, nebulaClouds) {
+  const sky = theme || PLANET_SKY_THEMES[1];
+  const bg = ctx.createLinearGradient(0, 0, 0, viewH);
+  bg.addColorStop(0, sky.top);
+  bg.addColorStop(0.55, sky.mid);
+  bg.addColorStop(1, sky.bot);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, viewW, viewH);
+
+  // Subtle curved orbital planetary horizon glow
+  ctx.save();
+  ctx.strokeStyle = sky.ringCol || "rgba(125,211,252,0.18)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(viewW * 0.5, viewH * 1.16, viewW * 0.95, viewH * 0.38, 0, Math.PI, Math.PI * 2);
+  ctx.stroke();
+  const hGrad = ctx.createRadialGradient(viewW * 0.5, viewH * 1.08, 20, viewW * 0.5, viewH * 1.08, viewW * 0.85);
+  hGrad.addColorStop(0, sky.horizonCol || "rgba(56,189,248,0.18)");
+  hGrad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = hGrad;
+  ctx.fillRect(0, viewH * 0.65, viewW, viewH * 0.35);
+
+  if (sky.aurora) {
+    for (let i = 0; i < 3; i++) {
+      const ay = viewH * (0.14 + i * 0.14) + Math.sin(state.elapsed * 0.9 + i) * 14;
+      const ag = ctx.createLinearGradient(0, ay - 28, viewW, ay + 28);
+      ag.addColorStop(0, "rgba(52,211,153,0)");
+      ag.addColorStop(0.5, "rgba(52,211,153,0.13)");
+      ag.addColorStop(1, "rgba(103,232,249,0)");
+      ctx.fillStyle = ag;
+      ctx.fillRect(0, ay - 28, viewW, 56);
+    }
+  }
+
+  nebulaClouds.forEach((cl, idx) => {
+    const cy = ((cl.y % 1.3) - 0.15) * viewH;
+    const cx = cl.x * viewW;
+    const rad = cl.rx * viewW;
+    const col = idx % 2 === 0 ? (sky.nebA || cl.col) : (sky.nebB || cl.col);
+    const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+    grad.addColorStop(0, col + "26");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  });
+
+  const pShift = (state.player.x / Math.max(1, viewW) - 0.5) * 18;
+  ctx.fillStyle = sky.star || "#dbeafe";
+  starsFar.forEach((s) => {
+    ctx.globalAlpha = s.a;
+    ctx.fillRect(s.x * viewW - pShift * 0.4, s.y * viewH, s.r * 1.4, s.r * 1.4);
+  });
+  ctx.strokeStyle = sky.streak || "#93c5fd";
+  ctx.lineWidth = 1.2;
+  starsFast.forEach((s) => {
+    ctx.globalAlpha = s.a;
+    const sx = s.x * viewW - pShift;
+    const sy = s.y * viewH;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx, sy + s.len);
+    ctx.stroke();
+  });
+
+  // Blizzard freeze falling snowflakes & frost edge veil
+  if (state.chillAllLeft > 0) {
+    ctx.globalAlpha = Math.min(0.65, state.chillAllLeft * 0.35);
+    ctx.fillStyle = "#e0f2fe";
+    for (let i = 0; i < 24; i++) {
+      const fx = ((i * 0.173 + state.elapsed * (0.04 + (i % 3) * 0.02)) % 1) * viewW;
+      const fy = ((i * 0.291 + state.elapsed * (0.28 + (i % 4) * 0.06)) % 1) * viewH;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 1.8 + (i % 3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const frostRim = ctx.createRadialGradient(viewW * 0.5, viewH * 0.5, viewW * 0.28, viewW * 0.5, viewH * 0.5, viewH * 0.72);
+    frostRim.addColorStop(0, "rgba(125,211,252,0)");
+    frostRim.addColorStop(1, "rgba(125,211,252,0.22)");
+    ctx.fillStyle = frostRim;
+    ctx.fillRect(0, 0, viewW, viewH);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 export function spawnBossPattern(boss, state, patternIdx) {
