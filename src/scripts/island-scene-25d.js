@@ -1,6 +1,6 @@
 /* 2.5D illustrated floating-mountain diorama for Planets 1-4 with unified props & color revival. */
-import { t, onLangChange } from "./i18n.js?v=cg-v28";
-import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v28";
+import { t, onLangChange } from "./i18n.js?v=cg-v29";
+import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v29";
 
 const ART_WIDTH = 768;
 const ART_HEIGHT = 1376;
@@ -135,8 +135,8 @@ export function createSakura25DMap(container) {
   host.className = "island-25d-host";
   host.innerHTML =
     '<div class="island-25d-stage">' +
-      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v28" draggable="false" alt="">' +
-      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v28" draggable="false" alt="">' +
+      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v29" draggable="false" alt="">' +
+      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v29" draggable="false" alt="">' +
       '<canvas class="island-25d-fx"></canvas>' +
       '<div class="island-25d-nodes"></div>' +
       '<div class="map25d-popups"></div>' +
@@ -368,12 +368,18 @@ export function createSakura25DMap(container) {
     if (!vividArt) return;
     if (p >= 0.99) {
       vividArt.style.setProperty("--revive-solid", "100%");
+      vividArt.style.setProperty("--revive-mid", "100%");
+      vividArt.style.setProperty("--revive-soft", "100%");
       vividArt.style.setProperty("--revive-fade", "100%");
       return;
     }
-    const solid = Math.max(18, Math.min(92, p * 100 - 2));
-    const fade = Math.min(98, solid + 9);
+    const solid = Math.max(10, Math.min(86, p * 100 - 11));
+    const mid = Math.min(94, solid + 10);
+    const soft = Math.min(98, solid + 19);
+    const fade = Math.min(100, solid + 26);
     vividArt.style.setProperty("--revive-solid", `${solid.toFixed(1)}%`);
+    vividArt.style.setProperty("--revive-mid", `${mid.toFixed(1)}%`);
+    vividArt.style.setProperty("--revive-soft", `${soft.toFixed(1)}%`);
     vividArt.style.setProperty("--revive-fade", `${fade.toFixed(1)}%`);
   }
 
@@ -403,7 +409,7 @@ export function createSakura25DMap(container) {
       activeSeason = seasonNorm;
       activeCoords = buildMountainCoords(maxFloors, seasonNorm);
       host.className = `island-25d-host is-season-${seasonNorm}`;
-      const imgUrl = `${theme.bg}?v=cg-v28`;
+      const imgUrl = `${theme.bg}?v=cg-v29`;
       if (dormantArt && !dormantArt.src.endsWith(imgUrl)) dormantArt.src = imgUrl;
       if (vividArt && !vividArt.src.endsWith(imgUrl)) vividArt.src = imgUrl;
       floorPieces.forEach(({ btn }) => btn.remove());
@@ -594,31 +600,39 @@ export function createSakura25DMap(container) {
       ctx.restore();
     }
 
-    // 2. Drifting cloud-fog veil + luminous boundary mist over unexplored silhouette zones
+    // 2. Volumetric drifting cloud-mist seam smoothing gray-to-color transition
     const activeTheme = PLANET_THEMES[activeSeason] || PLANET_THEMES[0];
     if (reviveProgress < 0.985) {
-      const beltY = Math.max(0.14, Math.min(0.82, 1 - reviveProgress));
+      const beltY = Math.max(0.14, Math.min(0.84, 1 - reviveProgress));
       const cutY = beltY * stageH;
       ctx.save();
-      const fogGrad = ctx.createLinearGradient(0, Math.max(0, cutY - stageH * 0.28), 0, cutY + stageH * 0.05);
-      fogGrad.addColorStop(0, "rgba(218,228,242,0.72)");
-      fogGrad.addColorStop(0.68, "rgba(210,222,238,0.48)");
-      fogGrad.addColorStop(1, "rgba(210,222,238,0)");
+      const fogGrad = ctx.createLinearGradient(0, Math.max(0, cutY - stageH * 0.24), 0, cutY + stageH * 0.14);
+      fogGrad.addColorStop(0, "rgba(218,229,246,0.34)");
+      fogGrad.addColorStop(0.55, "rgba(228,238,252,0.22)");
+      fogGrad.addColorStop(1, "rgba(228,238,252,0)");
       ctx.fillStyle = fogGrad;
-      ctx.fillRect(0, 0, stageW, cutY + stageH * 0.05);
+      ctx.fillRect(0, 0, stageW, cutY + stageH * 0.14);
 
-      for (let i = 0; i < 8; i++) {
-        const cx = ((i / 7) * 0.84 + 0.08 + Math.sin(nowSec * 0.35 + i) * 0.03) * stageW;
-        const cy = cutY - (0.015 + (i % 3) * 0.045) * stageH + Math.cos(nowSec * 0.6 + i) * 4;
-        const rad = stageW * (0.14 + (i % 2) * 0.05);
-        const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
-        cg.addColorStop(0, "rgba(235,244,255,0.62)");
-        cg.addColorStop(0.55, "rgba(210,224,242,0.28)");
-        cg.addColorStop(1, "rgba(210,224,242,0)");
+      for (let i = 0; i < 14; i++) {
+        const phase = i * 0.72;
+        const speed = 0.28 + (i % 3) * 0.08;
+        const cx = ((i / 13) * 0.92 + 0.04 + Math.sin(nowSec * speed + phase) * 0.035) * stageW;
+        const offsetLayer = ((i % 4) - 1.5) * 0.036 * stageH;
+        const cy = cutY + offsetLayer + Math.cos(nowSec * 0.55 + phase) * 4.5;
+        const radX = stageW * (0.14 + (i % 3) * 0.035);
+        const radY = radX * 0.58;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(1, radY / radX);
+        const cg = ctx.createRadialGradient(0, 0, 2, 0, 0, radX);
+        cg.addColorStop(0, "rgba(244,248,255,0.58)");
+        cg.addColorStop(0.5, "rgba(224,235,250,0.28)");
+        cg.addColorStop(1, "rgba(224,235,250,0)");
         ctx.fillStyle = cg;
         ctx.beginPath();
-        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.arc(0, 0, radX, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
       for (let i = 0; i < 10; i++) {
         const sx = (0.2 + ((i * 0.068 + Math.sin(nowSec * 0.4 + i) * 0.02))) * stageW;

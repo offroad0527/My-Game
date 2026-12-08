@@ -1,5 +1,5 @@
 /* Fullscreen Interactive 2.5D Star Base Harbor: seamless illustrated diorama + clickable facilities & orbiting planet gems. */
-import { t } from "./i18n.js?v=cg-v28";
+import { t } from "./i18n.js?v=cg-v29";
 
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
 
@@ -20,7 +20,7 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
     '<div class="base3d-wrap">' +
       '<div class="base25d-host" id="base25d-host">' +
         '<div class="base25d-stage" id="base25d-stage">' +
-          '<img class="base25d-art" src="assets/base-starport-bg.jpg?v=cg-v28" draggable="false" alt="">' +
+          '<img class="base25d-art" src="assets/base-starport-bg.jpg?v=cg-v29" draggable="false" alt="">' +
           '<canvas class="base25d-fx" id="base25d-fx"></canvas>' +
           '<div class="base25d-nodes" id="base25d-nodes"></div>' +
         '</div>' +
@@ -91,7 +91,7 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
         `<button type="button" class="base25d-fac-btn${isAct ? " is-active" : ""}" data-fac="${fac.id}" ` +
           `style="left:${(fac.x * 100).toFixed(2)}%;top:${(fac.y * 100).toFixed(2)}%;z-index:${Math.round(fac.y * 100)}">` +
           `<span class="base25d-fac-shadow"></span>` +
-          `<img class="base25d-fac-img" src="${fac.file}?v=cg-v28" style="--fac-w:${fac.w}px;--fac-h:${fac.h}px" draggable="false" alt="">` +
+          `<img class="base25d-fac-img" src="${fac.file}?v=cg-v29" style="--fac-w:${fac.w}px;--fac-h:${fac.h}px" draggable="false" alt="">` +
           `<span class="base25d-fac-tag">${tFn(fac.label)}${lvTag ? `<em>${lvTag}</em>` : ""}</span>` +
         `</button>`
       );
@@ -125,7 +125,8 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
     const pills = [
       { id: "command", icon: "🏛️", label: "总控升级" },
       { id: "codex", icon: "🌌", label: "星球图鉴" },
-      { id: "forge", icon: "🛠️", label: pods > 0 ? "制造工坊" : "制造工坊", badge: pods > 0 ? " 🛸" + pods : "" },
+      { id: "explore", icon: "🧭", label: "野外探险" },
+      { id: "forge", icon: "🛠️", label: "制造工坊", badge: pods > 0 ? " 🛸" + pods : "" },
       { id: "hangar", icon: "🚀", label: "停机坪" },
       { id: "greenhouse", icon: "🌱", label: "温室舱" },
       { id: "arcade", icon: "🎲", label: "幸运骰" },
@@ -138,7 +139,7 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
       btn.onclick = () => openFacility(btn.dataset.baseTab);
     });
 
-    if (activeTab === "command" || activeTab === "codex" || activeTab === "greenhouse") {
+    if (activeTab === "command" || activeTab === "codex" || activeTab === "greenhouse" || activeTab === "explore") {
       drawerEl.hidden = false;
       window.HOME_SYSTEM?.renderBaseDrawer?.(drawerEl, activeTab, ctx, () => {
         renderNodes();
@@ -148,6 +149,8 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
         drawerEl.classList.remove("is-farm-drawer");
         renderNodes();
         updateChrome();
+      }, (actionFn) => {
+        onClose?.({ nextAction: actionFn });
       });
     } else {
       drawerEl.hidden = true;

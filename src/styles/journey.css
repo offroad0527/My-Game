@@ -228,8 +228,8 @@
 .island-25d-stage{position:relative;flex-shrink:0;transform-origin:center center;will-change:transform}
 .island-25d-art,.island-25d-fx,.island-25d-nodes,.map25d-popups{position:absolute;inset:0;width:100%;height:100%}
 .island-25d-art{object-fit:cover;pointer-events:none}
-.island-25d-art.is-dormant{filter:grayscale(1) saturate(.05) brightness(.42) contrast(1.12)}
-.island-25d-art.is-vivid{-webkit-mask-image:linear-gradient(to top,#000 0%,#000 var(--revive-solid,24%),transparent var(--revive-fade,46%));mask-image:linear-gradient(to top,#000 0%,#000 var(--revive-solid,24%),transparent var(--revive-fade,46%))}
+.island-25d-art.is-dormant{filter:grayscale(.76) saturate(.30) brightness(.64) contrast(.96)}
+.island-25d-art.is-vivid{-webkit-mask-image:linear-gradient(to top,#000 0%,#000 var(--revive-solid,18%),rgba(0,0,0,.64) var(--revive-mid,29%),rgba(0,0,0,.18) var(--revive-soft,39%),transparent var(--revive-fade,46%));mask-image:linear-gradient(to top,#000 0%,#000 var(--revive-solid,18%),rgba(0,0,0,.64) var(--revive-mid,29%),rgba(0,0,0,.18) var(--revive-soft,39%),transparent var(--revive-fade,46%))}
 .island-25d-fx,.island-25d-nodes,.map25d-popups{pointer-events:none}
 .map25d-piece,.map25d-landmark-piece{position:absolute;transform:translate(-50%,-78%) scale(var(--piece-scale,1));pointer-events:auto;border:0;background:transparent;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;touch-action:manipulation}
 .map25d-landmark-piece{transform:translate(-50%,-74%)}
@@ -277,7 +277,7 @@
 @media(max-width:760px){.map25d-prop-img{max-width:calc(var(--prop-w,48px) * .84);max-height:calc(var(--prop-h,48px) * .84)}.map25d-explorer-img{height:22px}.map25d-num-stone{font-size:8px;padding:1px 5px}}
 
 
-/* ===== Fullscreen Vertical Arcade Space Shooter (cg-v28) ===== */
+/* ===== Fullscreen Vertical Arcade Space Shooter (cg-v29) ===== */
 .shooter-root{position:relative;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;background:#050b1a;color:#f8fafc;font-family:inherit}
 .shooter-canvas{display:block;width:100%;height:100%;touch-action:none}
 .shooter-hud-top{position:absolute;top:max(8px,env(safe-area-inset-top));left:8px;right:8px;z-index:10;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none}
@@ -328,7 +328,7 @@
 .shooter-res-stats{display:flex;justify-content:center;gap:14px;font-size:12px;font-weight:800;color:#7dd3fc}
 
 
-/* ===== 2.5D Illustrated Star Base Hub & Interactive Pastoral Farm (cg-v28) ===== */
+/* ===== 2.5D Illustrated Star Base Hub & Interactive Pastoral Farm (cg-v29) ===== */
 .base25d-host{position:absolute;inset:0;overflow:hidden;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#1b2d52 0%,#081124 85%);user-select:none;-webkit-user-select:none}
 .base25d-stage{position:relative;flex-shrink:0;will-change:transform}
 .base25d-art,.base25d-fx,.base25d-nodes{position:absolute;inset:0;width:100%;height:100%}
@@ -385,7 +385,7 @@
 @media(max-width:420px){.farm-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:7px}.farm-plot{min-height:84px}}
 
 
-/* ===== Planets 2-4 Sky Themes & 2.5D Courtyard Designer (cg-v28) ===== */
+/* ===== Planets 2-4 Sky Themes & 2.5D Courtyard Designer (cg-v29) ===== */
 .island-25d-host.is-season-1{background:linear-gradient(180deg,#1692d8 0%,#5ed0f5 38%,#d4f4fc 74%,#a4dff0 100%)}
 .island-25d-host.is-season-2{background:linear-gradient(180deg,#6e58ab 0%,#e09498 38%,#fed296 74%,#efb88e 100%)}
 .island-25d-host.is-season-3{background:linear-gradient(180deg,#0f2656 0%,#1f528c 38%,#86c6ea 74%,#c6e8f8 100%)}
@@ -410,7 +410,7 @@
 .event-panel.is-workshop-3d .craft-quota-bar,.event-panel.is-workshop-3d .craft-extra-box{background:rgba(15,29,52,.82);border-color:rgba(125,211,252,.28);color:#e6effa}
 .event-panel.is-workshop-3d .craft-quota-bar .item-choice{flex:0 0 auto;white-space:nowrap;padding:6px 10px;font-size:11px;background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#7dd3fc;color:#fff}
 
-/* ===== 2.5D Tinker Fusion Workbench, Collectible Stock & Wreckage Scavenge (cg-v28) ===== */
+/* ===== 2.5D Tinker Fusion Workbench, Collectible Stock & Wreckage Scavenge (cg-v29) ===== */
 .fusion25d-shell{position:relative;width:100%;height:100%;border-radius:0;border:0;background:#101c2d;overflow:hidden;user-select:none;-webkit-user-select:none}
 .fusion25d-bg,.fusion25d-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .fusion25d-bg{object-fit:cover;object-position:center 55%}
@@ -478,3 +478,79 @@
   .scavenge-grid{grid-template-columns:1fr}
   .scavenge-crate{min-height:76px;flex-direction:row;justify-content:flex-start;gap:10px;padding:10px 12px;text-align:left}
 }
+
+/* ===== Direct Expedition Portals & 2.5D Multi-Layer Ship Disassembly (cg-v29) ===== */
+.expedition-bar{margin:6px 0 10px;padding:9px 10px;border-radius:14px;background:rgba(13,26,48,.86);border:1px solid rgba(56,189,248,.34);display:grid;gap:7px}
+.expedition-bar-head b{font-size:11px;color:#7dd3fc}
+.expedition-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.expedition-chip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px 8px;border-radius:11px;border:1px solid rgba(125,211,252,.35);background:linear-gradient(155deg,#122949,#0a172c);color:#f1f5f9;text-align:left;cursor:pointer;transition:transform .14s ease,border-color .14s ease}
+.expedition-chip:hover{transform:translateY(-1px);border-color:#fde047}
+.expedition-chip b{font-size:11px;color:#fde68a}
+.expedition-chip small{font-size:9.5px;color:#93c5fd;line-height:1.25}
+@media(max-width:460px){.expedition-strip{grid-template-columns:1fr}.expedition-chip{flex-direction:row;align-items:center;justify-content:space-between;gap:8px}}
+.base-explore-card .primary-button{flex:0 0 auto;white-space:nowrap;padding:7px 11px;font-size:11px}
+
+.sal25d-shell{position:relative;display:flex;flex-direction:column;width:100%;height:100%;background:#071122;color:#f1f5f9;overflow:hidden;user-select:none;-webkit-user-select:none}
+.sal25d-top{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:max(8px,env(safe-area-inset-top)) 10px 8px;background:rgba(9,19,38,.92);border-bottom:1px solid rgba(56,189,248,.28)}
+.sal25d-title-pill{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sal25d-title-pill b{font-size:13px;color:#fde68a}
+.sal25d-tier-tag{padding:2px 7px;border-radius:999px;background:rgba(168,85,247,.26);border:1px solid rgba(192,132,252,.45);color:#e9d5ff;font-size:10px;font-weight:800}
+.sal25d-title-pill em{font-style:normal;padding:2px 7px;border-radius:999px;background:rgba(14,165,233,.25);color:#7dd3fc;font-size:10px;font-weight:900}
+.sal25d-meters{display:inline-flex;align-items:center;gap:6px}
+.sal25d-stat{padding:3px 8px;border-radius:999px;background:rgba(15,31,56,.88);border:1px solid rgba(125,211,252,.35);font-size:11px;font-weight:800;color:#e0f2fe}
+.sal25d-stat.is-low{border-color:#fb7185;background:rgba(136,19,55,.65);color:#fecdd3;animation:map25d-chest-pulse .9s ease-in-out infinite}
+
+.sal25d-board{position:relative;flex:1 1 auto;min-height:300px;width:100%;overflow:hidden}
+.sal25d-bg,.sal25d-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sal25d-bg{object-fit:cover}
+.sal25d-fx{z-index:60}
+.sal25d-ship{position:absolute;inset:6px auto;left:50%;transform:translateX(-50%);width:min(360px,96%);height:calc(100% - 12px)}
+.sal25d-hull-svg,.sal25d-cables,.sal25d-cores,.sal25d-plates,.sal25d-switches{position:absolute;inset:0;width:100%;height:100%}
+.sal25d-hull-svg{pointer-events:none;z-index:1}
+.sal25d-cables{pointer-events:none;z-index:12}
+.sal25d-cores{z-index:10;pointer-events:none}
+.sal25d-plates{z-index:18;pointer-events:none}
+.sal25d-switches{z-index:55;pointer-events:none}
+
+.sal25d-cable{fill:none;stroke-width:1.4;stroke-linecap:round;transition:opacity .25s ease}
+.sal25d-cable.is-live{stroke:#facc15;stroke-dasharray:2.4 1.8;filter:drop-shadow(0 0 2px #f59e0b);animation:sal25d-flow 1.1s linear infinite}
+.sal25d-cable.is-cut{stroke:#475569;stroke-dasharray:1 2;opacity:.45}
+@keyframes sal25d-flow{to{stroke-dashoffset:-8.4}}
+
+.sal25d-switch{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;padding:5px 8px;border-radius:10px;border:1.5px solid #fbbf24;background:rgba(30,41,59,.94);color:#fef08a;font:800 10px/1.1 inherit;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.sal25d-switch.is-ready{border-color:#fde047;box-shadow:0 0 12px rgba(250,204,21,.6)}
+.sal25d-switch.is-locked{border-color:rgba(148,163,184,.45);color:#94a3b8}
+.sal25d-switch.is-cut{border-color:#34d399;background:rgba(6,78,59,.75);color:#6ee7b7;opacity:.75;cursor:default}
+
+.sal25d-core{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:62px;height:62px;border-radius:50%;border:2px solid var(--core-col,#38bdf8);background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.18),rgba(8,18,36,.95));color:#f8fafc;cursor:pointer;box-shadow:0 0 18px var(--core-col,#38bdf8);transition:transform .16s ease,opacity .2s ease}
+.sal25d-core span{font-size:21px;line-height:1}
+.sal25d-core small{font-size:9px;font-weight:800;white-space:nowrap}
+.sal25d-core.is-covered{opacity:.36;filter:brightness(.65)}
+.sal25d-core.is-ready{animation:map25d-chest-pulse 1.15s ease-in-out infinite;box-shadow:0 0 22px var(--core-col,#38bdf8),0 0 8px #fff}
+.sal25d-core.is-got{opacity:.5;border-color:#34d399;box-shadow:none;cursor:default}
+.sal25d-core.is-secret{width:46px;height:46px}
+.sal25d-core.is-secret span{font-size:16px}
+
+.sal25d-plate{position:absolute;pointer-events:none;border-radius:12px}
+.sal25d-plate-hit{position:relative;width:100%;height:100%;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px;border-radius:12px;border:2px solid #64748b;background:linear-gradient(155deg,#334e70,#1c2e48 65%,#132033);color:#f1f5f9;cursor:pointer;box-shadow:0 8px 18px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.24);transition:transform .15s ease,border-color .15s ease}
+.sal25d-plate-hit b{font-size:11px;color:#e2e8f0;text-shadow:0 1px 2px #000}
+.sal25d-plate-hit span{font-size:10px;font-weight:800;padding:1px 7px;border-radius:999px;background:rgba(15,23,42,.72);color:#93c5fd}
+.sal25d-plate.is-powered .sal25d-plate-hit{border-color:#facc15;box-shadow:0 0 14px rgba(250,204,21,.48),0 8px 18px rgba(0,0,0,.62)}
+.sal25d-plate.is-powered .sal25d-plate-hit span{background:rgba(180,83,9,.85);color:#fef08a}
+.sal25d-plate.is-blocked .sal25d-plate-hit{filter:brightness(.78);border-color:#475569}
+.sal25d-plate.is-ready .sal25d-plate-hit{border-color:#4ade80;box-shadow:0 0 16px rgba(74,222,128,.55),0 8px 18px rgba(0,0,0,.62)}
+.sal25d-plate.is-ready .sal25d-plate-hit span{background:#16a34a;color:#fff}
+
+.sal25d-bolt{position:absolute;transform:translate(-50%,-50%);z-index:5;pointer-events:auto;min-width:28px;height:28px;padding:0 5px;border-radius:50%;border:1.5px solid #cbd5e1;background:linear-gradient(145deg,#64748b,#334155);color:#fff;font:900 11px/1 inherit;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,.55)}
+.sal25d-bolt.is-hard{border-color:#fbbf24;background:linear-gradient(145deg,#b45309,#78350f);color:#fef08a}
+
+.sal25d-boom-banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:70;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 18px;border-radius:16px;background:rgba(127,29,29,.92);border:2px solid #fda4af;color:#fff;font-size:14px;font-weight:900;text-align:center;box-shadow:0 0 32px rgba(244,63,94,.8)}
+.sal25d-boom-banner[hidden]{display:none}
+.sal25d-boom-banner span{font-size:32px}
+.result3d-sheet.is-exploded{border-color:rgba(251,113,133,.65);background:linear-gradient(165deg,#33111c,#140914)}
+.result3d-sheet.is-exploded h3{color:#fda4af}
+
+.sal25d-bottom{flex:0 0 auto;display:grid;gap:7px;padding:8px 12px max(10px,env(safe-area-inset-bottom));background:rgba(9,19,38,.94);border-top:1px solid rgba(56,189,248,.28)}
+.sal25d-hint{font-size:11px;color:#bae6fd;text-align:center;line-height:1.35}
+.sal25d-actions{display:flex;justify-content:center}
+.sal25d-actions .primary-button{width:min(320px,100%)}

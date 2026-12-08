@@ -13,7 +13,7 @@ import {
   createGlowSprite,
   createPopupSprite,
   disposeScene3D
-} from "./scene3d-shared.js?v=cg-v28";
+} from "./scene3d-shared.js?v=cg-v29";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play(name);

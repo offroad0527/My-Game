@@ -160,7 +160,7 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v28" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v29" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';
@@ -378,7 +378,7 @@
     renderHomeBody();
   }
 
-  function renderBaseDrawer(drawerEl, tab, ctx, onRefresh3D, onCloseDrawer) {
+  function renderBaseDrawer(drawerEl, tab, ctx, onRefresh3D, onCloseDrawer, onLaunchAction) {
     const {
       t, sfx, sdk, C, J, resolveParams, timeLabel,
       getJourney, getMaterials, getStars, addStars, spendResCost, getResCount,
@@ -399,6 +399,44 @@
       const damaged = journey.islandIntegrity < 100;
       const perks = getHomePerks();
       const closeBtn = '<button type="button" id="base-drawer-close" class="tile-tip-close" aria-label="' + t("关闭") + '">×</button>';
+
+      if (tab === "explore") {
+        drawerEl.classList.remove("is-farm-drawer");
+        const zones = [
+          { zone: "森林", icon: "🌲", name: "四季森林", res: "木料 / 树苗 / 花卉 / 果实", drop: "🌀 电风扇 · 💡 台灯 · 🌶️ 辣椒核心 · 🦘 弹簧腿" },
+          { zone: "海岸", icon: "🌊", name: "海岸潮汐", res: "导线 / 漂流基础零件", drop: "🍞 烤面包机 · 📻 收音机 · 🧲 强磁线圈 · 🧊 液氮胶囊" },
+          { zone: "遗迹", icon: "🏛️", name: "遗迹机关", res: "齿轮 ×2 / 古代机械件", drop: "⏰ 闹钟 · 💡 台灯 · 🚀 火箭喷嘴 · 🪩 霓虹灯球" }
+        ];
+        drawerEl.innerHTML = closeBtn +
+          '<h3>🧭 ' + t("野外探险传送门") + '</h3>' +
+          '<p class="progress-copy">' + t("无需在星图苦苦翻找！消耗 1 点体力即可随时飞赴各探索区采集木料、导线、齿轮及混搭材料。") + '</p>' +
+          '<div class="planet-codex-list">' +
+            zones.map((z) =>
+              '<div class="planet-codex-card base-explore-card">' +
+                '<div class="planet-codex-head">' +
+                  '<span class="planet-orb-badge" style="background:rgba(14,165,233,.28)">' + z.icon + '</span>' +
+                  '<div><b>' + t(z.name) + '</b><small>' + t("常规产出：{res}", { res: t(z.res) }) + '</small></div>' +
+                  '<button type="button" class="primary-button" data-base-explore="' + z.zone + '">🚀 ' + t("出发 · ⚡1") + '</button>' +
+                '</div>' +
+                '<div class="perk-chip-row"><span class="perk-chip">🧪 ' + t("混搭掉落：{drop}", { drop: t(z.drop) }) + '</span></div>' +
+              '</div>'
+            ).join("") +
+          '</div>';
+        drawerEl.querySelector("#base-drawer-close").onclick = () => onCloseDrawer?.();
+        drawerEl.querySelectorAll("[data-base-explore]").forEach((btn) => {
+          btn.onclick = () => {
+            const zone = btn.dataset.baseExplore;
+            sfx("click");
+            const launch = () => {
+              ctx.setActiveFloorNum?.(0);
+              window.TILE_EVENTS?.exploreRegion?.(ctx, zone);
+            };
+            if (onLaunchAction) onLaunchAction(launch);
+            else { closeEventOverlay?.(); launch(); }
+          };
+        });
+        return;
+      }
 
       if (tab === "codex") {
         const conqueredMap = journey.conqueredPlanets || {};
@@ -488,7 +526,7 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v28" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v29" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';

@@ -71,7 +71,7 @@ function mount({
   wrap.innerHTML =
     '<div class="decor25d-host" id="d25-host">' +
       '<div class="decor25d-stage" id="d25-stage">' +
-        '<img class="decor25d-art" src="assets/decor-courtyard-bg.jpg?v=cg-v28" draggable="false" alt="">' +
+        '<img class="decor25d-art" src="assets/decor-courtyard-bg.jpg?v=cg-v29" draggable="false" alt="">' +
         '<canvas class="decor25d-fx" id="d25-fx"></canvas>' +
         '<div class="decor25d-drop-ring" id="d25-ring" hidden></div>' +
         '<div class="decor25d-nodes" id="d25-nodes"></div>' +
@@ -186,8 +186,8 @@ function mount({
     const homeHtml =
       `<div class="decor25d-cottage" style="left:${(hx * 100).toFixed(1)}%;top:${((hy - 0.02) * 100).toFixed(1)}%;z-index:${Math.round(hy * 100)}">` +
         `<span class="decor25d-shadow is-large"></span>` +
-        `<img class="decor25d-home-img" src="${homeImg}?v=cg-v28" draggable="false" alt="">` +
-        `<img class="decor25d-tinker-img" src="assets/props/explorer.png?v=cg-v28" draggable="false" alt="">` +
+        `<img class="decor25d-home-img" src="${homeImg}?v=cg-v29" draggable="false" alt="">` +
+        `<img class="decor25d-tinker-img" src="assets/props/explorer.png?v=cg-v29" draggable="false" alt="">` +
       `</div>`;
 
     const itemsHtml = journey.yardPlacements.map((p) => {
@@ -199,7 +199,7 @@ function mount({
         `<button type="button" class="decor25d-piece${isSel ? " is-selected" : ""}" data-uid="${p.uid}" ` +
           `style="left:${(px * 100).toFixed(2)}%;top:${(py * 100).toFixed(2)}%;z-index:${Math.round(py * 100) + 1};--d-scale:${sc.toFixed(2)}">` +
           `<span class="decor25d-shadow"></span>` +
-          `<img class="decor25d-item-img" src="assets/decor/${p.id}.png?v=cg-v28" style="transform:scaleX(${flipX})" draggable="false" alt="${t(meta?.name || p.id)}">` +
+          `<img class="decor25d-item-img" src="assets/decor/${p.id}.png?v=cg-v29" style="transform:scaleX(${flipX})" draggable="false" alt="${t(meta?.name || p.id)}">` +
         `</button>`
       );
     }).join("");
@@ -300,7 +300,7 @@ function mount({
         ? inStock.map((d) => {
             const cnt = journey.decorStock[d.id] || 0;
             return '<button type="button" class="decor3d-card" data-place-decor="' + d.id + '">' +
-              '<img class="decor25d-card-img" src="assets/decor/' + d.id + '.png?v=cg-v28" alt="">' +
+              '<img class="decor25d-card-img" src="assets/decor/' + d.id + '.png?v=cg-v29" alt="">' +
               '<b>' + t(d.name) + '</b><small>×' + cnt + ' · +' + d.prosperity + '</small>' +
             '</button>';
           }).join("")
@@ -338,7 +338,7 @@ function mount({
           : t("星币 ×{count}", { count: d.costStars });
         const canCraft = getStars() >= d.costStars && (!d.costMat || Object.entries(d.costMat).every(([k, n]) => getResCount(k) >= n));
         return '<button type="button" class="decor3d-card is-craft ' + (canCraft ? "" : "is-locked") + '" data-craft-decor="' + d.id + '">' +
-          '<img class="decor25d-card-img" src="assets/decor/' + d.id + '.png?v=cg-v28" alt="">' +
+          '<img class="decor25d-card-img" src="assets/decor/' + d.id + '.png?v=cg-v29" alt="">' +
           '<b>' + t(d.name) + ' (+' + d.prosperity + ')</b><small>' + costText + '</small>' +
           (stockCnt + placedCnt > 0 ? '<span class="d3-owned">' + t("拥有 {n}", { n: stockCnt + placedCnt }) + '</span>' : "") +
         '</button>';

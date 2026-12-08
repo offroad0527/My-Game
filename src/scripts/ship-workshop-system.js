@@ -120,8 +120,15 @@
       }
       return '<section class="mashup-lab">' +
         '<h3>🧪 ' + t("奇葩混搭实验台") + '</h3>' +
-        '<p>' + t("投入 1 件日常基底 × 1 个异星核心启动反应釜：命中隐藏公式永久解锁飞船武器/外挂！") + '</p>' +
-        '<div class="craft-quota-bar"><span>🧭 ' + t("材料来源：🌲森林 / 🌊海岸 / 🏛️遗迹 / 🔍拾荒 / 🛸残骸研究") + '</span><button id="workshop-buy-mat" class="item-choice" ' + (getStars() < 3 ? "disabled" : "") + '>📦 ' + t("3星采购 +1材料") + '</button></div>' +
+        '<p>' + t("投入 1 件日常基底 × 1 个异星核心启动反应釜：命中隐藏公式永久解锁飞船武器/外挂！材料全靠探险、拾荒与拆解残骸收集。") + '</p>' +
+        '<div class="expedition-bar">' +
+          '<div class="expedition-bar-head"><b>🧭 ' + t("缺少材料？立即直达野外探险采集 (消耗 ⚡1)") + '</b></div>' +
+          '<div class="expedition-strip">' +
+            '<button type="button" class="expedition-chip" data-go-explore="森林"><b>🌲 ' + t("四季森林") + '</b><small>' + t("掉：🌀 电风扇 · 💡 台灯 · 🌶️ 辣椒 · 🦘 弹簧") + '</small></button>' +
+            '<button type="button" class="expedition-chip" data-go-explore="海岸"><b>🌊 ' + t("海岸潮汐") + '</b><small>' + t("掉：🍞 面包机 · 📻 收音机 · 🧲 强磁 · 🧊 液氮") + '</small></button>' +
+            '<button type="button" class="expedition-chip" data-go-explore="遗迹"><b>🏛️ ' + t("遗迹机关") + '</b><small>' + t("掉：⏰ 闹钟 · 💡 台灯 · 🚀 火箭 · 🪩 霓虹") + '</small></button>' +
+          '</div>' +
+        '</div>' +
         (extraCraftMsg ? '<p class="tool-status" style="margin:4px 0">' + t(extraCraftMsg.key || extraCraftMsg, resolveParams(extraCraftMsg.params)) + '</p>' : "") +
         '<div class="mashup-group"><small>' + t("① 日常基底（动作机制 · 需库存 ≥ 1）") + '</small><div class="mashup-pills">' +
           M.baseItems.map(it => {
@@ -135,7 +142,7 @@
             return '<button class="mashup-pill ' + (mashupPartId === pt.id ? "is-selected " : "") + (cnt <= 0 ? "is-empty" : "") + '" data-mashup-part="' + pt.id + '"><span>' + pt.emoji + ' ' + t(pt.name) + ' <em class="mashup-stock-tag' + (cnt <= 0 ? " is-empty" : "") + '">×' + cnt + '</em></span><small>' + t(pt.attr) + ' · ' + t(pt.source || "探索掉落") + '</small></button>';
           }).join("") +
         '</div></div>' +
-        '<button id="mashup-trigger" class="primary-button" ' + (!canFuse ? "disabled" : "") + '>⚡ ' + t(canFuse ? "投入反应釜融合 (-1 基底 -1 核心)" : "所选材料库存不足（去探索或采购获取）") + '</button>' +
+        '<button id="mashup-trigger" class="primary-button" ' + (!canFuse ? "disabled" : "") + '>⚡ ' + t(canFuse ? "投入反应釜融合 (-1 基底 -1 核心)" : "所选材料库存不足（点击上方野外探险或拾荒/拆解获取）") + '</button>' +
         revealHtml +
       '</section>';
     }
@@ -273,14 +280,17 @@
       const sv = window.SHIP_SALVAGE_3D.mount({
         container: c,
         shipIndex: (journey.threat?.wins || 0) + (journey.wreckagePods || 0) + 1,
-        starsCount: 0,
+        planetId: ctx.getActivePlanet?.()?.id || 1,
         onResult: (res) => {
           ctx.setSalvageView?.(null);
           inWreckageSalvage = false;
-          const parts = res.parts || [];
+          const exploded = !!res.exploded;
+          const parts = exploded ? [] : (res.parts || []);
           const gained = {};
           let coreDrop = null;
-          if (parts.length > 0) {
+          if (exploded) {
+            M.addWreckagePods(journey, -1);
+          } else if (parts.length > 0) {
             M.addWreckagePods(journey, -1);
             parts.forEach((pk) => {
               if (pk in journey.shipParts) {
@@ -295,21 +305,24 @@
             if (parts.length >= 2 || res.secretBonus) grantTacticalCard();
             if (parts.length >= 4) { addStars(1); sdk?.happytime?.(); }
           }
-          if (res.bonusStars) addStars(res.bonusStars);
+          if (!exploded && res.bonusStars) addStars(res.bonusStars);
           renderInventory(); saveGame();
           const names = Object.entries(gained).map(([pk, cnt]) => (shipPartsMeta[pk]?.emoji || "") + t(shipPartsMeta[pk]?.name || pk) + " ×" + cnt).join(t("、"));
           const dropLine = coreDrop ? t(" · 提炼异星核心：{emoji} {name} ×1", { emoji: coreDrop.item.emoji, name: t(coreDrop.item.name) }) : "";
           salvageResult = {
+            exploded,
             extracted: parts.length > 0,
-            summaryText: parts.length > 0
-              ? t("回收船舰配件：{list}", { list: names }) + dropLine
-              : t("已安全撤离残骸，未损耗残骸舱库存（仍剩 {n} 艘）。", { n: journey.wreckagePods || 0 })
+            summaryText: exploded
+              ? t("💥 失误或超时触发反应釜殉爆！这艘外星战舰残骸已彻底报废，未能回收任何配件（剩余残骸 {n} 艘）。", { n: journey.wreckagePods || 0 })
+              : parts.length > 0
+                ? t("回收船舰配件：{list}", { list: names }) + dropLine
+                : t("已安全撤离残骸，未损耗残骸舱库存（仍剩 {n} 艘）。", { n: journey.wreckagePods || 0 })
           };
           c.innerHTML =
             '<div class="result3d-backdrop">' +
-              '<div class="result3d-sheet">' +
-                '<div class="forest-season-badge">🛸 ' + t("基地残骸拆解研究") + '</div>' +
-                '<h3>' + t(salvageResult.extracted ? "残骸拆解满载而归！" : "已暂停拆解") + '</h3>' +
+              '<div class="result3d-sheet ' + (exploded ? "is-exploded" : "") + '">' +
+                '<div class="forest-season-badge">' + (exploded ? "💥 " + t("残骸拆解失败") : "🛸 " + t("基地残骸拆解研究")) + '</div>' +
+                '<h3>' + t(exploded ? "外星战舰残骸已炸毁报废！" : salvageResult.extracted ? "残骸拆解满载而归！" : "已暂停拆解") + '</h3>' +
                 '<p>' + salvageResult.summaryText + '</p>' +
                 '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">' +
                   '<button id="salvage-back-workshop" class="primary-button">🔧 ' + t("返回制造工坊") + '</button>' +
@@ -441,7 +454,7 @@
         const spent = M?.consumePair?.(journey, mashupItemId, mashupPartId);
         if (!spent?.ok) {
           sfx("error");
-          extraCraftMsg = "所选日常基底或异星核心库存不足，请通过探索或采购获取！";
+          extraCraftMsg = "所选日常基底或异星核心库存不足，请前往野外探险或残骸研究获取！";
           renderWorkshop();
           return;
         }
@@ -455,18 +468,16 @@
         saveGame();
         renderWorkshop();
       });
-      $("workshop-buy-mat")?.addEventListener("click", () => {
-        if (getStars() < 3) { sfx("error"); return; }
-        addStars(-3);
-        const drop = M?.grantDrop?.(journey, "shop");
-        sfx("assemble");
-        if (drop) {
-          if (drop.kind === "base") mashupItemId = drop.item.id;
-          else mashupPartId = drop.item.id;
-          extraCraftMsg = { key: "📦 已采购：{emoji} {name} ×1！", params: { emoji: drop.item.emoji, name: drop.item.name } };
-          getMashupStage()?.setPreview(mashupItemId, mashupPartId, getPairStock());
-        }
-        saveGame(); renderInventory(); renderWorkshop();
+      body.querySelectorAll("[data-go-explore]").forEach((btn) => {
+        btn.onclick = () => {
+          const zone = btn.dataset.goExplore;
+          sfx("click");
+          getMashupStage()?.dispose?.(); setMashupStage(null);
+          card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
+          $("event-content").innerHTML = "";
+          ctx.setActiveFloorNum?.(0);
+          window.TILE_EVENTS?.exploreRegion?.(ctx, zone);
+        };
       });
       $("workshop-start-salvage")?.addEventListener("click", () => {
         sfx("click");
