@@ -1,6 +1,6 @@
 /* 2.5D illustrated floating-mountain diorama for Planets 1-4 with unified props & color revival. */
-import { t, onLangChange } from "./i18n.js?v=cg-v26";
-import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v26";
+import { t, onLangChange } from "./i18n.js?v=cg-v27";
+import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v27";
 
 const ART_WIDTH = 768;
 const ART_HEIGHT = 1376;
@@ -135,8 +135,8 @@ export function createSakura25DMap(container) {
   host.className = "island-25d-host";
   host.innerHTML =
     '<div class="island-25d-stage">' +
-      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v26" draggable="false" alt="">' +
-      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v26" draggable="false" alt="">' +
+      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v27" draggable="false" alt="">' +
+      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v27" draggable="false" alt="">' +
       '<canvas class="island-25d-fx"></canvas>' +
       '<div class="island-25d-nodes"></div>' +
       '<div class="map25d-popups"></div>' +
@@ -403,7 +403,7 @@ export function createSakura25DMap(container) {
       activeSeason = seasonNorm;
       activeCoords = buildMountainCoords(maxFloors, seasonNorm);
       host.className = `island-25d-host is-season-${seasonNorm}`;
-      const imgUrl = `${theme.bg}?v=cg-v26`;
+      const imgUrl = `${theme.bg}?v=cg-v27`;
       if (dormantArt && !dormantArt.src.endsWith(imgUrl)) dormantArt.src = imgUrl;
       if (vividArt && !vividArt.src.endsWith(imgUrl)) vividArt.src = imgUrl;
       floorPieces.forEach(({ btn }) => btn.remove());

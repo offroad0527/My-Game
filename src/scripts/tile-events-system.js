@@ -83,7 +83,7 @@
     };
     $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
     $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-    import("./solar-system.js?v=cg-v26").then((module) => {
+    import("./solar-system.js?v=cg-v27").then((module) => {
       if (!host.isConnected || $("event-card").hidden) return;
       scene = module.mount(host); setRestView(scene);
       host.querySelector(".rest-loading").hidden = true;
@@ -432,7 +432,7 @@
         if (getStars() >= 3) addStars(-3);
         salvageResult = { skipped: true, summaryKey: "已花费 3 颗星跳过本关，本关不领取通关奖励。" };
         renderSalvageHeader();
-        finish(0, { cleared: false });
+        finish(0, { cleared: true, skipped: true });
       },
       onResult: (res) => {
         setSalvageView(null);
@@ -555,7 +555,7 @@
       if (getStars() < 3) { sfx("error"); setDescState({ key: "星星不足：跳过需要 3 颗星。" }); applyEventHeader(); return; }
       sfx("click");
       addStars(-3); finished = true; skipped = true;
-      showQuestion(); finish(0, { cleared: false }); skip.disabled = true;
+      showQuestion(); finish(0, { cleared: true, skipped: true }); skip.disabled = true;
     };
     setActiveEventRefresh(showQuestion);
     showQuestion();
@@ -570,10 +570,14 @@
     const journey = getJourney();
     const tools = getTools();
     const lap = getLap();
+    const floorNum = ctx.getActiveFloorNum?.() || journey.currentFloor || 0;
+    const planetId = journey.activePlanetId || 1;
     const gateModes = [1, 2, 3];
     const mode = opts.forceMode != null
       ? opts.forceMode
-      : (opts.gatePuzzleOnly ? gateModes[incChallengeCount() % gateModes.length] : (incChallengeCount() % 4));
+      : (opts.gatePuzzleOnly
+        ? gateModes[(planetId * 7 + (floorNum || 1)) % gateModes.length]
+        : (floorNum > 0 ? (planetId * 5 + floorNum) % 4 : (incChallengeCount() % 4)));
     const level = lap;
     const labels = ["找不同", "收纳整理", "零件消除", "点亮电路"];
     const titleKey = labels[mode];
@@ -616,7 +620,7 @@
       sfx("click");
       addStars(-3); completed = true; skippedChallenge = true; skip.disabled = true; lockChallenge();
       $("event-content").insertAdjacentHTML("afterbegin", '<p class="progress-copy">' + t("已花费 3 星跳过，本关不领取挑战奖励。") + '</p>');
-      saveGame(); finish(0, { cleared: false });
+      saveGame(); finish(0, { cleared: true, skipped: true });
     };
     function appendRetryBar() {
       $("event-card").querySelectorAll(".replay-levels").forEach((element) => element.remove());

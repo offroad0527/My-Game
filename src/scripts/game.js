@@ -1229,6 +1229,7 @@ function renderTileUpgradeBar(earnedStars = 0) {
 
 function finish(earnedStars = 0, opts = {}) {
   const cleared = opts.cleared !== false;
+  const skipped = !!opts.skipped;
   const floorNum = opts.floorNum ?? activeFloorNum;
   const cardKind = $("event-card")?.dataset.kind;
   const isFloorEvent = cleared && floorNum > 0 && !["家园", "家园装扮", "飞船工坊", "幸运骰子", "急救", "悠闲格"].includes(cardKind);
@@ -1246,7 +1247,7 @@ function finish(earnedStars = 0, opts = {}) {
       }
       syncActivePlanetMirrors();
     }
-    if (curLv >= 2) {
+    if (!skipped && curLv >= 2) {
       const upSpec = tileUpgrades[curLv] || {};
       bonusStars = upSpec.bonusStars || 0;
       const bonusMat = upSpec.bonusMat || 0;
@@ -1261,7 +1262,7 @@ function finish(earnedStars = 0, opts = {}) {
     }
   }
   $("finish-event").hidden = false;
-  if (isFloorEvent) renderTileUpgradeBar(earnedStars + bonusStars);
+  if (isFloorEvent && !skipped) renderTileUpgradeBar(earnedStars + bonusStars);
   sdk?.gameplayStop?.();
   board();
   saveGame();
