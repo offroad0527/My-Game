@@ -29,13 +29,16 @@
     let scrapState = { used: false, disabled: false, key: "翻找废料：找一个尚未收集的零件", params: null };
     const craftedNow = new Set();
     const M = window.MASHUP_DATA;
-    let mashupItemId = M?.baseItems?.[0]?.id || "fan";
-    let mashupPartId = M?.attrParts?.[0]?.id || "chili";
+    M?.ensureStock?.(journey);
+    const getPairStock = (iId = mashupItemId, pId = mashupPartId) => ({
+      baseCount: M?.getStock?.(journey, "base", iId) ?? 0,
+      attrCount: M?.getStock?.(journey, "attr", pId) ?? 0
+    });
+    let mashupItemId = (M?.baseItems?.find((it) => (M.getStock(journey, "base", it.id) > 0)) || M?.baseItems?.[0])?.id || "fan";
+    let mashupPartId = (M?.attrParts?.find((pt) => (M.getStock(journey, "attr", pt.id) > 0)) || M?.attrParts?.[0])?.id || "chili";
     let mashupResult = null;
-    let fallbackRewardedThisVisit = false;
-    let craftQuota = 1;
-    let topupUsedThisVisit = false;
     let extraCraftMsg = null;
+    let inWreckageSalvage = false;
 
     function applyMashupReward(res) {
       if (res.isEasterEgg) {
@@ -72,19 +75,19 @@
         sdk?.happytime?.();
         return { grantedFallback: false, firstTime, unlockedEquip };
       }
-      const grantedFallback = !fallbackRewardedThisVisit;
-      if (grantedFallback) {
-        fallbackRewardedThisVisit = true;
-        journey.buffs.rollBonus += 1;
-        grantTacticalCard();
-        saveGame();
-      }
+      const grantedFallback = true;
+      journey.buffs.rollBonus += 1;
+      grantTacticalCard();
+      saveGame();
       sfx("assemble");
       return { grantedFallback, firstTime: false, unlockedEquip: null };
     }
 
     function mashupLabMarkup() {
       if (!M) return "";
+      M.ensureStock(journey);
+      const curPair = getPairStock();
+      const canFuse = curPair.baseCount >= 1 && curPair.attrCount >= 1;
       let revealHtml = "";
       if (mashupResult) {
         if (mashupResult.isEasterEgg) {
@@ -106,9 +109,7 @@
             '</div>';
         } else {
           const comboName = t("{adj}{item}", { adj: t(mashupResult.part.adj), item: t(mashupResult.item.name) });
-          const rewardNote = mashupResult.grantedFallback
-            ? t("奇葩脑洞正反馈：获得策略卡 ×1，下次掷骰点数 +1！")
-            : t("脑洞火花闪烁！当前奇葩灵感依然有效。");
+          const rewardNote = t("奇葩脑洞正反馈：获得策略卡 ×1，下次掷骰点数 +1！");
           revealHtml =
             '<div id="mashup-result" class="mashup-reveal is-fallback ' + mashupResult.fx + '">' +
               '<b>✨ ' + t("奇葩发明诞生！") + ' · ' + mashupResult.item.emoji + mashupResult.part.emoji + ' ' + comboName + '</b>' +
@@ -117,30 +118,45 @@
             '</div>';
         }
       }
-      const extraHtml = craftQuota <= 0
-        ? '<div class="craft-extra-box">' +
-            '<b>⚡ ' + t("本次加工次数已用完，获取额外合成机会：") + '</b>' +
-            '<div class="craft-extra-actions">' +
-              '<button id="workshop-buy-craft" class="item-choice" ' + (getStars() < 3 ? "disabled" : "") + '>✦ ' + t("3 星币兑换 +1 次") + '</button>' +
-              '<button id="workshop-ad-craft" class="item-choice">🎬 ' + t("看广告免费 +1 次") + '</button>' +
-              '<button id="workshop-topup-craft" class="item-choice" ' + (topupUsedThisVisit ? "disabled" : "") + '>💎 ' + t(topupUsedThisVisit ? "本轮补给包已领" : "补给充值包 (+3 次)") + '</button>' +
-            '</div>' +
-            (extraCraftMsg ? '<small class="tool-status">' + t(extraCraftMsg) + '</small>' : "") +
-          '</div>'
-        : "";
       return '<section class="mashup-lab">' +
         '<h3>🧪 ' + t("奇葩混搭实验台") + '</h3>' +
-        '<p>' + t("选 1 件物品原型 × 1 个属性零件组装：命中隐藏公式永久解锁飞船武器/外挂！每次进工坊限加工 1 次（可兑换或看广告加次）。") + '</p>' +
-        '<div class="craft-quota-bar"><span>🔧 ' + t("本次加工次数") + '</span><b>' + t("剩余 {n} 次", { n: craftQuota }) + '</b></div>' +
-        '<div class="mashup-group"><small>' + t("① 物品原型（动作机制）") + '</small><div class="mashup-pills">' +
-          M.baseItems.map(it => '<button class="mashup-pill ' + (mashupItemId === it.id ? "is-selected" : "") + '" data-mashup-item="' + it.id + '"><span>' + it.emoji + ' ' + t(it.name) + '</span><small>' + t(it.action) + '</small></button>').join("") +
+        '<p>' + t("投入 1 件日常基底 × 1 个异星核心启动反应釜：命中隐藏公式永久解锁飞船武器/外挂！") + '</p>' +
+        '<div class="craft-quota-bar"><span>🧭 ' + t("材料来源：🌲森林 / 🌊海岸 / 🏛️遗迹 / 🔍拾荒 / 🛸残骸研究") + '</span><button id="workshop-buy-mat" class="item-choice" ' + (getStars() < 3 ? "disabled" : "") + '>📦 ' + t("3星采购 +1材料") + '</button></div>' +
+        (extraCraftMsg ? '<p class="tool-status" style="margin:4px 0">' + t(extraCraftMsg.key || extraCraftMsg, resolveParams(extraCraftMsg.params)) + '</p>' : "") +
+        '<div class="mashup-group"><small>' + t("① 日常基底（动作机制 · 需库存 ≥ 1）") + '</small><div class="mashup-pills">' +
+          M.baseItems.map(it => {
+            const cnt = M.getStock(journey, "base", it.id);
+            return '<button class="mashup-pill ' + (mashupItemId === it.id ? "is-selected " : "") + (cnt <= 0 ? "is-empty" : "") + '" data-mashup-item="' + it.id + '"><span>' + it.emoji + ' ' + t(it.name) + ' <em class="mashup-stock-tag' + (cnt <= 0 ? " is-empty" : "") + '">×' + cnt + '</em></span><small>' + t(it.action) + ' · ' + t(it.source || "探索掉落") + '</small></button>';
+          }).join("") +
         '</div></div>' +
-        '<div class="mashup-group"><small>' + t("② 属性零件（奇葩效果）") + '</small><div class="mashup-pills">' +
-          M.attrParts.map(pt => '<button class="mashup-pill ' + (mashupPartId === pt.id ? "is-selected" : "") + '" data-mashup-part="' + pt.id + '"><span>' + pt.emoji + ' ' + t(pt.name) + '</span><small>' + t(pt.attr) + '</small></button>').join("") +
+        '<div class="mashup-group"><small>' + t("② 异星核心（奇葩效果 · 需库存 ≥ 1）") + '</small><div class="mashup-pills">' +
+          M.attrParts.map(pt => {
+            const cnt = M.getStock(journey, "attr", pt.id);
+            return '<button class="mashup-pill ' + (mashupPartId === pt.id ? "is-selected " : "") + (cnt <= 0 ? "is-empty" : "") + '" data-mashup-part="' + pt.id + '"><span>' + pt.emoji + ' ' + t(pt.name) + ' <em class="mashup-stock-tag' + (cnt <= 0 ? " is-empty" : "") + '">×' + cnt + '</em></span><small>' + t(pt.attr) + ' · ' + t(pt.source || "探索掉落") + '</small></button>';
+          }).join("") +
         '</div></div>' +
-        '<button id="mashup-trigger" class="primary-button" ' + (craftQuota <= 0 ? "disabled" : "") + '>⚡ ' + t(craftQuota <= 0 ? "次数已用完" : "开始混搭") + '</button>' +
-        extraHtml +
+        '<button id="mashup-trigger" class="primary-button" ' + (!canFuse ? "disabled" : "") + '>⚡ ' + t(canFuse ? "投入反应釜融合 (-1 基底 -1 核心)" : "所选材料库存不足（去探索或采购获取）") + '</button>' +
         revealHtml +
+      '</section>';
+    }
+
+    function wreckageLabMarkup() {
+      M?.ensureStock?.(journey);
+      const pods = journey.wreckagePods || 0;
+      const shipPartsMeta = C.SHIP_PARTS_META || {};
+      const partKeys = ["plasmaCore", "titaniumPlate", "warpCoil", "alloyBeam"];
+      const partsRow = partKeys.map((pk) => {
+        const meta = shipPartsMeta[pk] || { emoji: "⚙️", name: pk };
+        const cnt = journey.shipParts?.[pk] || 0;
+        return '<span class="wreckage-part-pill">' + meta.emoji + ' ' + t(meta.name) + ' <b>×' + cnt + '</b></span>';
+      }).join("");
+      return '<section class="wreckage-lab">' +
+        '<div class="goal-card"><b>🛸 ' + t("外星战舰残骸研究舱") + '</b>' +
+        '<p>' + t("击退外星母舰或在拾荒点搜寻可拖回残骸舱。拆解内部 4 条工程联锁线，必获船舰稀有配件与异星混搭核心！") + '</p>' +
+        '<div class="wreckage-pod-banner"><span>🛸 ' + t("待拆解残骸库存") + '</span><strong id="wreckage-pod-count">' + t("剩余 {n} 艘", { n: pods }) + '</strong></div>' +
+        '<button id="workshop-start-salvage" class="primary-button" ' + (pods <= 0 ? "disabled" : "") + '>🔬 ' + t(pods > 0 ? "拖入船坞开始拆解研究 (-1 艘)" : "暂无残骸舱（击退星舰或拾荒获取）") + '</button>' +
+        '</div>' +
+        '<div class="goal-card"><b>⚙️ ' + t("稀有船舰配件库存") + '</b><div class="wreckage-parts-grid">' + partsRow + '</div></div>' +
       '</section>';
     }
 
@@ -154,11 +170,11 @@
     const c = $("event-content");
     card.classList.add("is-fullscreen-3d", "is-workshop-3d");
     $("finish-event").hidden = true;
-    const mashupOpen = getUnlockStage() >= 2;
-    let activeTab = opts.focusModuleId ? "forge" : (mashupOpen ? "mashup" : "tools");
+    let activeTab = opts.initialTab || (opts.focusModuleId ? "forge" : "mashup");
     let forgeFocusId = opts.focusModuleId || null;
     let forgingId = null;
     let forgeFeedback = null;
+    let salvageResult = null;
 
     function forgeBenchMarkup() {
       const targetMods = shipModules.filter((m) => m.cost || m.mashupId);
@@ -202,13 +218,14 @@
         '<div class="workshop3d-stage">' +
           '<div class="workshop3d-topbar">' +
             '<div class="workshop3d-tabs">' +
-              '<button id="workshop-tab-forge" class="workshop3d-tab">🔨 ' + t("军工锻造") + '</button>' +
-              '<button id="workshop-tab-mashup" class="workshop3d-tab">🧪 ' + t("混搭实验") + '</button>' +
-              '<button id="workshop-tab-tools" class="workshop3d-tab">🧰 ' + t("工具与配方") + '</button>' +
+              '<button id="workshop-tab-mashup" class="workshop3d-tab">🧪 ' + t("混搭") + '</button>' +
+              '<button id="workshop-tab-wreckage" class="workshop3d-tab">🛸 ' + t("残骸") + '</button>' +
+              '<button id="workshop-tab-forge" class="workshop3d-tab">🔨 ' + t("锻造") + '</button>' +
+              '<button id="workshop-tab-tools" class="workshop3d-tab">🧰 ' + t("工具") + '</button>' +
             '</div>' +
-            '<div style="display:flex;gap:6px">' +
+            '<div style="display:flex;gap:5px;flex-shrink:0">' +
               '<button id="workshop-hangar-btn" class="hud3d-ghost-btn">🚀 ' + t("停机坪") + '</button>' +
-              '<button id="workshop-close-btn" class="hud3d-ghost-btn">✕ ' + t("返回星图") + '</button>' +
+              '<button id="workshop-close-btn" class="hud3d-ghost-btn">✕ ' + t("返回") + '</button>' +
             '</div>' +
           '</div>' +
           '<div id="mashup-stage-host" class="mashup-stage-host" style="width:100%;height:100%;margin:0"></div>' +
@@ -219,9 +236,10 @@
     getMashupStage()?.dispose?.();
     const stage = window.MASHUP_STAGE ? window.MASHUP_STAGE.mount({ container: $("mashup-stage-host") }) : null;
     setMashupStage(stage);
-    stage?.setPreview(mashupItemId, mashupPartId);
+    stage?.setPreview(mashupItemId, mashupPartId, getPairStock());
 
     const closeWorkshop = () => {
+      ctx.getSalvageView?.()?.dispose?.(); ctx.setSalvageView?.(null);
       getMashupStage()?.dispose?.(); setMashupStage(null);
       ctx.closeEventOverlay();
       const idleHint = getIdleBoardHint();
@@ -230,27 +248,111 @@
     $("workshop-close-btn").onclick = closeWorkshop;
     $("workshop-hangar-btn").onclick = () => {
       sfx("click");
+      ctx.getSalvageView?.()?.dispose?.(); ctx.setSalvageView?.(null);
       getMashupStage()?.dispose?.(); setMashupStage(null);
       ctx.open("飞船工坊", 0);
     };
     $("workshop-tab-forge").onclick = () => { sfx("click"); activeTab = "forge"; renderWorkshop(); };
     $("workshop-tab-mashup").onclick = () => { sfx("click"); activeTab = "mashup"; renderWorkshop(); };
+    $("workshop-tab-wreckage").onclick = () => { sfx("click"); activeTab = "wreckage"; renderWorkshop(); };
     $("workshop-tab-tools").onclick = () => { sfx("click"); activeTab = "tools"; renderWorkshop(); };
 
+    function launchWreckageSalvage() {
+      M?.ensureStock?.(journey);
+      if ((journey.wreckagePods || 0) <= 0 || !window.SHIP_SALVAGE_3D) {
+        sfx("error");
+        return;
+      }
+      inWreckageSalvage = true;
+      salvageResult = null;
+      getMashupStage()?.dispose?.(); setMashupStage(null);
+      card.classList.remove("is-workshop-3d");
+      card.classList.add("is-fullscreen-3d");
+      $("finish-event").hidden = true;
+      const shipPartsMeta = C.SHIP_PARTS_META || {};
+      const sv = window.SHIP_SALVAGE_3D.mount({
+        container: c,
+        shipIndex: (journey.threat?.wins || 0) + (journey.wreckagePods || 0) + 1,
+        starsCount: 0,
+        onResult: (res) => {
+          ctx.setSalvageView?.(null);
+          inWreckageSalvage = false;
+          const parts = res.parts || [];
+          const gained = {};
+          let coreDrop = null;
+          if (parts.length > 0) {
+            M.addWreckagePods(journey, -1);
+            parts.forEach((pk) => {
+              if (pk in journey.shipParts) {
+                journey.shipParts[pk]++;
+                gained[pk] = (gained[pk] || 0) + 1;
+              }
+            });
+            coreDrop = M.grantDrop(journey, "wreckage");
+            const classicAll = D.items.flatMap((x) => x.parts);
+            const classicUnowned = classicAll.filter((p) => !bag.some((b) => b.id === p.id));
+            if (classicUnowned.length) bag.push(classicUnowned[0]);
+            if (parts.length >= 2 || res.secretBonus) grantTacticalCard();
+            if (parts.length >= 4) { addStars(1); sdk?.happytime?.(); }
+          }
+          if (res.bonusStars) addStars(res.bonusStars);
+          renderInventory(); saveGame();
+          const names = Object.entries(gained).map(([pk, cnt]) => (shipPartsMeta[pk]?.emoji || "") + t(shipPartsMeta[pk]?.name || pk) + " ×" + cnt).join(t("、"));
+          const dropLine = coreDrop ? t(" · 提炼异星核心：{emoji} {name} ×1", { emoji: coreDrop.item.emoji, name: t(coreDrop.item.name) }) : "";
+          salvageResult = {
+            extracted: parts.length > 0,
+            summaryText: parts.length > 0
+              ? t("回收船舰配件：{list}", { list: names }) + dropLine
+              : t("已安全撤离残骸，未损耗残骸舱库存（仍剩 {n} 艘）。", { n: journey.wreckagePods || 0 })
+          };
+          c.innerHTML =
+            '<div class="result3d-backdrop">' +
+              '<div class="result3d-sheet">' +
+                '<div class="forest-season-badge">🛸 ' + t("基地残骸拆解研究") + '</div>' +
+                '<h3>' + t(salvageResult.extracted ? "残骸拆解满载而归！" : "已暂停拆解") + '</h3>' +
+                '<p>' + salvageResult.summaryText + '</p>' +
+                '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">' +
+                  '<button id="salvage-back-workshop" class="primary-button">🔧 ' + t("返回制造工坊") + '</button>' +
+                  '<button id="salvage-back-map" class="item-choice">✕ ' + t("返回星图") + '</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+          $("salvage-back-workshop").onclick = () => {
+            sfx("click");
+            showWorkshop(ctx, applyEventHeader, descState, setDescState, { initialTab: "wreckage" });
+          };
+          $("salvage-back-map").onclick = () => {
+            sfx("click");
+            closeWorkshop();
+          };
+        }
+      });
+      ctx.setSalvageView?.(sv);
+    }
+
     function renderWorkshop() {
+      if (inWreckageSalvage) {
+        if (salvageResult) return;
+        ctx.getSalvageView?.()?.refreshLang?.();
+        return;
+      }
       applyEventHeader();
       getMashupStage()?.refreshLang?.();
+      getMashupStage()?.updateStock?.(getPairStock());
       $("finish-event").hidden = true;
+      const podsCount = journey.wreckagePods || 0;
       const tabForge = $("workshop-tab-forge");
       const tabMashup = $("workshop-tab-mashup");
+      const tabWreckage = $("workshop-tab-wreckage");
       const tabTools = $("workshop-tab-tools");
       const closeBtn = $("workshop-close-btn");
       const hangarBtn = $("workshop-hangar-btn");
-      if (tabForge) { tabForge.textContent = "🔨 " + t("军工锻造"); tabForge.classList.toggle("is-active", activeTab === "forge"); }
-      if (tabMashup) { tabMashup.textContent = "🧪 " + t("混搭实验"); tabMashup.classList.toggle("is-active", activeTab === "mashup"); }
-      if (tabTools) { tabTools.textContent = "🧰 " + t("工具与配方"); tabTools.classList.toggle("is-active", activeTab === "tools"); }
+      if (tabMashup) { tabMashup.textContent = "🧪 " + t("混搭"); tabMashup.classList.toggle("is-active", activeTab === "mashup"); }
+      if (tabWreckage) { tabWreckage.textContent = "🛸 " + t("残骸") + (podsCount > 0 ? "(" + podsCount + ")" : ""); tabWreckage.classList.toggle("is-active", activeTab === "wreckage"); }
+      if (tabForge) { tabForge.textContent = "🔨 " + t("锻造"); tabForge.classList.toggle("is-active", activeTab === "forge"); }
+      if (tabTools) { tabTools.textContent = "🧰 " + t("工具"); tabTools.classList.toggle("is-active", activeTab === "tools"); }
       if (hangarBtn) hangarBtn.textContent = "🚀 " + t("停机坪");
-      if (closeBtn) closeBtn.textContent = "✕ " + t("返回星图");
+      if (closeBtn) closeBtn.textContent = "✕ " + t("返回");
 
       const body = $("workshop-body");
       if (!body) return;
@@ -306,14 +408,14 @@
           };
         });
       } else if (activeTab === "mashup") {
-        body.innerHTML = mashupOpen
-          ? mashupLabMarkup()
-          : '<div class="goal-card"><b>🔒 ' + t("击退第 1 波外星侦察舰后解锁「奇葩混搭武器台」") + '</b><p>' + t("新手期先去「工具与配方」制作实用道具，或去森林/物品关准备第 1 波反击！") + '</p></div>';
+        body.innerHTML = mashupLabMarkup();
+      } else if (activeTab === "wreckage") {
+        body.innerHTML = wreckageLabMarkup();
       } else {
         body.innerHTML =
           '<button id="scrap-search" class="item-choice" ' + (scrapState.disabled ? "disabled" : "") + '>' + t(scrapState.key, resolveParams(scrapState.params)) + '</button>' +
           toolBench() +
-          '<div class="goal-card"><b>' + t("零件背包") + '</b><p>' + (bag.map(p => p.emoji + " " + t(p.name)).join("　") || t("暂时没有零件，先去物品关收集。")) + '</p><small>' + t("配方材料消耗规则：发现作品会记录配方；材料暂不消耗，可继续尝试其他组合。") + '</small></div>' +
+          '<div class="goal-card"><b>' + t("零件背包") + '</b><p>' + (bag.map(p => p.emoji + " " + t(p.name)).join("　") || t("暂时没有零件，先去探索或残骸拾荒收集。")) + '</p><small>' + t("配方材料消耗规则：发现作品会记录配方；材料暂不消耗，可继续尝试其他组合。") + '</small></div>' +
           recipes.map(r => {
             const missing = r.parts.filter(id => !bag.some(p => p.id === id));
             const names = r.parts.map(id => { const p = D.items.flatMap(x => x.parts).find(q => q.id === id); return p ? p.emoji + t(p.name) : id; }).join(" + ");
@@ -321,65 +423,54 @@
             const statusText = craftedNow.has(r.id)
               ? t("制作成功！作品已加入图鉴，奖励 +3 星。")
               : done ? t("已收入图鉴")
-              : missing.length ? t("还缺：") + missing.map(id => { const p = D.items.flatMap(x => x.parts).find(q => q.id === id); return p ? t("{partName}（到{source}拆解）", { partName: t(p.name), source: t(p.id.startsWith("radio") ? "收音机物品关" : "台灯物品关") }) : id; }).join(t("、"))
+              : missing.length ? t("还缺：") + missing.map(id => { const p = D.items.flatMap(x => x.parts).find(q => q.id === id); return p ? t("{partName}（到{source}拆解）", { partName: t(p.name), source: t(p.id.startsWith("radio") ? "拾荒格" : "拾荒格") }) : id; }).join(t("、"))
               : t("材料齐全，可以制作");
             return '<div class="recipe-card" data-recipe-card="' + r.id + '"><b>' + r.emoji + ' ' + t(r.name) + (done ? " · " + t("已发现") : "") + '</b><p>' + t(r.desc) + '</p><small>' + t("配方：{names}", { names }) + '</small><p class="recipe-status">' + statusText + '</p><button class="item-choice" data-craft="' + r.id + '" ' + (missing.length || done ? "disabled" : "") + '>' + t(done ? "已发现" : "制作配方") + '</button></div>';
           }).join("");
       }
 
       body.querySelectorAll("[data-mashup-item]").forEach(btn => btn.onclick = () => {
-        sfx("click"); mashupItemId = btn.dataset.mashupItem; mashupResult = null;
-        getMashupStage()?.setPreview(mashupItemId, mashupPartId); renderWorkshop();
+        sfx("click"); mashupItemId = btn.dataset.mashupItem; mashupResult = null; extraCraftMsg = null;
+        getMashupStage()?.setPreview(mashupItemId, mashupPartId, getPairStock()); renderWorkshop();
       });
       body.querySelectorAll("[data-mashup-part]").forEach(btn => btn.onclick = () => {
-        sfx("click"); mashupPartId = btn.dataset.mashupPart; mashupResult = null;
-        getMashupStage()?.setPreview(mashupItemId, mashupPartId); renderWorkshop();
+        sfx("click"); mashupPartId = btn.dataset.mashupPart; mashupResult = null; extraCraftMsg = null;
+        getMashupStage()?.setPreview(mashupItemId, mashupPartId, getPairStock()); renderWorkshop();
       });
       $("mashup-trigger")?.addEventListener("click", () => {
-        if (craftQuota <= 0) return;
+        const spent = M?.consumePair?.(journey, mashupItemId, mashupPartId);
+        if (!spent?.ok) {
+          sfx("error");
+          extraCraftMsg = "所选日常基底或异星核心库存不足，请通过探索或采购获取！";
+          renderWorkshop();
+          return;
+        }
         const res = M?.resolveMashup(mashupItemId, mashupPartId);
         if (!res) return;
-        craftQuota--;
         extraCraftMsg = null;
         const reward = applyMashupReward(res);
         mashupResult = { ...res, ...reward };
+        getMashupStage()?.updateStock?.(getPairStock());
         getMashupStage()?.playMashup(res);
+        saveGame();
         renderWorkshop();
       });
-      $("workshop-buy-craft")?.addEventListener("click", () => {
+      $("workshop-buy-mat")?.addEventListener("click", () => {
         if (getStars() < 3) { sfx("error"); return; }
-        sfx("assemble");
         addStars(-3);
-        craftQuota++;
-        extraCraftMsg = "已花 3 星币兑换 +1 次加工机会！";
-        saveGame();
-        renderWorkshop();
-      });
-      $("workshop-ad-craft")?.addEventListener("click", async () => {
-        const adBtn = $("workshop-ad-craft");
-        if (!adBtn) return;
-        adBtn.disabled = true;
-        extraCraftMsg = "广告加载中…";
-        renderWorkshop();
-        const result = await sdk?.requestRewardedAd?.();
-        if (result?.rewarded) {
-          sfx("victory"); sdk?.happytime?.();
-          craftQuota++;
-          extraCraftMsg = "观看广告成功！获得 +1 次额外加工机会。";
-        } else {
-          extraCraftMsg = "广告未完成，暂未获得额外次数。";
+        const drop = M?.grantDrop?.(journey, "shop");
+        sfx("assemble");
+        if (drop) {
+          if (drop.kind === "base") mashupItemId = drop.item.id;
+          else mashupPartId = drop.item.id;
+          extraCraftMsg = { key: "📦 已采购：{emoji} {name} ×1！", params: { emoji: drop.item.emoji, name: drop.item.name } };
+          getMashupStage()?.setPreview(mashupItemId, mashupPartId, getPairStock());
         }
-        saveGame();
-        renderWorkshop();
+        saveGame(); renderInventory(); renderWorkshop();
       });
-      $("workshop-topup-craft")?.addEventListener("click", () => {
-        if (topupUsedThisVisit) return;
-        sfx("victory"); sdk?.happytime?.();
-        topupUsedThisVisit = true;
-        craftQuota += 3;
-        extraCraftMsg = "💎 充值补给接口接入中；体验礼遇已为你免费补充 +3 次加工机会！";
-        saveGame();
-        renderWorkshop();
+      $("workshop-start-salvage")?.addEventListener("click", () => {
+        sfx("click");
+        launchWreckageSalvage();
       });
       $("launch-leap-btn")?.addEventListener("click", () => {
         const steps = journey.buffs.pendingLeap || 4;
@@ -653,6 +744,8 @@
             journey.threat.overdueRolls = 0;
             journey.teleportTickets = (journey.teleportTickets || 0) + 1;
             journey.freeDiceRolls = (journey.freeDiceRolls || 0) + 1;
+            window.MASHUP_DATA?.addWreckagePods?.(journey, 1);
+            const bossDrop = window.MASHUP_DATA?.grantDrop?.(journey, "boss");
             conqueredPlanetOutcome = ctx.onBossVictory?.(waveBoss) || null;
             setPendingIslandEffect("upgrade-glow");
             const stageAfter = getUnlockStage();
@@ -662,10 +755,11 @@
             const reclaimNotice = reclaimed.length
               ? " · 🧲 " + t("夺回外星缴获配件：{list}", { list: reclaimed.map(pk => (C.SHIP_PARTS_META?.[pk]?.emoji || "") + t(getResName(pk))).join(t("、")) })
               : "";
+            const wreckageNotice = " · 🛸 " + t("拖回外星战舰残骸 ×1（回基地工坊拆解）") + (bossDrop ? " + " + bossDrop.item.emoji + t(bossDrop.item.name) : "");
             const rewardSummary = (waveBoss.rewardPart
               ? t("获得 +{stars} 星、{mat} ×{cnt}、{part} 与策略卡「{card}」", { stars: waveBoss.rewardStars || 5, mat: t(waveBoss.rewardMat), cnt: waveBoss.rewardMatCount, part: t(getResName(waveBoss.rewardPart)), card: t(cardMeta.name) })
               : t("获得 +{stars} 星、{mat} ×{cnt} 与策略卡「{card}」", { stars: waveBoss.rewardStars || 5, mat: t(waveBoss.rewardMat), cnt: waveBoss.rewardMatCount, card: t(cardMeta.name) })) +
-              " · +1 🌀 " + t("任意传送翼") + " & +1 🎲 " + t("幸运骰") + reclaimNotice + unlockNotice;
+              " · +1 🌀 " + t("任意传送翼") + " & +1 🎲 " + t("幸运骰") + wreckageNotice + reclaimNotice + unlockNotice;
             if (conqueredPlanetOutcome?.conqueredPlanet) {
               const pName = conqueredPlanetOutcome.conqueredPlanet.nameParams
                 ? t(conqueredPlanetOutcome.conqueredPlanet.name, conqueredPlanetOutcome.conqueredPlanet.nameParams)

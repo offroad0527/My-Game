@@ -1,5 +1,5 @@
 /* Fullscreen Interactive 2.5D Star Base Harbor: seamless illustrated diorama + clickable facilities & orbiting planet gems. */
-import { t } from "./i18n.js?v=cg-v27";
+import { t } from "./i18n.js?v=cg-v28";
 
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
 
@@ -20,7 +20,7 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
     '<div class="base3d-wrap">' +
       '<div class="base25d-host" id="base25d-host">' +
         '<div class="base25d-stage" id="base25d-stage">' +
-          '<img class="base25d-art" src="assets/base-starport-bg.jpg?v=cg-v27" draggable="false" alt="">' +
+          '<img class="base25d-art" src="assets/base-starport-bg.jpg?v=cg-v28" draggable="false" alt="">' +
           '<canvas class="base25d-fx" id="base25d-fx"></canvas>' +
           '<div class="base25d-nodes" id="base25d-nodes"></div>' +
         '</div>' +
@@ -85,12 +85,13 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
     const facHtml = FACILITY_LAYOUT.map((fac) => {
       const lv = fac.usesLevel ? coreLv : (j.baseBuildings?.[fac.id] || 0);
       const isAct = activeTab === fac.id;
-      const lvTag = fac.usesLevel ? `Lv.${lv}/5` : (lv > 0 ? `Lv.${lv}` : "");
+      const pods = j.wreckagePods || 0;
+      const lvTag = fac.usesLevel ? `Lv.${lv}/5` : (fac.id === "forge" && pods > 0) ? `🛸×${pods}` : (lv > 0 ? `Lv.${lv}` : "");
       return (
         `<button type="button" class="base25d-fac-btn${isAct ? " is-active" : ""}" data-fac="${fac.id}" ` +
           `style="left:${(fac.x * 100).toFixed(2)}%;top:${(fac.y * 100).toFixed(2)}%;z-index:${Math.round(fac.y * 100)}">` +
           `<span class="base25d-fac-shadow"></span>` +
-          `<img class="base25d-fac-img" src="${fac.file}?v=cg-v27" style="--fac-w:${fac.w}px;--fac-h:${fac.h}px" draggable="false" alt="">` +
+          `<img class="base25d-fac-img" src="${fac.file}?v=cg-v28" style="--fac-w:${fac.w}px;--fac-h:${fac.h}px" draggable="false" alt="">` +
           `<span class="base25d-fac-tag">${tFn(fac.label)}${lvTag ? `<em>${lvTag}</em>` : ""}</span>` +
         `</button>`
       );
@@ -120,17 +121,18 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
     subTxt.textContent = tFn("🌌 已解放 {conquered} 颗星 · 基地完好 {cur}/{max}", { conquered: conqueredCount, cur: curHp, max: maxHp });
     exitBtn.textContent = "🚀 " + tFn("返回拓荒星");
 
+    const pods = j.wreckagePods || 0;
     const pills = [
       { id: "command", icon: "🏛️", label: "总控升级" },
       { id: "codex", icon: "🌌", label: "星球图鉴" },
-      { id: "forge", icon: "🛠️", label: "制造工坊" },
+      { id: "forge", icon: "🛠️", label: pods > 0 ? "制造工坊" : "制造工坊", badge: pods > 0 ? " 🛸" + pods : "" },
       { id: "hangar", icon: "🚀", label: "停机坪" },
       { id: "greenhouse", icon: "🌱", label: "温室舱" },
       { id: "arcade", icon: "🎲", label: "幸运骰" },
       { id: "plaza", icon: "✨", label: "装扮广场" }
     ];
     dockEl.innerHTML = pills.map((p) =>
-      '<button type="button" class="base3d-pill ' + (activeTab === p.id ? "is-active" : "") + '" data-base-tab="' + p.id + '">' + p.icon + ' ' + tFn(p.label) + '</button>'
+      '<button type="button" class="base3d-pill ' + (activeTab === p.id ? "is-active" : "") + '" data-base-tab="' + p.id + '">' + p.icon + ' ' + tFn(p.label) + (p.badge || "") + '</button>'
     ).join("");
     dockEl.querySelectorAll("[data-base-tab]").forEach((btn) => {
       btn.onclick = () => openFacility(btn.dataset.baseTab);

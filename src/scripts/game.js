@@ -253,6 +253,7 @@ function loadJourney() {
     journey.campaignCleared = !!data.campaignCleared;
     journey.mashupBadges = Array.isArray(data.mashupBadges) ? [...new Set(data.mashupBadges.filter(x => typeof x === "string"))] : [];
     shipModules.forEach(m => { if (m.mashupId && journey.mashupBadges.includes(m.mashupId)) shipUnlocked.add(m.id); });
+    window.MASHUP_DATA?.hydrateJourney?.(journey, data);
     if (data.buffs && typeof data.buffs === "object") {
       journey.buffs.rollBonus = Number.isInteger(data.buffs.rollBonus) ? Math.max(0, data.buffs.rollBonus) : 0;
       journey.buffs.flameShield = !!data.buffs.flameShield;

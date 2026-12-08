@@ -7,7 +7,7 @@ import {
   getElementMultiplier,
   fireWeaponVolley,
   spawnBossPattern
-} from "./shooter-weapons.js?v=cg-v27";
+} from "./shooter-weapons.js?v=cg-v28";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
@@ -142,12 +142,12 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
 
 function loadShooterSprites() {
   const manifest = {
-    player: "assets/shooter/player_ship.png?v=cg-v27",
-    drone: "assets/shooter/enemy_drone.png?v=cg-v27",
-    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v27",
-    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v27",
-    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v27",
-    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v27"
+    player: "assets/shooter/player_ship.png?v=cg-v28",
+    drone: "assets/shooter/enemy_drone.png?v=cg-v28",
+    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v28",
+    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v28",
+    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v28",
+    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v28"
   };
   const sprites = {};
   Object.entries(manifest).forEach(([key, src]) => {

@@ -277,7 +277,7 @@
 @media(max-width:760px){.map25d-prop-img{max-width:calc(var(--prop-w,48px) * .84);max-height:calc(var(--prop-h,48px) * .84)}.map25d-explorer-img{height:22px}.map25d-num-stone{font-size:8px;padding:1px 5px}}
 
 
-/* ===== Fullscreen Vertical Arcade Space Shooter (cg-v27) ===== */
+/* ===== Fullscreen Vertical Arcade Space Shooter (cg-v28) ===== */
 .shooter-root{position:relative;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;background:#050b1a;color:#f8fafc;font-family:inherit}
 .shooter-canvas{display:block;width:100%;height:100%;touch-action:none}
 .shooter-hud-top{position:absolute;top:max(8px,env(safe-area-inset-top));left:8px;right:8px;z-index:10;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none}
@@ -328,7 +328,7 @@
 .shooter-res-stats{display:flex;justify-content:center;gap:14px;font-size:12px;font-weight:800;color:#7dd3fc}
 
 
-/* ===== 2.5D Illustrated Star Base Hub & Interactive Pastoral Farm (cg-v27) ===== */
+/* ===== 2.5D Illustrated Star Base Hub & Interactive Pastoral Farm (cg-v28) ===== */
 .base25d-host{position:absolute;inset:0;overflow:hidden;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#1b2d52 0%,#081124 85%);user-select:none;-webkit-user-select:none}
 .base25d-stage{position:relative;flex-shrink:0;will-change:transform}
 .base25d-art,.base25d-fx,.base25d-nodes{position:absolute;inset:0;width:100%;height:100%}
@@ -385,7 +385,7 @@
 @media(max-width:420px){.farm-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:7px}.farm-plot{min-height:84px}}
 
 
-/* ===== Planets 2-4 Sky Themes & 2.5D Courtyard Designer (cg-v27) ===== */
+/* ===== Planets 2-4 Sky Themes & 2.5D Courtyard Designer (cg-v28) ===== */
 .island-25d-host.is-season-1{background:linear-gradient(180deg,#1692d8 0%,#5ed0f5 38%,#d4f4fc 74%,#a4dff0 100%)}
 .island-25d-host.is-season-2{background:linear-gradient(180deg,#6e58ab 0%,#e09498 38%,#fed296 74%,#efb88e 100%)}
 .island-25d-host.is-season-3{background:linear-gradient(180deg,#0f2656 0%,#1f528c 38%,#86c6ea 74%,#c6e8f8 100%)}
@@ -408,3 +408,73 @@
 
 .event-panel.is-fullscreen-3d.is-workshop-3d #finish-event{display:none!important}
 .event-panel.is-workshop-3d .craft-quota-bar,.event-panel.is-workshop-3d .craft-extra-box{background:rgba(15,29,52,.82);border-color:rgba(125,211,252,.28);color:#e6effa}
+.event-panel.is-workshop-3d .craft-quota-bar .item-choice{flex:0 0 auto;white-space:nowrap;padding:6px 10px;font-size:11px;background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#7dd3fc;color:#fff}
+
+/* ===== 2.5D Tinker Fusion Workbench, Collectible Stock & Wreckage Scavenge (cg-v28) ===== */
+.fusion25d-shell{position:relative;width:100%;height:100%;border-radius:0;border:0;background:#101c2d;overflow:hidden;user-select:none;-webkit-user-select:none}
+.fusion25d-bg,.fusion25d-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.fusion25d-bg{object-fit:cover;object-position:center 55%}
+.fusion25d-bench{position:absolute;inset:48px 10px 28px;display:flex;align-items:center;justify-content:space-between;gap:6px;pointer-events:none}
+.fusion25d-slot{position:relative;flex:0 0 92px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 6px 8px;border-radius:14px;background:rgba(9,19,36,.84);border:1.5px solid rgba(125,211,252,.45);box-shadow:0 8px 20px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(6px);color:#f1f5f9;text-align:center}
+.fusion25d-slot.is-right{border-color:rgba(251,191,36,.48)}
+.fusion25d-slot.is-empty{border-style:dashed;border-color:rgba(148,163,184,.36);opacity:.78}
+.fusion25d-slot-tag{font-size:9px;font-weight:700;color:#93c5fd;letter-spacing:.2px}
+.fusion25d-slot.is-right .fusion25d-slot-tag{color:#fde68a}
+.fusion25d-slot-orb{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:23px;background:radial-gradient(circle at 35% 30%,rgba(56,189,248,.34),rgba(15,23,42,.92));border:1px solid rgba(186,230,253,.4);box-shadow:0 0 14px rgba(56,189,248,.32)}
+.fusion25d-slot.is-right .fusion25d-slot-orb{background:radial-gradient(circle at 35% 30%,rgba(251,146,60,.36),rgba(15,23,42,.92));border-color:rgba(253,186,116,.45);box-shadow:0 0 14px rgba(251,146,60,.32)}
+.fusion25d-slot-name{font-size:11px;font-weight:800;line-height:1.15;color:#f8fafc;max-width:82px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fusion25d-stock-pill{font-style:normal;font-size:10px;font-weight:900;padding:1px 7px;border-radius:999px;background:#0ea5e9;color:#fff}
+.fusion25d-slot.is-right .fusion25d-stock-pill{background:#f59e0b;color:#1c1917}
+.fusion25d-stock-pill.is-empty{background:rgba(100,116,139,.6);color:#cbd5e1}
+
+.fusion25d-reactor{position:relative;flex:1 1 auto;display:grid;place-items:center;border:0;background:transparent;padding:0;cursor:pointer;pointer-events:auto;touch-action:manipulation;min-width:130px;max-width:190px;height:180px}
+.fusion25d-reactor-rig{position:relative;width:152px;height:152px;transform-origin:50% 82%}
+.fusion25d-core-glow{position:absolute;left:50%;top:56%;width:128px;height:128px;transform:translate(-50%,-50%);border-radius:50%;filter:blur(10px);opacity:.78;pointer-events:none;transition:background .25s ease}
+.fusion25d-chamber{position:relative;display:block;width:152px;height:152px;object-fit:contain;filter:drop-shadow(0 8px 14px rgba(6,16,32,.6));pointer-events:none}
+.fusion25d-lid{position:absolute;left:50%;top:10px;width:124px;height:62px;margin-left:-62px;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(6,16,32,.48));pointer-events:none;transition:transform .12s ease-out}
+.fusion25d-reveal-badge{position:absolute;top:-10px;left:50%;transform:translateX(-50%);z-index:8;display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:linear-gradient(135deg,#0f2040,#1e3a6e);border:1.5px solid #fde047;color:#fef08a;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 6px 18px rgba(250,204,21,.45);animation:map25d-bob 1.8s ease-in-out infinite}
+.fusion25d-reveal-badge[hidden]{display:none}
+.fusion25d-reveal-badge span{font-size:16px}
+
+.mashup-stock-tag{font-style:normal;display:inline-block;margin-left:4px;padding:0 5px;border-radius:999px;background:rgba(14,165,233,.28);border:1px solid rgba(125,211,252,.45);color:#bae6fd;font-size:10px;font-weight:900}
+.mashup-stock-tag.is-empty{background:rgba(71,85,105,.4);border-color:rgba(148,163,184,.3);color:#94a3b8}
+.workshop3d-drawer .mashup-pill.is-empty{opacity:.66}
+.workshop3d-drawer .mashup-reveal{color:#eef5ff;background:rgba(15,31,56,.92);border-color:rgba(250,204,21,.48)}
+.workshop3d-drawer .mashup-reveal p,.workshop3d-drawer .mashup-reveal small{color:#cbd5e1}
+
+.wreckage-lab{display:grid;gap:10px}
+.wreckage-pod-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;padding:8px 12px;border-radius:11px;background:rgba(9,19,36,.72);border:1px solid rgba(56,189,248,.35);color:#e0f2fe;font-size:12px}
+.wreckage-pod-banner strong{color:#fde047;font-size:13px}
+.wreckage-parts-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.wreckage-part-pill{padding:4px 9px;border-radius:999px;background:rgba(9,19,36,.72);border:1px solid rgba(148,163,184,.28);color:#e2e8f0;font-size:11px}
+.wreckage-part-pill b{color:#7dd3fc;margin-left:3px}
+
+.scavenge-panel{display:grid;gap:12px;padding:4px 0}
+.scavenge-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.scavenge-crate{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:108px;padding:10px 6px;border-radius:14px;border:1.5px solid rgba(125,211,252,.42);background:linear-gradient(165deg,#132744,#0b172c);color:#f1f5f9;cursor:pointer;text-align:center;box-shadow:0 8px 18px rgba(0,0,0,.35);transition:transform .15s ease,border-color .15s ease}
+.scavenge-crate:hover:not(:disabled){transform:translateY(-2px);border-color:#fde047}
+.scavenge-crate.is-opened{border-color:#34d399;background:linear-gradient(165deg,#11332c,#0b1e23);cursor:default}
+.scavenge-crate-icon{font-size:26px;line-height:1}
+.scavenge-crate b{font-size:11px;color:#fde68a}
+.scavenge-crate small{font-size:10px;color:#93c5fd;line-height:1.25}
+.scavenge-crate.is-opened small{color:#6ee7b7;font-weight:700}
+.scavenge-progress{margin:0;text-align:center;font-size:12px;color:#93c5fd;font-weight:700}
+.scavenge-done-bar{display:grid;gap:8px;padding:10px 12px;border-radius:14px;background:rgba(16,185,129,.14);border:1px solid rgba(52,211,153,.4);color:#d1fae5;text-align:center;font-size:12px}
+.scavenge-done-bar p{margin:0}
+
+@media(max-width:600px){
+  .workshop3d-topbar{gap:4px;left:6px;right:6px;flex-wrap:nowrap}
+  .workshop3d-tabs{gap:3px;flex-wrap:nowrap}
+  .workshop3d-tab{padding:4px 6px;font-size:10px;white-space:nowrap}
+  .workshop3d-topbar .hud3d-ghost-btn{padding:4px 6px;font-size:10px;white-space:nowrap}
+  .fusion25d-bench{inset:42px 6px 24px}
+  .fusion25d-slot{flex:0 0 78px;padding:5px 4px 6px}
+  .fusion25d-slot-orb{width:34px;height:34px;font-size:19px}
+  .fusion25d-reactor{height:152px}
+  .fusion25d-reactor-rig,.fusion25d-chamber{width:132px;height:132px}
+  .fusion25d-lid{width:108px;height:54px;margin-left:-54px;top:9px}
+}
+@media(max-width:420px){
+  .scavenge-grid{grid-template-columns:1fr}
+  .scavenge-crate{min-height:76px;flex-direction:row;justify-content:flex-start;gap:10px;padding:10px 12px;text-align:left}
+}

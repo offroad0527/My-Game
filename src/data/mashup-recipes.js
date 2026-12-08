@@ -1,20 +1,20 @@
 /* 两层奇葩混搭配方库：第一层 9 个隐藏彩蛋配方，第二层通用兜底正反馈。 */
 (() => {
   const baseItems = [
-    { id: "fan", name: "电风扇", action: "往前吹", emoji: "🌀" },
-    { id: "toaster", name: "烤面包机", action: "往上弹出", emoji: "🍞" },
-    { id: "alarm", name: "闹钟", action: "定时震动", emoji: "⏰" },
-    { id: "lamp", name: "桌面台灯", action: "聚光照射", emoji: "💡" },
-    { id: "radio", name: "复古收音机", action: "高频广播", emoji: "📻" }
+    { id: "fan", name: "电风扇", action: "往前吹", emoji: "🌀", source: "森林/拾荒" },
+    { id: "toaster", name: "烤面包机", action: "往上弹出", emoji: "🍞", source: "海岸/拾荒" },
+    { id: "alarm", name: "闹钟", action: "定时震动", emoji: "⏰", source: "遗迹/拾荒" },
+    { id: "lamp", name: "桌面台灯", action: "聚光照射", emoji: "💡", source: "森林/遗迹" },
+    { id: "radio", name: "复古收音机", action: "高频广播", emoji: "📻", source: "海岸/拾荒" }
   ];
 
   const attrParts = [
-    { id: "chili", name: "辣椒核心", attr: "火/辣", adj: "暴躁微辣", emoji: "🌶️", fx: "fx-flame" },
-    { id: "rocket", name: "火箭喷嘴", attr: "超强推力", adj: "超音速", emoji: "🚀", fx: "fx-rocket" },
-    { id: "spring", name: "弹簧腿", attr: "跳跃", adj: "乱蹦", emoji: "🦘", fx: "fx-bounce" },
-    { id: "magnet", name: "强磁线圈", attr: "磁吸", adj: "吸铁", emoji: "🧲", fx: "fx-spark" },
-    { id: "ice", name: "液氮胶囊", attr: "极寒", adj: "冰镇", emoji: "🧊", fx: "fx-frost" },
-    { id: "disco", name: "霓虹灯球", attr: "蹦迪", adj: "闪耀", emoji: "🪩", fx: "fx-disco" }
+    { id: "chili", name: "辣椒核心", attr: "火/辣", adj: "暴躁微辣", emoji: "🌶️", fx: "fx-flame", source: "森林/残骸" },
+    { id: "rocket", name: "火箭喷嘴", attr: "超强推力", adj: "超音速", emoji: "🚀", fx: "fx-rocket", source: "遗迹/首领" },
+    { id: "spring", name: "弹簧腿", attr: "跳跃", adj: "乱蹦", emoji: "🦘", fx: "fx-bounce", source: "森林/残骸" },
+    { id: "magnet", name: "强磁线圈", attr: "磁吸", adj: "吸铁", emoji: "🧲", fx: "fx-spark", source: "海岸/残骸" },
+    { id: "ice", name: "液氮胶囊", attr: "极寒", adj: "冰镇", emoji: "🧊", fx: "fx-frost", source: "海岸/首领" },
+    { id: "disco", name: "霓虹灯球", attr: "蹦迪", adj: "闪耀", emoji: "🪩", fx: "fx-disco", source: "遗迹/残骸" }
   ];
 
   const easterEggs = [
@@ -111,6 +111,126 @@
     }
   ];
 
+  const DEFAULT_STARTER_STOCK = {
+    base: { fan: 1, toaster: 1, alarm: 0, lamp: 0, radio: 0 },
+    attr: { chili: 1, rocket: 1, spring: 0, magnet: 0, ice: 0, disco: 0 }
+  };
+
+  function ensureStock(journey) {
+    if (!journey || typeof journey !== "object") {
+      return { base: { ...DEFAULT_STARTER_STOCK.base }, attr: { ...DEFAULT_STARTER_STOCK.attr } };
+    }
+    const cur = journey.mashupStock;
+    const isMissing = !cur || typeof cur !== "object" || typeof cur.base !== "object" || typeof cur.attr !== "object";
+    if (isMissing) {
+      journey.mashupStock = {
+        base: { ...DEFAULT_STARTER_STOCK.base },
+        attr: { ...DEFAULT_STARTER_STOCK.attr }
+      };
+    } else {
+      baseItems.forEach((b) => {
+        const v = Number(cur.base[b.id]);
+        cur.base[b.id] = Number.isFinite(v) && v >= 0 ? Math.floor(v) : (DEFAULT_STARTER_STOCK.base[b.id] || 0);
+      });
+      attrParts.forEach((a) => {
+        const v = Number(cur.attr[a.id]);
+        cur.attr[a.id] = Number.isFinite(v) && v >= 0 ? Math.floor(v) : (DEFAULT_STARTER_STOCK.attr[a.id] || 0);
+      });
+    }
+    if (!Number.isInteger(journey.wreckagePods) || journey.wreckagePods < 0) {
+      journey.wreckagePods = (journey.threat?.wins || 0) > 0 ? 1 : 0;
+    }
+    return journey.mashupStock;
+  }
+
+  function hydrateJourney(journey, savedData) {
+    if (!journey || typeof journey !== "object") return;
+    if (savedData && typeof savedData.mashupStock === "object") {
+      journey.mashupStock = { base: { ...(savedData.mashupStock.base || {}) }, attr: { ...(savedData.mashupStock.attr || {}) } };
+    } else {
+      delete journey.mashupStock;
+    }
+    if (savedData && Number.isInteger(savedData.wreckagePods) && savedData.wreckagePods >= 0) {
+      journey.wreckagePods = savedData.wreckagePods;
+    } else {
+      delete journey.wreckagePods;
+    }
+    ensureStock(journey);
+  }
+
+  function getStock(journey, kind, id) {
+    const stock = ensureStock(journey);
+    return Math.max(0, Number(stock?.[kind]?.[id]) || 0);
+  }
+
+  function addStock(journey, kind, id, count = 1) {
+    const stock = ensureStock(journey);
+    if (!stock[kind] || !(id in stock[kind])) return 0;
+    stock[kind][id] = Math.max(0, (stock[kind][id] || 0) + Math.max(0, Math.floor(count)));
+    return stock[kind][id];
+  }
+
+  function consumePair(journey, itemId, partId) {
+    const stock = ensureStock(journey);
+    const bCur = stock.base[itemId] || 0;
+    const aCur = stock.attr[partId] || 0;
+    if (bCur < 1 || aCur < 1) return { ok: false, baseLeft: bCur, attrLeft: aCur };
+    stock.base[itemId] = bCur - 1;
+    stock.attr[partId] = aCur - 1;
+    return { ok: true, baseLeft: stock.base[itemId], attrLeft: stock.attr[partId] };
+  }
+
+  function addWreckagePods(journey, count = 1) {
+    ensureStock(journey);
+    journey.wreckagePods = Math.max(0, (journey.wreckagePods || 0) + Math.floor(count));
+    return journey.wreckagePods;
+  }
+
+  function pickLowestStock(list, stockMap) {
+    if (!list.length) return null;
+    let minVal = Infinity;
+    list.forEach((it) => { minVal = Math.min(minVal, stockMap[it.id] || 0); });
+    const tied = list.filter((it) => (stockMap[it.id] || 0) <= minVal + 1);
+    const pool = tied.length ? tied : list;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  const DROP_POOLS = {
+    森林: { base: ["fan", "lamp"], attr: ["chili", "spring"] },
+    forest: { base: ["fan", "lamp"], attr: ["chili", "spring"] },
+    海岸: { base: ["radio", "toaster"], attr: ["magnet", "ice"] },
+    coast: { base: ["radio", "toaster"], attr: ["magnet", "ice"] },
+    遗迹: { base: ["alarm", "lamp"], attr: ["rocket", "disco"] },
+    ruins: { base: ["alarm", "lamp"], attr: ["rocket", "disco"] }
+  };
+
+  function grantDrop(journey, source = "森林") {
+    const stock = ensureStock(journey);
+    let kind = "attr";
+    let picked = null;
+    if (source === "boss" || source === "wreckage" || source === "scavenge-attr") {
+      kind = "attr";
+      picked = pickLowestStock(attrParts, stock.attr);
+    } else if (source === "scavenge-base") {
+      kind = "base";
+      picked = pickLowestStock(baseItems, stock.base);
+    } else if (source === "shop") {
+      const totalBase = baseItems.reduce((s, x) => s + (stock.base[x.id] || 0), 0);
+      const totalAttr = attrParts.reduce((s, x) => s + (stock.attr[x.id] || 0), 0);
+      kind = totalBase <= totalAttr ? "base" : "attr";
+      picked = pickLowestStock(kind === "base" ? baseItems : attrParts, stock[kind]);
+    } else {
+      const pool = DROP_POOLS[source] || DROP_POOLS.森林;
+      kind = Math.random() < 0.5 ? "base" : "attr";
+      const ids = pool[kind];
+      const candidates = (kind === "base" ? baseItems : attrParts).filter((x) => ids.includes(x.id));
+      picked = pickLowestStock(candidates, stock[kind]);
+    }
+    if (!picked) return null;
+    addStock(journey, kind, picked.id, 1);
+    return { kind, item: picked };
+  }
+
   function resolveMashup(itemId, partId) {
     const item = baseItems.find((x) => x.id === itemId);
     const part = attrParts.find((x) => x.id === partId);
@@ -123,5 +243,8 @@
     return { isEasterEgg: false, item, part, fx: part.fx, isAngryAlarm };
   }
 
-  window.MASHUP_DATA = Object.freeze({ baseItems, attrParts, easterEggs, resolveMashup });
+  window.MASHUP_DATA = Object.freeze({
+    baseItems, attrParts, easterEggs, DEFAULT_STARTER_STOCK,
+    ensureStock, hydrateJourney, getStock, addStock, consumePair, addWreckagePods, grantDrop, resolveMashup
+  });
 })();
