@@ -228,7 +228,7 @@
 .island-25d-stage{position:relative;flex-shrink:0;transform-origin:center center;will-change:transform}
 .island-25d-art,.island-25d-fx,.island-25d-nodes,.map25d-popups{position:absolute;inset:0;width:100%;height:100%}
 .island-25d-art{object-fit:cover;pointer-events:none}
-.island-25d-art.is-dormant{filter:grayscale(.92) saturate(.24) brightness(.84) contrast(.96)}
+.island-25d-art.is-dormant{filter:grayscale(1) saturate(.05) brightness(.42) contrast(1.12)}
 .island-25d-art.is-vivid{-webkit-mask-image:linear-gradient(to top,#000 0%,#000 var(--revive-solid,24%),transparent var(--revive-fade,46%));mask-image:linear-gradient(to top,#000 0%,#000 var(--revive-solid,24%),transparent var(--revive-fade,46%))}
 .island-25d-fx,.island-25d-nodes,.map25d-popups{pointer-events:none}
 .map25d-piece,.map25d-landmark-piece{position:absolute;transform:translate(-50%,-78%) scale(var(--piece-scale,1));pointer-events:auto;border:0;background:transparent;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;touch-action:manipulation}
@@ -242,7 +242,8 @@
 .map25d-num-stone.is-boss-normal{border-color:#4ade80;color:#bbf7d0}
 .map25d-num-stone.is-boss-hard{border-color:#fb923c;color:#fed7aa}
 .map25d-num-stone.is-boss-extreme{border-color:#fb7185;color:#fecdd3}
-.map25d-piece.is-locked .map25d-prop-img,.map25d-landmark-piece.is-pavilion-locked .map25d-prop-img{filter:grayscale(.94) saturate(.18) brightness(.88) drop-shadow(0 2px 3px rgba(15,23,42,.36));opacity:.92}
+.map25d-piece.is-locked .map25d-prop-img{filter:brightness(.16) contrast(1.1) blur(.6px) drop-shadow(0 2px 4px rgba(15,23,42,.42));opacity:.54}
+.map25d-landmark-piece.is-pavilion-locked .map25d-prop-img{filter:grayscale(.94) saturate(.18) brightness(.58) drop-shadow(0 2px 3px rgba(15,23,42,.36));opacity:.78}
 .map25d-piece.is-lv2 .map25d-num-stone{border-color:#7dd3fc;color:#e0f2fe}
 .map25d-piece.is-lv3 .map25d-num-stone{border-color:#fbbf24;color:#fef08a}
 .map25d-piece.is-lv2:not(.is-selected) .map25d-prop-img{filter:drop-shadow(0 0 4px rgba(125,211,252,.8)) drop-shadow(0 3px 5px rgba(10,25,38,.36))}
@@ -276,7 +277,7 @@
 @media(max-width:760px){.map25d-prop-img{max-width:calc(var(--prop-w,48px) * .84);max-height:calc(var(--prop-h,48px) * .84)}.map25d-explorer-img{height:22px}.map25d-num-stone{font-size:8px;padding:1px 5px}}
 
 
-/* ===== Fullscreen Vertical Arcade Space Shooter (cg-v25) ===== */
+/* ===== Fullscreen Vertical Arcade Space Shooter (cg-v26) ===== */
 .shooter-root{position:relative;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;background:#050b1a;color:#f8fafc;font-family:inherit}
 .shooter-canvas{display:block;width:100%;height:100%;touch-action:none}
 .shooter-hud-top{position:absolute;top:max(8px,env(safe-area-inset-top));left:8px;right:8px;z-index:10;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none}
@@ -327,7 +328,7 @@
 .shooter-res-stats{display:flex;justify-content:center;gap:14px;font-size:12px;font-weight:800;color:#7dd3fc}
 
 
-/* ===== 2.5D Illustrated Star Base Hub & Interactive Pastoral Farm (cg-v25) ===== */
+/* ===== 2.5D Illustrated Star Base Hub & Interactive Pastoral Farm (cg-v26) ===== */
 .base25d-host{position:absolute;inset:0;overflow:hidden;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#1b2d52 0%,#081124 85%);user-select:none;-webkit-user-select:none}
 .base25d-stage{position:relative;flex-shrink:0;will-change:transform}
 .base25d-art,.base25d-fx,.base25d-nodes{position:absolute;inset:0;width:100%;height:100%}
@@ -379,11 +380,12 @@
 .farm-actions{display:flex;flex-wrap:wrap;gap:6px}
 .farm-btn{flex:1 1 auto;padding:8px 10px;border-radius:11px;border:1px solid rgba(163,230,53,.35);background:rgba(20,46,28,.86);color:#ecfccb;font:800 11px inherit;cursor:pointer}
 .farm-btn.is-gold{background:linear-gradient(135deg,#eab308,#f59e0b);border-color:#fef08a;color:#1c1917}
+.farm-btn.is-green{background:linear-gradient(135deg,#22c55e,#16a34a);border-color:#bbf7d0;color:#fff}
 .farm-btn:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:420px){.farm-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:7px}.farm-plot{min-height:84px}}
 
 
-/* ===== Planets 2-4 Sky Themes & 2.5D Courtyard Designer (cg-v25) ===== */
+/* ===== Planets 2-4 Sky Themes & 2.5D Courtyard Designer (cg-v26) ===== */
 .island-25d-host.is-season-1{background:linear-gradient(180deg,#1692d8 0%,#5ed0f5 38%,#d4f4fc 74%,#a4dff0 100%)}
 .island-25d-host.is-season-2{background:linear-gradient(180deg,#6e58ab 0%,#e09498 38%,#fed296 74%,#efb88e 100%)}
 .island-25d-host.is-season-3{background:linear-gradient(180deg,#0f2656 0%,#1f528c 38%,#86c6ea 74%,#c6e8f8 100%)}

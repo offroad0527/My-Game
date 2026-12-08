@@ -1,6 +1,6 @@
 /* 2.5D illustrated floating-mountain diorama for Planets 1-4 with unified props & color revival. */
-import { t, onLangChange } from "./i18n.js?v=cg-v25";
-import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v25";
+import { t, onLangChange } from "./i18n.js?v=cg-v26";
+import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v26";
 
 const ART_WIDTH = 768;
 const ART_HEIGHT = 1376;
@@ -135,8 +135,8 @@ export function createSakura25DMap(container) {
   host.className = "island-25d-host";
   host.innerHTML =
     '<div class="island-25d-stage">' +
-      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v25" draggable="false" alt="">' +
-      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v25" draggable="false" alt="">' +
+      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v26" draggable="false" alt="">' +
+      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v26" draggable="false" alt="">' +
       '<canvas class="island-25d-fx"></canvas>' +
       '<div class="island-25d-nodes"></div>' +
       '<div class="map25d-popups"></div>' +
@@ -366,8 +366,13 @@ export function createSakura25DMap(container) {
 
   function updateReviveMask(p) {
     if (!vividArt) return;
-    const solid = 24 + p * 76;
-    const fade = 46 + p * 78;
+    if (p >= 0.99) {
+      vividArt.style.setProperty("--revive-solid", "100%");
+      vividArt.style.setProperty("--revive-fade", "100%");
+      return;
+    }
+    const solid = Math.max(18, Math.min(92, p * 100 - 2));
+    const fade = Math.min(98, solid + 9);
     vividArt.style.setProperty("--revive-solid", `${solid.toFixed(1)}%`);
     vividArt.style.setProperty("--revive-fade", `${fade.toFixed(1)}%`);
   }
@@ -398,7 +403,7 @@ export function createSakura25DMap(container) {
       activeSeason = seasonNorm;
       activeCoords = buildMountainCoords(maxFloors, seasonNorm);
       host.className = `island-25d-host is-season-${seasonNorm}`;
-      const imgUrl = `${theme.bg}?v=cg-v25`;
+      const imgUrl = `${theme.bg}?v=cg-v26`;
       if (dormantArt && !dormantArt.src.endsWith(imgUrl)) dormantArt.src = imgUrl;
       if (vividArt && !vividArt.src.endsWith(imgUrl)) vividArt.src = imgUrl;
       floorPieces.forEach(({ btn }) => btn.remove());
@@ -413,8 +418,9 @@ export function createSakura25DMap(container) {
 
     const upgradedCount = Object.values(floorLevels || {}).filter((lv) => Number(lv) >= 2).length;
     const pavilionAwakened = (planetCleared || clampedHighest >= cap) && (Number(homeLevel) || 0) >= 2 && upgradedCount >= 3;
-    reviveGoal = planetCleared || clampedHighest >= cap ? 1 : (clampedHighest - 1) / Math.max(1, cap - 1);
-    if (!shouldAnimate && reviveProgress === 0 && reviveGoal > 0) {
+    const [, frontierY] = getFloorCoord(clampedHighest);
+    reviveGoal = planetCleared ? 1 : Math.max(0.25, Math.min(0.88, 1 - frontierY + 0.035));
+    if (!shouldAnimate) {
       reviveProgress = reviveGoal;
       updateReviveMask(reviveProgress);
     } else {
@@ -588,16 +594,37 @@ export function createSakura25DMap(container) {
       ctx.restore();
     }
 
-    // 2. Gentle luminous revival mist sparkles along the grayscale-to-color transition belt
+    // 2. Drifting cloud-fog veil + luminous boundary mist over unexplored silhouette zones
     const activeTheme = PLANET_THEMES[activeSeason] || PLANET_THEMES[0];
-    if (reviveProgress < 0.98) {
-      const beltY = 1 - (0.35 + reviveProgress * 0.62);
+    if (reviveProgress < 0.985) {
+      const beltY = Math.max(0.14, Math.min(0.82, 1 - reviveProgress));
+      const cutY = beltY * stageH;
       ctx.save();
-      for (let i = 0; i < 12; i++) {
-        const sx = (0.2 + ((i * 0.062 + Math.sin(nowSec * 0.4 + i) * 0.02))) * stageW;
-        const sy = (beltY + Math.sin(nowSec * 1.3 + i * 0.9) * 0.025) * stageH;
-        const r = 10 + (i % 3) * 5;
-        const a = 0.16 + Math.sin(nowSec * 2.1 + i) * 0.09;
+      const fogGrad = ctx.createLinearGradient(0, Math.max(0, cutY - stageH * 0.28), 0, cutY + stageH * 0.05);
+      fogGrad.addColorStop(0, "rgba(218,228,242,0.72)");
+      fogGrad.addColorStop(0.68, "rgba(210,222,238,0.48)");
+      fogGrad.addColorStop(1, "rgba(210,222,238,0)");
+      ctx.fillStyle = fogGrad;
+      ctx.fillRect(0, 0, stageW, cutY + stageH * 0.05);
+
+      for (let i = 0; i < 8; i++) {
+        const cx = ((i / 7) * 0.84 + 0.08 + Math.sin(nowSec * 0.35 + i) * 0.03) * stageW;
+        const cy = cutY - (0.015 + (i % 3) * 0.045) * stageH + Math.cos(nowSec * 0.6 + i) * 4;
+        const rad = stageW * (0.14 + (i % 2) * 0.05);
+        const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+        cg.addColorStop(0, "rgba(235,244,255,0.62)");
+        cg.addColorStop(0.55, "rgba(210,224,242,0.28)");
+        cg.addColorStop(1, "rgba(210,224,242,0)");
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let i = 0; i < 10; i++) {
+        const sx = (0.2 + ((i * 0.068 + Math.sin(nowSec * 0.4 + i) * 0.02))) * stageW;
+        const sy = cutY + Math.sin(nowSec * 1.3 + i * 0.9) * 14;
+        const r = 9 + (i % 3) * 4;
+        const a = 0.16 + Math.sin(nowSec * 2.1 + i) * 0.08;
         const g = ctx.createRadialGradient(sx, sy, 1, sx, sy, r);
         g.addColorStop(0, `${activeTheme.mistCol}${Math.max(0, a).toFixed(2)})`);
         g.addColorStop(1, `${activeTheme.mistCol}0)`);

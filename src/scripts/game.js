@@ -510,9 +510,9 @@ function onBossVictory(waveBoss) {
     st.highestFloor = p.floors;
     st.currentFloor = p.floors;
     st.focusFloor = p.floors;
+    conqueredPlanet = p;
     if (!journey.conqueredPlanets[p.id]) {
       journey.conqueredPlanets[p.id] = { conqueredAt: Date.now() };
-      conqueredPlanet = p;
     }
     const nextId = p.id + 1;
     if (!journey.unlockedPlanets.includes(nextId)) journey.unlockedPlanets.push(nextId);
@@ -1080,7 +1080,7 @@ async function climbFloor(floorNum, { useTeleport = false } = {}) {
   const f = Math.max(1, Math.min(p.floors, Math.floor(Number(floorNum) || 1)));
   const fSpec = getFloorSpec(f, p.id);
   if (useTeleport) {
-    if ((journey.teleportTickets || 0) <= 0) { sfx("error"); return; }
+    if ((journey.teleportTickets || 0) <= 0 || f > (st.highestFloor || 1)) { sfx("error"); return; }
     journey.teleportTickets--;
     teleportMode = false;
     remotePickerOpen = false;
@@ -1397,6 +1397,7 @@ window.addEventListener("map-tile-selected", event => {
   if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return;
   const floorNum = event.detail.floor || ((event.detail.index ?? 0) + 1);
   if (teleportMode) {
+    if (floorNum > (journey.highestFloor || 1)) { sfx("error"); setBoardMessage("🔒 传送翼仅可直达已解锁楼层，请逐层攻克前置关卡！"); return; }
     climbFloor(floorNum, { useTeleport: true });
     return;
   }

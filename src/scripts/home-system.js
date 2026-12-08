@@ -160,7 +160,7 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v25" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v26" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';
@@ -314,14 +314,14 @@
         if (!plot) return;
         if (btn.dataset.mode === "harvest" && orchardPlotStatus(plot).mature) {
           sfx("victory"); sdk?.happytime?.();
-          plot.plantedAt = Date.now();
+          journey.garden.plots = journey.garden.plots.filter(p => p.id !== pid);
+          journey.garden.planted = journey.garden.plots.length;
           journey.garden.fruits += 1;
-          journey.garden.saplings += 1;
           journey.energy = J.normalizeEnergy(journey.energy);
           const gain = Math.min(3, J.CAP - journey.energy.value);
           if (gain > 0) journey.energy = J.addEnergy(journey.energy, gain);
           else addStars(2);
-          curOrchardFb = { key: "果实丰收！获得 🍎 果实×1、🌱 树苗×1。" };
+          curOrchardFb = { key: "采摘丰收！获得 🍎 果实×1，地块已腾空可重种。" };
           tickJourney(); board(); saveGame(); renderHomeBody();
         } else if (journey.garden.flowers > 0) {
           sfx("assemble");
@@ -488,12 +488,13 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v25" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v26" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';
         }).join("");
 
+        const plantableCount = Math.min(Math.max(0, 6 - plots.length), journey.garden.saplings);
         drawerEl.innerHTML = closeBtn +
           '<div class="farm-stage">' +
             '<div class="farm-header">' +
@@ -510,39 +511,60 @@
               (maturePlots.length
                 ? '<button type="button" id="gh-harvest-all" class="farm-btn is-gold">🌟 ' + t("一键收获 ({n})", { n: maturePlots.length }) + '</button>'
                 : '') +
+              (plantableCount > 0
+                ? '<button type="button" id="gh-plant-all" class="farm-btn is-green">🌱 ' + t("一键播种 ({n})", { n: plantableCount }) + '</button>'
+                : '') +
               '<button type="button" id="gh-eat" class="farm-btn" ' + (!journey.garden.fruits || journey.energy.value >= J.CAP ? "disabled" : "") + '>🍎 ' + t("吃果 +2体力") + '</button>' +
               '<button type="button" id="gh-buff" class="farm-btn" ' + (!journey.garden.fruits || journey.buffs.fruitPower ? "disabled" : "") + '>⚔️ ' + t(journey.buffs.fruitPower ? "已激活 +4攻+6盾" : "备战 +4攻+6盾") + '</button>' +
             '</div>' +
             (feedbackMsg ? '<p class="tool-status" style="margin:6px 0 0;color:#fde68a">' + t(feedbackMsg.key, resolveParams(feedbackMsg.params)) + '</p>' : "") +
           '</div>';
 
+        const plantSaplings = (count = 1) => {
+          const room = Math.max(0, 6 - journey.garden.plots.length);
+          const n = Math.min(count, room, journey.garden.saplings);
+          if (n <= 0) return 0;
+          const speedup = (journey.baseBuildings?.greenhouse || 0) * 60000;
+          const cycleMs = Math.max(240000, ORCHARD_CYCLE_MS - speedup);
+          for (let k = 0; k < n; k++) {
+            journey.garden.saplings--;
+            journey.garden.plots.push({ id: Date.now() + Math.floor(Math.random() * 9999) + k, plantedAt: Date.now(), cycleMs });
+          }
+          journey.garden.planted = journey.garden.plots.length;
+          return n;
+        };
+
         drawerEl.querySelector("#base-drawer-close").onclick = () => onCloseDrawer?.();
         drawerEl.querySelectorAll("[data-farm-plant]").forEach((btn) => {
           btn.onclick = () => {
-            if (!journey.garden.saplings || plots.length >= 6) return;
+            if (!plantSaplings(1)) return;
             sfx("assemble");
-            journey.garden.saplings--;
-            journey.garden.planted = Math.min(6, plots.length + 1);
-            const speedup = (journey.baseBuildings?.greenhouse || 0) * 60000;
-            journey.garden.plots.push({ id: Date.now() + Math.floor(Math.random() * 999), plantedAt: Date.now(), cycleMs: Math.max(240000, ORCHARD_CYCLE_MS - speedup) });
             feedbackMsg = { key: "已在温室种下新树苗！" };
             board(); saveGame(); onRefresh3D?.();
           };
         });
+        drawerEl.querySelector("#gh-plant-all")?.addEventListener("click", () => {
+          const n = plantSaplings(6);
+          if (!n) return;
+          sfx("assemble");
+          feedbackMsg = { key: "一键种下 {n} 棵树苗！", params: { n } };
+          board(); saveGame(); onRefresh3D?.();
+        });
         drawerEl.querySelectorAll("[data-farm-plot]").forEach((btn) => {
           btn.onclick = () => {
-            const p = plots.find((x) => x.id === Number(btn.dataset.farmPlot));
+            const pid = Number(btn.dataset.farmPlot);
+            const p = plots.find((x) => x.id === pid);
             if (!p) return;
             if (btn.dataset.mode === "harvest" && orchardPlotStatus(p).mature) {
               sfx("victory"); sdk?.happytime?.();
-              p.plantedAt = Date.now();
+              journey.garden.plots = plots.filter((x) => x.id !== pid);
+              journey.garden.planted = journey.garden.plots.length;
               journey.garden.fruits += 1;
-              journey.garden.saplings += 1;
               journey.energy = J.normalizeEnergy(journey.energy);
               const g = Math.min(3, J.CAP - journey.energy.value);
               if (g > 0) journey.energy = J.addEnergy(journey.energy, g);
               else addStars(2);
-              feedbackMsg = { key: "果实丰收！果实 ×1、树苗 ×1。" };
+              feedbackMsg = { key: "采摘丰收！果实 ×1，土地已腾空可重种。" };
               tickJourney(); board(); saveGame(); redraw();
             } else {
               if (!journey.garden.flowers) {
@@ -561,20 +583,24 @@
         });
         drawerEl.querySelector("#gh-harvest-all")?.addEventListener("click", () => {
           let harvested = 0;
+          const remaining = [];
           plots.forEach((p) => {
-            if (!orchardPlotStatus(p).mature) return;
+            if (!orchardPlotStatus(p).mature) {
+              remaining.push(p);
+              return;
+            }
             harvested++;
-            p.plantedAt = Date.now();
             journey.garden.fruits += 1;
-            journey.garden.saplings += 1;
             journey.energy = J.normalizeEnergy(journey.energy);
             const g = Math.min(3, J.CAP - journey.energy.value);
             if (g > 0) journey.energy = J.addEnergy(journey.energy, g);
             else addStars(2);
           });
           if (!harvested) return;
+          journey.garden.plots = remaining;
+          journey.garden.planted = remaining.length;
           sfx("victory"); sdk?.happytime?.();
-          feedbackMsg = { key: "一键丰收 {n} 块地！果实 +{n}、树苗 +{n}。", params: { n: harvested } };
+          feedbackMsg = { key: "一键采摘 {n} 块地！果实 +{n}，空地可点击一键播种。", params: { n: harvested } };
           tickJourney(); board(); saveGame(); redraw();
         });
         drawerEl.querySelector("#gh-eat").onclick = () => {

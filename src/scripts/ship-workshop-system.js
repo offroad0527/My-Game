@@ -670,7 +670,7 @@
               const pName = conqueredPlanetOutcome.conqueredPlanet.nameParams
                 ? t(conqueredPlanetOutcome.conqueredPlanet.name, conqueredPlanetOutcome.conqueredPlanet.nameParams)
                 : t(conqueredPlanetOutcome.conqueredPlanet.name);
-              result.rewardHeadline = "🏆 " + t("星球解放！「{planet}」已收入星球图鉴", { planet: pName });
+              result.rewardHeadline = "🏆 " + t("已攻克「{planet}」顶层！", { planet: pName });
             } else {
               result.rewardHeadline = "🏆 " + t("击退第 {floor} 关「{boss}」！已推进至第 {nextFloor} 关", {
                 floor: waveBoss.bossFloor || 5, boss: t(waveBoss.name), nextFloor: journey.highestFloor

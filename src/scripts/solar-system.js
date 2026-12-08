@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { t, onLangChange } from './i18n.js?v=cg-v25';
-import { applyDioramaEnv, createGlowSprite } from './scene3d-shared.js?v=cg-v25';
+import { t, onLangChange } from './i18n.js?v=cg-v26';
+import { applyDioramaEnv, createGlowSprite } from './scene3d-shared.js?v=cg-v26';
 
 // Orbital periods are NASA mean periods in Earth days; distances & sizes are illustrative diorama ratios.
 const planets = [

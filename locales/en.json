@@ -1871,5 +1871,15 @@
   "果实丰收！获得 🍎 果实×1、🌱 树苗×1。": "Harvested! +1 🍎 Fruit & +1 🌱 Sapling.",
   "家园庭院装扮": "Home Courtyard",
   "转向": "Flip",
-  "按住家具拖动调整摆放位置 · 繁荣度可永久强化浮岛属性": "Hold & drag furniture to arrange · Prosperity permanently boosts island stats"
+  "按住家具拖动调整摆放位置 · 繁荣度可永久强化浮岛属性": "Hold & drag furniture to arrange · Prosperity permanently boosts island stats",
+  "已攻克「{planet}」顶层！": "Conquered \"{planet}\" Summit!",
+  "确定 · 前往「{name}」": "Confirm · Travel to \"{name}\"",
+  "🔒 传送翼仅可直达已解锁楼层，请逐层攻克前置关卡！": "🔒 Warp Wings can only warp to unlocked stages — clear prior stages first!",
+  "第 {floor} 层 · 迷雾封锁": "Stage {floor} · Shrouded in Mist",
+  "请先攻克前置楼层（当前最高第 {cur} 层），拨开云雾解锁此区域！": "Clear prior stages (highest unlocked: Stage {cur}) to lift the mist and unlock this area!",
+  "采摘丰收！获得 🍎 果实×1，地块已腾空可重种。": "Harvested +1 🍎 Fruit! Plot cleared for replanting.",
+  "一键播种 ({n})": "Plant All ({n})",
+  "一键种下 {n} 棵树苗！": "Planted {n} saplings!",
+  "采摘丰收！果实 ×1，土地已腾空可重种。": "Harvested +1 🍎 Fruit! Soil plot ready for replanting.",
+  "一键采摘 {n} 块地！果实 +{n}，空地可点击一键播种。": "Harvested {n} plots! +{n} 🍎 Fruits, empty plots ready to plant."
 }

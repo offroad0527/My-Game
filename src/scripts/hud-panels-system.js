@@ -603,6 +603,17 @@
     const tickets = Math.max(0, journey.teleportTickets || 0);
     const bodyDesc = t(C.TILE_DESCRIPTIONS[spec.kind] || "");
 
+    const isLocked = f > highestFloor;
+    if (isLocked) {
+      tip.innerHTML = '<button class="tile-tip-close" aria-label="' + t("关闭说明") + '">×</button>' +
+        '<b>🔒 ' + t("第 {floor} 层 · 迷雾封锁", { floor: f }) + '</b>' +
+        '<small style="display:block;margin-top:2px;color:#475569">☁️ ' + t(spec.skyName) + '</small>' +
+        '<p>' + t("请先攻克前置楼层（当前最高第 {cur} 层），拨开云雾解锁此区域！", { cur: highestFloor }) + '</p>';
+      tip.hidden = false;
+      tip.querySelector(".tile-tip-close").onclick = () => { tip.hidden = true; setTileTipIndex(null); };
+      return;
+    }
+
     const actionBtns = [];
     if (f === highestFloor) {
       actionBtns.push(
@@ -612,10 +623,8 @@
       );
     } else if (f < highestFloor) {
       actionBtns.push('<button type="button" class="item-choice" id="tip-climb-floor">🔄 ' + t("重刷第 {floor} 层 · ⚡1", { floor: f }) + '</button>');
-    } else if (tickets <= 0) {
-      actionBtns.push('<small style="display:block;margin-top:4px;color:#b45309">🔒 ' + t("通关前置楼层或使用 🌀 任意传送翼直达！") + '</small>');
     }
-    if (tickets > 0) {
+    if (tickets > 0 && f <= highestFloor) {
       actionBtns.push('<button type="button" class="item-choice" id="tip-teleport-floor">🌀 ' + t("传送翼直达第 {floor} 层", { floor: f }) + '</button>');
     }
 
@@ -694,7 +703,7 @@
           '</div>' +
         '</div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">' +
-          '<button type="button" id="pv-next-planet" class="primary-button">🛸 ' + t("启航登陆「{name}」", { name: nextName }) + '</button>' +
+          '<button type="button" id="pv-next-planet" class="primary-button">🚀 ' + t("确定 · 前往「{name}」", { name: nextName }) + '</button>' +
           '<button type="button" id="pv-open-codex" class="item-choice">🌌 ' + t("去基地看星球图鉴") + '</button>' +
         '</div>';
       $("finish-event").hidden = false;
