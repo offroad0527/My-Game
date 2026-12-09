@@ -1,6 +1,6 @@
 /* 2.5D illustrated floating-mountain diorama for Planets 1-4 with unified props & color revival. */
-import { t, onLangChange } from "./i18n.js?v=cg-v34";
-import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v34";
+import { t, onLangChange } from "./i18n.js?v=cg-v35";
+import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v35";
 
 const ART_WIDTH = 768;
 const ART_HEIGHT = 1376;
@@ -135,8 +135,8 @@ export function createSakura25DMap(container) {
   host.className = "island-25d-host";
   host.innerHTML =
     '<div class="island-25d-stage">' +
-      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v34" draggable="false" alt="">' +
-      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v34" draggable="false" alt="">' +
+      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v35" draggable="false" alt="">' +
+      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v35" draggable="false" alt="">' +
       '<canvas class="island-25d-fx"></canvas>' +
       '<div class="island-25d-nodes"></div>' +
       '<div class="map25d-popups"></div>' +
@@ -393,6 +393,7 @@ export function createSakura25DMap(container) {
       highestFloor = 1,
       floorLevels = {},
       clearedFloors = [],
+      baseUpgradesCount = 0,
       getFloorSpec = null,
       teleportMode = false,
       animate: shouldAnimate = false,
@@ -410,7 +411,7 @@ export function createSakura25DMap(container) {
       activeSeason = seasonNorm;
       activeCoords = buildMountainCoords(maxFloors, seasonNorm);
       host.className = `island-25d-host is-season-${seasonNorm}`;
-      const imgUrl = `${theme.bg}?v=cg-v34`;
+      const imgUrl = `${theme.bg}?v=cg-v35`;
       if (dormantArt && !dormantArt.src.endsWith(imgUrl)) dormantArt.src = imgUrl;
       if (vividArt && !vividArt.src.endsWith(imgUrl)) vividArt.src = imgUrl;
       floorPieces.forEach(({ btn }) => btn.remove());
@@ -423,8 +424,7 @@ export function createSakura25DMap(container) {
     const clampedHighest = Math.min(cap, Math.max(1, Number(highestFloor) || 1));
     const curFloor = Math.min(cap, Math.max(1, Number(currentFloor) || 1));
 
-    const upgradedCount = Object.values(floorLevels || {}).filter((lv) => Number(lv) >= 2).length;
-    const pavilionAwakened = (planetCleared || clampedHighest >= cap) && (Number(homeLevel) || 0) >= 2 && upgradedCount >= 3;
+    const pavilionAwakened = (planetCleared || clampedHighest >= cap) && (Number(homeLevel) || 0) >= 2 && (Number(baseUpgradesCount) || 0) >= 3;
     const [, frontierY] = getFloorCoord(clampedHighest);
     reviveGoal = planetCleared ? 1 : Math.max(0.25, Math.min(0.88, 1 - frontierY + 0.035));
     if (!shouldAnimate) {
@@ -454,19 +454,17 @@ export function createSakura25DMap(container) {
       const isCurrent = f === curFloor;
       const isCombat = !!(spec.isBoss || spec.kind === "敌机巡逻" || spec.kind === "精英护航");
       const isClearedOnce = !isLocked && !isCombat && clearedSet.has(f);
-      const tLv = isLocked ? 1 : Math.max(1, Math.min(3, Number(floorLevels?.[f]) || 1));
-      const sig = `${tLv}|${isLocked ? 1 : 0}|${isClearedOnce ? 1 : 0}|${spec.kind}|${spec.bossTier || ""}|${spec.isPlanetFinale ? 1 : 0}`;
+      const sig = `${isLocked ? 1 : 0}|${isClearedOnce ? 1 : 0}|${spec.kind}|${spec.bossTier || ""}|${spec.isPlanetFinale ? 1 : 0}`;
       if (piece.artSig !== sig) {
         piece.artSig = sig;
-        btn.innerHTML = renderStageStructureHtml(spec, tLv, isLocked, f, isClearedOnce);
+        btn.innerHTML = renderStageStructureHtml(spec, 1, isLocked, f, isClearedOnce);
       }
       btn.classList.toggle("is-locked", isLocked);
       btn.classList.toggle("is-cleared-once", isClearedOnce);
       btn.classList.toggle("is-frontier", isFrontier);
       btn.classList.toggle("is-current", isCurrent);
       btn.classList.toggle("is-teleport", !!teleportMode);
-      btn.classList.toggle("is-lv2", !isLocked && tLv === 2);
-      btn.classList.toggle("is-lv3", !isLocked && tLv >= 3);
+      btn.classList.remove("is-lv2", "is-lv3");
     });
 
     updateAccessibilityLabels();
@@ -528,10 +526,16 @@ export function createSakura25DMap(container) {
     setTimeout(() => el.remove(), 1250);
   }
 
-  function playEffect(type) {
+  function playEffect(type, meta = null) {
     const now = performance.now();
     if (type === "siege-laser") shakeUntil = now + 700;
-    activeEffects.push({ type, start: now, duration: type === "siege-laser" ? 900 : 1550 });
+    else if (type === "turret-beam") shakeUntil = now + 520;
+    activeEffects.push({
+      type,
+      start: now,
+      duration: type === "turret-beam" ? 1150 : type === "siege-laser" ? 900 : 1550,
+      floor: Number(meta) || 1
+    });
   }
 
   function highlightTiles(floors = []) {
@@ -747,6 +751,21 @@ export function createSakura25DMap(container) {
         ctx.beginPath();
         ctx.ellipse(0.5 * stageW, 0.72 * stageH, r, r * 0.48, 0, 0, Math.PI * 2);
         ctx.stroke();
+      } else if (fx.type === "turret-beam") {
+        const [tx, ty] = getFloorCoord(fx.floor || 1);
+        const x0 = tx * stageW, y0 = (ty - 0.018) * stageH;
+        const x1 = UFO_COORD[0] * stageW, y1 = (UFO_COORD[1] + 0.01) * stageH;
+        const fade = Math.max(0, 1 - u * 0.45);
+        ctx.lineCap = "round";
+        ctx.strokeStyle = `rgba(56,189,248,${(0.45 * fade).toFixed(2)})`;
+        ctx.lineWidth = 14 * fade;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        ctx.strokeStyle = `rgba(240,253,255,${(0.95 * fade).toFixed(2)})`;
+        ctx.lineWidth = 4.5 * fade;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        ctx.strokeStyle = `rgba(253,224,71,${(0.88 * (1 - u)).toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x1, y1, 10 + u * 34, 0, Math.PI * 2); ctx.stroke();
       } else if (fx.type === "siege-laser") {
         ctx.strokeStyle = `rgba(251,113,133,${(0.92 * (1 - u)).toFixed(2)})`;
         ctx.lineWidth = 5 * (1 - u * 0.5);

@@ -870,7 +870,7 @@
 
       c.innerHTML =
         '<div class="hangar25d-shell" style="--ship-aura:' + (eqWeaponElem.color || "#38bdf8") + '">' +
-          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v34" draggable="false" alt="">' +
+          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v35" draggable="false" alt="">' +
           '<div class="hangar25d-vignette"></div>' +
           '<header class="hangar25d-top">' +
             '<div class="hangar25d-boss-pill">' +
@@ -891,7 +891,7 @@
             '<div class="hangar25d-ship-center">' +
               '<div class="hangar25d-ship-aura"></div>' +
               '<button type="button" class="hangar25d-ship-btn" data-hangar-drawer="status" aria-label="' + t("查看飞船状态") + '">' +
-                '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v34" draggable="false" alt="">' +
+                '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v35" draggable="false" alt="">' +
               '</button>' +
               '<button type="button" class="hangar25d-status-pill' + (activeDrawer === "status" ? " is-selected" : "") + '" data-hangar-drawer="status">' +
                 '📊 ' + t("飞船状态") + ' · 🛡️' + totalHp + ' ⚡' + (eqEngine.speed || 2) + ' 🔥' + totalAtk +

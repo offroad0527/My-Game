@@ -13,7 +13,7 @@ import {
   drawSkyBackdrop,
   drawWarpPortals,
   pickSafeWarpPoint
-} from "./shooter-weapons.js?v=cg-v34";
+} from "./shooter-weapons.js?v=cg-v35";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
@@ -148,16 +148,16 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
 
 function loadShooterSprites() {
   const manifest = {
-    player: "assets/shooter/player_ship.png?v=cg-v34",
-    drone: "assets/shooter/enemy_drone.png?v=cg-v34",
-    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v34",
-    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v34",
-    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v34",
-    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v34",
-    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v34",
-    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v34",
-    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v34",
-    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v34"
+    player: "assets/shooter/player_ship.png?v=cg-v35",
+    drone: "assets/shooter/enemy_drone.png?v=cg-v35",
+    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v35",
+    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v35",
+    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v35",
+    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v35",
+    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v35",
+    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v35",
+    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v35",
+    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v35"
   };
   const sprites = {};
   Object.entries(manifest).forEach(([key, src]) => {
@@ -865,7 +865,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         const ang = Math.atan2(p.y - foe.y, p.x - foe.x);
         foe.x += Math.cos(ang) * 105 * dt * foeTimeScale;
         foe.y += Math.max(85, Math.sin(ang) * 130) * dt * foeTimeScale;
-        if (Math.hypot(foe.x - p.x, foe.y - p.y) <= foe.radius + 11) {
+        if (Math.hypot(foe.x - p.x, foe.y - p.y) <= foe.radius + 20) {
           addExplosion(foe.x, foe.y, "#fb7185", 12, false);
           hitPlayer(foe.damage || Math.round(enemy.attack * 1.4));
           state.enemies.splice(i, 1);
@@ -874,7 +874,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         }
         if (foe.y > viewH + 30) { state.enemies.splice(i, 1); continue; }
       } else if (foe.blinkState === "warping") {
-        foe.blinkTimer -= dt * foeTimeScale;
+        foe.blinkTimer -= dt * Math.max(0.55, foeTimeScale);
         if (foe.blinkTimer <= 0 && foe.blinkDest) {
           foe.x = foe.blinkDest.x; foe.y = foe.blinkDest.y;
           foe.homeX = foe.blinkDest.x; foe.homeY = foe.blinkDest.y;
@@ -887,7 +887,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       } else {
         if (foe.kind === "swarmer") {
           foe.x += (foe.flankVx || 0) * dt * foeTimeScale;
-          if (foe.x < 28 || foe.x > viewW - 28) foe.flankVx = -(foe.flankVx || 120);
+          if (foe.x < 28 && foe.flankVx < 0) foe.flankVx = Math.abs(foe.flankVx || 125);
+          else if (foe.x > viewW - 28 && foe.flankVx > 0) foe.flankVx = -Math.abs(foe.flankVx || 125);
           foe.y += (88 + (enemy.planetId || 1) * 9) * dt * foeTimeScale;
           if (foe.y > viewH - 130) {
             foe.y = -32;
@@ -908,7 +909,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
           }
         }
         foe.shootCd -= dt * foeTimeScale;
-        if (foe.shootCd <= 0 && foe.y > 65) {
+        if (foe.shootCd <= 0 && foe.y > 65 && foe.x > 16 && foe.x < viewW - 16) {
           if (foe.kind === "sniper") {
             foe.shootCd = 2.6;
             state.telegraphs.push({
@@ -951,7 +952,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       ast.y += ast.vy * dt * foeTimeScale;
       ast.rot += ast.rotSpd * dt;
       if (ast.x < ast.radius || ast.x > viewW - ast.radius) ast.vx *= -1;
-      if (Math.hypot(ast.x - p.x, ast.y - p.y) <= ast.radius + 14) {
+      if (Math.hypot(ast.x - p.x, ast.y - p.y) <= ast.radius + 20) {
         addExplosion(ast.x, ast.y, "#94a3b8", 14, false);
         hitPlayer(Math.max(10, Math.round(enemy.attack * 1.4)));
         state.asteroids.splice(i, 1);
@@ -1010,7 +1011,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         }
       }
       if (boss.blinkState === "warping") {
-        boss.blinkTimer -= dt * foeTimeScale;
+        boss.blinkTimer -= dt * Math.max(0.55, foeTimeScale);
         if (boss.blinkTimer <= 0 && boss.blinkDest) {
           boss.x = boss.blinkDest.x;
           boss.y = boss.blinkDest.y;
@@ -1113,7 +1114,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         state.enemyBullets.splice(i, 1);
         continue;
       }
-      if (Math.hypot(eb.x - p.x, eb.y - p.y) <= eb.r + 5.5) {
+      if (Math.hypot(eb.x - p.x, eb.y - p.y) <= eb.r + 20) {
         state.enemyBullets.splice(i, 1);
         hitPlayer(eb.damage);
         if (ended) return;
@@ -1128,7 +1129,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       if (tl.age >= tl.warnDuration && !tl.ticked) {
         tl.ticked = true;
         triggerShake(0.18, 4.5);
-        if (Math.abs(p.x - tl.x) <= tl.width * 0.48) hitPlayer(tl.damage);
+        if (Math.abs(p.x - tl.x) <= tl.width * 0.5 + 14) hitPlayer(tl.damage);
       }
       if (tl.age >= total) state.telegraphs.splice(i, 1);
     }
@@ -1380,14 +1381,6 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       ctx.arc(p.x, p.y, 35, 0, Math.PI * 2);
       ctx.stroke();
     }
-    // Crisp dodging hitbox indicator
-    ctx.fillStyle = "#ffffff";
-    ctx.shadowColor = "#38bdf8";
-    ctx.shadowBlur = 8;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 4.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
 
     // 7. Enemy Bullets (high-contrast glowing cores on top of ships)
     state.enemyBullets.forEach((eb) => {

@@ -74,6 +74,7 @@ let journey = {
   conqueredPlanets: {},
   planetProgress: { 1: { highestFloor: 1, currentFloor: 1, focusFloor: 1, floorLevels: {}, clearedBossFloors: [], clearedFloors: [] } },
   baseBuildings: { forge: 0, hangar: 0, greenhouse: 0 },
+  exploreLevels: { 森林: 1, 海岸: 1, 遗迹: 1 },
   highestFloor: 1,
   currentFloor: 1,
   focusFloor: 1,
@@ -368,6 +369,11 @@ function loadJourney() {
         if (Number.isInteger(data.baseBuildings[k])) journey.baseBuildings[k] = Math.max(0, Math.min(3, data.baseBuildings[k]));
       });
     }
+    if (data.exploreLevels && typeof data.exploreLevels === "object") {
+      ["森林", "海岸", "遗迹"].forEach((z) => {
+        if (Number.isFinite(data.exploreLevels[z])) journey.exploreLevels[z] = Math.max(1, Math.min(3, Math.floor(data.exploreLevels[z])));
+      });
+    }
     if (data.conqueredPlanets && typeof data.conqueredPlanets === "object") {
       journey.conqueredPlanets = { ...data.conqueredPlanets };
     }
@@ -482,6 +488,12 @@ function getGalaxyBonuses() {
     if (p?.bonusType && p.bonusType in out) out[p.bonusType] += p.bonusVal || 0;
   });
   return out;
+}
+
+function getTotalBaseUpgrades() {
+  const bSum = Object.values(journey.baseBuildings || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+  const eSum = Object.values(journey.exploreLevels || {}).reduce((a, b) => a + Math.max(0, (Number(b) || 1) - 1), 0);
+  return bSum + eSum;
 }
 
 function getBaseFacilityBonus() {
@@ -828,7 +840,7 @@ function getSystemCtx() {
     getResName, getResCount, spendResCost, formatCost, formatMissingCost, formatMissingItems,
     getHomePerks, getIslandMaxHp, getIslandCurHp, getIslandArmor, getCurrentBoss,
     getAlienPartBonus, grantAlienVictoryPart, openHomeDecor3D, syncHomeRipeBadge,
-    getActivePlanet, getPlanetState, getNextBossFloorForPlanet, switchPlanet, onBossVictory, getGalaxyBonuses,
+    getActivePlanet, getPlanetState, getNextBossFloorForPlanet, switchPlanet, onBossVictory, getGalaxyBonuses, getTotalBaseUpgrades,
     openBaseHub3D, openWorkshopForModule,
     showPlanetConqueredModal: (planet) => window.HUD_PANELS?.showPlanetConqueredModal?.(getSystemCtx(), planet),
     getTileLevel, getTileNextUpgrade, formatTileUpgradeCost, canAffordTileUpgrade, upgradeTileAt,
@@ -1005,25 +1017,21 @@ const pause = milliseconds => new Promise(resolve => setTimeout(resolve, millise
 
 function triggerInstantFloor(fSpec) {
   const f = fSpec.floor;
-  const floorLv = getTileLevel(f);
-  const upBonusStars = floorLv >= 2 ? (tileUpgrades[floorLv]?.bonusStars || 0) : 0;
-  const upBonusMat = floorLv >= 2 ? (tileUpgrades[floorLv]?.bonusMat || 0) : 0;
   const matName = ({ 森林: "木料", 海岸: "导线", 遗迹: "齿轮" })[fSpec.zone] || "木料";
 
   if (fSpec.kind === "炮台岛") {
-    const gainStars = 2 + upBonusStars;
+    const gainStars = 2;
     stars += gainStars;
     $("star-count").textContent = stars;
-    journey.buffs.bossShieldBreak = Math.min(0.75, (journey.buffs.bossShieldBreak || 0) + 0.25);
-    if (upBonusMat > 0) materials[matName] += upBonusMat;
+    journey.buffs.bossShieldBreak = Math.min(0.75, (journey.buffs.bossShieldBreak || 0) + 0.30);
     sfx("shield");
-    window.ISLAND_MAP?.playEffect?.("shield-push");
-    window.ISLAND_MAP?.playFloorBurst?.(f, `⚡ +${gainStars}★ 敌盾-25%`, "#38bdf8");
-    setBoardMessage("⚡ 第 {floor} 层炮台发威！下战敌盾 -25%，收获 +{stars} 星！", { floor: f, stars: gainStars });
+    window.ISLAND_MAP?.playEffect?.("turret-beam", f);
+    window.ISLAND_MAP?.playFloorBurst?.(f, `⚡ 轰击敌舰! 护盾-30% +${gainStars}★`, "#38bdf8");
+    setBoardMessage("⚡ 轨道支援主炮齐射！已轰碎下场首领 30% 初始护盾，收获 +{stars} 星！", { floor: f, stars: gainStars });
   } else {
     const galMat = getGalaxyBonuses().mat || 0;
-    const gainStars = 2 + Math.floor(fSpec.tier / 2) + upBonusStars;
-    const gainMats = 2 + upBonusMat + galMat;
+    const gainStars = 2 + Math.floor(fSpec.tier / 2);
+    const gainMats = 2 + galMat;
     stars += gainStars;
     materials[matName] += gainMats;
     $("star-count").textContent = stars;
@@ -1058,7 +1066,7 @@ async function climbFloor(floorNum, { useTeleport = false } = {}) {
   const fSpec = getFloorSpec(f, p.id);
   if (!isCombatFloor(fSpec) && isFloorCleared(f, p.id)) {
     sfx("error");
-    setBoardMessage("✅ 第 {floor} 层为一次性事件，已完成探索！缺材料可重战战斗层或去基地「野外探险」。", { floor: f });
+    setBoardMessage("✅ 第 {floor} 层已通过！如需继续采集材料，可前往基地「野外探险」或重战战斗层。", { floor: f });
     return;
   }
   if (useTeleport) {
@@ -1174,6 +1182,7 @@ function board() {
     focusFloor: st.focusFloor ?? curF,
     floorLevels: st.floorLevels || {},
     clearedFloors: st.clearedFloors || [],
+    baseUpgradesCount: getTotalBaseUpgrades(),
     getFloorSpec,
     teleportMode,
     animate,
@@ -1222,7 +1231,6 @@ function finish(earnedStars = 0, opts = {}) {
     const p = getActivePlanet();
     const st = getPlanetState(p.id);
     const fSpec = getFloorSpec(floorNum, p.id);
-    const curLv = getTileLevel(floorNum);
     if (!isCombatFloor(fSpec)) markFloorCleared(floorNum, p.id);
     if (floorNum >= (st.highestFloor || 1) && floorNum < p.floors && !fSpec.isBoss) {
       st.highestFloor = floorNum + 1;
@@ -1232,22 +1240,9 @@ function finish(earnedStars = 0, opts = {}) {
       }
       syncActivePlanetMirrors();
     }
-    if (!skipped && curLv >= 2) {
-      const upSpec = tileUpgrades[curLv] || {};
-      bonusStars = upSpec.bonusStars || 0;
-      const bonusMat = upSpec.bonusMat || 0;
-      if (bonusStars > 0) {
-        stars += bonusStars;
-        $("star-count").textContent = stars;
-      }
-      if (bonusMat > 0) {
-        const mName = ({ 森林: "木料", 海岸: "导线", 遗迹: "齿轮" })[fSpec.zone] || "木料";
-        materials[mName] += bonusMat;
-      }
-    }
   }
   $("finish-event").hidden = false;
-  if (isFloorEvent && !skipped) renderTileUpgradeBar(earnedStars + bonusStars);
+  if (isFloorEvent && !skipped) renderTileUpgradeBar(earnedStars);
   sdk?.gameplayStop?.();
   board();
   saveGame();

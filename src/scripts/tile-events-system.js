@@ -83,7 +83,7 @@
     };
     $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
     $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-    import("./solar-system.js?v=cg-v34").then((module) => {
+    import("./solar-system.js?v=cg-v35").then((module) => {
       if (!host.isConnected || $("event-card").hidden) return;
       scene = module.mount(host); setRestView(scene);
       host.querySelector(".rest-loading").hidden = true;
@@ -125,7 +125,9 @@
               '<h3>' + t(forestResult.success ? "探索结束" : "已撤离") + '</h3>' +
               '<p>' + t(forestResult.reason) + '</p>' +
               '<p>' + (forestResult.success ? t("带回 {item} ×{loot}。", { item: t(window.FOREST_EXPLORATION.seasons[forestResult.season].item), loot: forestResult.loot }) : t("冬季未完成目标，未带回材料。")) + '</p>' +
+              (forestResult.exploreLv >= 2 ? '<p class="progress-copy">🧭 ' + t("森林探险 Lv.{lv} 加成：额外材料与 +{stars} ★！", { lv: forestResult.exploreLv, stars: forestResult.exploreLv - 1 }) + '</p>' : "") +
               (forestResult.mashupDrop ? '<p class="progress-copy">🧪 ' + t("顺手搜集混搭材料：{emoji} {name} ×1", { emoji: forestResult.mashupDrop.item.emoji, name: t(forestResult.mashupDrop.item.name) }) + '</p>' : "") +
+              (forestResult.extraDrop ? '<p class="progress-copy">🧪 ' + t("Lv.3 额外搜集：{emoji} {name} ×1", { emoji: forestResult.extraDrop.item.emoji, name: t(forestResult.extraDrop.item.name) }) + '</p>' : "") +
             '</div>' +
           '</div>';
         $("finish-event").textContent = t("返回浮岛");
@@ -164,10 +166,18 @@
       onResult: (result) => {
         journey.forestSeason = (journey.forestSeason + 1) % 4;
         journey.forestRun = null; setForestView(null);
+        const expLv = Math.max(1, Math.min(3, journey.exploreLevels?.森林 || 1));
+        let bonusStars = 0;
         if (result.success && result.loot) {
-          if (result.season === 3) materials.木料 += result.loot;
-          else journey.garden[["saplings", "flowers", "fruits"][result.season]] += result.loot;
+          const extraLoot = expLv >= 3 ? 2 : expLv >= 2 ? 1 : 0;
+          const totalLoot = result.loot + extraLoot;
+          if (result.season === 3) materials.木料 += totalLoot;
+          else journey.garden[["saplings", "flowers", "fruits"][result.season]] += totalLoot;
+          if (expLv >= 2) { bonusStars = expLv - 1; ctx.addStars?.(bonusStars); }
+          result.loot = totalLoot;
+          result.exploreLv = expLv;
           result.mashupDrop = window.MASHUP_DATA?.grantDrop?.(journey, "森林") || null;
+          if (expLv >= 3) result.extraDrop = window.MASHUP_DATA?.grantDrop?.(journey, "森林") || null;
         }
         saveGame(); renderInventory(); board();
         if (result.timeout) {
@@ -179,7 +189,7 @@
         }
         forestResult = result;
         refreshForestHeader();
-        finish();
+        finish(bonusStars);
       }
     });
     setForestView(fv);
@@ -236,18 +246,24 @@
         startPaused: true,
         onResult: (res) => {
           setRegionView(null);
-          materials.导线 += res.wires || 0;
+          const expLv = Math.max(1, Math.min(3, journey.exploreLevels?.海岸 || 1));
+          const exW = res.success && expLv >= 2 ? (expLv >= 3 ? 2 : 1) : 0;
+          const exS = res.success && expLv >= 2 ? (expLv - 1) : 0;
+          materials.导线 += (res.wires || 0) + exW;
           materials.齿轮 += res.gears || 0;
-          if (res.stars) addStars(res.stars);
+          const totalStars = (res.stars || 0) + exS;
+          if (totalStars) addStars(totalStars);
           if (Array.isArray(res.parts)) {
             res.parts.forEach((p) => { if (!bag.some((b) => b.id === p.id)) bag.push(p); });
           }
           addGuideRegion("海岸");
           let bonusCard = null;
           let mashupDrop = null;
+          let extraDrop = null;
           if (res.success) {
             bonusCard = grantTacticalCard();
             mashupDrop = window.MASHUP_DATA?.grantDrop?.(journey, "海岸") || null;
+            if (expLv >= 3) extraDrop = window.MASHUP_DATA?.grantDrop?.(journey, "海岸") || null;
           }
           renderInventory(); renderGuide();
           phase = "result";
@@ -256,10 +272,14 @@
             bodyKey: res.reasonKey,
             bodyParams: res.reasonParams,
             cardName: bonusCard?.name || null,
-            mashupDrop
+            mashupDrop,
+            extraDrop,
+            exploreLv: res.success && expLv >= 2 ? expLv : 0,
+            exMat: exW,
+            exStars: exS
           };
           renderRegion();
-          finish(res.stars || 0);
+          finish(totalStars);
         }
       });
       setRegionView(rv);
@@ -294,7 +314,9 @@
                 '<h3>' + t(resultState.titleKey) + '</h3>' +
                 '<p>' + t(resultState.bodyKey, resolveParams(resultState.bodyParams)) + '</p>' +
                 (resultState.cardName ? '<p class="progress-copy">🃏 ' + t("额外获赠策略卡：{card} ×1", { card: t(resultState.cardName) }) + '</p>' : "") +
+                (resultState.exploreLv >= 2 ? '<p class="progress-copy">🧭 ' + t("海岸探险 Lv.{lv} 加成：+{mat} 导线、+{stars} ★！", { lv: resultState.exploreLv, mat: resultState.exMat, stars: resultState.exStars }) + '</p>' : "") +
                 (resultState.mashupDrop ? '<p class="progress-copy">🧪 ' + t("顺手搜集混搭材料：{emoji} {name} ×1", { emoji: resultState.mashupDrop.item.emoji, name: t(resultState.mashupDrop.item.name) }) + '</p>' : "") +
+                (resultState.extraDrop ? '<p class="progress-copy">🧪 ' + t("Lv.3 额外搜集：{emoji} {name} ×1", { emoji: resultState.extraDrop.item.emoji, name: t(resultState.extraDrop.item.name) }) + '</p>' : "") +
               '</div>' +
             '</div>';
           $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t("返回浮岛");
@@ -333,8 +355,11 @@
             },
             onResult: (res = {}) => {
               setRegionView(null);
-              const totalGears = 2 + (res?.extraGears || 0);
-              const extraStars = res?.bonusStars || 0;
+              const expLv = Math.max(1, Math.min(3, journey.exploreLevels?.遗迹 || 1));
+              const exG = expLv >= 3 ? 2 : expLv >= 2 ? 1 : 0;
+              const exS = expLv >= 2 ? (expLv - 1) : 0;
+              const totalGears = 2 + (res?.extraGears || 0) + exG;
+              const extraStars = (res?.bonusStars || 0) + exS;
               materials.齿轮 += totalGears;
               if (extraStars > 0) addStars(extraStars);
               const all = D.items.flatMap((x) => x.parts), unowned = all.filter((p) => !bag.some((b) => b.id === p.id));
@@ -350,6 +375,7 @@
               addGuideRegion("遗迹");
               const bonusCard = grantTacticalCard();
               const mashupDrop = window.MASHUP_DATA?.grantDrop?.(journey, "遗迹") || null;
+              const extraDrop = expLv >= 3 ? (window.MASHUP_DATA?.grantDrop?.(journey, "遗迹") || null) : null;
               renderInventory(); renderGuide();
               phase = "result";
               resultState = {
@@ -361,7 +387,11 @@
                   bonus: t(bonusKey, resolveParams(bonusParams))
                 },
                 cardName: bonusCard.name,
-                mashupDrop
+                mashupDrop,
+                extraDrop,
+                exploreLv: expLv >= 2 ? expLv : 0,
+                exG,
+                exS
               };
               renderRegion();
               finish(extraStars);
@@ -379,7 +409,9 @@
               '<h3>' + t(resultState.titleKey) + '</h3>' +
               '<p>' + t(resultState.bodyKey, resolveParams(resultState.bodyParams)) + '</p>' +
               (resultState.cardName ? '<p class="progress-copy">🃏 ' + t("额外获赠策略卡：{card} ×1", { card: t(resultState.cardName) }) + '</p>' : "") +
+              (resultState.exploreLv >= 2 ? '<p class="progress-copy">🧭 ' + t("遗迹探险 Lv.{lv} 加成：+{mat} 齿轮、+{stars} ★！", { lv: resultState.exploreLv, mat: resultState.exG, stars: resultState.exS }) + '</p>' : "") +
               (resultState.mashupDrop ? '<p class="progress-copy">🧪 ' + t("顺手搜集混搭材料：{emoji} {name} ×1", { emoji: resultState.mashupDrop.item.emoji, name: t(resultState.mashupDrop.item.name) }) + '</p>' : "") +
+              (resultState.extraDrop ? '<p class="progress-copy">🧪 ' + t("Lv.3 额外搜集：{emoji} {name} ×1", { emoji: resultState.extraDrop.item.emoji, name: t(resultState.extraDrop.item.name) }) + '</p>' : "") +
             '</div>' +
           '</div>';
         $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t("返回浮岛");

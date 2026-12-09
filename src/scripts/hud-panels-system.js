@@ -604,52 +604,22 @@
   }
 
   function renderTileUpgradeBar(ctx, earnedStars = 0) {
-    const {
-      $, t, sfx, sdk, getActiveFloorNum, getJourney, getTileLevel,
-      getTileNextUpgrade, formatTileUpgradeCost, canAffordTileUpgrade, upgradeTileAt, addStars, saveGame
-    } = ctx;
+    const { $, t, sfx, sdk, getActiveFloorNum, addStars, saveGame } = ctx;
     const card = $("event-card");
     const floorNum = getActiveFloorNum ? getActiveFloorNum() : 0;
-    if (!card || card.hidden || floorNum < 1) return;
+    if (!card || card.hidden) return;
+    card.querySelectorAll(".tile-upgrade-bar").forEach((el) => el.remove());
+    if (floorNum < 1 || earnedStars <= 0) return;
     const k = card.dataset.kind;
     if (!k || k === "回退格" || k === "飞船工坊" || k === "家园" || k === "家园装扮" || k === "悠闲格" || k === "急救" || k === "幸运骰子") return;
-    card.querySelectorAll(".tile-upgrade-bar").forEach((el) => el.remove());
 
-    const journey = getJourney();
     const bar = document.createElement("div");
     bar.className = "tile-upgrade-bar";
     let doubled = false;
-    let upgradedThisVisit = false;
-
     const rebuild = () => {
-      const curLv = getTileLevel(floorNum);
-      const tileBonusStars = curLv >= 3 ? 4 : curLv === 2 ? 2 : 0;
-      const u = getTileNextUpgrade(floorNum);
-      const homeLocked = u && (journey.homeLevel || 0) < (u.reqHomeLevel || 0);
-      const canUp = u && !upgradedThisVisit && canAffordTileUpgrade(u);
-      const upCostText = u ? formatTileUpgradeCost(u) : "";
-      let actionMarkup = '<span class="perk-chip">👑 ' + t("鎏金星际奇观已满级（通关+{stars}★ +{mat}材料）", { stars: 4, mat: 2 }) + '</span>';
-      if (upgradedThisVisit) {
-        actionMarkup = '<span class="perk-chip">✅ ' + t("本次闯关已升级地标") + '</span>';
-      } else if (u && homeLocked) {
-        actionMarkup = '<button type="button" class="item-choice" disabled>🔒 ' + t("需基地 Lv.{req} 解锁升至 Lv.{lv}（{cost}）", { req: u.reqHomeLevel, lv: u.targetLv, cost: upCostText }) + '</button>';
-      } else if (u) {
-        actionMarkup = '<button type="button" id="event-upgrade-tile" class="item-choice" ' + (canUp ? '' : 'disabled') + '>⬆️ ' + t("升级至「{name}」Lv.{lv}（{cost} · 立刻获 +{stars}★ +{mat}材料）", { name: t(u.label || "前哨站"), lv: u.targetLv, cost: upCostText, stars: u.bonusStars || 0, mat: u.bonusMat || 0 }) + '</button>';
-      }
-      bar.innerHTML =
-        '<span>🏗️ <b>' + t("第 {floor} 层 · Lv.{lv}/3", { floor: floorNum, lv: curLv }) + '</b>' + (tileBonusStars ? ' · +' + tileBonusStars + '★' : '') + '</span>' +
-        actionMarkup +
-        (earnedStars > 0 && !doubled
-          ? '<button type="button" id="event-double-stars" class="item-choice">🎬 ' + t("看广告本关 +{n}★ 翻倍", { n: earnedStars }) + '</button>'
-          : '');
-
-      bar.querySelector("#event-upgrade-tile")?.addEventListener("click", () => {
-        if (upgradedThisVisit) return;
-        if (upgradeTileAt(floorNum)) {
-          upgradedThisVisit = true;
-          rebuild();
-        }
-      });
+      bar.innerHTML = doubled
+        ? '<span class="perk-chip">✨ ' + t("已领取本关 +{n}★ 双倍奖励！", { n: earnedStars }) + '</span>'
+        : '<button type="button" id="event-double-stars" class="item-choice">🎬 ' + t("看广告本关 +{n}★ 翻倍", { n: earnedStars }) + '</button>';
       bar.querySelector("#event-double-stars")?.addEventListener("click", async () => {
         const btn = bar.querySelector("#event-double-stars");
         if (btn) btn.disabled = true;
@@ -664,20 +634,15 @@
       });
     };
     rebuild();
-
     const sheet = $("event-content").querySelector(".result3d-sheet");
-    if (card.classList.contains("is-fullscreen-3d") && sheet) {
-      sheet.appendChild(bar);
-    } else {
-      card.insertBefore(bar, $("finish-event"));
-    }
+    if (card.classList.contains("is-fullscreen-3d") && sheet) sheet.appendChild(bar);
+    else card.insertBefore(bar, $("finish-event"));
   }
 
   function renderTileTip(ctx, floorNum) {
     const {
-      $, t, sfx, C, getFloorSpec, getJourney, getTileLevel,
-      getTileNextUpgrade, formatTileUpgradeCost, canAffordTileUpgrade, upgradeTileAt,
-      climbFloor, setTileTipIndex, getPreviewMode, enterPreviewTile
+      $, t, sfx, C, getFloorSpec, getJourney,
+      climbFloor, setTileTipIndex, getPreviewMode, enterPreviewTile, openBaseHub3D
     } = ctx;
     const f = Math.max(1, Number(floorNum) || 1);
     const tip = $("tile-tip");
@@ -686,11 +651,6 @@
     const journey = getJourney();
     const highestFloor = journey.highestFloor || 1;
     const spec = getFloorSpec ? getFloorSpec(f) : { floor: f, kind: "森林关", skyName: "春日樱云", isBoss: f % 5 === 0 };
-    const tLv = getTileLevel(f);
-    const up = getTileNextUpgrade(f);
-    const upCostText = up ? formatTileUpgradeCost(up) : "";
-    const homeLocked = up && (journey.homeLevel || 0) < (up.reqHomeLevel || 0);
-    const canUp = up && canAffordTileUpgrade(up);
     const tickets = Math.max(0, journey.teleportTickets || 0);
     const bodyDesc = t(C.TILE_DESCRIPTIONS[spec.kind] || "");
     const isCombat = ctx.isCombatFloor ? ctx.isCombatFloor(spec) : !!(spec.isBoss || spec.kind === "敌机巡逻" || spec.kind === "精英护航");
@@ -709,7 +669,16 @@
 
     const actionBtns = [];
     if (isClearedOnce) {
-      actionBtns.push('<span class="tile-cleared-badge">✅ ' + t("已探索（一次性）") + '</span>');
+      if (spec.kind === "森林关" || spec.kind === "探险格") {
+        actionBtns.push(
+          '<div class="tile-cleared-note">✅ <b>' + t("本关已通过") + '</b><small>' + t("如需继续采集材料，可前往星际基地「野外探险」出发。") + '</small></div>' +
+          '<button type="button" class="primary-button" id="tip-go-base-explore">🧭 ' + t("前往基地探险") + '</button>'
+        );
+      } else if (spec.kind === "炮台岛") {
+        actionBtns.push('<span class="tile-cleared-badge">✅ ' + t("本关已通过 · 主炮已完成轰炸支援") + '</span>');
+      } else {
+        actionBtns.push('<span class="tile-cleared-badge">✅ ' + t("本关已通过 · 奖励已领取") + '</span>');
+      }
     } else if (f === highestFloor) {
       actionBtns.push(
         '<button type="button" class="primary-button" id="tip-climb-floor">' +
@@ -731,25 +700,21 @@
     const bossTag = spec.isBoss && bossTierObj
       ? ' <span class="boss-tier-pill is-' + bossTierObj.id + '">' + bossTierObj.icon + ' ' + t(bossTierObj.label) + '</span>'
       : '';
-    const lvLabel = tLv >= 3 ? t("鎏金星际奇观") : tLv === 2 ? t("银蓝前哨站") : t("初期营地");
 
-    let tipUpHtml = "";
-    if (up) {
-      if (homeLocked) {
-        tipUpHtml = '<button class="item-choice" disabled>🔒 ' + t("需基地 Lv.{req} 解锁升至 Lv.{lv}", { req: up.reqHomeLevel, lv: up.targetLv }) + '</button>';
-      } else {
-        tipUpHtml = '<button class="item-choice" data-tip-upgrade="' + f + '" ' + (canUp ? '' : 'disabled') + '>⬆️ ' + t("升级至「{name}」Lv.{lv}（{cost} · 立刻获 +{stars}★ +{mat}材料）", { name: t(up.label || "前哨站"), lv: up.targetLv, cost: upCostText, stars: up.bonusStars || 0, mat: up.bonusMat || 0 }) + '</button>';
-      }
-    }
     tip.innerHTML = '<button class="tile-tip-close" aria-label="' + t("关闭说明") + '">×</button>' +
-      '<b>' + spec.icon + ' ' + t("第 {floor} 层 · {kind}", { floor: f, kind: t(spec.kind) }) + ' · Lv.' + tLv + '/3 (' + lvLabel + ')</b>' + bossTag +
+      '<b>' + spec.icon + ' ' + t("第 {floor} 层 · {kind}", { floor: f, kind: t(spec.kind) }) + '</b>' + bossTag +
       '<small style="display:block;margin-top:2px;color:#475569">☁️ ' + t(spec.skyName) + ' · ' + t("区域：{zone}", { zone: t(spec.zone || "森林") }) + '</small>' +
       '<p>' + bodyDesc + '</p>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + actionBtns.join("") + '</div>' +
-      tipUpHtml +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' + actionBtns.join("") + '</div>' +
       (getPreviewMode() ? '<button class="item-choice" data-preview-tile="' + (f - 1) + '">' + t("进入此格试玩") + '</button>' : "");
     tip.hidden = false;
     tip.querySelector(".tile-tip-close").onclick = () => { tip.hidden = true; setTileTipIndex(null); };
+    $("tip-go-base-explore")?.addEventListener("click", () => {
+      sfx("click");
+      tip.hidden = true;
+      setTileTipIndex(null);
+      openBaseHub3D?.("explore");
+    });
     $("tip-climb-floor")?.addEventListener("click", () => {
       sfx("click");
       tip.hidden = true;
@@ -762,13 +727,6 @@
       setTileTipIndex(null);
       climbFloor(f, { useTeleport: true });
     });
-    const upBtn = tip.querySelector("[data-tip-upgrade]");
-    if (upBtn) upBtn.onclick = () => {
-      if (upgradeTileAt(f)) {
-        renderTileTip(ctx, f);
-        window.ISLAND_MAP?.playEffect?.("upgrade-glow");
-      }
-    };
     const enter = tip.querySelector("[data-preview-tile]");
     if (enter) enter.onclick = () => { tip.hidden = true; setTileTipIndex(null); enterPreviewTile(f - 1); };
   }
@@ -838,8 +796,8 @@
       const floorMax = p.floors || 15;
       const m1 = !!(journey.conqueredPlanets?.[p.id] || (st.highestFloor || 1) >= floorMax);
       const m2 = (journey.homeLevel || 0) >= 2;
-      const upCount = Object.values(st.floorLevels || {}).filter((v) => Number(v) >= 2).length;
-      const m3 = upCount >= 3;
+      const baseUps = ctx.getTotalBaseUpgrades ? ctx.getTotalBaseUpgrades() : 0;
+      const m3 = baseUps >= 3;
       const unlocked = m1 && m2 && m3;
       const todayKey = new Date().toISOString().slice(0, 10);
       journey.pavilionClaims = journey.pavilionClaims || {};
@@ -854,7 +812,7 @@
         '<div class="home-ladder">' +
           `<div class="home-tier ${m1 ? "is-done" : "is-next"}"><span>${m1 ? "✅" : "⏳"} ${t("推进至第 {n} 层唤醒全山生机", { n: floorMax })}</span><span class="home-tier-badge">${Math.min(floorMax, st.highestFloor || 1)}/${floorMax}</span></div>` +
           `<div class="home-tier ${m2 ? "is-done" : "is-next"}"><span>${m2 ? "✅" : "⏳"} ${t("星际基地建造至 Lv.2 及以上")}</span><span class="home-tier-badge">Lv.${journey.homeLevel || 0}/2</span></div>` +
-          `<div class="home-tier ${m3 ? "is-done" : "is-next"}"><span>${m3 ? "✅" : "⏳"} ${t("至少强化 3 处山阶关卡节点")}</span><span class="home-tier-badge">${Math.min(3, upCount)}/3</span></div>` +
+          `<div class="home-tier ${m3 ? "is-done" : "is-next"}"><span>${m3 ? "✅" : "⏳"} ${t("在基地累计升级设施或探险等级 3 次")}</span><span class="home-tier-badge">${Math.min(3, baseUps)}/3</span></div>` +
         '</div>' +
         '<div class="goal-card" style="margin-top:10px">' +
           `<b>🎁 ${t("每日秘境贡礼")}</b>` +

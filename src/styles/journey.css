@@ -784,5 +784,11 @@
 .tile-tip-close{color:#94a3b8!important}
 .tile-tip .item-choice{background:rgba(30,52,86,.88);border-color:rgba(125,211,252,.35);color:#e0f2fe}
 .tile-cleared-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,.22);border:1px solid rgba(52,211,153,.45);color:#6ee7b7;font-size:10px;font-weight:800}
+.tile-cleared-note{display:flex;flex-direction:column;gap:2px;width:100%;padding:6px 9px;border-radius:10px;background:rgba(16,185,129,.16);border:1px solid rgba(52,211,153,.38);color:#d1fae5;font-size:10.5px}
+.tile-cleared-note b{color:#6ee7b7}
+.tile-cleared-note small{color:#a7f3d0!important;font-size:10px;line-height:1.35}
+.base-explore-upgrade-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:7px;border-top:1px dashed rgba(148,163,184,.22)}
+.base-explore-upgrade-row small{font-size:10px;color:#fde68a}
+.base-explore-upgrade-row .item-choice{padding:4px 9px;font-size:10px}
 .map25d-piece.is-cleared-once .map25d-prop-img{filter:saturate(.78) brightness(.9) drop-shadow(0 2px 3px rgba(10,25,38,.32))}
 .map25d-piece.is-cleared-once .map25d-num-stone{border-color:#34d399;color:#a7f3d0}

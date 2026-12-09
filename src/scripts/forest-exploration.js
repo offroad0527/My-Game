@@ -1,5 +1,5 @@
 /**
- * Fullscreen 2.5D Illustrated Four-Season Forest Exploration Scene (cg-v34).
+ * Fullscreen 2.5D Illustrated Four-Season Forest Exploration Scene (cg-v35).
  * Automatic Spring -> Summer -> Autumn -> Winter cycle with mystery prepare phase,
  * seasonal weather & lighting, active Blanket / Bug Spray skills, and tap/WASD explorer.
  */
@@ -61,7 +61,7 @@ function buildTreeMarkup(seasonIdx, mystery) {
   const src = mystery ? TREE_SPRITES[1] : (TREE_SPRITES[seasonIdx] || TREE_SPRITES[1]);
   return (
     '<span class="forest25d-tree-shadow"></span>' +
-    '<img class="forest25d-tree-img' + (mystery ? " is-mystery" : "") + '" src="' + src + '?v=cg-v34" draggable="false" alt="">'
+    '<img class="forest25d-tree-img' + (mystery ? " is-mystery" : "") + '" src="' + src + '?v=cg-v35" draggable="false" alt="">'
   );
 }
 
@@ -83,12 +83,12 @@ function mount({ container, run, save, onResult, onEscape }) {
   container.innerHTML =
     '<div class="scene3d-shell forest-3d-wrap exp25d-shell" data-season="' + (run.phase === "prepare" ? "mystery" : run.season) + '" data-warmth="' + Math.round(run.warmth ?? 100) + '" data-loot="' + (run.loot || 0) + '">' +
       '<div class="exp25d-stage" id="forest-stage">' +
-        '<img class="exp25d-bg is-season-' + (run.phase === "prepare" ? "mystery" : run.season) + '" id="forest-bg" src="assets/explore/forest-glade-bg.jpg?v=cg-v34" draggable="false" alt="">' +
+        '<img class="exp25d-bg is-season-' + (run.phase === "prepare" ? "mystery" : run.season) + '" id="forest-bg" src="assets/explore/forest-glade-bg.jpg?v=cg-v35" draggable="false" alt="">' +
         '<div class="exp25d-entities" id="forest-entities"></div>' +
         '<div class="exp25d-explorer" id="forest-player">' +
           '<div class="exp25d-player-shield" id="forest-player-shield" hidden></div>' +
           '<div class="exp25d-warmth-bar" id="forest-warmth-bar" hidden><i id="forest-warmth-fill"></i></div>' +
-          '<img src="assets/props/explorer.png?v=cg-v34" draggable="false" alt="">' +
+          '<img src="assets/props/explorer.png?v=cg-v35" draggable="false" alt="">' +
           '<span class="exp25d-gear-tag" id="forest-scarf-tag" hidden>🧣</span>' +
           '<span class="exp25d-gear-tag is-ice" id="forest-ice-tag" hidden>🧊</span>' +
         '</div>' +

@@ -160,7 +160,7 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v34" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v35" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';
@@ -402,6 +402,12 @@
 
       if (tab === "explore") {
         drawerEl.classList.remove("is-farm-drawer");
+        if (!journey.exploreLevels) journey.exploreLevels = { 森林: 1, 海岸: 1, 遗迹: 1 };
+        const EXPLORE_UPGRADES = {
+          森林: [null, null, { cost: { 木料: 2 }, stars: 4, perk: "结算 +1 收获 +1 ★" }, { cost: { 木料: 3, alloyBeam: 1 }, stars: 8, perk: "结算 +2 收获 +2 ★ · 额外混搭材料" }],
+          海岸: [null, null, { cost: { 导线: 2 }, stars: 4, perk: "结算 +1 导线 +1 ★" }, { cost: { 导线: 3, warpCoil: 1 }, stars: 8, perk: "结算 +2 导线 +2 ★ · 额外混搭材料" }],
+          遗迹: [null, null, { cost: { 齿轮: 2 }, stars: 4, perk: "结算 +1 齿轮 +1 ★" }, { cost: { 齿轮: 3, titaniumPlate: 1 }, stars: 8, perk: "结算 +2 齿轮 +2 ★ · 额外混搭材料" }]
+        };
         const zones = [
           { zone: "森林", icon: "🌲", name: "四季森林", res: "木料 / 树苗 / 花卉 / 果实", drop: "🌀 电风扇 · 💡 台灯 · 🌶️ 辣椒核心 · 🦘 弹簧腿" },
           { zone: "海岸", icon: "🌊", name: "海岸潮汐", res: "导线 / 漂流基础零件", drop: "🍞 烤面包机 · 📻 收音机 · 🧲 强磁线圈 · 🧊 液氮胶囊" },
@@ -409,20 +415,50 @@
         ];
         drawerEl.innerHTML = closeBtn +
           '<h3>🧭 ' + t("野外探险传送门") + '</h3>' +
-          '<p class="progress-copy">' + t("无需在星图苦苦翻找！消耗 1 点体力即可随时飞赴各探索区采集木料、导线、齿轮及混搭材料。") + '</p>' +
+          '<p class="progress-copy">' + t("消耗 1 点体力即可随时飞赴各探索区采集材料；升级探险等级可永久提高对应副本产出！") + '</p>' +
+          (feedbackMsg ? '<p class="tool-status" style="margin:4px 0">' + t(feedbackMsg.key, resolveParams(feedbackMsg.params)) + '</p>' : "") +
           '<div class="planet-codex-list">' +
-            zones.map((z) =>
-              '<div class="planet-codex-card base-explore-card">' +
+            zones.map((z) => {
+              const eLv = Math.max(1, Math.min(3, journey.exploreLevels[z.zone] || 1));
+              const nxtUp = EXPLORE_UPGRADES[z.zone]?.[eLv + 1];
+              const curPerk = eLv >= 2 ? EXPLORE_UPGRADES[z.zone]?.[eLv]?.perk : "基础采集收益";
+              const missing = nxtUp ? Object.entries(nxtUp.cost).filter(([n, c]) => getResCount(n) < c) : [];
+              const canUp = nxtUp && !missing.length && getStars() >= nxtUp.stars;
+              const upHtml = nxtUp
+                ? '<div class="base-explore-upgrade-row"><small>✨ ' + t("下级：") + t(nxtUp.perk) + '</small><button type="button" class="item-choice" data-up-explore="' + z.zone + '" ' + (canUp ? "" : "disabled") + '>⬆️ ' + t("升至 Lv.{lv}（{cost}）", { lv: eLv + 1, cost: formatCost(nxtUp.cost) + " + " + t("星币 ×{count}", { count: nxtUp.stars }) }) + '</button></div>'
+                : '<div class="base-explore-upgrade-row"><span class="perk-chip">👑 ' + t("探险等级已满 · {perk}", { perk: t(curPerk) }) + '</span></div>';
+              return '<div class="planet-codex-card base-explore-card">' +
                 '<div class="planet-codex-head">' +
                   '<span class="planet-orb-badge" style="background:rgba(14,165,233,.28)">' + z.icon + '</span>' +
-                  '<div><b>' + t(z.name) + '</b><small>' + t("常规产出：{res}", { res: t(z.res) }) + '</small></div>' +
+                  '<div><b>' + t(z.name) + ' <span class="home-tier-badge">Lv.' + eLv + '/3</span></b><small>' + t("常规产出：{res}", { res: t(z.res) }) + ' · ' + t(curPerk) + '</small></div>' +
                   '<button type="button" class="primary-button" data-base-explore="' + z.zone + '">🚀 ' + t("出发 · ⚡1") + '</button>' +
                 '</div>' +
                 '<div class="perk-chip-row"><span class="perk-chip">🧪 ' + t("混搭掉落：{drop}", { drop: t(z.drop) }) + '</span></div>' +
-              '</div>'
-            ).join("") +
+                upHtml +
+              '</div>';
+            }).join("") +
           '</div>';
         drawerEl.querySelector("#base-drawer-close").onclick = () => onCloseDrawer?.();
+        drawerEl.querySelectorAll("[data-up-explore]").forEach((btn) => {
+          btn.onclick = () => {
+            const zone = btn.dataset.upExplore;
+            const curLv = Math.max(1, Math.min(3, journey.exploreLevels[zone] || 1));
+            const spec = EXPLORE_UPGRADES[zone]?.[curLv + 1];
+            if (!spec) return;
+            const missing = Object.entries(spec.cost).filter(([n, c]) => getResCount(n) < c);
+            if (missing.length || getStars() < spec.stars) {
+              sfx("error");
+              feedbackMsg = { key: "还缺：{items}", params: { items: formatMissingItems(missing, spec.stars - getStars()) } };
+              redraw();
+              return;
+            }
+            sfx("victory"); sdk?.happytime?.();
+            spendResCost(spec.cost); addStars(-spec.stars);
+            journey.exploreLevels[zone] = curLv + 1;
+            feedbackMsg = { key: "🧭 {zone}探险已升至 Lv.{lv}！", params: { zone: t(zone), lv: curLv + 1 } };
+            renderInventory(); board(); saveGame(); onRefresh3D?.();
+          };
+        });
         drawerEl.querySelectorAll("[data-base-explore]").forEach((btn) => {
           btn.onclick = () => {
             const zone = btn.dataset.baseExplore;
@@ -556,7 +592,7 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v34" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v35" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';
