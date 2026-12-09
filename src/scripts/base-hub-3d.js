@@ -1,5 +1,5 @@
 /* Fullscreen Interactive 2.5D Star Base Harbor: seamless illustrated diorama + clickable facilities & orbiting planet gems. */
-import { t } from "./i18n.js?v=cg-v31";
+import { t } from "./i18n.js?v=cg-v32";
 
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
 
@@ -20,7 +20,7 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
     '<div class="base3d-wrap">' +
       '<div class="base25d-host" id="base25d-host">' +
         '<div class="base25d-stage" id="base25d-stage">' +
-          '<img class="base25d-art" src="assets/base-starport-bg.jpg?v=cg-v31" draggable="false" alt="">' +
+          '<img class="base25d-art" src="assets/base-starport-bg.jpg?v=cg-v32" draggable="false" alt="">' +
           '<canvas class="base25d-fx" id="base25d-fx"></canvas>' +
           '<div class="base25d-nodes" id="base25d-nodes"></div>' +
         '</div>' +
@@ -91,7 +91,7 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
         `<button type="button" class="base25d-fac-btn${isAct ? " is-active" : ""}" data-fac="${fac.id}" ` +
           `style="left:${(fac.x * 100).toFixed(2)}%;top:${(fac.y * 100).toFixed(2)}%;z-index:${Math.round(fac.y * 100)}">` +
           `<span class="base25d-fac-shadow"></span>` +
-          `<img class="base25d-fac-img" src="${fac.file}?v=cg-v31" style="--fac-w:${fac.w}px;--fac-h:${fac.h}px" draggable="false" alt="">` +
+          `<img class="base25d-fac-img" src="${fac.file}?v=cg-v32" style="--fac-w:${fac.w}px;--fac-h:${fac.h}px" draggable="false" alt="">` +
           `<span class="base25d-fac-tag">${tFn(fac.label)}${lvTag ? `<em>${lvTag}</em>` : ""}</span>` +
         `</button>`
       );

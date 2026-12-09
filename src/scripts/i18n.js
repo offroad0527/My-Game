@@ -49,7 +49,7 @@ async function loadDictionary(lang) {
     return {};
   }
   try {
-    const url = new URL(`../../locales/${lang}.json?v=cg-v31`, import.meta.url);
+    const url = new URL(`../../locales/${lang}.json?v=cg-v32`, import.meta.url);
     const response = await fetch(url);
     return response.ok ? await response.json() : {};
   } catch {

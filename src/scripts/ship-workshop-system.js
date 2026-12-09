@@ -814,7 +814,7 @@
           '<div class="hangar-grid-bg"></div>' +
           '<div class="hangar-ship-core">' +
             '<div class="hangar-ship-aura"></div>' +
-            '<img class="hangar-ship-img" src="assets/shooter/player_ship.png?v=cg-v31" draggable="false" alt="">' +
+            '<img class="hangar-ship-img" src="assets/shooter/player_ship.png?v=cg-v32" draggable="false" alt="">' +
             '<div class="hangar-ship-stats">' +
               '<span>🛡️ ' + (eqHull.hp + (perks.bonusHp || 0)) + '</span>' +
               '<span>⚡ ' + (eqEngine.speed || 2) + '</span>' +
