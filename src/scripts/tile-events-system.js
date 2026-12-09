@@ -83,7 +83,7 @@
     };
     $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
     $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-    import("./solar-system.js?v=cg-v32").then((module) => {
+    import("./solar-system.js?v=cg-v33").then((module) => {
       if (!host.isConnected || $("event-card").hidden) return;
       scene = module.mount(host); setRestView(scene);
       host.querySelector(".rest-loading").hidden = true;
@@ -331,9 +331,12 @@
               setActiveEventRefresh(null);
               sdk?.gameplayStop?.();
             },
-            onResult: () => {
+            onResult: (res = {}) => {
               setRegionView(null);
-              materials.齿轮 += 2;
+              const totalGears = 2 + (res?.extraGears || 0);
+              const extraStars = res?.bonusStars || 0;
+              materials.齿轮 += totalGears;
+              if (extraStars > 0) addStars(extraStars);
               const all = D.items.flatMap((x) => x.parts), unowned = all.filter((p) => !bag.some((b) => b.id === p.id));
               let bonusKey = "已拥有全部基础零件，额外获得 +2 星！", bonusParams = {};
               if (unowned.length) {
@@ -350,14 +353,18 @@
               renderInventory(); renderGuide();
               phase = "result";
               resultState = {
-                titleKey: "遗迹石门开启！",
-                bodyKey: "带走齿轮 ×2！{bonus}",
-                bodyParams: { bonus: t(bonusKey, resolveParams(bonusParams)) },
+                titleKey: "遗迹石门开启！密室满载而归！",
+                bodyKey: "带走齿轮 ×{gears}{starText}！{bonus}",
+                bodyParams: {
+                  gears: totalGears,
+                  starText: extraStars > 0 ? t("、星币 +{n}", { n: extraStars }) : "",
+                  bonus: t(bonusKey, resolveParams(bonusParams))
+                },
                 cardName: bonusCard.name,
                 mashupDrop
               };
               renderRegion();
-              finish();
+              finish(extraStars);
             }
           });
           setRegionView(rv);

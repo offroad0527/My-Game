@@ -2,13 +2,13 @@
  * Parallelized critical-path bootstrap: loads i18n, SDK, Three.js island diorama and core UI
  * concurrently for fast first paint, then preloads sub-scenes in the background.
  */
-import { initI18n, t, onLangChange } from "./i18n.js?v=cg-v32";
-import { initAudio, playClick } from "./audio-manager.js?v=cg-v32";
-import { initSdk } from "./sdk-manager.js?v=cg-v32";
-import "../data/game-data.js?v=cg-v32";
-import "../data/mashup-recipes.js?v=cg-v32";
-import "./game-catalog.js?v=cg-v32";
-import "./journey-rules.js?v=cg-v32";
+import { initI18n, t, onLangChange } from "./i18n.js?v=cg-v33";
+import { initAudio, playClick } from "./audio-manager.js?v=cg-v33";
+import { initSdk } from "./sdk-manager.js?v=cg-v33";
+import "../data/game-data.js?v=cg-v33";
+import "../data/mashup-recipes.js?v=cg-v33";
+import "./game-catalog.js?v=cg-v33";
+import "./journey-rules.js?v=cg-v33";
 
 initAudio();
 
@@ -21,7 +21,7 @@ function renderFallback(container) {
 await Promise.all([
   initI18n(),
   initSdk(),
-  import("./island-scene-3d.js?v=cg-v32").catch((error) => {
+  import("./island-scene-3d.js?v=cg-v33").catch((error) => {
     console.error("Island scene failed to load:", error);
     window.ISLAND_MAP = {
       stepDuration: 360,
@@ -39,32 +39,32 @@ await Promise.all([
 
 // Start preloading secondary sub-scenes immediately in background while game UI mounts
 window.__SUBSCENES_READY__ = Promise.all([
-  import("../data/quiz-bank.js?v=cg-v32"),
-  import("./scene3d-shared.js?v=cg-v32"),
-  import("./ship-salvage-3d.js?v=cg-v32"),
-  import("./challenge-games.js?v=cg-v32"),
-  import("./mashup-stage.js?v=cg-v32"),
-  import("./forest-exploration.js?v=cg-v32"),
-  import("./coast-exploration.js?v=cg-v32"),
-  import("./region-exploration.js?v=cg-v32"),
-  import("./battle-scene.js?v=cg-v32"),
-  import("./base-hub-3d.js?v=cg-v32"),
-  import("./home-decor-3d.js?v=cg-v32"),
-  import("./home-system.js?v=cg-v32"),
-  import("./ship-workshop-system.js?v=cg-v32"),
-  import("./hud-panels-system.js?v=cg-v32"),
-  import("./tile-events-system.js?v=cg-v32")
+  import("../data/quiz-bank.js?v=cg-v33"),
+  import("./scene3d-shared.js?v=cg-v33"),
+  import("./ship-salvage-3d.js?v=cg-v33"),
+  import("./challenge-games.js?v=cg-v33"),
+  import("./mashup-stage.js?v=cg-v33"),
+  import("./forest-exploration.js?v=cg-v33"),
+  import("./coast-exploration.js?v=cg-v33"),
+  import("./region-exploration.js?v=cg-v33"),
+  import("./battle-scene.js?v=cg-v33"),
+  import("./base-hub-3d.js?v=cg-v33"),
+  import("./home-decor-3d.js?v=cg-v33"),
+  import("./home-system.js?v=cg-v33"),
+  import("./ship-workshop-system.js?v=cg-v33"),
+  import("./hud-panels-system.js?v=cg-v33"),
+  import("./tile-events-system.js?v=cg-v33")
 ]);
 
 await Promise.all([
-  import("./base-hub-3d.js?v=cg-v32"),
-  import("./home-decor-3d.js?v=cg-v32"),
-  import("./home-system.js?v=cg-v32"),
-  import("./ship-workshop-system.js?v=cg-v32"),
-  import("./hud-panels-system.js?v=cg-v32"),
-  import("./tile-events-system.js?v=cg-v32")
+  import("./base-hub-3d.js?v=cg-v33"),
+  import("./home-decor-3d.js?v=cg-v33"),
+  import("./home-system.js?v=cg-v33"),
+  import("./ship-workshop-system.js?v=cg-v33"),
+  import("./hud-panels-system.js?v=cg-v33"),
+  import("./tile-events-system.js?v=cg-v33")
 ]);
-await import("./game.js?v=cg-v32");
+await import("./game.js?v=cg-v33");
 
 const bootLoader = document.getElementById("boot-loader");
 if (bootLoader) bootLoader.hidden = true;

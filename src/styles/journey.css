@@ -660,3 +660,55 @@
 .camp-reward-icon{font-size:34px;line-height:1}
 .camp-reward-box b{font-size:14px;color:#fde68a}
 .camp-reward-box p{margin:0;font-size:12px;line-height:1.55;color:#d1fae5}
+
+/* ===== Batch C (cg-v33): 2.5D Forest / Coast / Ruins 2-Act Illustrated Exploration ===== */
+.exp25d-shell{background:#091426}
+.exp25d-stage{position:relative;width:min(100%,520px);height:100%;margin:0 auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.exp25d-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;transition:filter .35s ease}
+.exp25d-bg.is-season-0{filter:saturate(1.16) brightness(1.04) hue-rotate(-6deg)}
+.exp25d-bg.is-season-1{filter:saturate(1.22) brightness(1.05)}
+.exp25d-bg.is-season-2{filter:sepia(.32) saturate(1.32) hue-rotate(-14deg) brightness(.98)}
+.exp25d-bg.is-season-3{filter:saturate(.68) brightness(1.08) hue-rotate(128deg)}
+.exp25d-bg.is-season-mystery{filter:saturate(.76) brightness(.84)}
+.exp25d-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:22}
+.exp25d-fx.is-tide-layer{z-index:8}
+.exp25d-entities,.ruins25d-gate-layer,.ruins25d-chamber-layer{position:absolute;inset:0;width:100%;height:100%;z-index:14}
+.ruins25d-chamber-layer[hidden],.ruins25d-gate-layer[hidden]{display:none}
+.exp25d-entity{position:absolute;transform:translate(-50%,-50%);border:0;background:transparent;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:manipulation}
+.forest25d-tree svg{filter:drop-shadow(0 6px 10px rgba(0,0,0,.45));transition:transform .14s ease}
+.forest25d-tree.is-shaking svg{animation:cat-sleep .28s ease-in-out}
+.exp25d-chop-pip{position:relative;margin-top:-10px;font-style:normal;padding:1px 6px;border-radius:999px;background:rgba(15,23,42,.88);border:1px solid #fbbf24;color:#fde68a;font-size:9px;font-weight:900}
+.exp25d-node,.exp25d-drop,.coast25d-mound,.ruins25d-node{width:46px;height:46px}
+.exp25d-node b,.exp25d-drop b,.coast25d-mound b,.ruins25d-node b{position:relative;font-size:24px;line-height:1;filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
+.exp25d-ring{position:absolute;width:40px;height:20px;bottom:2px;border-radius:50%;border:2px solid #86efac;background:rgba(74,222,128,.2);box-shadow:0 0 12px rgba(74,222,128,.55);animation:map25d-chest-pulse 1.6s ease-in-out infinite;pointer-events:none}
+.exp25d-ring.is-gold{border-color:#fde047;background:rgba(250,204,21,.22);box-shadow:0 0 14px rgba(250,204,21,.65)}
+.exp25d-ring.is-sand{border-color:#fde68a;background:rgba(251,191,36,.18)}
+.exp25d-ring.is-eco{border-color:#34d399;background:rgba(16,185,129,.25)}
+.coast25d-sandcap{position:absolute;width:36px;height:14px;bottom:5px;border-radius:50%;background:radial-gradient(ellipse at 40% 30%,#f5dfa2,#c9a255);box-shadow:0 2px 5px rgba(0,0,0,.3);pointer-events:none}
+.coast25d-mound.is-dimmed{opacity:.42}
+.forest25d-swarm{font-size:24px;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));animation:map25d-bob 1s ease-in-out infinite;z-index:18}
+
+.exp25d-explorer{position:absolute;z-index:19;transform:translate(-50%,-78%);width:48px;height:56px;display:grid;place-items:center;pointer-events:none;transition:left .04s linear,top .04s linear}
+.exp25d-explorer img{width:44px;height:52px;object-fit:contain;transform:scaleX(var(--facing,1));filter:drop-shadow(0 6px 8px rgba(0,0,0,.55))}
+.exp25d-player-shield{position:absolute;inset:-6px;border-radius:50%;border:2px solid #4ade80;background:radial-gradient(circle,rgba(74,222,128,.22),rgba(74,222,128,.04));box-shadow:0 0 16px rgba(74,222,128,.55)}
+.exp25d-warmth-bar{position:absolute;top:-11px;left:4px;right:4px;height:6px;border-radius:999px;background:rgba(15,23,42,.86);border:1px solid rgba(186,230,253,.55);overflow:hidden}
+.exp25d-warmth-bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#fb7185,#fbbf24,#4ade80)}
+.exp25d-gear-tag{position:absolute;top:-6px;right:-4px;font-size:15px}
+.exp25d-gear-tag[hidden],.exp25d-warmth-bar[hidden],.exp25d-player-shield[hidden]{display:none}
+
+.ruins25d-portal-glow{position:absolute;left:32%;top:43%;width:36%;height:33%;border-radius:46% 46% 6px 6px;background:radial-gradient(circle at 50% 60%,rgba(253,224,71,.78),rgba(56,189,248,.42) 60%,transparent 85%);opacity:0;transition:opacity .65s ease;pointer-events:none}
+.ruins25d-gate-layer.is-opening .ruins25d-portal-glow{opacity:1}
+.ruins25d-door-mask{position:absolute;left:33%;top:43%;width:34%;height:32%;overflow:hidden;border-radius:46% 46% 4px 4px;display:flex;pointer-events:none}
+.ruins25d-door{flex:1;height:100%;background:linear-gradient(180deg,#2e394a,#1a2230);border:1.5px solid rgba(148,163,184,.38);box-shadow:inset 0 0 14px rgba(0,0,0,.65);transition:transform .82s cubic-bezier(.22,1,.36,1)}
+.ruins25d-gate-layer.is-opening .ruins25d-door.is-left{transform:translateX(-96%)}
+.ruins25d-gate-layer.is-opening .ruins25d-door.is-right{transform:translateX(96%)}
+.ruins25d-beacon{position:absolute;transform:translate(-50%,-50%);font-size:17px;color:#64748b;text-shadow:0 0 8px rgba(0,0,0,.8);pointer-events:none;transition:transform .25s ease,color .25s ease}
+.ruins25d-beacon.is-lit{color:#38bdf8;transform:translate(-50%,-50%) scale(1.22);text-shadow:0 0 12px #38bdf8,0 0 4px #fff}
+.ruins25d-gear{position:absolute;transform:translate(-50%,-50%);border:0;background:transparent;padding:0;cursor:pointer;display:grid;place-items:center;filter:drop-shadow(0 6px 10px rgba(0,0,0,.65));touch-action:manipulation}
+.ruins25d-gear-rotor{transition:transform .22s cubic-bezier(.22,1,.36,1)}
+.ruins25d-notch{position:absolute;top:-11px;font-size:11px;color:#94a3b8;text-shadow:0 1px 3px #000}
+.ruins25d-notch.is-aligned{color:#4ade80;text-shadow:0 0 8px #4ade80}
+.ruins25d-node{width:auto;height:auto;gap:2px}
+.ruins25d-node small{position:relative;padding:1px 7px;border-radius:999px;background:rgba(9,19,38,.88);border:1px solid rgba(125,211,252,.38);color:#e2e8f0;font-size:9.5px;font-weight:800;white-space:nowrap}
+.ruins25d-node.is-locked{opacity:.72}
+.ruins25d-node.is-done small{border-color:#34d399;color:#a7f3d0}

@@ -1,5 +1,5 @@
 /**
- * 2.5D Aerospace Cutaway Alien Ship Disassembly Puzzle (cg-v32).
+ * 2.5D Aerospace Cutaway Alien Ship Disassembly Puzzle (cg-v33).
  * Authentic mechanical engineering assemblies overlaid onto the symmetrical 3:4 spacecraft cutaway:
  * - Ordered High-Voltage Busbars (高压汇流排)
  * - Hydraulic Actuator Struts with Pressure Relief Valves (液压连杆泄压阀)
@@ -326,7 +326,7 @@ function mount({ container, shipIndex = 0, planetId = null, onResult }) {
       '</div>' +
       '<div class="sal25d-board" id="sal-board">' +
         '<div class="sal25d-ship" id="sal-ship">' +
-          '<img class="sal25d-chassis-img" src="assets/salvage/alien_ship_cutaway.jpg?v=cg-v32" draggable="false" alt="">' +
+          '<img class="sal25d-chassis-img" src="assets/salvage/alien_ship_cutaway.jpg?v=cg-v33" draggable="false" alt="">' +
           '<div class="sal25d-tier-tint" style="--hull-col:' + spec.hullColor + '"></div>' +
           '<svg class="sal25d-cables" id="sal-cables" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>' +
           '<div class="sal25d-cores" id="sal-cores"></div>' +
