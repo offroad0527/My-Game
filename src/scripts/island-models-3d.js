@@ -6,7 +6,7 @@ import {
   buildSakuraMountainGroup,
   buildSakuraStaircaseSpan,
   buildSakuraSummitShrine
-} from "./sakura-mountain-3d.js?v=cg-v33";
+} from "./sakura-mountain-3d.js?v=cg-v34";
 
 export const TILE_COLORS = {
   "森林关": "#4d9b6f",

@@ -302,18 +302,19 @@
     const planet = getActivePlanet ? getActivePlanet() : { id: 1, floors: 15 };
     const highest = Math.min(planet.floors, Math.max(1, journey.highestFloor || 1));
     const tickets = Math.max(0, journey.teleportTickets || 0);
-    const startF = Math.max(1, highest - 6);
-    const endF = Math.min(planet.floors, highest + 5);
     const floors = [];
-    if (startF > 1) floors.push(1);
-    for (let f = startF; f <= endF; f++) floors.push(f);
+    for (let f = 1; f <= highest; f++) {
+      const sp = getFloorSpec ? getFloorSpec(f, planet.id) : { icon: "☁️" };
+      const isComb = ctx.isCombatFloor ? ctx.isCombatFloor(sp) : !!(sp.isBoss || sp.kind === "敌机巡逻" || sp.kind === "精英护航");
+      if (f === highest || isComb) floors.push({ f, sp });
+    }
+    const visibleFloors = floors.slice(-8);
     picker.hidden = false;
     picker.innerHTML =
-      '<span>🌀 ' + t("任意传送翼") + ' (×' + tickets + ')</span>' +
-      floors.map((f) => {
-        const sp = getFloorSpec ? getFloorSpec(f, planet.id) : { icon: "☁️" };
-        return '<button type="button" class="remote-die-btn" data-teleport-floor="' + f + '" ' + (tickets <= 0 ? "disabled" : "") + '>F' + f + ' ' + sp.icon + '</button>';
-      }).join("") +
+      '<span>🌀 ' + t("传送翼·免体力双倍战利品") + ' (×' + tickets + ')</span>' +
+      visibleFloors.map(({ f, sp }) =>
+        '<button type="button" class="remote-die-btn" data-teleport-floor="' + f + '" ' + (tickets <= 0 ? "disabled" : "") + '>F' + f + ' ' + sp.icon + '</button>'
+      ).join("") +
       '<button type="button" class="remote-die-btn is-ad-pill" id="ad-teleport-wing">🎬 ' + t("看广告领 +1 传送翼") + '</button>' +
       '<button type="button" class="remote-die-btn" id="close-remote-picker" aria-label="' + t("关闭") + '">×</button>';
     picker.querySelectorAll("[data-teleport-floor]").forEach((btn) => {
@@ -437,7 +438,7 @@
     if (sig !== lastCardsRenderSig) {
       lastCardsRenderSig = sig;
       host.innerHTML =
-        '<button type="button" id="pill-teleport-wing" class="tactical-card-btn ' + (teleportActive ? "is-active" : "") + '" title="' + t("直达当前星球任意关卡") + '" ' + (blocked ? "disabled" : "") + '>' +
+        '<button type="button" id="pill-teleport-wing" class="tactical-card-btn ' + (teleportActive ? "is-active" : "") + '" title="' + t("免体力直达前线或战斗层（战斗双倍战利品）") + '" ' + (blocked ? "disabled" : "") + '>' +
           '<span>🌀</span><span>' + t("传送翼") + '</span><em>×' + tickets + '</em>' +
         '</button>' +
         '<button type="button" id="pill-shield-card" class="tactical-card-btn ' + (shieldActive ? "is-active" : "") + '" title="' + t("下战开局 +15 护盾 · 围攻减伤 70% · 免疫故障") + '" ' + (blocked || shieldCount <= 0 || shieldActive ? "disabled" : "") + '>' +
@@ -633,7 +634,7 @@
       } else if (u && homeLocked) {
         actionMarkup = '<button type="button" class="item-choice" disabled>🔒 ' + t("需基地 Lv.{req} 解锁升至 Lv.{lv}（{cost}）", { req: u.reqHomeLevel, lv: u.targetLv, cost: upCostText }) + '</button>';
       } else if (u) {
-        actionMarkup = '<button type="button" id="event-upgrade-tile" class="item-choice" ' + (canUp ? '' : 'disabled') + '>⬆️ ' + t("升级至「{name}」Lv.{lv}（{cost} · 通关+{stars}★ +{mat}材料）", { name: t(u.label || "前哨站"), lv: u.targetLv, cost: upCostText, stars: u.bonusStars || 0, mat: u.bonusMat || 0 }) + '</button>';
+        actionMarkup = '<button type="button" id="event-upgrade-tile" class="item-choice" ' + (canUp ? '' : 'disabled') + '>⬆️ ' + t("升级至「{name}」Lv.{lv}（{cost} · 立刻获 +{stars}★ +{mat}材料）", { name: t(u.label || "前哨站"), lv: u.targetLv, cost: upCostText, stars: u.bonusStars || 0, mat: u.bonusMat || 0 }) + '</button>';
       }
       bar.innerHTML =
         '<span>🏗️ <b>' + t("第 {floor} 层 · Lv.{lv}/3", { floor: floorNum, lv: curLv }) + '</b>' + (tileBonusStars ? ' · +' + tileBonusStars + '★' : '') + '</span>' +
@@ -689,9 +690,11 @@
     const up = getTileNextUpgrade(f);
     const upCostText = up ? formatTileUpgradeCost(up) : "";
     const homeLocked = up && (journey.homeLevel || 0) < (up.reqHomeLevel || 0);
-    const canUp = up && f === journey.currentFloor && canAffordTileUpgrade(up);
+    const canUp = up && canAffordTileUpgrade(up);
     const tickets = Math.max(0, journey.teleportTickets || 0);
     const bodyDesc = t(C.TILE_DESCRIPTIONS[spec.kind] || "");
+    const isCombat = ctx.isCombatFloor ? ctx.isCombatFloor(spec) : !!(spec.isBoss || spec.kind === "敌机巡逻" || spec.kind === "精英护航");
+    const isClearedOnce = !isCombat && !!(ctx.isFloorCleared ? ctx.isFloorCleared(f) : false);
 
     const isLocked = f > highestFloor;
     if (isLocked) {
@@ -705,17 +708,23 @@
     }
 
     const actionBtns = [];
-    if (f === highestFloor) {
+    if (isClearedOnce) {
+      actionBtns.push('<span class="tile-cleared-badge">✅ ' + t("已探索（一次性）") + '</span>');
+    } else if (f === highestFloor) {
       actionBtns.push(
         '<button type="button" class="primary-button" id="tip-climb-floor">' +
           (spec.isBoss ? '⚔️ ' + t("挑战第 {floor} 层首领", { floor: f }) : '🚀 ' + t("攀登第 {floor} 层 · ⚡1", { floor: f })) +
         '</button>'
       );
-    } else if (f < highestFloor) {
-      actionBtns.push('<button type="button" class="item-choice" id="tip-climb-floor">🔄 ' + t("重刷第 {floor} 层 · ⚡1", { floor: f }) + '</button>');
+    } else if (isCombat) {
+      actionBtns.push('<button type="button" class="item-choice" id="tip-climb-floor">⚔️ ' + t("重战第 {floor} 层 · ⚡1", { floor: f }) + '</button>');
     }
-    if (tickets > 0 && f <= highestFloor) {
-      actionBtns.push('<button type="button" class="item-choice" id="tip-teleport-floor">🌀 ' + t("传送翼直达第 {floor} 层", { floor: f }) + '</button>');
+    if (!isClearedOnce && tickets > 0 && f <= highestFloor) {
+      actionBtns.push(
+        '<button type="button" class="item-choice" id="tip-teleport-floor">🌀 ' +
+          t(isCombat ? "传送翼双倍直达第 {floor} 层" : "传送翼直达第 {floor} 层", { floor: f }) +
+        '</button>'
+      );
     }
 
     const bossTierObj = spec.bossTier && C.BOSS_TIERS?.[spec.bossTier] ? C.BOSS_TIERS[spec.bossTier] : null;
@@ -728,10 +737,8 @@
     if (up) {
       if (homeLocked) {
         tipUpHtml = '<button class="item-choice" disabled>🔒 ' + t("需基地 Lv.{req} 解锁升至 Lv.{lv}", { req: up.reqHomeLevel, lv: up.targetLv }) + '</button>';
-      } else if (f !== journey.currentFloor) {
-        tipUpHtml = '<small style="display:block;margin-top:4px;color:#8a6b2e">' + t("通关或停留本层时可升级至「{name}」Lv.{lv}（{cost} · 通关+{stars}★ +{mat}材料）", { name: t(up.label || "前哨站"), lv: up.targetLv, cost: upCostText, stars: up.bonusStars || 0, mat: up.bonusMat || 0 }) + '</small>';
       } else {
-        tipUpHtml = '<button class="item-choice" data-tip-upgrade="' + f + '" ' + (canUp ? '' : 'disabled') + '>⬆️ ' + t("升级至「{name}」Lv.{lv}（{cost} · 通关+{stars}★ +{mat}材料）", { name: t(up.label || "前哨站"), lv: up.targetLv, cost: upCostText, stars: up.bonusStars || 0, mat: up.bonusMat || 0 }) + '</button>';
+        tipUpHtml = '<button class="item-choice" data-tip-upgrade="' + f + '" ' + (canUp ? '' : 'disabled') + '>⬆️ ' + t("升级至「{name}」Lv.{lv}（{cost} · 立刻获 +{stars}★ +{mat}材料）", { name: t(up.label || "前哨站"), lv: up.targetLv, cost: upCostText, stars: up.bonusStars || 0, mat: up.bonusMat || 0 }) + '</button>';
       }
     }
     tip.innerHTML = '<button class="tile-tip-close" aria-label="' + t("关闭说明") + '">×</button>' +

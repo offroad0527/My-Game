@@ -20,7 +20,7 @@ function mount({ container }) {
 
   container.innerHTML =
     '<div class="mashup-stage-wrap fusion25d-shell" data-phase="preview">' +
-      '<img class="fusion25d-bg" src="assets/workshop-fusion-bg.jpg?v=cg-v33" draggable="false" alt="">' +
+      '<img class="fusion25d-bg" src="assets/workshop-fusion-bg.jpg?v=cg-v34" draggable="false" alt="">' +
       '<canvas class="fusion25d-fx"></canvas>' +
       '<div class="fusion25d-bench">' +
         '<div class="fusion25d-slot is-left">' +
@@ -33,8 +33,8 @@ function mount({ container }) {
           '<div class="fusion25d-reveal-badge" id="fusion-reveal-badge" hidden></div>' +
           '<div class="fusion25d-reactor-rig" id="fusion-reactor-rig">' +
             '<span class="fusion25d-core-glow" id="fusion-core-glow"></span>' +
-            '<img class="fusion25d-chamber" src="assets/workshop/reactor_chamber.png?v=cg-v33" draggable="false" alt="">' +
-            '<img class="fusion25d-lid" id="fusion-reactor-lid" src="assets/workshop/reactor_lid.png?v=cg-v33" draggable="false" alt="">' +
+            '<img class="fusion25d-chamber" src="assets/workshop/reactor_chamber.png?v=cg-v34" draggable="false" alt="">' +
+            '<img class="fusion25d-lid" id="fusion-reactor-lid" src="assets/workshop/reactor_lid.png?v=cg-v34" draggable="false" alt="">' +
           "</div>" +
         "</button>" +
         '<div class="fusion25d-slot is-right">' +

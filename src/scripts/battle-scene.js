@@ -10,8 +10,10 @@ import {
   fireWeaponVolley,
   spawnBossPattern,
   drawPlayerBullet,
-  drawSkyBackdrop
-} from "./shooter-weapons.js?v=cg-v33";
+  drawSkyBackdrop,
+  drawWarpPortals,
+  pickSafeWarpPoint
+} from "./shooter-weapons.js?v=cg-v34";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
@@ -146,12 +148,16 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
 
 function loadShooterSprites() {
   const manifest = {
-    player: "assets/shooter/player_ship.png?v=cg-v33",
-    drone: "assets/shooter/enemy_drone.png?v=cg-v33",
-    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v33",
-    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v33",
-    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v33",
-    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v33"
+    player: "assets/shooter/player_ship.png?v=cg-v34",
+    drone: "assets/shooter/enemy_drone.png?v=cg-v34",
+    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v34",
+    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v34",
+    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v34",
+    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v34",
+    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v34",
+    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v34",
+    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v34",
+    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v34"
   };
   const sprites = {};
   Object.entries(manifest).forEach(([key, src]) => {
@@ -214,9 +220,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   const combatMode = enemy.combatMode || "boss";
   const skyTheme = PLANET_SKY_THEMES[enemy.planetId || 1] || PLANET_SKY_THEMES[1];
 
-  const hpFactor = combatMode === "elite" ? 6.8 : 12.5;
-  const bossMaxHp = Math.max(180, Math.round(enemy.hp * hpFactor));
-  const bossMaxShield = Math.max(0, Math.round(enemy.shield * (1 - bossShieldBreak) * (combatMode === "elite" ? 5.5 : 9.5)));
+  const hpFactor = combatMode === "elite" ? 14.5 : 26.5;
+  const bossMaxHp = Math.max(360, Math.round(enemy.hp * hpFactor));
+  const bossMaxShield = Math.max(0, Math.round(enemy.shield * (1 - bossShieldBreak) * (combatMode === "elite" ? 10.5 : 17.5)));
 
   container.innerHTML =
     '<div class="shooter-root">' +
@@ -313,6 +319,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     playerBullets: [],
     enemyBullets: [],
     telegraphs: [],
+    warpPortals: [],
     pickups: [],
     particles: [],
     floaters: []
@@ -347,43 +354,61 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   ro.observe(root);
   resize();
 
+  function beginWarp(ent, isBoss = false) {
+    const dest = pickSafeWarpPoint(viewW, viewH, state.player.x, state.player.y, Math.max(54, ent.radius + 16), 112, isBoss ? 0.56 : 0.62, 125);
+    const dur = isBoss ? 0.68 : 0.65;
+    state.warpPortals.push({ kind: "out", x: ent.x, y: ent.y, radius: ent.radius * 1.15, age: 0, duration: 0.42, color: "#c084fc" });
+    state.warpPortals.push({ kind: "in", x: dest.x, y: dest.y, radius: ent.radius * 1.25, age: 0, duration: dur, color: "#38bdf8" });
+    ent.blinkState = "warping";
+    ent.blinkTimer = dur;
+    ent.blinkDest = dest;
+    sfx("shield");
+  }
+
   function spawnEscortWave(waveNum) {
     state.enemies.length = 0;
     const margin = 46;
     const span = viewW - margin * 2;
-    const wScale = 1 + ((enemy.planetId || 1) - 1) * 0.16 + ((enemy.wave || 1) - 1) * 0.14;
+    const wScale = 1 + ((enemy.planetId || 1) - 1) * 0.18 + ((enemy.wave || 1) - 1) * 0.16;
     if (waveNum === 1) {
       for (let i = 0; i < 3; i++) {
         const homeX = margin + (span * (i + 0.5)) / 3;
+        const isSwarm = i === 1;
         state.enemies.push({
-          kind: i === 1 ? "swarmer" : "drone",
+          kind: isSwarm ? "swarmer" : "drone",
           sprite: "drone",
-          hp: Math.round((i === 1 ? 54 : 60) * wScale),
-          maxHp: Math.round((i === 1 ? 54 : 60) * wScale),
-          x: homeX,
-          y: -45 - i * 24,
+          hp: Math.round((isSwarm ? 96 : 112) * wScale),
+          maxHp: Math.round((isSwarm ? 96 : 112) * wScale),
+          shield: 0,
+          x: isSwarm ? -24 : homeX,
+          y: isSwarm ? 110 : -45 - Math.abs(i - 1) * 28,
           homeX,
           homeY: 132 + (i % 2) * 38,
+          flankVx: isSwarm ? 135 : 0,
           radius: 22,
           type: enemy.type,
-          shootCd: 0.9 + i * 0.35,
+          shootCd: 0.8 + i * 0.3,
           phase: i * 1.4,
-          hitFlash: 0
+          hitFlash: 0,
+          blinkState: "idle"
         });
       }
       if (combatMode !== "skirmish") {
         state.enemies.push({
           kind: "cruiser",
           sprite: "cruiser",
-          hp: Math.round(125 * wScale),
-          maxHp: Math.round(125 * wScale),
+          hp: Math.round(255 * wScale),
+          maxHp: Math.round(255 * wScale),
+          shield: Math.round(45 * wScale),
           x: viewW * 0.5,
           y: -85,
           homeX: viewW * 0.5,
           homeY: 196,
           radius: 30,
           type: enemy.type,
-          shootCd: 1.25,
+          shootCd: 1.1,
+          blinkCd: 4.4,
+          blinkState: "idle",
           phase: 0.4,
           hitFlash: 0
         });
@@ -392,53 +417,65 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         spawnAsteroidWave(2);
       }
     } else {
-      // Wave 2 introduces Snipers + Swarmers + Cruisers
+      // Wave 2 introduces Warp-Blink Snipers + Flanking Swarmers + Shielded Cruisers
       [0.18, 0.82].forEach((xf, i) => {
         state.enemies.push({
           kind: "sniper",
           sprite: "drone",
-          hp: Math.round(78 * wScale),
-          maxHp: Math.round(78 * wScale),
+          hp: Math.round(148 * wScale),
+          maxHp: Math.round(148 * wScale),
+          shield: 0,
           x: viewW * xf,
           y: -55 - i * 18,
           homeX: viewW * xf,
           homeY: 130,
           radius: 23,
           type: enemy.type,
-          shootCd: 1.5 + i * 0.9,
+          shootCd: 1.3 + i * 0.7,
+          blinkCd: 3.8 + i * 1.4,
+          blinkState: "idle",
           phase: i * 2.1,
           hitFlash: 0
         });
       });
-      state.enemies.push({
-        kind: "swarmer",
-        sprite: "drone",
-        hp: Math.round(62 * wScale),
-        maxHp: Math.round(62 * wScale),
-        x: viewW * 0.5,
-        y: -42,
-        homeX: viewW * 0.5,
-        homeY: 158,
-        radius: 21,
-        type: enemy.type,
-        shootCd: 0.95,
-        phase: 0.8,
-        hitFlash: 0
+      [0, 1].forEach((idx) => {
+        const fromLeft = idx === 0;
+        state.enemies.push({
+          kind: "swarmer",
+          sprite: "drone",
+          hp: Math.round(115 * wScale),
+          maxHp: Math.round(115 * wScale),
+          shield: 0,
+          x: fromLeft ? -24 : viewW + 24,
+          y: 96 + idx * 44,
+          homeX: viewW * (fromLeft ? 0.35 : 0.65),
+          homeY: 158,
+          flankVx: fromLeft ? 145 : -145,
+          radius: 21,
+          type: enemy.type,
+          shootCd: 0.85 + idx * 0.45,
+          phase: idx * 1.9,
+          hitFlash: 0,
+          blinkState: "idle"
+        });
       });
       const crSpots = combatMode === "skirmish" ? [0.5] : [0.33, 0.67];
       crSpots.forEach((xf, i) => {
         state.enemies.push({
           kind: "cruiser",
           sprite: "cruiser",
-          hp: Math.round(145 * wScale),
-          maxHp: Math.round(145 * wScale),
+          hp: Math.round(290 * wScale),
+          maxHp: Math.round(290 * wScale),
+          shield: Math.round(65 * wScale),
           x: viewW * xf,
           y: -90,
           homeX: viewW * xf,
           homeY: 205,
           radius: 30,
           type: enemy.type,
-          shootCd: 1.15 + i * 0.45,
+          shootCd: 1.05 + i * 0.4,
+          blinkCd: 4.6 + i * 1.3,
+          blinkState: "idle",
           phase: i * Math.PI,
           hitFlash: 0
         });
@@ -477,15 +514,20 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       x: viewW * 0.5,
       y: -110,
       targetY: isMini ? 162 : 168,
+      anchorX: viewW * 0.5,
+      anchorY: isMini ? 162 : 168,
       radius: isMini ? 42 : Math.round(54 * Math.min(1.22, enemy.scale || 1)),
       hp: bossMaxHp,
       maxHp: bossMaxHp,
       shield: bossMaxShield,
       maxShield: bossMaxShield,
-      bulletDamage: Math.max(10, Math.round(enemy.attack * (isMini ? 1.45 : 1.75))),
+      bulletDamage: Math.max(12, Math.round(enemy.attack * (isMini ? 1.85 : 2.15))),
       bulletColor: enemy.domeColor || "#f43f5e",
-      patternCd: isMini ? 1.25 : 1.35,
+      patternCd: isMini ? 1.05 : 1.15,
       patternIdx: 0,
+      blinkCd: 5.2,
+      blinkState: "idle",
+      phaseInvuln: 0,
       enraged: false,
       hitFlash: 0
     };
@@ -519,7 +561,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
 
   function addFloater(x, y, text, color = "#fde047") {
     if (state.floaters.length > 24) state.floaters.shift();
-    state.floaters.push({ x, y, text, color, age: 0, life: 0.72 });
+    state.floaters.push({ x: x + (Math.random() - 0.5) * 26, y, vx: (Math.random() - 0.5) * 22, text, color, age: 0, life: 0.72 });
   }
 
   function spawnPowerUp(x, y, forcedKind = null) {
@@ -553,6 +595,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   }
 
   function damageTarget(target, rawDmg, elemType, isBoss = false) {
+    if (target.phaseInvuln > 0) return;
     const mult = getElementMultiplier(elemType, target.type);
     const dmg = Math.max(2, Math.round(rawDmg * mult));
     let rem = dmg;
@@ -814,49 +857,83 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
 
     const foeTimeScale = state.chillAllLeft > 0 ? 0.35 : 1;
 
-    // Update Escort Enemies (drone / swarmer / sniper / cruiser)
+    // Update Escort Enemies (drone / swarmer / sniper / cruiser / seeker)
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const foe = state.enemies[i];
       if (foe.hitFlash > 0) foe.hitFlash = Math.max(0, foe.hitFlash - dt);
-      if (foe.kind === "swarmer") {
-        foe.x = Math.max(28, Math.min(viewW - 28, foe.homeX + Math.sin(state.elapsed * 3.1 + foe.phase) * 78));
-        foe.y += (82 + (enemy.planetId || 1) * 8) * dt * foeTimeScale;
-        if (foe.y > viewH - 130) {
-          foe.y = -32;
-          foe.homeX = 50 + Math.random() * (viewW - 100);
+      if (foe.kind === "seeker") {
+        const ang = Math.atan2(p.y - foe.y, p.x - foe.x);
+        foe.x += Math.cos(ang) * 105 * dt * foeTimeScale;
+        foe.y += Math.max(85, Math.sin(ang) * 130) * dt * foeTimeScale;
+        if (Math.hypot(foe.x - p.x, foe.y - p.y) <= foe.radius + 11) {
+          addExplosion(foe.x, foe.y, "#fb7185", 12, false);
+          hitPlayer(foe.damage || Math.round(enemy.attack * 1.4));
+          state.enemies.splice(i, 1);
+          if (ended) return;
+          continue;
         }
+        if (foe.y > viewH + 30) { state.enemies.splice(i, 1); continue; }
+      } else if (foe.blinkState === "warping") {
+        foe.blinkTimer -= dt * foeTimeScale;
+        if (foe.blinkTimer <= 0 && foe.blinkDest) {
+          foe.x = foe.blinkDest.x; foe.y = foe.blinkDest.y;
+          foe.homeX = foe.blinkDest.x; foe.homeY = foe.blinkDest.y;
+          foe.blinkState = "idle";
+          foe.blinkCd = foe.kind === "sniper" ? 4.6 : 5.2;
+          foe.shootCd = 0.12;
+          addExplosion(foe.x, foe.y, "#38bdf8", 10, true);
+        }
+        continue;
       } else {
-        const swayAmp = foe.kind === "cruiser" ? 56 : foe.kind === "sniper" ? 28 : 36;
-        const swayX = Math.sin(state.elapsed * 1.45 + foe.phase) * swayAmp;
-        foe.x += (Math.max(32, Math.min(viewW - 32, foe.homeX + swayX)) - foe.x) * Math.min(1, dt * 4.5);
-        foe.y += (foe.homeY - foe.y) * Math.min(1, dt * 3.8);
-      }
-      foe.shootCd -= dt * foeTimeScale;
-      if (foe.shootCd <= 0 && foe.y > 70) {
-        if (foe.kind === "sniper") {
-          foe.shootCd = 3.2;
-          state.telegraphs.push({
-            x: p.x, y0: foe.y + 18, width: 26, warnDuration: 1.05, fireDuration: 0.36,
-            age: 0, damage: Math.max(10, Math.round(enemy.attack * 1.6)), color: "#fb7185", ticked: false
-          });
+        if (foe.kind === "swarmer") {
+          foe.x += (foe.flankVx || 0) * dt * foeTimeScale;
+          if (foe.x < 28 || foe.x > viewW - 28) foe.flankVx = -(foe.flankVx || 120);
+          foe.y += (88 + (enemy.planetId || 1) * 9) * dt * foeTimeScale;
+          if (foe.y > viewH - 130) {
+            foe.y = -32;
+            foe.x = Math.random() < 0.5 ? -20 : viewW + 20;
+            foe.flankVx = foe.x < 0 ? 135 : -135;
+          }
         } else {
-          foe.shootCd = foe.kind === "cruiser" ? 1.8 : foe.kind === "swarmer" ? 1.55 : 2.3;
-          const aim = Math.atan2(p.y - foe.y, p.x - foe.x);
-          const spd = 165 + (enemy.wave || 1) * 10;
-          const shots = foe.kind === "cruiser" ? [-0.2, 0, 0.2] : [0];
-          shots.forEach((off) => {
-            state.enemyBullets.push({
-              x: foe.x, y: foe.y + 18, vx: Math.cos(aim + off) * spd, vy: Math.sin(aim + off) * spd,
-              r: 5.5, color: foe.kind === "cruiser" ? "#fb923c" : foe.kind === "swarmer" ? "#fde047" : "#f43f5e",
-              damage: Math.max(8, Math.round(enemy.attack * 1.25)), age: 0
+          const swayAmp = foe.kind === "cruiser" ? 56 : foe.kind === "sniper" ? 28 : 42;
+          const swayX = Math.sin(state.elapsed * 1.55 + foe.phase) * swayAmp;
+          foe.x += (Math.max(32, Math.min(viewW - 32, foe.homeX + swayX)) - foe.x) * Math.min(1, dt * 4.5);
+          foe.y += (foe.homeY - foe.y) * Math.min(1, dt * 3.8);
+        }
+        if ((foe.kind === "sniper" || foe.kind === "cruiser") && foe.y > 70) {
+          foe.blinkCd -= dt * foeTimeScale;
+          if (foe.blinkCd <= 0) {
+            beginWarp(foe, false);
+            continue;
+          }
+        }
+        foe.shootCd -= dt * foeTimeScale;
+        if (foe.shootCd <= 0 && foe.y > 65) {
+          if (foe.kind === "sniper") {
+            foe.shootCd = 2.6;
+            state.telegraphs.push({
+              x: p.x, y0: foe.y + 18, width: 28, warnDuration: 0.95, fireDuration: 0.38,
+              age: 0, damage: Math.max(11, Math.round(enemy.attack * 1.75)), color: "#fb7185", ticked: false
             });
-          });
+          } else {
+            foe.shootCd = foe.kind === "cruiser" ? 1.55 : foe.kind === "swarmer" ? 1.35 : 1.9;
+            const aim = Math.atan2(p.y - foe.y, p.x - foe.x);
+            const spd = 180 + (enemy.wave || 1) * 12;
+            const shots = foe.kind === "cruiser" ? [-0.26, 0, 0.26] : [0];
+            shots.forEach((off) => {
+              state.enemyBullets.push({
+                x: foe.x, y: foe.y + 18, vx: Math.cos(aim + off) * spd, vy: Math.sin(aim + off) * spd,
+                r: 5.5, color: foe.kind === "cruiser" ? "#fb923c" : foe.kind === "swarmer" ? "#fde047" : "#f43f5e",
+                damage: Math.max(9, Math.round(enemy.attack * 1.6)), age: 0
+              });
+            });
+          }
         }
       }
       if (foe.hp <= 0) {
         state.kills++;
         addExplosion(foe.x, foe.y, "#fb923c", 18, true);
-        dropOrbs(foe.x, foe.y, foe.kind === "cruiser" ? 5 : 3);
+        dropOrbs(foe.x, foe.y, foe.kind === "cruiser" ? 5 : foe.kind === "seeker" ? 1 : 3);
         if ((foe.kind === "cruiser" || foe.kind === "sniper") && Math.random() < 0.55) {
           spawnPowerUp(foe.x, foe.y);
         }
@@ -908,32 +985,59 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       spawnBoss();
     }
 
-    // Boss logic
+    // Boss logic (with Phase-2 shift & Quantum Warp Blink)
     const boss = state.boss;
     if (boss) {
       if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt);
-      boss.y += (boss.targetY - boss.y) * Math.min(1, dt * 3.0);
-      const ampX = Math.max(55, viewW * 0.5 - boss.radius - 26);
-      boss.x = viewW * 0.5 + Math.sin(state.elapsed * (boss.enraged ? 1.05 : 0.72)) * ampX;
+      if (boss.phaseInvuln > 0) boss.phaseInvuln = Math.max(0, boss.phaseInvuln - dt);
       if (!boss.enraged && boss.hp < boss.maxHp * 0.48) {
         boss.enraged = true;
-        state.phaseBannerText = t("🔥 敌舰狂暴超载 · 召唤伏兵护卫！");
-        state.phaseBannerLeft = 2.2;
-        addExplosion(boss.x, boss.y, "#c084fc", 18, true);
+        boss.phaseInvuln = 0.9;
+        state.enemyBullets.length = 0;
+        state.phaseBannerText = t("🔥 敌舰进入二阶段 · 空间跃迁突袭！");
+        state.phaseBannerLeft = 2.4;
+        addExplosion(boss.x, boss.y, "#c084fc", 24, true);
+        beginWarp(boss, true);
         if (combatMode === "boss" && state.enemies.length < 2) {
-          [0.24, 0.76].forEach((xf, idx) => {
+          [0, 1].forEach((idx) => {
+            const fromLeft = idx === 0;
             state.enemies.push({
-              kind: "swarmer", sprite: "drone", hp: 58, maxHp: 58,
-              x: viewW * xf, y: -35, homeX: viewW * xf, homeY: 145,
-              radius: 21, type: enemy.type, shootCd: 1.0 + idx * 0.4, phase: idx * 1.5, hitFlash: 0
+              kind: "swarmer", sprite: "drone", hp: 96, maxHp: 96, shield: 0,
+              x: fromLeft ? -22 : viewW + 22, y: 120 + idx * 36, homeX: viewW * (fromLeft ? 0.3 : 0.7), homeY: 145,
+              flankVx: fromLeft ? 135 : -135, radius: 21, type: enemy.type, shootCd: 0.9 + idx * 0.4, phase: idx * 1.5, hitFlash: 0, blinkState: "idle"
             });
           });
         }
       }
-      boss.patternCd -= dt * foeTimeScale;
-      if (boss.patternCd <= 0 && boss.y > 95) {
-        spawnBossPattern(boss, state, boss.patternIdx++);
-        boss.patternCd = boss.enraged ? 1.12 : 1.48;
+      if (boss.blinkState === "warping") {
+        boss.blinkTimer -= dt * foeTimeScale;
+        if (boss.blinkTimer <= 0 && boss.blinkDest) {
+          boss.x = boss.blinkDest.x;
+          boss.y = boss.blinkDest.y;
+          boss.anchorX = boss.blinkDest.x;
+          boss.anchorY = boss.blinkDest.y;
+          boss.blinkState = "idle";
+          boss.blinkCd = boss.enraged ? 4.0 : 5.2;
+          boss.patternCd = 0.22;
+          addExplosion(boss.x, boss.y, "#38bdf8", 20, true);
+        }
+      } else {
+        const ampX = Math.max(36, Math.min(72, viewW * 0.5 - boss.radius - 26));
+        const tx = Math.max(boss.radius + 20, Math.min(viewW - boss.radius - 20, (boss.anchorX ?? viewW * 0.5) + Math.sin(state.elapsed * (boss.enraged ? 1.1 : 0.75)) * ampX * 0.65));
+        boss.x += (tx - boss.x) * Math.min(1, dt * 3.8);
+        boss.y += ((boss.anchorY ?? boss.targetY) - boss.y) * Math.min(1, dt * 3.2);
+        if (boss.y > 90) {
+          boss.blinkCd -= dt * foeTimeScale;
+          if (boss.blinkCd <= 0) {
+            beginWarp(boss, true);
+          } else {
+            boss.patternCd -= dt * foeTimeScale;
+            if (boss.patternCd <= 0) {
+              spawnBossPattern(boss, state, boss.patternIdx++);
+              boss.patternCd = boss.enraged ? 0.98 : 1.32;
+            }
+          }
+        }
       }
       if (boss.hp <= 0) {
         state.kills++;
@@ -942,8 +1046,19 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       }
     }
 
-    // Update Player Bullets & Collisions (Enemies + Asteroids + Boss)
-    const allTargets = [...state.enemies, ...state.asteroids, ...(boss ? [boss] : [])];
+    // Update Warp Portals
+    for (let i = state.warpPortals.length - 1; i >= 0; i--) {
+      const wp = state.warpPortals[i];
+      wp.age += dt * foeTimeScale;
+      if (wp.age >= wp.duration) state.warpPortals.splice(i, 1);
+    }
+
+    // Update Player Bullets & Collisions (Visible Enemies + Asteroids + Visible Boss)
+    const allTargets = [
+      ...state.enemies.filter((e) => e.blinkState !== "warping"),
+      ...state.asteroids,
+      ...(boss && boss.blinkState !== "warping" ? [boss] : [])
+    ];
     for (let i = state.playerBullets.length - 1; i >= 0; i--) {
       const b = state.playerBullets[i];
       b.age += dt;
@@ -1074,6 +1189,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     for (let i = state.floaters.length - 1; i >= 0; i--) {
       const fl = state.floaters[i];
       fl.age += dt;
+      fl.x += (fl.vx || 0) * dt;
       fl.y -= 36 * dt;
       if (fl.age >= fl.life) state.floaters.splice(i, 1);
     }
@@ -1103,7 +1219,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     }
 
     // 1. Planet-themed orbital deep-space backdrop + aurora + frost overlay
-    drawSkyBackdrop(ctx, viewW, viewH, skyTheme, state, starsFar, starsFast, nebulaClouds);
+    const bgKey = "bg_" + (((enemy.planetId || 1) - 1) % 4 + 1);
+    drawSkyBackdrop(ctx, viewW, viewH, skyTheme, state, starsFar, starsFast, nebulaClouds, sprites[bgKey]);
+    drawWarpPortals(ctx, state.warpPortals, state.elapsed);
 
     // 2. Telegraphs & Laser Beams
     state.telegraphs.forEach((tl) => {
@@ -1183,8 +1301,25 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     });
 
     state.enemies.forEach((foe) => {
+      if (foe.blinkState === "warping") return;
+      if (foe.kind === "seeker") {
+        ctx.save();
+        ctx.translate(foe.x, foe.y);
+        ctx.fillStyle = foe.hitFlash > 0 ? "#fff" : "#fb7185";
+        ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 14, state.elapsed * 4, state.elapsed * 4 + Math.PI * 1.4); ctx.stroke();
+        ctx.restore();
+        return;
+      }
       const sz = foe.kind === "cruiser" ? 72 : 52;
       drawSprite(foe.sprite, foe.x, foe.y, sz, foe.hitFlash, state.chillAllLeft > 0);
+      if (foe.shield > 0) {
+        ctx.strokeStyle = "rgba(125,211,252,0.58)";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(foe.x, foe.y, foe.radius + 5, 0, Math.PI * 2); ctx.stroke();
+      }
       if (foe.kind === "sniper") {
         ctx.fillStyle = "#fb7185";
         ctx.beginPath(); ctx.arc(foe.x, foe.y + 8, 4.5, 0, Math.PI * 2); ctx.fill();
@@ -1201,8 +1336,10 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         ctx.fillRect(foe.x - w * 0.5, foe.y - sz * 0.52, w * Math.max(0, foe.hp / foe.maxHp), 4);
       }
     });
-    if (state.boss) {
+    if (state.boss && state.boss.blinkState !== "warping") {
       const b = state.boss;
+      ctx.save();
+      if (b.phaseInvuln > 0) ctx.globalAlpha = 0.65 + 0.3 * Math.sin(state.elapsed * 30);
       drawSprite(b.sprite, b.x, b.y, b.radius * 2.35, b.hitFlash, state.chillAllLeft > 0);
       if (b.shield > 0) {
         ctx.strokeStyle = "rgba(125, 211, 252, 0.55)";
@@ -1211,6 +1348,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         ctx.arc(b.x, b.y, b.radius + 8, 0, Math.PI * 2);
         ctx.stroke();
       }
+      ctx.restore();
     }
 
     // 6. Player Ship + Wingman Drones + Shield Aura + Crisp Hitbox Core

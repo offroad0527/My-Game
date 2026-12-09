@@ -1,6 +1,6 @@
 /* 2.5D illustrated floating-mountain diorama for Planets 1-4 with unified props & color revival. */
-import { t, onLangChange } from "./i18n.js?v=cg-v33";
-import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v33";
+import { t, onLangChange } from "./i18n.js?v=cg-v34";
+import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v34";
 
 const ART_WIDTH = 768;
 const ART_HEIGHT = 1376;
@@ -135,8 +135,8 @@ export function createSakura25DMap(container) {
   host.className = "island-25d-host";
   host.innerHTML =
     '<div class="island-25d-stage">' +
-      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v33" draggable="false" alt="">' +
-      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v33" draggable="false" alt="">' +
+      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v34" draggable="false" alt="">' +
+      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v34" draggable="false" alt="">' +
       '<canvas class="island-25d-fx"></canvas>' +
       '<div class="island-25d-nodes"></div>' +
       '<div class="map25d-popups"></div>' +
@@ -392,6 +392,7 @@ export function createSakura25DMap(container) {
       currentFloor = 1,
       highestFloor = 1,
       floorLevels = {},
+      clearedFloors = [],
       getFloorSpec = null,
       teleportMode = false,
       animate: shouldAnimate = false,
@@ -409,7 +410,7 @@ export function createSakura25DMap(container) {
       activeSeason = seasonNorm;
       activeCoords = buildMountainCoords(maxFloors, seasonNorm);
       host.className = `island-25d-host is-season-${seasonNorm}`;
-      const imgUrl = `${theme.bg}?v=cg-v33`;
+      const imgUrl = `${theme.bg}?v=cg-v34`;
       if (dormantArt && !dormantArt.src.endsWith(imgUrl)) dormantArt.src = imgUrl;
       if (vividArt && !vividArt.src.endsWith(imgUrl)) vividArt.src = imgUrl;
       floorPieces.forEach(({ btn }) => btn.remove());
@@ -445,18 +446,22 @@ export function createSakura25DMap(container) {
     pavilionBtn?.classList.toggle("is-pavilion-locked", !pavilionAwakened);
     pavilionBtn?.classList.toggle("is-pavilion-awakened", pavilionAwakened);
 
+    const clearedSet = new Set(Array.isArray(clearedFloors) ? clearedFloors.map(Number) : []);
     floorPieces.forEach((piece, f) => {
       const { btn, spec } = piece;
       const isLocked = f > clampedHighest;
       const isFrontier = f === clampedHighest;
       const isCurrent = f === curFloor;
+      const isCombat = !!(spec.isBoss || spec.kind === "敌机巡逻" || spec.kind === "精英护航");
+      const isClearedOnce = !isLocked && !isCombat && clearedSet.has(f);
       const tLv = isLocked ? 1 : Math.max(1, Math.min(3, Number(floorLevels?.[f]) || 1));
-      const sig = `${tLv}|${isLocked ? 1 : 0}|${spec.kind}|${spec.bossTier || ""}|${spec.isPlanetFinale ? 1 : 0}`;
+      const sig = `${tLv}|${isLocked ? 1 : 0}|${isClearedOnce ? 1 : 0}|${spec.kind}|${spec.bossTier || ""}|${spec.isPlanetFinale ? 1 : 0}`;
       if (piece.artSig !== sig) {
         piece.artSig = sig;
-        btn.innerHTML = renderStageStructureHtml(spec, tLv, isLocked, f);
+        btn.innerHTML = renderStageStructureHtml(spec, tLv, isLocked, f, isClearedOnce);
       }
       btn.classList.toggle("is-locked", isLocked);
+      btn.classList.toggle("is-cleared-once", isClearedOnce);
       btn.classList.toggle("is-frontier", isFrontier);
       btn.classList.toggle("is-current", isCurrent);
       btn.classList.toggle("is-teleport", !!teleportMode);

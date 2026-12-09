@@ -331,6 +331,10 @@
     "星舰首领": "本天域守门外星母舰！击败解锁下一重天域并赢取稀有配件与任意传送翼。"
   };
 
+  function isCombatFloor(spec) {
+    return !!(spec && (spec.isBoss || spec.kind === "敌机巡逻" || spec.kind === "精英护航"));
+  }
+
   window.GAME_CATALOG = Object.freeze({
     ICONS,
     ELEMENT_META,
@@ -353,6 +357,7 @@
     BOSS_TIERS,
     getBossTierForFloor,
     BASE_FACILITIES,
-    getFloorSpec
+    getFloorSpec,
+    isCombatFloor
   });
 })();

@@ -219,7 +219,7 @@
 .planet-codex-head small{font-size:10px;color:#cbd5e1}
 .planet-orb-badge{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:19px;flex-shrink:0;box-shadow:0 0 14px rgba(255,255,255,.22)}
 .planet-victory-card{display:flex;align-items:center;gap:12px}
-@media(max-width:760px){.energy-button{padding:6px 9px;font-size:11px}.energy-button span{font-size:9px}.top-note{letter-spacing:0}.board-dock{right:8px;bottom:8px;left:8px;gap:4px}.threat-bar{top:8px;width:calc(100% - 108px);max-width:calc(100% - 108px);padding:5px 7px;gap:3px;font-size:9px}.threat-head{gap:3px}.chapter-pill{max-width:86px;padding:1px 5px;font-size:8px}.threat-head b{font-size:9px;max-width:52px}.threat-meter{min-width:60px;height:4px}.threat-steps{font-size:9px}.threat-fight-btn{padding:4px 7px;font-size:9px}.tactical-cards{justify-content:space-between;gap:4px}.tactical-card-btn{flex:1 1 0;min-width:0;justify-content:center;padding:4px 4px;font-size:9px;gap:2px}.tactical-card-btn em{font-size:8px;padding:1px 4px}.board-controls{grid-template-columns:minmax(0,1fr) auto auto;gap:8px;min-height:58px}.tower-nav-btns{gap:3px}.tower-nav-btn{width:29px;height:30px;font-size:13px}.roll-copy #board-message{font-size:9px}.roll-copy #dice-result{font-size:10px}.board-controls #roll-button{padding:11px 9px;font-size:10px}.home-preview{height:190px}.home-art{width:128px;height:112px}}
+@media(max-width:760px){.energy-button{padding:6px 9px;font-size:11px}.energy-button span{font-size:9px}.top-note{letter-spacing:0}.board-dock{right:8px;bottom:8px;left:8px;gap:4px}.threat-bar{top:8px;width:calc(100% - 106px);max-width:calc(100% - 106px);padding:5px 7px;gap:3px;font-size:9px}.threat-head{gap:3px}.chapter-pill{max-width:72px;padding:1px 5px;font-size:8px}.threat-head b{font-size:9px;flex:1 1 0;max-width:none;min-width:0}.threat-meter{min-width:60px;height:4px}.threat-steps{font-size:9px}.threat-fight-btn{padding:4px 7px;font-size:9px}.tactical-cards{justify-content:space-between;gap:4px}.tactical-card-btn{flex:1 1 0;min-width:0;justify-content:center;padding:4px 4px;font-size:9px;gap:2px}.tactical-card-btn em{font-size:8px;padding:1px 4px}.board-controls{grid-template-columns:minmax(0,1fr) auto auto;gap:8px;min-height:58px}.tower-nav-btns{gap:3px}.tower-nav-btn{width:29px;height:30px;font-size:13px}.roll-copy #board-message{font-size:9px}.roll-copy #dice-result{font-size:10px}.board-controls #roll-button{padding:11px 9px;font-size:10px}.home-preview{height:190px}.home-art{width:128px;height:112px}.hud-inventory:not([open])>summary{flex-direction:column;gap:1px;padding:3px 2px;overflow:hidden}.hud-inventory:not([open])>summary .hud-icon{font-size:16px;line-height:1}.hud-inventory:not([open])>summary .hud-stars{font-size:8.5px!important;line-height:1;max-width:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b45309;font-weight:800}}
 @media(max-width:640px){.diff-photo-grid{grid-template-columns:1fr;gap:8px}.poly-part{width:100%}}
 @media(prefers-reduced-motion:reduce){.dice-cube.is-rolling,.rest-cat,.cat-tail,.cat-sleep,.rest-stars,.rewind-art,.threat-bar.is-alert,.map25d-prop-img,.map25d-explorer-img{animation:none!important}.dice-cube{transition:none}}
 /* 2.5D Illustrated Floating Mountain Map */
@@ -409,7 +409,7 @@
 .decor25d-drop-ring{position:absolute;width:48px;height:22px;border-radius:50%;transform:translate(-50%,-50%);border:2.5px solid #4ade80;background:rgba(74,222,128,.22);box-shadow:0 0 12px rgba(74,222,128,.6);pointer-events:none;z-index:80}
 .decor25d-drop-ring.is-blocked{border-color:#fb7185;background:rgba(251,113,133,.24);box-shadow:0 0 12px rgba(251,113,133,.6)}
 
-.event-panel.is-fullscreen-3d.is-workshop-3d #finish-event{display:none!important}
+.event-panel.is-fullscreen-3d.is-workshop-3d #finish-event,.event-panel.is-fullscreen-3d.is-hangar-3d #finish-event{display:none!important}
 .event-panel.is-workshop-3d .craft-quota-bar,.event-panel.is-workshop-3d .craft-extra-box{background:rgba(15,29,52,.82);border-color:rgba(125,211,252,.28);color:#e6effa}
 .event-panel.is-workshop-3d .craft-quota-bar .item-choice{flex:0 0 auto;white-space:nowrap;padding:6px 10px;font-size:11px;background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#7dd3fc;color:#fff}
 
@@ -672,11 +672,15 @@
 .exp25d-bg.is-season-mystery{filter:saturate(.76) brightness(.84)}
 .exp25d-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:22}
 .exp25d-fx.is-tide-layer{z-index:8}
-.exp25d-entities,.ruins25d-gate-layer,.ruins25d-chamber-layer{position:absolute;inset:0;width:100%;height:100%;z-index:14}
+.exp25d-entities,.ruins25d-gate-layer,.ruins25d-chamber-layer{position:absolute;inset:0;width:100%;height:100%;z-index:14;pointer-events:none}
 .ruins25d-chamber-layer[hidden],.ruins25d-gate-layer[hidden]{display:none}
+.exp25d-entity,.ruins25d-gear,.ruins25d-node{pointer-events:auto}
 .exp25d-entity{position:absolute;transform:translate(-50%,-50%);border:0;background:transparent;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:manipulation}
-.forest25d-tree svg{filter:drop-shadow(0 6px 10px rgba(0,0,0,.45));transition:transform .14s ease}
-.forest25d-tree.is-shaking svg{animation:cat-sleep .28s ease-in-out}
+.forest25d-tree{transform:translate(-50%,-68%)}
+.forest25d-tree-shadow{position:absolute;bottom:2px;width:54px;height:14px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(6,16,24,.54),rgba(6,16,24,0) 74%);pointer-events:none}
+.forest25d-tree-img{position:relative;width:78px;height:86px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.44));transition:transform .14s ease}
+.forest25d-tree-img.is-mystery{filter:saturate(.68) brightness(.85) drop-shadow(0 6px 10px rgba(0,0,0,.44))}
+.forest25d-tree.is-shaking .forest25d-tree-img{animation:cat-sleep .28s ease-in-out}
 .exp25d-chop-pip{position:relative;margin-top:-10px;font-style:normal;padding:1px 6px;border-radius:999px;background:rgba(15,23,42,.88);border:1px solid #fbbf24;color:#fde68a;font-size:9px;font-weight:900}
 .exp25d-node,.exp25d-drop,.coast25d-mound,.ruins25d-node{width:46px;height:46px}
 .exp25d-node b,.exp25d-drop b,.coast25d-mound b,.ruins25d-node b{position:relative;font-size:24px;line-height:1;filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
@@ -712,3 +716,73 @@
 .ruins25d-node small{position:relative;padding:1px 7px;border-radius:999px;background:rgba(9,19,38,.88);border:1px solid rgba(125,211,252,.38);color:#e2e8f0;font-size:9.5px;font-weight:800;white-space:nowrap}
 .ruins25d-node.is-locked{opacity:.72}
 .ruins25d-node.is-done small{border-color:#34d399;color:#a7f3d0}
+
+/* ===== cg-v34: Fullscreen Floating Starship Hangar, Dark Glass Tile Tip & Cleared Nodes ===== */
+.hangar25d-shell{position:relative;width:100%;height:100%;overflow:hidden;background:#081224;color:#f1f5f9;display:flex;flex-direction:column;justify-content:space-between;user-select:none;-webkit-user-select:none}
+.hangar25d-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 60%;pointer-events:none}
+.hangar25d-vignette{position:absolute;inset:0;background:radial-gradient(circle at 50% 48%,rgba(12,26,48,.18),rgba(6,13,26,.72) 85%);pointer-events:none}
+.hangar25d-top{position:relative;z-index:20;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:max(10px,env(safe-area-inset-top)) 12px 6px}
+.hangar25d-boss-pill{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;padding:7px 11px;border-radius:14px;background:rgba(10,21,40,.84);border:1px solid rgba(125,211,252,.36);backdrop-filter:blur(10px);box-shadow:0 8px 22px rgba(0,0,0,.38)}
+.hangar25d-boss-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hangar25d-boss-row b{font-size:12px;color:#fde68a}
+.hangar25d-boss-pill small{font-size:10px;color:#bae6fd}
+
+.hangar25d-stage{position:relative;z-index:12;flex:1;min-height:280px;width:min(100%,540px);margin:0 auto;display:grid;place-items:center}
+.hangar25d-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hangar25d-lines line{stroke:rgba(125,211,252,.42);stroke-width:.45;stroke-dasharray:1.6 1.4}
+.hangar25d-holo-pad{position:absolute;left:50%;top:56%;width:210px;height:66px;transform:translate(-50%,-50%);border-radius:50%;border:1.5px solid rgba(56,189,248,.48);background:radial-gradient(ellipse at center,rgba(56,189,248,.24),rgba(56,189,248,.02) 72%);box-shadow:0 0 28px rgba(56,189,248,.28);pointer-events:none}
+.hangar25d-ship-center{position:relative;z-index:15;display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:-12px}
+.hangar25d-ship-aura{position:absolute;top:50%;left:50%;width:168px;height:168px;transform:translate(-50%,-56%);border-radius:50%;background:radial-gradient(circle,var(--ship-aura,#38bdf8) 0%,transparent 70%);opacity:.42;filter:blur(8px);pointer-events:none;animation:map25d-chest-pulse 2.2s ease-in-out infinite}
+.hangar25d-ship-btn{position:relative;border:0;background:transparent;padding:6px;cursor:pointer;border-radius:50%;touch-action:manipulation}
+.hangar25d-ship-img{display:block;width:148px;height:148px;object-fit:contain;filter:drop-shadow(0 0 18px var(--ship-aura,#38bdf8)) drop-shadow(0 14px 18px rgba(0,0,0,.65));animation:map25d-float 2.8s ease-in-out infinite}
+.hangar25d-status-pill{position:relative;border:1px solid rgba(125,211,252,.48);border-radius:999px;background:rgba(10,21,42,.88);backdrop-filter:blur(8px);color:#e0f2fe;padding:5px 12px;font:800 11px inherit;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.42);white-space:nowrap;transition:transform .14s ease,border-color .14s ease}
+.hangar25d-status-pill:hover,.hangar25d-status-pill.is-selected{border-color:#fde047;color:#fef08a;transform:translateY(-1px)}
+
+.hangar25d-label{position:absolute;z-index:16;min-width:116px;max-width:148px;display:flex;flex-direction:column;gap:3px;padding:7px 9px;border-radius:13px;border:1.5px solid rgba(125,211,252,.42);background:rgba(11,23,44,.86);backdrop-filter:blur(8px);color:#f1f5f9;text-align:left;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,.44);transition:transform .14s ease,border-color .14s ease}
+.hangar25d-label:hover{transform:translateY(-2px);border-color:#7dd3fc}
+.hangar25d-label.is-selected{border-color:#fde047;background:linear-gradient(155deg,rgba(42,58,96,.96),rgba(17,30,56,.96));box-shadow:0 0 0 2px rgba(250,204,21,.34),0 10px 22px rgba(0,0,0,.5)}
+.hangar25d-label.slot-hull{left:12px;top:14%}
+.hangar25d-label.slot-engine{right:12px;top:14%}
+.hangar25d-label.slot-weapon{left:12px;bottom:14%}
+.hangar25d-label.slot-gadget{right:12px;bottom:14%}
+.hangar25d-label .hangar-node-body{align-items:flex-start}
+.hangar25d-label .hangar-node-body b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25;font-size:11px}
+
+.hangar25d-dock{position:relative;z-index:20;display:flex;align-items:center;gap:8px;padding:10px 12px max(12px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(8,18,36,0),rgba(8,18,36,.92) 32%)}
+.hangar25d-dock-btn{position:relative;border:1px solid rgba(125,211,252,.42);border-radius:12px;background:rgba(14,28,52,.88);backdrop-filter:blur(8px);color:#e0f2fe;padding:10px 11px;font:700 11.5px inherit;cursor:pointer;white-space:nowrap}
+.hangar25d-dock-btn.is-selected{border-color:#fde047;color:#fef08a}
+.hangar25d-dot{font-style:normal;margin-left:3px;padding:1px 5px;border-radius:999px;background:#f59e0b;color:#1c1917;font-size:9.5px;font-weight:900}
+.hangar25d-dock .primary-button{flex:1;justify-content:center;padding:11px 12px}
+
+.hangar25d-drawer-backdrop{position:absolute;inset:0;z-index:35;background:rgba(4,10,22,.56);backdrop-filter:blur(4px);display:flex;align-items:flex-end;justify-content:center;padding:10px}
+.hangar25d-drawer{width:min(540px,100%);max-height:66vh;display:flex;flex-direction:column;border-radius:18px;background:rgba(12,24,46,.96);border:1.5px solid rgba(125,211,252,.42);box-shadow:0 18px 46px rgba(0,0,0,.68);overflow:hidden}
+.hangar25d-drawer-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 14px;border-bottom:1px solid rgba(148,163,184,.22);color:#fde68a;font-size:13px}
+.hangar25d-drawer-head .hud3d-ghost-btn{padding:4px 9px;font-size:12px}
+.hangar25d-drawer-body{padding:12px 14px;overflow-y:auto;display:grid;gap:8px}
+.hangar-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hangar-stat-box{display:flex;flex-direction:column;gap:2px;padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(125,211,252,.24)}
+.hangar-stat-box small{font-size:10px;color:#93c5fd}
+.hangar-stat-box b{font-size:17px;color:#fde68a}
+.hangar-stat-box span{font-size:10px;color:#cbd5e1}
+.hangar-prep-hint{margin:0;font-size:11px;color:#cbd5e1;line-height:1.45}
+.hangar25d-drawer-body .ship-module{background:rgba(255,255,255,.06);border-color:rgba(148,163,184,.24);color:#e2e8f0}
+.hangar25d-drawer-body .ship-module small{color:#94a3b8}
+.hangar25d-drawer-body .ship-module.is-equipped{border-color:#4ade80;background:rgba(16,185,129,.14)}
+
+@media(max-width:420px){
+  .hangar25d-ship-img{width:128px;height:128px}
+  .hangar25d-label{min-width:104px;max-width:130px;padding:6px 8px}
+  .hangar25d-label.slot-hull{left:8px;top:11%}
+  .hangar25d-label.slot-engine{right:8px;top:11%}
+  .hangar25d-label.slot-weapon{left:8px;bottom:11%}
+  .hangar25d-label.slot-gadget{right:8px;bottom:11%}
+}
+
+.tile-tip{background:rgba(13,26,48,.94)!important;border:1px solid rgba(125,211,252,.42)!important;color:#e2f0fd!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 14px 36px rgba(4,10,22,.65)!important}
+.tile-tip b{color:#fde68a}
+.tile-tip small{color:#93c5fd!important}
+.tile-tip-close{color:#94a3b8!important}
+.tile-tip .item-choice{background:rgba(30,52,86,.88);border-color:rgba(125,211,252,.35);color:#e0f2fe}
+.tile-cleared-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,.22);border:1px solid rgba(52,211,153,.45);color:#6ee7b7;font-size:10px;font-weight:800}
+.map25d-piece.is-cleared-once .map25d-prop-img{filter:saturate(.78) brightness(.9) drop-shadow(0 2px 3px rgba(10,25,38,.32))}
+.map25d-piece.is-cleared-once .map25d-num-stone{border-color:#34d399;color:#a7f3d0}

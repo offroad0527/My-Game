@@ -1,5 +1,5 @@
 /**
- * Region Exploration Modules (cg-v33):
+ * Region Exploration Modules (cg-v34):
  * - mountCoast: fallback grid coast collector (kept for compatibility; active coast uses 2.5D coast-exploration.js)
  * - mountRuins: Fullscreen 2.5D 2-Act Ancient Star-Temple Adventure:
  *   Act 1 (Seal Gate): 5 coupled bronze cog gears + 3 glowing energy circuits + sliding stone sanctuary doors.
@@ -203,7 +203,7 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
   container.innerHTML =
     '<div class="scene3d-shell exp25d-shell ruins25d-wrap">' +
       '<div class="exp25d-stage" id="ruins-stage">' +
-        '<img class="exp25d-bg" id="ruins-bg" src="assets/explore/ruins-gate-bg.jpg?v=cg-v33" draggable="false" alt="">' +
+        '<img class="exp25d-bg" id="ruins-bg" src="assets/explore/ruins-gate-bg.jpg?v=cg-v34" draggable="false" alt="">' +
         '<div class="ruins25d-gate-layer" id="ruins-gate-layer">' +
           '<div class="ruins25d-portal-glow" id="ruins-portal-glow"></div>' +
           '<div class="ruins25d-door-mask"><div class="ruins25d-door is-left" id="ruins-door-l"></div><div class="ruins25d-door is-right" id="ruins-door-r"></div></div>' +
@@ -212,7 +212,7 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
         '</div>' +
         '<div class="ruins25d-chamber-layer" id="ruins-chamber-layer" hidden>' +
           '<div class="exp25d-entities" id="ruins-chamber-nodes"></div>' +
-          '<div class="exp25d-explorer" id="ruins-player"><img src="assets/props/explorer.png?v=cg-v33" draggable="false" alt=""></div>' +
+          '<div class="exp25d-explorer" id="ruins-player"><img src="assets/props/explorer.png?v=cg-v34" draggable="false" alt=""></div>' +
         '</div>' +
         '<canvas class="exp25d-fx" id="ruins-fx"></canvas>' +
       '</div>' +
@@ -345,7 +345,7 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
     phase = "chamber";
     gateLayer.hidden = true;
     chamberLayer.hidden = false;
-    bgEl.src = "assets/explore/ruins-chamber-bg.jpg?v=cg-v33";
+    bgEl.src = "assets/explore/ruins-chamber-bg.jpg?v=cg-v34";
     statusState = { key: "已步入古代星穹密室！先探查左右「星纹石碑 / 永恒圣火盆」解封中央星核圣坛！" };
     addBurst(50, 50, "#fde047", 24);
     addPopup(50, 40, "🏛️ " + t("遗迹密室已开启"), "#fde047");

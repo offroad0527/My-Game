@@ -305,7 +305,7 @@ export function drawPlayerBullet(ctx, b) {
   ctx.restore();
 }
 
-export function drawSkyBackdrop(ctx, viewW, viewH, theme, state, starsFar, starsFast, nebulaClouds) {
+export function drawSkyBackdrop(ctx, viewW, viewH, theme, state, starsFar, starsFast, nebulaClouds, bgImg = null) {
   const sky = theme || PLANET_SKY_THEMES[1];
   const bg = ctx.createLinearGradient(0, 0, 0, viewH);
   bg.addColorStop(0, sky.top);
@@ -313,6 +313,24 @@ export function drawSkyBackdrop(ctx, viewW, viewH, theme, state, starsFar, stars
   bg.addColorStop(1, sky.bot);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, viewW, viewH);
+
+  const pShift = (state.player.x / Math.max(1, viewW) - 0.5) * 18;
+
+  if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+    ctx.save();
+    const imgW = viewW * 1.12;
+    const imgH = Math.max(viewH, (imgW / bgImg.naturalWidth) * bgImg.naturalHeight);
+    const dx = (viewW - imgW) * 0.5 - pShift * 0.55;
+    const scroll = (state.elapsed * 16) % imgH;
+    ctx.globalAlpha = 0.78;
+    // Draw vertically mirrored seamless loop
+    ctx.drawImage(bgImg, dx, scroll - imgH, imgW, imgH);
+    ctx.drawImage(bgImg, dx, scroll, imgW, imgH);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "rgba(4, 9, 20, 0.40)";
+    ctx.fillRect(0, 0, viewW, viewH);
+    ctx.restore();
+  }
 
   // Subtle curved orbital planetary horizon glow
   ctx.save();
@@ -351,7 +369,6 @@ export function drawSkyBackdrop(ctx, viewW, viewH, theme, state, starsFar, stars
     ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
   });
 
-  const pShift = (state.player.x / Math.max(1, viewW) - 0.5) * 18;
   ctx.fillStyle = sky.star || "#dbeafe";
   starsFar.forEach((s) => {
     ctx.globalAlpha = s.a;
@@ -390,21 +407,71 @@ export function drawSkyBackdrop(ctx, viewW, viewH, theme, state, starsFar, stars
   ctx.restore();
 }
 
+export function pickSafeWarpPoint(viewW, viewH, px, py, marginX = 56, minY = 108, maxYRatio = 0.62, minPlayerDist = 125) {
+  const maxY = Math.max(minY + 40, viewH * maxYRatio);
+  const spanX = Math.max(40, viewW - marginX * 2);
+  let best = { x: viewW * 0.5, y: minY + 40 };
+  let bestDist = -1;
+  for (let i = 0; i < 16; i++) {
+    const x = marginX + Math.random() * spanX;
+    const y = minY + Math.random() * (maxY - minY);
+    const d = Math.hypot(x - px, y - py);
+    if (d >= minPlayerDist) return { x, y };
+    if (d > bestDist) {
+      bestDist = d;
+      best = { x, y };
+    }
+  }
+  return best;
+}
+
+export function drawWarpPortals(ctx, portals, elapsed) {
+  portals.forEach((pt) => {
+    const tNorm = Math.max(0, Math.min(1, pt.age / Math.max(0.05, pt.duration)));
+    const isIn = pt.kind === "in";
+    const alpha = isIn ? (0.35 + 0.65 * Math.sin(tNorm * Math.PI)) : Math.max(0, 1 - tNorm);
+    const rad = pt.radius * (isIn ? (1.35 - 0.55 * tNorm) : (1.0 - 0.65 * tNorm));
+    const col = pt.color || (isIn ? "#38bdf8" : "#c084fc");
+    ctx.save();
+    ctx.translate(pt.x, pt.y);
+    ctx.globalAlpha = alpha;
+    const grd = ctx.createRadialGradient(0, 0, 2, 0, 0, rad * 1.25);
+    grd.addColorStop(0, "#ffffff");
+    grd.addColorStop(0.35, col);
+    grd.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(0, 0, rad * 1.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.rotate(elapsed * (isIn ? 5.2 : -4.2));
+    ctx.strokeStyle = isIn ? "#bae6fd" : "#e9d5ff";
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(6, rad), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  });
+}
+
 export function spawnBossPattern(boss, state, patternIdx) {
   const bx = boss.x;
   const by = boss.y + boss.radius * 0.52;
   const px = state.player.x;
   const py = state.player.y;
   const col = boss.bulletColor || "#f43f5e";
-  const tierMult = boss.difficulty === "extreme" ? 1.25 : boss.difficulty === "hard" ? 1.12 : 1;
-  const speed = (178 + Math.min(85, (boss.wave || 1) * 14)) * tierMult;
-  const dmg = Math.max(10, boss.bulletDamage || 16);
-  const mode = patternIdx % 4;
+  const tierMult = boss.difficulty === "extreme" ? 1.28 : boss.difficulty === "hard" ? 1.15 : 1.05;
+  const speed = (196 + Math.min(92, (boss.wave || 1) * 15)) * tierMult;
+  const dmg = Math.max(11, boss.bulletDamage || 18);
+  const mode = patternIdx % 5;
 
   if (mode === 0) {
-    // 5-way downward fan aimed near player
+    // 5 or 7-way fan aimed near player
     const baseAngle = Math.atan2(py - by, px - bx);
-    [-0.38, -0.19, 0, 0.19, 0.38].forEach((off) => {
+    const offs = boss.enraged ? [-0.48, -0.32, -0.16, 0, 0.16, 0.32, 0.48] : [-0.38, -0.19, 0, 0.19, 0.38];
+    offs.forEach((off) => {
       const a = baseAngle + off;
       state.enemyBullets.push({
         x: bx, y: by, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
@@ -414,37 +481,68 @@ export function spawnBossPattern(boss, state, patternIdx) {
   } else if (mode === 1) {
     // Wing pod cross-salvo
     [-boss.radius * 0.68, boss.radius * 0.68].forEach((ox) => {
-      [-0.22, 0, 0.22].forEach((spread) => {
-        const a = Math.PI * 0.5 + spread - (ox > 0 ? 0.12 : -0.12);
+      const spreads = boss.enraged ? [-0.32, -0.1, 0.1, 0.32] : [-0.22, 0, 0.22];
+      spreads.forEach((spread) => {
+        const a = Math.PI * 0.5 + spread - (ox > 0 ? 0.14 : -0.14);
         state.enemyBullets.push({
-          x: bx + ox, y: by - 8, vx: Math.cos(a) * speed * 0.96, vy: Math.sin(a) * speed * 0.96,
+          x: bx + ox, y: by - 8, vx: Math.cos(a) * speed * 0.98, vy: Math.sin(a) * speed * 0.98,
           r: 6.5, color: "#fb923c", damage: dmg * 1.05, age: 0
         });
       });
     });
   } else if (mode === 2) {
     // Glowing radial crescent ring
-    const count = boss.enraged ? 9 : 7;
+    const count = boss.enraged ? 11 : 8;
     const rot = (patternIdx * 0.35) % 0.7;
     for (let i = 0; i < count; i++) {
-      const a = 0.24 * Math.PI + (i / Math.max(1, count - 1)) * (0.52 * Math.PI) + (rot - 0.35) * 0.25;
+      const a = 0.2 * Math.PI + (i / Math.max(1, count - 1)) * (0.6 * Math.PI) + (rot - 0.35) * 0.25;
       state.enemyBullets.push({
-        x: bx, y: by, vx: Math.cos(a) * speed * 0.92, vy: Math.sin(a) * speed * 0.92,
+        x: bx, y: by, vx: Math.cos(a) * speed * 0.94, vy: Math.sin(a) * speed * 0.94,
         r: 6, color: "#c084fc", damage: dmg * 0.95, age: 0
       });
     }
-  } else {
-    // Telegraphed vertical laser beam warning (1.05s telegraph -> 0.45s beam)
+  } else if (mode === 3) {
+    // Telegraphed vertical laser beam warning
     state.telegraphs.push({
       x: px,
       y0: by,
-      width: 34,
-      warnDuration: 1.05,
+      width: boss.enraged ? 40 : 34,
+      warnDuration: 0.95,
       fireDuration: 0.42,
       age: 0,
       damage: dmg * 1.45,
       color: col,
       ticked: false
+    });
+  } else {
+    // Shootable homing micro-missiles + flank plasma shots
+    const count = boss.enraged ? 3 : 2;
+    for (let i = 0; i < count; i++) {
+      const ox = (i - (count - 1) * 0.5) * 34;
+      state.enemies.push({
+        kind: "seeker",
+        sprite: "drone",
+        hp: Math.round(32 + (boss.wave || 1) * 8),
+        maxHp: Math.round(32 + (boss.wave || 1) * 8),
+        x: bx + ox,
+        y: by + 6,
+        vx: ox * 1.4,
+        vy: 96,
+        radius: 15,
+        type: boss.type,
+        damage: Math.round(dmg * 1.25),
+        shootCd: 99,
+        phase: i,
+        hitFlash: 0,
+        blinkState: "idle"
+      });
+    }
+    [-0.42, 0.42].forEach((off) => {
+      const a = Math.atan2(py - by, px - bx) + off;
+      state.enemyBullets.push({
+        x: bx, y: by, vx: Math.cos(a) * speed * 1.05, vy: Math.sin(a) * speed * 1.05,
+        r: 6, color: "#38bdf8", damage: dmg, age: 0
+      });
     });
   }
 }

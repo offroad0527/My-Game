@@ -1,5 +1,5 @@
 /**
- * Fullscreen 2.5D Illustrated Four-Season Forest Exploration Scene (cg-v33).
+ * Fullscreen 2.5D Illustrated Four-Season Forest Exploration Scene (cg-v34).
  * Automatic Spring -> Summer -> Autumn -> Winter cycle with mystery prepare phase,
  * seasonal weather & lighting, active Blanket / Bug Spray skills, and tap/WASD explorer.
  */
@@ -50,30 +50,18 @@ function seasonStripMarkup(activeIdx, hiddenMystery = false) {
   );
 }
 
-function buildTreeSvg(seasonIdx, mystery) {
-  const crownColors = mystery
-    ? ["#6b9c7a", "#4e7a5a"]
-    : [
-        ["#ff9ec4", "#e86f9f"],
-        ["#4ec968", "#2d8f44"],
-        ["#f59e0b", "#c25e1a"],
-        ["#e0f2fe", "#7dd3fc"]
-      ][seasonIdx] || ["#4ec968", "#2d8f44"];
-  const snowCap = seasonIdx === 3 && !mystery
-    ? '<path d="M18 32 Q32 16 46 32 Q32 27 18 32 Z" fill="#f8fafc" opacity="0.92"/>'
-    : "";
-  const fruitDots = seasonIdx === 2 && !mystery
-    ? '<circle cx="22" cy="34" r="4" fill="#ef4444"/><circle cx="42" cy="32" r="4" fill="#ef4444"/><circle cx="32" cy="24" r="3.6" fill="#fb7185"/>'
-    : "";
+const TREE_SPRITES = [
+  "assets/explore/tree_spring.png",
+  "assets/explore/tree_summer.png",
+  "assets/explore/tree_autumn.png",
+  "assets/explore/tree_winter.png"
+];
+
+function buildTreeMarkup(seasonIdx, mystery) {
+  const src = mystery ? TREE_SPRITES[1] : (TREE_SPRITES[seasonIdx] || TREE_SPRITES[1]);
   return (
-    '<svg viewBox="0 0 64 72" width="58" height="64" aria-hidden="true">' +
-      '<ellipse cx="32" cy="66" rx="16" ry="5" fill="rgba(7,15,28,0.42)"/>' +
-      '<rect x="27" y="42" width="10" height="24" rx="3" fill="#6b4423"/>' +
-      '<circle cx="22" cy="36" r="15" fill="' + crownColors[1] + '"/>' +
-      '<circle cx="42" cy="36" r="15" fill="' + crownColors[1] + '"/>' +
-      '<circle cx="32" cy="24" r="19" fill="' + crownColors[0] + '"/>' +
-      snowCap + fruitDots +
-    '</svg>'
+    '<span class="forest25d-tree-shadow"></span>' +
+    '<img class="forest25d-tree-img' + (mystery ? " is-mystery" : "") + '" src="' + src + '?v=cg-v34" draggable="false" alt="">'
   );
 }
 
@@ -95,12 +83,12 @@ function mount({ container, run, save, onResult, onEscape }) {
   container.innerHTML =
     '<div class="scene3d-shell forest-3d-wrap exp25d-shell" data-season="' + (run.phase === "prepare" ? "mystery" : run.season) + '" data-warmth="' + Math.round(run.warmth ?? 100) + '" data-loot="' + (run.loot || 0) + '">' +
       '<div class="exp25d-stage" id="forest-stage">' +
-        '<img class="exp25d-bg is-season-' + (run.phase === "prepare" ? "mystery" : run.season) + '" id="forest-bg" src="assets/explore/forest-glade-bg.jpg?v=cg-v33" draggable="false" alt="">' +
+        '<img class="exp25d-bg is-season-' + (run.phase === "prepare" ? "mystery" : run.season) + '" id="forest-bg" src="assets/explore/forest-glade-bg.jpg?v=cg-v34" draggable="false" alt="">' +
         '<div class="exp25d-entities" id="forest-entities"></div>' +
         '<div class="exp25d-explorer" id="forest-player">' +
           '<div class="exp25d-player-shield" id="forest-player-shield" hidden></div>' +
           '<div class="exp25d-warmth-bar" id="forest-warmth-bar" hidden><i id="forest-warmth-fill"></i></div>' +
-          '<img src="assets/props/explorer.png?v=cg-v33" draggable="false" alt="">' +
+          '<img src="assets/props/explorer.png?v=cg-v34" draggable="false" alt="">' +
           '<span class="exp25d-gear-tag" id="forest-scarf-tag" hidden>🧣</span>' +
           '<span class="exp25d-gear-tag is-ice" id="forest-ice-tag" hidden>🧊</span>' +
         '</div>' +
@@ -211,13 +199,13 @@ function mount({ container, run, save, onResult, onEscape }) {
 
   function renderEntitiesDom() {
     const isMystery = run.phase === "prepare";
-    const treeSvg = buildTreeSvg(run.season, isMystery);
+    const treeHtmlContent = buildTreeMarkup(run.season, isMystery);
     const treeHtml = trees.map((tr) => {
       const shaking = performance.now() < tr.shakeUntil ? " is-shaking" : "";
       const chopTag = run.season === 3 && !isMystery && tr.hits > 0 ? `<em class="exp25d-chop-pip">${tr.hits}/3</em>` : "";
       return (
         `<button type="button" class="exp25d-entity forest25d-tree${shaking}" data-f-tree="${tr.id}" style="left:${tr.x}%;top:${tr.y}%">` +
-          treeSvg + chopTag +
+          treeHtmlContent + chopTag +
         `</button>`
       );
     }).join("");
