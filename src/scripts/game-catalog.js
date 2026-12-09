@@ -2,7 +2,7 @@
 (() => {
   const ICONS = {
     "森林关": "🌲",
-    "物品关": "🧩",
+    "物品关": "🏕️",
     "奇遇格": "🎁",
     "工坊关": "🛠️",
     "挑战关": "⏱️",
@@ -71,10 +71,10 @@
   ];
 
   const FALLBACK_BOSSES = [
-    { wave: 1, name: "引力侦察舰", type: "gravity", weak: "bio", hp: 28, shield: 10, attack: 8, domeColor: "#a855f7", rewardStars: 4, rewardMat: "齿轮", rewardMatCount: 2, rewardPart: "alloyBeam", rewardCard: "remote" },
-    { wave: 2, name: "磁暴突击舰", type: "magnetic", weak: "thermal", hp: 38, shield: 16, attack: 10, domeColor: "#38bdf8", rewardStars: 5, rewardMat: "导线", rewardMatCount: 2, rewardPart: "titaniumPlate", rewardCard: "dash3" },
+    { wave: 1, name: "引力侦察舰", type: "gravity", weak: "bio", hp: 28, shield: 10, attack: 8, domeColor: "#a855f7", rewardStars: 4, rewardMat: "齿轮", rewardMatCount: 2, rewardPart: "alloyBeam", rewardCard: "overdrive" },
+    { wave: 2, name: "磁暴突击舰", type: "magnetic", weak: "thermal", hp: 38, shield: 16, attack: 10, domeColor: "#38bdf8", rewardStars: 5, rewardMat: "导线", rewardMatCount: 2, rewardPart: "titaniumPlate", rewardCard: "repair" },
     { wave: 3, name: "烈焰重装母舰", type: "thermal", weak: "cryo", hp: 48, shield: 20, attack: 12, domeColor: "#f97316", rewardStars: 6, rewardMat: "木料", rewardMatCount: 2, rewardPart: "plasmaCore", rewardCard: "shield" },
-    { wave: 4, name: "极地霜核旗舰", type: "cryo", weak: "gravity", hp: 58, shield: 24, attack: 14, domeColor: "#7dd3fc", rewardStars: 8, rewardMat: "齿轮", rewardMatCount: 3, rewardPart: "warpCoil", rewardCard: "remote" }
+    { wave: 4, name: "极地霜核旗舰", type: "cryo", weak: "gravity", hp: 58, shield: 24, attack: 14, domeColor: "#7dd3fc", rewardStars: 8, rewardMat: "齿轮", rewardMatCount: 3, rewardPart: "warpCoil", rewardCard: "overdrive" }
   ];
 
   const ALIEN_PART_EFFECTS = {
@@ -85,10 +85,9 @@
   };
 
   const TACTICAL_CARDS = [
-    { id: "step1", icon: "🎯", name: "精准1步", desc: "精确前进 1 格" },
-    { id: "dash3", icon: "⚡", name: "冲刺+3", desc: "精确前进 3 格" },
-    { id: "remote", icon: "🎲", name: "遥控骰", desc: "自选 1~6 点精准落格" },
-    { id: "shield", icon: "🛡️", name: "护盾卡", desc: "围攻轰击减伤70% · 迎战+10盾 · 免疫故障/回退" }
+    { id: "shield", icon: "🛡️", name: "护盾卡", desc: "下战开局 +15 护盾 · 围攻减伤 70% · 免疫故障" },
+    { id: "overdrive", icon: "⚡", name: "过载卡", desc: "下战火力 +5 且首击触发 1.5 倍暴击" },
+    { id: "repair", icon: "🔧", name: "急修卡", desc: "立刻恢复基地完好度 +20%（满血时改为 +3 体力）" }
   ];
 
   const CHAPTERS = [
@@ -242,14 +241,14 @@
   ];
 
   const RESOURCE_SOURCES = {
-    木料: { hint: "森林关（冬季砍伐）或击退外星星舰", tileKinds: ["森林关"] },
-    导线: { hint: "探险格（海岸潮汐）、森林区域或击退外星星舰", tileKinds: ["探险格", "森林关"] },
-    齿轮: { hint: "探险格（遗迹机关）或击退外星星舰", tileKinds: ["探险格"] },
-    plasmaCore: { hint: "击退外星母舰 / 基地残骸研究或黑市奇遇", tileKinds: ["星舰首领", "物品关", "奇遇格"] },
-    titaniumPlate: { hint: "击退外星母舰 / 基地残骸研究或黑市奇遇", tileKinds: ["星舰首领", "物品关", "奇遇格"] },
-    warpCoil: { hint: "击退外星母舰 / 基地残骸研究或黑市奇遇", tileKinds: ["星舰首领", "物品关", "奇遇格"] },
-    alloyBeam: { hint: "击退外星母舰 / 基地残骸研究或黑市奇遇", tileKinds: ["星舰首领", "物品关", "奇遇格"] },
-    stars: { hint: "挑战关、解答关、击退星舰或升级地块收租", tileKinds: ["挑战关", "解答关"] }
+    木料: { hint: "森林关（冬季砍伐）、补给岛或基地「野外探险」", tileKinds: ["森林关", "补给岛", "敌机巡逻"], exploreZone: "森林" },
+    导线: { hint: "探险格（海岸潮汐）、补给岛或基地「野外探险」", tileKinds: ["探险格", "补给岛", "精英护航"], exploreZone: "海岸" },
+    齿轮: { hint: "探险格（遗迹机关）、星门机关或基地「野外探险」", tileKinds: ["探险格", "星门机关", "精英护航"], exploreZone: "遗迹" },
+    plasmaCore: { hint: "击退星舰首领 / 精英护航 / 基地残骸研究或悠闲营地", tileKinds: ["星舰首领", "精英护航", "物品关", "工坊关"] },
+    titaniumPlate: { hint: "击退星舰首领 / 精英护航 / 基地残骸研究或悠闲营地", tileKinds: ["星舰首领", "精英护航", "物品关", "工坊关"] },
+    warpCoil: { hint: "击退星舰首领 / 精英护航 / 基地残骸研究或悠闲营地", tileKinds: ["星舰首领", "精英护航", "物品关", "工坊关"] },
+    alloyBeam: { hint: "击退星舰首领 / 精英护航 / 基地残骸研究或悠闲营地", tileKinds: ["星舰首领", "精英护航", "物品关", "工坊关"] },
+    stars: { hint: "敌机巡逻、精英护航、星舰首领或悠闲营地", tileKinds: ["敌机巡逻", "精英护航", "星舰首领", "物品关"] }
   };
 
   const YARD_DECORS = [
@@ -315,8 +314,8 @@
     "敌机巡逻": "外星巡逻编队空战：击退先锋敌机赢取星币、区域材料与混搭材料！",
     "精英护航": "高能精英拦截战：迎战激光狙击艇、冲锋蜂群与陨石阵，击败必获星币并拖回外星残骸舱！",
     "森林关": "四季森林：春采树苗、夏采花、秋摘果、冬限时砍木料。",
-    "物品关": "残骸拾荒：搜集混搭材料与外星残骸舱，带回基地工坊深度拆解。",
-    "奇遇格": "邂逅星际商人或战备补给箱，兑换稀有零件与策略卡。",
+    "物品关": "星际悠闲营地：可进观测室撸猫观星小憩，或开启营地补给盲盒领取混搭材料与残骸舱！",
+    "奇遇格": "邂逅星际商人或战备补给箱，兑换稀有零件与战术卡。",
     "工坊关": "制作实用工具、尝试奇葩混搭强力武器。",
     "挑战关": "完成战舰校准或工坊找不同挑战。",
     "解答关": "回答信号破译问答，削弱敌舰护盾并赢取星币。",

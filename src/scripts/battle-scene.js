@@ -11,7 +11,7 @@ import {
   spawnBossPattern,
   drawPlayerBullet,
   drawSkyBackdrop
-} from "./shooter-weapons.js?v=cg-v30";
+} from "./shooter-weapons.js?v=cg-v31";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
@@ -32,7 +32,7 @@ const WAVE_BOSSES = [
     rewardMat: "齿轮",
     rewardMatCount: 2,
     rewardPart: "alloyBeam",
-    rewardCard: "remote"
+    rewardCard: "overdrive"
   },
   {
     wave: 2,
@@ -49,7 +49,7 @@ const WAVE_BOSSES = [
     rewardMat: "导线",
     rewardMatCount: 2,
     rewardPart: "titaniumPlate",
-    rewardCard: "dash3"
+    rewardCard: "repair"
   },
   {
     wave: 3,
@@ -83,7 +83,7 @@ const WAVE_BOSSES = [
     rewardMat: "齿轮",
     rewardMatCount: 3,
     rewardPart: "warpCoil",
-    rewardCard: "remote"
+    rewardCard: "overdrive"
   }
 ];
 
@@ -146,12 +146,12 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
 
 function loadShooterSprites() {
   const manifest = {
-    player: "assets/shooter/player_ship.png?v=cg-v30",
-    drone: "assets/shooter/enemy_drone.png?v=cg-v30",
-    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v30",
-    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v30",
-    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v30",
-    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v30"
+    player: "assets/shooter/player_ship.png?v=cg-v31",
+    drone: "assets/shooter/enemy_drone.png?v=cg-v31",
+    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v31",
+    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v31",
+    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v31",
+    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v31"
   };
   const sprites = {};
   Object.entries(manifest).forEach(([key, src]) => {
@@ -192,7 +192,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   if (buffs?.bossShieldBreak) buffs.bossShieldBreak = 0;
   const firstCritReady = !!buffs?.firstStrikeCrit;
   if (buffs?.firstStrikeCrit) buffs.firstStrikeCrit = false;
-  const glitchGuard = buffs?.glitchGuard ? 10 : 0;
+  const glitchGuard = buffs?.glitchGuard ? 15 : 0;
   if (buffs?.glitchGuard) buffs.glitchGuard = false;
   const frostArmor = !!buffs?.frostArmor;
   if (buffs?.frostArmor) buffs.frostArmor = false;

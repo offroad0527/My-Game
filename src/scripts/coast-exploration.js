@@ -11,7 +11,7 @@ import {
   createTinker3D,
   createPopupSprite,
   disposeScene3D
-} from "./scene3d-shared.js?v=cg-v30";
+} from "./scene3d-shared.js?v=cg-v31";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play(name);
@@ -377,7 +377,6 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
   let gears = 0;
   let bonusStars = 0;
   let ecoStars = 0;
-  let rollBonus = 0;
   const foundParts = [];
   let dugCount = 0;
 
@@ -611,10 +610,10 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
         break;
       }
       case "scroll": {
-        rollBonus += 1; bonusStars += 1; sfx("victory");
+        bonusStars += 2; sfx("victory");
         bannerState = { key: "📜 破译海盗漂流瓶！" };
-        statusState = { key: "瓶内藏有顺风密语：+1 星币，下次掷骰点数 +1！" };
-        addPopup3D(anchor.x, ay + 1.0, anchor.z, "+1 ★ 🎲+1", "#ffe6a8");
+        statusState = { key: "瓶内藏有顺风密语：获得 +2 星币！" };
+        addPopup3D(anchor.x, ay + 1.0, anchor.z, "+2 ★", "#ffe6a8");
         break;
       }
       case "ring": {
@@ -669,7 +668,6 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
       wires,
       gears,
       stars: bonusStars + ecoStars,
-      rollBonus,
       ecoCompleted,
       parts: foundParts,
       reasonKey,

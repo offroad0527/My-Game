@@ -85,7 +85,7 @@ let journey = {
   ownedDecors: ["flowerbed", "sakura"],
   decorStock: { flowerbed: 0, sakura: 1 },
   yardPlacements: createDefaultPlacements(),
-  cards: { step1: 1, dash3: 1, remote: 1, shield: 1 },
+  cards: { shield: 1, overdrive: 1, repair: 1 },
   mashupBadges: [], buffs: { rollBonus: 0, flameShield: false, glitchGuard: false, frostArmor: false, fruitPower: false, bossShieldBreak: 0, challengeShield: 0, firstStrikeCrit: false, overchargeAtk: 0, pendingLeap: 0 }
 };
 let restView = null, forestView = null, regionView = null, mashupStage = null, salvageView = null, faultView = null, decorView = null, baseHubView = null;
@@ -281,9 +281,13 @@ function loadJourney() {
       };
     }
     if (data.cards && typeof data.cards === "object") {
-      for (const c of Object.keys(journey.cards)) {
-        if (Number.isInteger(data.cards[c])) journey.cards[c] = Math.max(0, Math.min(5, data.cards[c]));
-      }
+      const legacyStep1 = Number.isInteger(data.cards.step1) ? Math.max(0, data.cards.step1) : 0;
+      const legacyDash3 = Number.isInteger(data.cards.dash3) ? Math.max(0, data.cards.dash3) : 0;
+      const legacyRemote = Number.isInteger(data.cards.remote) ? Math.max(0, data.cards.remote) : 0;
+      const hasNew = ["shield", "overdrive", "repair"].some(k => Number.isInteger(data.cards[k]));
+      journey.cards.shield = Math.max(0, Math.min(5, Number.isInteger(data.cards.shield) ? data.cards.shield : 1));
+      journey.cards.overdrive = Math.max(0, Math.min(5, (Number.isInteger(data.cards.overdrive) ? data.cards.overdrive : (hasNew ? 0 : 1)) + legacyDash3 + legacyRemote));
+      journey.cards.repair = Math.max(0, Math.min(5, (Number.isInteger(data.cards.repair) ? data.cards.repair : (hasNew ? 0 : 1)) + legacyStep1));
     }
     if (Array.isArray(data.tileLevels) && data.tileLevels.length === kinds.length) {
       journey.tileLevels = data.tileLevels.map(v => Math.max(1, Math.min(3, Number(v) || 1)));
@@ -718,17 +722,8 @@ function renderThreatBar() { window.HUD_PANELS?.renderThreatBar(getSystemCtx());
 function renderRemotePicker() { window.HUD_PANELS?.renderRemotePicker(getSystemCtx()); }
 function renderTacticalCards() { window.HUD_PANELS?.renderTacticalCards(getSystemCtx()); }
 
-function playShieldCard() {
-  if (journey.buffs.glitchGuard || (journey.cards.shield || 0) <= 0) return;
-  sfx("shield");
-  journey.cards.shield--;
-  journey.buffs.glitchGuard = true;
-  setBoardMessage("🛡️ 护盾已开启！下次围攻轰击减伤 70%（迎战直接转化 +10 护盾，也可免疫故障/回退）。");
-  renderTacticalCards();
-  renderThreatBar();
-  tickJourney();
-  saveGame();
-}
+function playTacticalCard(cardId) { return window.HUD_PANELS?.playTacticalCard?.(getSystemCtx(), cardId); }
+function playShieldCard() { return playTacticalCard("shield"); }
 
 function advanceThreatAfterTurn() {
   const th = journey.threat;
@@ -787,18 +782,7 @@ function closeEventOverlay() {
   }
 }
 
-function locateResource(resKey) {
-  const src = C.RESOURCE_SOURCES?.[resKey];
-  if (!src) return;
-  const activeLen = getActiveTileCount();
-  const indices = [];
-  for (let i = 0; i < activeLen; i++) {
-    if (src.tileKinds.includes(kinds[i])) indices.push(i);
-  }
-  closeEventOverlay();
-  window.ISLAND_MAP?.highlightTiles?.(indices.length ? indices : [0]);
-  setBoardMessage("📍 已标出可获取「{item}」的格子：{hint}", { item: getResName(resKey === "stars" ? "星币" : resKey), hint: src.hint });
-}
+function locateResource(resKey) { return window.HUD_PANELS?.locateResource?.(getSystemCtx(), resKey); }
 
 function getSystemCtx() {
   return {
@@ -859,7 +843,7 @@ function getSystemCtx() {
     getTileLevel, getTileNextUpgrade, formatTileUpgradeCost, canAffordTileUpgrade, upgradeTileAt,
     getPlayerCombatPower, getBossCombatPower, getUnlockStage, getCurrentChapter, getActiveTileCount, getWaveMaxSteps,
     grantTacticalCard, renderInventory, renderGuide, renderCodex, renderTacticalCards, board, tickJourney, saveGame,
-    finish, closeEventOverlay, advanceThreatAfterTurn, playShieldCard, open,
+    finish, closeEventOverlay, advanceThreatAfterTurn, playTacticalCard, playShieldCard, open,
     setActiveEventRefresh: (fn) => { activeEventRefresh = fn; }, setPendingIslandEffect: (fx) => { pendingIslandEffect = fx; },
     locateResource, setBoardMessage, getIdleBoardHint, showIslandCrash, runLeap,
     setMashupStage: (s) => { mashupStage = s; }, getMashupStage: () => mashupStage,
@@ -1299,7 +1283,7 @@ function open(k, floorOverride = null, openOpts = {}) {
   document.querySelectorAll(".replay-levels,.challenge-skip,.tile-upgrade-bar").forEach(x => x.remove());
   const zone = getFloorZone(activeFloorNum);
   const sysCtx = getSystemCtx();
-  if (k === "森林关") { showForest(false, getFloorSpec(activeFloorNum).season); renderGuide(); return; }
+  if (k === "森林关") { showForest(false); renderGuide(); return; }
   if (k === "悠闲格") { journey.restUntil = Date.now() + J.REST_MS; journey.restPetted = false; showRest(); return; }
   if (k === "建筑格" || k === "家园") { openBaseHub3D(openOpts.baseTab || null); return; }
   if (k === "探险格") { window.TILE_EVENTS?.showExploreHub(sysCtx); return; }

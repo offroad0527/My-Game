@@ -143,7 +143,7 @@
 .event-panel:not(.is-fullscreen-3d) .home-tier.is-done{background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#d1fae5}
 .event-panel:not(.is-fullscreen-3d) .home-tier.is-next{background:rgba(245,158,11,.16);border-color:rgba(251,191,36,.5);color:#fef3c7}
 .event-panel:not(.is-fullscreen-3d) .perk-chip{background:rgba(56,189,248,.16);border-color:rgba(125,211,252,.32);color:#e0f2fe}
-.event-panel:not(.is-fullscreen-3d) .missing-source-row{background:rgba(225,29,72,.16);border-color:rgba(251,113,133,.35);color:#fecdd3}
+.event-panel:not(.is-fullscreen-3d) .missing-source-row{background:rgba(225,29,72,.16);border-color:rgba(251,113,133,.35);color:#fecdd3;flex-wrap:wrap}
 .event-panel:not(.is-fullscreen-3d) .orchard-plot{background:rgba(255,255,255,.06);border-color:rgba(148,163,184,.22);color:#e6effa}
 .event-panel:not(.is-fullscreen-3d) .fault-wire-wrap{border-color:rgba(125,211,252,.3)}
 .event-panel:not(.is-fullscreen-3d) .m3-cell,
@@ -442,8 +442,14 @@
 .mashup-stock-tag{font-style:normal;display:inline-block;margin-left:4px;padding:0 5px;border-radius:999px;background:rgba(14,165,233,.28);border:1px solid rgba(125,211,252,.45);color:#bae6fd;font-size:10px;font-weight:900}
 .mashup-stock-tag.is-empty{background:rgba(71,85,105,.4);border-color:rgba(148,163,184,.3);color:#94a3b8}
 .workshop3d-drawer .mashup-pill.is-empty{opacity:.66}
-.workshop3d-drawer .mashup-reveal{color:#eef5ff;background:rgba(15,31,56,.92);border-color:rgba(250,204,21,.48)}
-.workshop3d-drawer .mashup-reveal p,.workshop3d-drawer .mashup-reveal small{color:#cbd5e1}
+.workshop3d-drawer .mashup-reveal,
+.workshop3d-drawer .mashup-reveal.is-egg,
+.workshop3d-drawer .mashup-reveal.is-fallback,
+.workshop3d-drawer .mashup-reveal.fx-disco{color:#f8fafc;background:linear-gradient(155deg,rgba(22,38,68,.97),rgba(12,24,46,.98));border-color:rgba(250,204,21,.58);box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.workshop3d-drawer .mashup-reveal.is-fallback{border-color:rgba(52,211,153,.58);background:linear-gradient(155deg,rgba(14,42,46,.97),rgba(11,26,38,.98))}
+.workshop3d-drawer .mashup-reveal b{color:#fde68a}
+.workshop3d-drawer .mashup-reveal p,.workshop3d-drawer .mashup-reveal small{color:#e2e8f0}
+.workshop3d-drawer .mashup-badge{background:rgba(250,204,21,.16);border-color:rgba(250,204,21,.55);color:#fde68a}
 
 .wreckage-lab{display:grid;gap:10px}
 .wreckage-pod-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;padding:8px 12px;border-radius:11px;background:rgba(9,19,36,.72);border:1px solid rgba(56,189,248,.35);color:#e0f2fe;font-size:12px}
@@ -557,3 +563,89 @@
 .sal25d-hint{font-size:11px;color:#bae6fd;text-align:center;line-height:1.35}
 .sal25d-actions{display:flex;justify-content:center}
 .sal25d-actions .primary-button{width:min(320px,100%)}
+
+/* ===== Batch A (cg-v31): Visual Hangar, Badge Wall, Cozy Camp & Compact 5-Card Dock ===== */
+@media(max-width:760px){
+  .tactical-card-btn{padding:4px 2px;font-size:8.5px;white-space:nowrap;overflow:hidden}
+  .tactical-card-btn em{font-size:7.5px;padding:1px 3px}
+}
+
+.mashup-lab-head,.codex-drawer-tabs{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.codex-drawer-tabs{justify-content:flex-start}
+.badge-wall-pill{border:1px solid rgba(250,204,21,.6);border-radius:999px;background:linear-gradient(135deg,rgba(180,83,9,.52),rgba(120,53,15,.72));color:#fef08a;padding:4px 10px;font:800 11px inherit;cursor:pointer;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.28)}
+.badge-wall-pill:hover{border-color:#fde047;transform:translateY(-1px)}
+.badge-wall-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+@media(max-width:460px){.badge-wall-grid{grid-template-columns:1fr}}
+.badge-wall-card{display:flex;flex-direction:column;gap:4px;padding:9px 10px;border-radius:12px;border:1px solid rgba(148,163,184,.28);background:rgba(15,29,50,.85);color:#e2e8f0}
+.badge-wall-card.is-unlocked{border-color:rgba(250,204,21,.62);background:linear-gradient(155deg,rgba(46,35,14,.75),rgba(18,32,56,.92));box-shadow:0 4px 14px rgba(250,204,21,.15)}
+.badge-wall-card.is-locked{opacity:.72}
+.badge-wall-head{display:flex;align-items:center;gap:6px;font-size:12px}
+.badge-wall-head span{font-size:18px;line-height:1}
+.badge-wall-head b{color:#fde68a;font-size:12px}
+.badge-wall-card.is-locked .badge-wall-head b{color:#94a3b8}
+.badge-wall-card small{font-size:10.5px;color:#cbd5e1}
+.badge-wall-recipe{display:inline-block;align-self:flex-start;padding:2px 7px;border-radius:999px;background:rgba(56,189,248,.16);border:1px solid rgba(125,211,252,.32);color:#bae6fd;font-size:10px;font-weight:700}
+.badge-wall-card p{margin:2px 0 0;font-size:10px;color:#94a3b8;line-height:1.35}
+
+.hangar-boss-bar{display:grid;gap:4px;padding:9px 11px;border-radius:14px;background:rgba(13,26,48,.9);border:1px solid rgba(56,189,248,.34);color:#e2e8f0;margin-bottom:8px}
+.hangar-boss-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.hangar-boss-head b{font-size:12px;color:#fde68a}
+.hangar-pwr-pill{padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:900;background:rgba(16,185,129,.22);border:1px solid rgba(52,211,153,.5);color:#6ee7b7}
+.hangar-pwr-pill.is-warn{background:rgba(244,63,94,.22);border-color:rgba(251,113,133,.5);color:#fda4af}
+.hangar-boss-sub{display:flex;flex-direction:column;gap:2px;font-size:10.5px;color:#bae6fd}
+.hangar-boss-sub small{font-size:9.5px;color:#94a3b8}
+.hangar-alien-alert{margin-top:3px;padding:4px 7px;border-radius:8px;background:rgba(225,29,72,.18);border:1px solid rgba(251,113,133,.35);color:#fecdd3;font-size:10px}
+
+.hangar-visual-stage{position:relative;min-height:228px;border-radius:18px;padding:12px;margin-bottom:8px;background:radial-gradient(ellipse at 50% 48%,rgba(30,58,108,.92),#091428 74%);border:1.5px solid rgba(125,211,252,.36);overflow:hidden;box-shadow:inset 0 0 36px rgba(14,165,233,.2),0 10px 26px rgba(0,0,0,.38)}
+.hangar-grid-bg{position:absolute;inset:0;background-image:linear-gradient(rgba(125,211,252,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(125,211,252,.07) 1px,transparent 1px);background-size:24px 24px;pointer-events:none}
+.hangar-ship-core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;pointer-events:none;z-index:2}
+.hangar-ship-aura{position:absolute;width:116px;height:116px;border-radius:50%;background:radial-gradient(circle,var(--ship-aura,#38bdf8) 0%,transparent 70%);opacity:.42;filter:blur(6px);animation:map25d-chest-pulse 2.2s ease-in-out infinite}
+.hangar-ship-img{position:relative;width:82px;height:82px;object-fit:contain;filter:drop-shadow(0 0 12px var(--ship-aura,#38bdf8)) drop-shadow(0 6px 10px rgba(0,0,0,.6));animation:map25d-float 2.6s ease-in-out infinite}
+.hangar-ship-stats{position:relative;display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:999px;background:rgba(9,18,36,.86);border:1px solid rgba(125,211,252,.35);color:#e0f2fe;font-size:10px;font-weight:800;white-space:nowrap}
+
+.hangar-slot-node{position:absolute;z-index:4;width:108px;display:flex;flex-direction:column;gap:3px;padding:6px 8px;border-radius:12px;border:1.5px solid rgba(125,211,252,.36);background:rgba(12,24,46,.88);backdrop-filter:blur(6px);color:#f1f5f9;text-align:left;cursor:pointer;box-shadow:0 6px 14px rgba(0,0,0,.38);transition:transform .14s ease,border-color .14s ease}
+.hangar-slot-node:hover{transform:translateY(-1px);border-color:#7dd3fc}
+.hangar-slot-node.is-selected{border-color:#fde047;background:linear-gradient(155deg,rgba(40,56,92,.96),rgba(18,32,58,.96));box-shadow:0 0 0 2px rgba(250,204,21,.34),0 8px 18px rgba(0,0,0,.45)}
+.hangar-slot-node.slot-hull{left:8px;top:8px}
+.hangar-slot-node.slot-engine{right:8px;top:8px}
+.hangar-slot-node.slot-weapon{left:8px;bottom:8px}
+.hangar-slot-node.slot-gadget{right:8px;bottom:8px}
+.hangar-node-top{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:9.5px;color:#93c5fd;font-weight:800}
+.hangar-node-tag{padding:0 5px;border-radius:999px;background:rgba(16,185,129,.28);color:#6ee7b7;font-size:8.5px}
+.hangar-node-ok{color:#4ade80;font-size:10px}
+.hangar-node-empty{color:#94a3b8;font-size:8.5px}
+.hangar-node-body{display:flex;align-items:center;gap:5px;min-width:0}
+.hangar-node-emoji{font-size:16px;line-height:1;flex-shrink:0}
+.hangar-node-body b{font-size:10.5px;color:#fde68a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:420px){
+  .hangar-visual-stage{min-height:210px}
+  .hangar-slot-node{width:96px;padding:5px 6px}
+  .hangar-ship-img{width:70px;height:70px}
+}
+
+.hangar-prep-bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.hangar-prep-chip{border:1px solid rgba(125,211,252,.36);border-radius:999px;background:rgba(15,31,56,.88);color:#e0f2fe;padding:5px 9px;font:700 10.5px inherit;cursor:pointer;white-space:nowrap}
+.hangar-prep-chip.is-active{border-color:#fde047;background:rgba(180,83,9,.55);color:#fef08a}
+.hangar-prep-chip:disabled{opacity:.48;cursor:not-allowed}
+
+.hangar-slot-drawer{padding:10px 11px;border-radius:14px;background:rgba(13,26,48,.86);border:1px solid rgba(148,163,184,.28);margin-bottom:10px}
+.hangar-drawer-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;color:#fde68a;font-size:12.5px}
+.hangar-drawer-head small{font-size:10px;color:#93c5fd}
+.hangar-launch-bar{display:flex;align-items:center;gap:8px}
+.hangar-launch-bar .primary-button{flex:1}
+.hangar-launch-bar .item-choice{flex:0 0 auto;background:rgba(15,31,56,.9);border-color:rgba(125,211,252,.38);color:#bae6fd}
+
+.camp-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:4px 0}
+@media(max-width:460px){.camp-choice-grid{grid-template-columns:1fr}}
+.camp-card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 12px;border-radius:16px;border:1.5px solid rgba(125,211,252,.4);background:linear-gradient(160deg,#132a4a,#0a172c);color:#f1f5f9;text-align:center;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,.34);transition:transform .14s ease,border-color .14s ease}
+.camp-card.is-cozy{border-color:rgba(244,114,182,.55);background:linear-gradient(160deg,#261c42,#11172f)}
+.camp-card.is-loot{border-color:rgba(250,204,21,.52);background:linear-gradient(160deg,#252842,#0e1a2e)}
+.camp-card:hover{transform:translateY(-2px);border-color:#fde047}
+.camp-card-emoji{font-size:32px;line-height:1}
+.camp-card b{font-size:13px;color:#fde68a}
+.camp-card small{font-size:11px;color:#cbd5e1;line-height:1.35}
+.camp-card-perk{margin-top:2px;padding:3px 9px;border-radius:999px;background:rgba(56,189,248,.16);border:1px solid rgba(125,211,252,.35);color:#7dd3fc;font-size:10px;font-weight:800}
+.camp-reward-box{display:grid;gap:7px;padding:16px 14px;border-radius:16px;background:linear-gradient(160deg,rgba(16,46,48,.92),rgba(11,24,42,.95));border:1.5px solid rgba(52,211,153,.55);color:#e2e8f0;text-align:center}
+.camp-reward-icon{font-size:34px;line-height:1}
+.camp-reward-box b{font-size:14px;color:#fde68a}
+.camp-reward-box p{margin:0;font-size:12px;line-height:1.55;color:#d1fae5}

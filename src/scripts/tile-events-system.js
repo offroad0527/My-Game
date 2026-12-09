@@ -83,7 +83,7 @@
     };
     $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
     $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-    import("./solar-system.js?v=cg-v30").then((module) => {
+    import("./solar-system.js?v=cg-v31").then((module) => {
       if (!host.isConnected || $("event-card").hidden) return;
       scene = module.mount(host); setRestView(scene);
       host.querySelector(".rest-loading").hidden = true;
@@ -239,7 +239,6 @@
           materials.导线 += res.wires || 0;
           materials.齿轮 += res.gears || 0;
           if (res.stars) addStars(res.stars);
-          if (res.rollBonus) journey.buffs.rollBonus += res.rollBonus;
           if (Array.isArray(res.parts)) {
             res.parts.forEach((p) => { if (!bag.some((b) => b.id === p.id)) bag.push(p); });
           }
@@ -404,8 +403,8 @@
 
   function showSalvageEvent(ctx) {
     const {
-      $, t, sfx, sdk, D, resolveParams, getJourney, getBag, addStars,
-      grantTacticalCard, renderInventory, saveGame, finish, setActiveEventRefresh
+      $, t, sfx, sdk, D, J, getJourney, getBag, addStars,
+      grantTacticalCard, renderInventory, board, tickJourney, saveGame, finish, setActiveEventRefresh
     } = ctx;
     const journey = getJourney();
     const bag = getBag();
@@ -416,85 +415,97 @@
     card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
     $("finish-event").hidden = true;
 
-    const crates = [
-      { id: "base", icon: "🧰", labelKey: "日常零件箱", opened: false, rewardText: "" },
-      { id: "attr", icon: "⚡", labelKey: "异星能量匣", opened: false, rewardText: "" },
-      { id: "pod", icon: "🛸", labelKey: "残骸拖曳舱", opened: false, rewardText: "" }
-    ];
-    let finishedFlag = false;
+    let rewardSummary = null;
 
-    const renderScavenge = () => {
-      $("event-type").textContent = t("残骸拾荒探索");
-      $("event-title").textContent = "🔍 " + t("星舰坠落拾荒区");
-      $("event-description").textContent = t("轻点开启 3 处散落补给箱：搜集日常基底、异星核心与完整外星残骸舱（回基地工坊拆解稀有配件）！");
+    const renderCamp = () => {
+      $("event-type").textContent = t("星际悠闲营地");
+      $("event-title").textContent = "🏕️ " + t("星际悠闲营地 · 补给小憩");
+      $("event-description").textContent = t("选一种放松方式：进观测室撸猫观星补充精力，或直接开启营地补给盲盒满载而归！");
 
-      const openedCount = crates.filter((x) => x.opened).length;
-      const cratesHtml = crates.map((cr, idx) =>
-        '<button type="button" class="scavenge-crate ' + (cr.opened ? "is-opened" : "") + '" data-crate="' + idx + '" ' + (cr.opened ? "disabled" : "") + '>' +
-          '<span class="scavenge-crate-icon">' + (cr.opened ? "✅" : cr.icon) + '</span>' +
-          '<b>' + t(cr.labelKey) + '</b>' +
-          '<small>' + (cr.opened ? cr.rewardText : t("点击拾荒扫描")) + '</small>' +
-        '</button>'
-      ).join("");
-
-      const summaryHtml = finishedFlag
-        ? '<div class="scavenge-done-bar">' +
-            '<p>✨ ' + t("3 处拾荒箱已全部回收！可立即前往基地「🛸 残骸」拆解研究或先返回星图。") + '</p>' +
-            '<button type="button" id="scavenge-go-wreckage" class="primary-button">🔬 ' + t("前往基地工坊拆解残骸") + '</button>' +
-          '</div>'
-        : '<p class="scavenge-progress">' + t("拾荒进度：{n}/3", { n: openedCount }) + '</p>';
+      if (rewardSummary) {
+        c.innerHTML =
+          '<div class="camp-reward-box">' +
+            '<div class="camp-reward-icon">' + rewardSummary.icon + '</div>' +
+            '<b>' + t(rewardSummary.titleKey) + '</b>' +
+            '<p>' + rewardSummary.lines.join("<br>") + '</p>' +
+            '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">' +
+              '<button type="button" id="camp-go-wreckage" class="primary-button">🔬 ' + t("前往基地工坊拆解残骸") + '</button>' +
+            '</div>' +
+          '</div>';
+        $("finish-event").hidden = false;
+        $("finish-event").disabled = false;
+        $("finish-event").textContent = t("返回浮岛");
+        $("camp-go-wreckage")?.addEventListener("click", () => {
+          sfx("click");
+          ctx.open("工坊关", 0, { initialTab: "wreckage" });
+        });
+        return;
+      }
 
       c.innerHTML =
-        '<div class="scavenge-panel">' +
-          '<div class="scavenge-grid">' + cratesHtml + '</div>' +
-          summaryHtml +
+        '<div class="camp-choice-grid">' +
+          '<button type="button" id="camp-leisure-btn" class="camp-card is-cozy">' +
+            '<span class="camp-card-emoji">🐈🌌</span>' +
+            '<b>' + t("撸猫观星小憩") + '</b>' +
+            '<small>' + t("进入小猫与太阳系观测室放松（无需等待冷却）") + '</small>' +
+            '<span class="camp-card-perk">+2 ⚡ ' + t("体力") + ' · +1 🃏 ' + t("战术卡") + ' · +1 🧪 ' + t("混搭材料") + '</span>' +
+          '</button>' +
+          '<button type="button" id="camp-mystery-btn" class="camp-card is-loot">' +
+            '<span class="camp-card-emoji">🎁🛸</span>' +
+            '<b>' + t("开启营地补给盲盒") + '</b>' +
+            '<small>' + t("直接领取探索补给与拖曳回来的外星残骸舱") + '</small>' +
+            '<span class="camp-card-perk">+2 ★ · +1 🛸 ' + t("残骸舱") + ' · +2 🧪 ' + t("混搭材料") + '</span>' +
+          '</button>' +
         '</div>';
 
-      c.querySelectorAll("[data-crate]").forEach((btn) => {
-        btn.onclick = () => {
-          const cr = crates[Number(btn.dataset.crate)];
-          if (!cr || cr.opened) return;
-          cr.opened = true;
-          if (cr.id === "base") {
-            const drop = M?.grantDrop?.(journey, "scavenge-base");
-            cr.rewardText = drop ? (drop.item.emoji + " " + t(drop.item.name) + " ×1") : t("基础材料 +1");
-            sfx("assemble");
-          } else if (cr.id === "attr") {
-            const drop = M?.grantDrop?.(journey, "scavenge-attr");
-            cr.rewardText = drop ? (drop.item.emoji + " " + t(drop.item.name) + " ×1") : t("策略卡 ×1");
-            sfx("assemble");
-          } else {
-            M?.addWreckagePods?.(journey, 1);
-            addStars(1);
-            const classicAll = D.items.flatMap((x) => x.parts);
-            const unowned = classicAll.find((p) => !bag.some((b) => b.id === p.id));
-            if (unowned) bag.push(unowned);
-            else grantTacticalCard();
-            cr.rewardText = "🛸 " + t("残骸舱 ×1") + " · +1 ★";
-            sfx("victory"); sdk?.happytime?.();
-          }
-          renderInventory(); saveGame();
-          if (!finishedFlag && crates.every((x) => x.opened)) {
-            finishedFlag = true;
-            renderScavenge();
-            finish(1);
-            $("finish-event").hidden = false;
-            $("finish-event").disabled = false;
-            $("finish-event").textContent = t("返回浮岛");
-          } else {
-            renderScavenge();
-          }
-        };
+      $("camp-leisure-btn")?.addEventListener("click", () => {
+        sfx("victory");
+        sdk?.happytime?.();
+        journey.energy = J.addEnergy(journey.energy, 2);
+        const drop = M?.grantDrop?.(journey, Math.random() < 0.5 ? "scavenge-base" : "scavenge-attr");
+        addStars(1);
+        renderInventory();
+        board();
+        tickJourney();
+        finish(1, { cleared: true });
+        journey.restUntil = 0;
+        journey.restPetted = false;
+        saveGame();
+        showRest(ctx);
+        if (drop) {
+          ctx.setBoardMessage?.("🐈 营地小憩获 +2⚡、+1★ 与「{item}」×1！", { item: drop.item.name });
+        }
       });
 
-      $("scavenge-go-wreckage")?.addEventListener("click", () => {
-        sfx("click");
-        ctx.open("工坊关", 0, { initialTab: "wreckage" });
+      $("camp-mystery-btn")?.addEventListener("click", () => {
+        sfx("victory");
+        sdk?.happytime?.();
+        const bDrop = M?.grantDrop?.(journey, "scavenge-base");
+        const aDrop = M?.grantDrop?.(journey, "scavenge-attr");
+        M?.addWreckagePods?.(journey, 1);
+        const cardMeta = grantTacticalCard();
+        addStars(2);
+        const classicAll = D.items.flatMap((x) => x.parts);
+        const unowned = classicAll.find((p) => !bag.some((b) => b.id === p.id));
+        if (unowned) bag.push(unowned);
+        const lines = [
+          "✦ +2 " + t("星币") + " · 🃏 " + t(cardMeta.name) + " ×1",
+          "🛸 " + t("外星残骸舱 ×1（可到工坊拆解稀有配件）"),
+          bDrop ? bDrop.item.emoji + " " + t(bDrop.item.name) + " ×1" : "",
+          aDrop ? aDrop.item.emoji + " " + t(aDrop.item.name) + " ×1" : "",
+          unowned ? unowned.emoji + " " + t(unowned.name) + " ×1" : ""
+        ].filter(Boolean);
+        rewardSummary = { icon: "🎁", titleKey: "营地补给盲盒已开启！", lines };
+        renderInventory();
+        board();
+        saveGame();
+        finish(2, { cleared: true });
+        renderCamp();
       });
     };
 
-    setActiveEventRefresh(renderScavenge);
-    renderScavenge();
+    setActiveEventRefresh(renderCamp);
+    renderCamp();
   }
 
   function showQuizEvent(ctx, hooks) {
@@ -567,7 +578,7 @@
           if (qindex >= total) {
             sfx("victory"); addStars(score + 1);
             journey.buffs.bossShieldBreak = Math.max(journey.buffs.bossShieldBreak || 0, 0.4);
-            quizCardName = grantTacticalCard(score >= total ? "remote" : "step1").name;
+            quizCardName = grantTacticalCard(score >= total ? "overdrive" : "repair").name;
           } else {
             sfx("assemble");
           }
@@ -629,7 +640,7 @@
       sfx("victory");
       sdk?.happytime?.();
       completed = true; winReward = reward; addStars(reward);
-      const cardMeta = grantTacticalCard(mode % 2 === 0 ? "dash3" : "shield");
+      const cardMeta = grantTacticalCard(mode % 2 === 0 ? "overdrive" : "shield");
       if (extraOpts?.synergyBonus) grantTacticalCard();
       let buffNote = "";
       if (mode % 2 === 0) {
@@ -764,7 +775,7 @@
     } else {
       const item = ({ 森林: "导线", 海岸: "导线", 遗迹: "齿轮" })[zone];
       setTitleState({ key: event === 3 ? "星际黑市交易站" : "漂流战备补给箱" });
-      setDescState({ key: event === 3 ? "星际商人携带稀缺战备品路过，支持用星币救急！" : "补给箱里装满战备物资，可带走免费物资或花星币兑换遥控骰与飞船核心。" });
+      setDescState({ key: event === 3 ? "星际商人携带稀缺战备品路过，支持用星币救急！" : "补给箱里装满战备物资，可带走免费物资或花星币兑换战术卡与飞船核心。" });
       let resolved = false, statusState = null;
       const renderEncounter = () => {
         applyEventHeader();
@@ -773,7 +784,7 @@
         const matBtnText = event === 3 ? t("2 星换 {item} ×2", { item: t(item) }) : t("领取 {item} ×2", { item: t(item) });
         const repairBtn = journey.islandIntegrity < 100
           ? '<button class="item-choice" id="encounter-repair" ' + (resolved || stars < 4 ? "disabled" : "") + '>🛠️ ' + t("4 星雇无人机修岛 +30%") + '</button>'
-          : '<button class="item-choice" id="encounter-remote" ' + (resolved || stars < 3 ? "disabled" : "") + '>🎲 ' + t("3 星买遥控骰 ×1") + '</button>';
+          : '<button class="item-choice" id="encounter-overdrive" ' + (resolved || stars < 3 ? "disabled" : "") + '>⚡ ' + t("3 星买过载卡 ×1") + '</button>';
         const partBtn = '<button class="item-choice" id="encounter-part" ' + (resolved || stars < 5 ? "disabled" : "") + '>🔫 ' + t("5 星购随机飞船配件 ×1") + '</button>';
         c.innerHTML = '<div class="goal-card"><b>' + t("只能选择一项") + '</b><div class="region-puzzle">' +
           '<button class="item-choice" id="encounter-stars" ' + (resolved ? "disabled" : "") + '>' + starBtnText + '</button>' +
@@ -813,12 +824,12 @@
           $("encounter-status").textContent = t(statusState.key, resolveParams(statusState.params));
           resolve();
         });
-        $("encounter-remote")?.addEventListener("click", () => {
+        $("encounter-overdrive")?.addEventListener("click", () => {
           if (resolved || getStars() < 3) return;
           sfx("assemble");
           addStars(-3);
-          grantTacticalCard("remote");
-          statusState = { key: "购买成功！获得策略卡「遥控骰」×1。" };
+          grantTacticalCard("overdrive");
+          statusState = { key: "购买成功！获得战术卡「过载卡」×1。" };
           $("encounter-status").textContent = t(statusState.key);
           resolve();
         });

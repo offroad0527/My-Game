@@ -161,7 +161,10 @@
     } else if (codexTab === "badges") {
       body.innerHTML = mashupEggs.map((e) => {
         const yes = journey.mashupBadges.includes(e.id);
-        return '<article class="codex-item ' + (yes ? "is-found" : "") + '"><span class="codex-art">' + (yes ? e.emoji : "🔒") + '</span><div><b>' + t(yes ? e.badge : "神秘勋章") + '</b><small>' + (yes ? t(e.name) + " · " + t(e.desc) : t("工坊混搭隐藏配方解锁")) + '</small></div><em>' + t(yes ? "已解锁" : "未解锁") + '</em></article>';
+        const bItem = window.MASHUP_DATA?.baseItems?.find((x) => x.id === e.itemId);
+        const aPart = window.MASHUP_DATA?.attrParts?.find((x) => x.id === e.partId);
+        const combo = bItem && aPart ? (bItem.emoji + " " + t(bItem.name) + " + " + aPart.emoji + " " + t(aPart.name)) : "";
+        return '<article class="codex-item ' + (yes ? "is-found" : "") + '"><span class="codex-art">' + (yes ? e.emoji : "🔒") + '</span><div><b>' + t(yes ? e.badge : "神秘勋章") + '</b><small>' + (yes ? (t(e.name) + (combo ? " (" + combo + ")" : "") + " · " + t(e.desc)) : t("工坊混搭隐藏配方解锁")) + '</small></div><em>' + t(yes ? "已解锁" : "未解锁") + '</em></article>';
       }).join("");
     } else {
       body.innerHTML = shipModules.map((m) => {
@@ -341,10 +344,81 @@
     };
   }
 
+  function playTacticalCard(ctx, cardId) {
+    const { sfx, J, getJourney, setBoardMessage, tickJourney, saveGame } = ctx;
+    const journey = getJourney();
+    if (!journey.cards) journey.cards = {};
+    if (cardId === "shield") {
+      if (journey.buffs.glitchGuard || (journey.cards.shield || 0) <= 0) return false;
+      sfx("shield");
+      journey.cards.shield--;
+      journey.buffs.glitchGuard = true;
+      setBoardMessage("🛡️ 护盾卡已激活！下战开局 +15 护盾（围攻轰击减伤 70%）。");
+    } else if (cardId === "overdrive") {
+      const alreadyReady = (journey.buffs.overchargeAtk || 0) >= 5 && !!journey.buffs.firstStrikeCrit;
+      if (alreadyReady || (journey.cards.overdrive || 0) <= 0) return false;
+      sfx("assemble");
+      journey.cards.overdrive--;
+      journey.buffs.overchargeAtk = Math.max(journey.buffs.overchargeAtk || 0, 5);
+      journey.buffs.firstStrikeCrit = true;
+      setBoardMessage("⚡ 过载卡已激活！下战武器火力 +5 且首击 1.5 倍暴击！");
+    } else if (cardId === "repair") {
+      if ((journey.cards.repair || 0) <= 0) return false;
+      journey.cards.repair--;
+      sfx("victory");
+      if ((journey.islandIntegrity || 0) < 100) {
+        journey.islandIntegrity = Math.min(100, (journey.islandIntegrity || 0) + 20);
+        window.ISLAND_MAP?.playEffect?.("upgrade-glow");
+        setBoardMessage("🔧 急修卡生效！星际基地完好度恢复至 {pct}%。", { pct: journey.islandIntegrity });
+      } else {
+        journey.energy = J.addEnergy(journey.energy, 3);
+        setBoardMessage("🔧 基地已满血！急修卡转为补充 +3 ⚡ 体力。");
+      }
+    } else {
+      return false;
+    }
+    renderTacticalCards(ctx);
+    renderThreatBar(ctx);
+    tickJourney();
+    saveGame();
+    return true;
+  }
+
+  function locateResource(ctx, resKey) {
+    const { C, getJourney, getActivePlanet, getFloorSpec, getResName, closeEventOverlay, setBoardMessage } = ctx;
+    const src = C.RESOURCE_SOURCES?.[resKey];
+    if (!src) return;
+    const journey = getJourney();
+    const planet = getActivePlanet ? getActivePlanet() : { id: 1, floors: 15 };
+    const floors = [];
+    for (let f = 1; f <= (planet.floors || 15); f++) {
+      const sp = getFloorSpec ? getFloorSpec(f, planet.id) : null;
+      if (sp && src.tileKinds?.includes(sp.kind)) floors.push(f);
+    }
+    if (!floors.length && src.exploreZone) {
+      for (let f = 1; f <= (planet.floors || 15); f++) {
+        const sp = getFloorSpec ? getFloorSpec(f, planet.id) : null;
+        if (sp && sp.zone === src.exploreZone) floors.push(f);
+      }
+    }
+    const highest = Math.min(planet.floors || 15, Math.max(1, journey.highestFloor || 1));
+    const finalFloors = floors.length ? floors : [highest];
+    const reachable = finalFloors.filter((f) => f <= highest);
+    const focusTarget = reachable.length ? reachable[reachable.length - 1] : finalFloors[0];
+    closeEventOverlay();
+    window.ISLAND_MAP?.highlightTiles?.(finalFloors);
+    window.ISLAND_MAP?.focusFloor?.(focusTarget);
+    setBoardMessage("📍 已标出可获取「{item}」的楼层（{floors}）：{hint}", {
+      item: getResName(resKey === "stars" ? "星币" : resKey),
+      floors: finalFloors.slice(0, 5).map((n) => "F" + n).join("、"),
+      hint: src.hint
+    });
+  }
+
   function renderTacticalCards(ctx) {
     const {
       $, t, sfx, sdk, getJourney, getIsMoving, getTeleportMode, setTeleportMode,
-      getRemotePickerOpen, setRemotePickerOpen, playShieldCard, open
+      getRemotePickerOpen, setRemotePickerOpen, open
     } = ctx;
     const host = $("tactical-cards");
     if (!host) return;
@@ -352,22 +426,31 @@
     const blocked = sdk?.isPaused?.() || getIsMoving() || journey.restUntil > Date.now();
     const tickets = Math.max(0, journey.teleportTickets || 0);
     const shieldCount = Math.max(0, journey.cards?.shield || 0);
+    const overdriveCount = Math.max(0, journey.cards?.overdrive || 0);
+    const repairCount = Math.max(0, journey.cards?.repair || 0);
     const shieldActive = !!journey.buffs.glitchGuard;
+    const overdriveActive = (journey.buffs.overchargeAtk || 0) >= 5 && !!journey.buffs.firstStrikeCrit;
     const teleportActive = !!(getTeleportMode() || getRemotePickerOpen());
     const highest = journey.highestFloor || 1;
     const lang = window.I18N?.getLang?.() || "zh";
-    const sig = `${lang}|${blocked ? 1 : 0}|${tickets}|${teleportActive ? 1 : 0}|${shieldCount}|${shieldActive ? 1 : 0}|${highest}|${journey.activePlanetId || 1}`;
+    const sig = `${lang}|${blocked ? 1 : 0}|${tickets}|${teleportActive ? 1 : 0}|${shieldCount}|${shieldActive ? 1 : 0}|${overdriveCount}|${overdriveActive ? 1 : 0}|${repairCount}|${journey.islandIntegrity}|${highest}|${journey.activePlanetId || 1}`;
     if (sig !== lastCardsRenderSig) {
       lastCardsRenderSig = sig;
       host.innerHTML =
         '<button type="button" id="pill-teleport-wing" class="tactical-card-btn ' + (teleportActive ? "is-active" : "") + '" title="' + t("直达当前星球任意关卡") + '" ' + (blocked ? "disabled" : "") + '>' +
-          '<span>🌀</span><span>' + t("任意传送翼") + '</span><em>×' + tickets + '</em>' +
+          '<span>🌀</span><span>' + t("传送翼") + '</span><em>×' + tickets + '</em>' +
         '</button>' +
-        '<button type="button" id="pill-shield-card" class="tactical-card-btn ' + (shieldActive ? "is-active" : "") + '" title="' + t("围攻轰击减伤70% · 迎战+10盾 · 免疫故障/回退") + '" ' + (blocked || shieldCount <= 0 || shieldActive ? "disabled" : "") + '>' +
-          '<span>🛡️</span><span>' + t(shieldActive ? "护盾已开启" : "护盾卡") + '</span><em>×' + shieldCount + '</em>' +
+        '<button type="button" id="pill-shield-card" class="tactical-card-btn ' + (shieldActive ? "is-active" : "") + '" title="' + t("下战开局 +15 护盾 · 围攻减伤 70% · 免疫故障") + '" ' + (blocked || shieldCount <= 0 || shieldActive ? "disabled" : "") + '>' +
+          '<span>🛡️</span><span>' + t(shieldActive ? "护盾已开" : "护盾") + '</span><em>×' + shieldCount + '</em>' +
+        '</button>' +
+        '<button type="button" id="pill-overdrive-card" class="tactical-card-btn ' + (overdriveActive ? "is-active" : "") + '" title="' + t("下战火力 +5 且首击触发 1.5 倍暴击") + '" ' + (blocked || overdriveCount <= 0 || overdriveActive ? "disabled" : "") + '>' +
+          '<span>⚡</span><span>' + t(overdriveActive ? "过载就绪" : "过载") + '</span><em>×' + overdriveCount + '</em>' +
+        '</button>' +
+        '<button type="button" id="pill-repair-card" class="tactical-card-btn" title="' + t("立刻恢复基地完好度 +20%（满血时改为 +3 体力）") + '" ' + (blocked || repairCount <= 0 ? "disabled" : "") + '>' +
+          '<span>🔧</span><span>' + t("急修") + '</span><em>×' + repairCount + '</em>' +
         '</button>' +
         '<button type="button" id="pill-home-shortcut" class="tactical-card-btn" title="' + t("进入独立星际基地、星球图鉴与工坊") + '" ' + (blocked ? "disabled" : "") + '>' +
-          '<span>🏛️</span><span>' + t("星际基地") + '</span>' +
+          '<span>🏛️</span><span>' + t("基地") + '</span>' +
         '</button>';
       $("pill-teleport-wing").onclick = () => {
         if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
@@ -379,8 +462,15 @@
       };
       $("pill-shield-card").onclick = () => {
         if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
-        if (shieldCount <= 0 || shieldActive) return;
-        playShieldCard();
+        playTacticalCard(ctx, "shield");
+      };
+      $("pill-overdrive-card").onclick = () => {
+        if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+        playTacticalCard(ctx, "overdrive");
+      };
+      $("pill-repair-card").onclick = () => {
+        if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+        playTacticalCard(ctx, "repair");
       };
       $("pill-home-shortcut").onclick = () => {
         if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
@@ -801,6 +891,8 @@
     renderThreatBar,
     renderRemotePicker,
     renderTacticalCards,
+    playTacticalCard,
+    locateResource,
     showIslandCrash,
     renderTileUpgradeBar,
     renderTileTip,

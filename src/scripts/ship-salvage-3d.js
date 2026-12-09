@@ -198,7 +198,7 @@ function mount({ container, shipIndex = 0, planetId = null, onResult }) {
         '</div>' +
       '</div>' +
       '<div class="sal25d-board" id="sal-board">' +
-        '<img class="sal25d-bg" src="assets/salvage-drydock-bg.jpg?v=cg-v30" draggable="false" alt="">' +
+        '<img class="sal25d-bg" src="assets/salvage-drydock-bg.jpg?v=cg-v31" draggable="false" alt="">' +
         '<div class="sal25d-ship" id="sal-ship">' +
           buildHullSvg(spec.hullColor) +
           '<svg class="sal25d-cables" id="sal-cables" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>' +

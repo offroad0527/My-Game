@@ -160,7 +160,7 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v30" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v31" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';
@@ -439,66 +439,96 @@
       }
 
       if (tab === "codex") {
-        const conqueredMap = journey.conqueredPlanets || {};
-        const unlockedSet = new Set(journey.unlockedPlanets || [1]);
-        const activePid = journey.activePlanetId || 1;
-        const maxShowPid = Math.max(4, ...[...unlockedSet], activePid + 1);
-        const cardsHtml = [];
-        for (let pid = 1; pid <= maxShowPid; pid++) {
-          const pSpec = C.getPlanetSpec ? C.getPlanetSpec(pid) : { id: pid, name: "漂流樱云母星", floors: 15, emoji: "🌸", color: "#f472b6", desc: "", bonusDesc: "" };
-          const pName = pSpec.nameParams ? t(pSpec.name, pSpec.nameParams) : t(pSpec.name);
-          const prog = journey.planetProgress?.[pid] || { highestFloor: 1, floorLevels: {}, clearedBossFloors: [] };
-          const isConquered = !!conqueredMap[pid];
-          const isUnlocked = unlockedSet.has(pid) || isConquered;
-          const isActive = pid === activePid;
-          const goldCount = Object.values(prog.floorLevels || {}).filter((v) => v >= 3).length;
-          const clearedBoss = prog.clearedBossFloors || [];
-          const hasNormal = clearedBoss.some((f) => f % 5 === 0 && f % 15 !== 0);
-          const hasHard = clearedBoss.some((f) => f % 15 === 0 && f % 30 !== 0);
-          const hasExtreme = clearedBoss.some((f) => f % 30 === 0);
-          const statusCls = isConquered ? "is-conquered" : isActive ? "is-active" : isUnlocked ? "is-open" : "is-locked";
-          let actionBtn = '<span class="perk-chip">🔒 ' + t("解放上一颗星球后解锁") + '</span>';
-          if (isActive) {
-            actionBtn = '<button type="button" class="item-choice" data-jump-planet="' + pid + '">🚀 ' + t("继续拓荒此星") + '</button>';
-          } else if (isConquered) {
-            actionBtn = '<button type="button" class="primary-button" data-jump-planet="' + pid + '">🔭 ' + t("传送回顾此星") + '</button>';
-          } else if (isUnlocked) {
-            actionBtn = '<button type="button" class="primary-button" data-jump-planet="' + pid + '">🛸 ' + t("启航登陆此星") + '</button>';
+        let subTab = drawerEl.dataset.codexSubTab || "planets";
+        const renderCodexDrawer = () => {
+          const conqueredMap = journey.conqueredPlanets || {};
+          const unlockedSet = new Set(journey.unlockedPlanets || [1]);
+          const activePid = journey.activePlanetId || 1;
+          const maxShowPid = Math.max(4, ...[...unlockedSet], activePid + 1);
+          const cardsHtml = [];
+          for (let pid = 1; pid <= maxShowPid; pid++) {
+            const pSpec = C.getPlanetSpec ? C.getPlanetSpec(pid) : { id: pid, name: "漂流樱云母星", floors: 15, emoji: "🌸", color: "#f472b6", desc: "", bonusDesc: "" };
+            const pName = pSpec.nameParams ? t(pSpec.name, pSpec.nameParams) : t(pSpec.name);
+            const prog = journey.planetProgress?.[pid] || { highestFloor: 1, floorLevels: {}, clearedBossFloors: [] };
+            const isConquered = !!conqueredMap[pid];
+            const isUnlocked = unlockedSet.has(pid) || isConquered;
+            const isActive = pid === activePid;
+            const goldCount = Object.values(prog.floorLevels || {}).filter((v) => v >= 3).length;
+            const clearedBoss = prog.clearedBossFloors || [];
+            const hasNormal = clearedBoss.some((f) => f % 5 === 0 && f % 15 !== 0);
+            const hasHard = clearedBoss.some((f) => f % 15 === 0 && f % 30 !== 0);
+            const hasExtreme = clearedBoss.some((f) => f % 30 === 0);
+            const statusCls = isConquered ? "is-conquered" : isActive ? "is-active" : isUnlocked ? "is-open" : "is-locked";
+            let actionBtn = '<span class="perk-chip">🔒 ' + t("解放上一颗星球后解锁") + '</span>';
+            if (isActive) {
+              actionBtn = '<button type="button" class="item-choice" data-jump-planet="' + pid + '">🚀 ' + t("继续拓荒此星") + '</button>';
+            } else if (isConquered) {
+              actionBtn = '<button type="button" class="primary-button" data-jump-planet="' + pid + '">🔭 ' + t("传送回顾此星") + '</button>';
+            } else if (isUnlocked) {
+              actionBtn = '<button type="button" class="primary-button" data-jump-planet="' + pid + '">🛸 ' + t("启航登陆此星") + '</button>';
+            }
+            cardsHtml.push(
+              '<div class="planet-codex-card ' + statusCls + '">' +
+                '<div class="planet-codex-head">' +
+                  '<span class="planet-orb-badge" style="background:' + (pSpec.color || "#38bdf8") + '">' + pSpec.emoji + '</span>' +
+                  '<div><b>' + pName + ' · ' + t("共 {n} 关", { n: pSpec.floors }) + '</b>' +
+                    '<small>' + t(pSpec.desc) + '</small></div>' +
+                  '<span class="home-tier-badge">' + t(isConquered ? "已解放" : isActive ? "拓荒中" : isUnlocked ? "可启航" : "未解锁") + '</span>' +
+                '</div>' +
+                '<div class="perk-chip-row">' +
+                  '<span class="perk-chip">📍 ' + t("进度 {cur}/{max}", { cur: Math.min(prog.highestFloor || 1, pSpec.floors), max: pSpec.floors }) + '</span>' +
+                  '<span class="perk-chip">👑 ' + t("奇观 {n}", { n: goldCount }) + '</span>' +
+                  (hasNormal ? '<span class="perk-chip">🟢 ' + t("普通胜") + '</span>' : '') +
+                  (hasHard ? '<span class="perk-chip">🟠 ' + t("困难胜") + '</span>' : '') +
+                  (hasExtreme ? '<span class="perk-chip">🔴 ' + t("超难胜") + '</span>' : '') +
+                  '<span class="perk-chip">✨ ' + t(pSpec.bonusDesc) + (isConquered ? ' ✓' : '') + '</span>' +
+                '</div>' +
+                '<div style="margin-top:8px">' + actionBtn + '</div>' +
+              '</div>'
+            );
           }
-          cardsHtml.push(
-            '<div class="planet-codex-card ' + statusCls + '">' +
-              '<div class="planet-codex-head">' +
-                '<span class="planet-orb-badge" style="background:' + (pSpec.color || "#38bdf8") + '">' + pSpec.emoji + '</span>' +
-                '<div><b>' + pName + ' · ' + t("共 {n} 关", { n: pSpec.floors }) + '</b>' +
-                  '<small>' + t(pSpec.desc) + '</small></div>' +
-                '<span class="home-tier-badge">' + t(isConquered ? "已解放" : isActive ? "拓荒中" : isUnlocked ? "可启航" : "未解锁") + '</span>' +
-              '</div>' +
-              '<div class="perk-chip-row">' +
-                '<span class="perk-chip">📍 ' + t("进度 {cur}/{max}", { cur: Math.min(prog.highestFloor || 1, pSpec.floors), max: pSpec.floors }) + '</span>' +
-                '<span class="perk-chip">👑 ' + t("奇观 {n}", { n: goldCount }) + '</span>' +
-                (hasNormal ? '<span class="perk-chip">🟢 ' + t("普通胜") + '</span>' : '') +
-                (hasHard ? '<span class="perk-chip">🟠 ' + t("困难胜") + '</span>' : '') +
-                (hasExtreme ? '<span class="perk-chip">🔴 ' + t("超难胜") + '</span>' : '') +
-                '<span class="perk-chip">✨ ' + t(pSpec.bonusDesc) + (isConquered ? ' ✓' : '') + '</span>' +
-              '</div>' +
-              '<div style="margin-top:8px">' + actionBtn + '</div>' +
-            '</div>'
-          );
-        }
-        drawerEl.innerHTML = closeBtn +
-          '<h3>🌌 ' + t("星球帝国 · 星球图鉴") + '</h3>' +
-          '<p class="progress-copy">' + t("解放一颗星球的全部关底星舰即可收入图鉴并激活永久星系加成；点击任意已解锁星球可随时跳转或回顾。") + '</p>' +
-          '<div class="planet-codex-list">' + cardsHtml.join("") + '</div>';
+          const M = window.MASHUP_DATA;
+          const eggs = M?.easterEggs || [];
+          const ownedBadges = journey.mashupBadges || [];
+          const badgesHtml = eggs.map((e) => {
+            const yes = ownedBadges.includes(e.id);
+            const bItem = M?.baseItems?.find((x) => x.id === e.itemId);
+            const aPart = M?.attrParts?.find((x) => x.id === e.partId);
+            const combo = bItem && aPart ? (bItem.emoji + " " + t(bItem.name) + " + " + aPart.emoji + " " + t(aPart.name)) : "";
+            return '<div class="badge-wall-card ' + (yes ? "is-unlocked" : "is-locked") + '">' +
+              '<div class="badge-wall-head"><span>' + (yes ? e.emoji : "❓") + '</span><b>' + t(yes ? e.badge : "神秘彩蛋勋章") + '</b></div>' +
+              '<small>' + (yes ? t(e.name) : t("在工坊混搭台尝试新组合解锁")) + '</small>' +
+              (yes ? '<div class="badge-wall-recipe">' + combo + '</div><p>' + t(e.desc) + '</p>' : '<div class="badge-wall-recipe">🔒 ' + (bItem ? bItem.emoji + " " + t(bItem.name) + " + ?" : "?") + '</div>') +
+            '</div>';
+          }).join("");
+          drawerEl.innerHTML = closeBtn +
+            '<div class="codex-drawer-tabs">' +
+              '<button type="button" class="workshop3d-tab ' + (subTab === "planets" ? "is-active" : "") + '" data-codex-sub="planets">🌌 ' + t("星球图鉴") + '</button>' +
+              '<button type="button" class="workshop3d-tab ' + (subTab === "badges" ? "is-active" : "") + '" data-codex-sub="badges">🏅 ' + t("彩蛋勋章") + ' (' + ownedBadges.length + '/' + eggs.length + ')</button>' +
+            '</div>' +
+            (subTab === "badges"
+              ? '<h3>🏅 ' + t("奇葩混搭彩蛋勋章墙") + '</h3><p class="progress-copy">' + t("在制造工坊「混搭」投入日常基底与异星核心，命中 9 组隐藏公式即可点亮限定勋章与神器！") + '</p><div class="badge-wall-grid">' + badgesHtml + '</div>'
+              : '<h3>🌌 ' + t("星球帝国 · 星球图鉴") + '</h3><p class="progress-copy">' + t("解放一颗星球的全部关底星舰即可收入图鉴并激活永久星系加成；点击任意已解锁星球可随时跳转或回顾。") + '</p><div class="planet-codex-list">' + cardsHtml.join("") + '</div>');
 
-        drawerEl.querySelector("#base-drawer-close").onclick = () => onCloseDrawer?.();
-        drawerEl.querySelectorAll("[data-jump-planet]").forEach((btn) => {
-          btn.onclick = () => {
-            const pid = Number(btn.dataset.jumpPlanet);
-            sfx("victory");
-            closeEventOverlay?.();
-            switchPlanet?.(pid);
-          };
-        });
+          drawerEl.querySelector("#base-drawer-close").onclick = () => onCloseDrawer?.();
+          drawerEl.querySelectorAll("[data-codex-sub]").forEach((btn) => {
+            btn.onclick = () => {
+              sfx("click");
+              subTab = btn.dataset.codexSub;
+              drawerEl.dataset.codexSubTab = subTab;
+              renderCodexDrawer();
+            };
+          });
+          drawerEl.querySelectorAll("[data-jump-planet]").forEach((btn) => {
+            btn.onclick = () => {
+              const pid = Number(btn.dataset.jumpPlanet);
+              sfx("victory");
+              closeEventOverlay?.();
+              switchPlanet?.(pid);
+            };
+          });
+        };
+        renderCodexDrawer();
         return;
       }
 
@@ -526,7 +556,7 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v30" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v31" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';
