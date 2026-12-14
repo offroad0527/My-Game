@@ -74,7 +74,7 @@ let journey = {
   conqueredPlanets: {},
   planetProgress: { 1: { highestFloor: 1, currentFloor: 1, focusFloor: 1, floorLevels: {}, clearedBossFloors: [], clearedFloors: [] } },
   baseBuildings: { forge: 0, hangar: 0, greenhouse: 0 },
-  exploreLevels: { 森林: 1, 海岸: 1, 遗迹: 1 }, speciesShields: { vineBuffer: 0, seaInsulator: 0, runePurifier: 0 }, starTech: { hpLv: 0, atkLv: 0 }, shipDamaged: false, tempMashup: null,
+  exploreLevels: { 森林: 1, 海岸: 1, 遗迹: 1 }, speciesShields: { vineBuffer: 0, seaInsulator: 0, runePurifier: 0 }, slotLevels: { 船体: 1, 引擎: 1, 武器: 1, 外挂: 1 }, starTech: { hpLv: 0, atkLv: 0 }, shipDamaged: false, tempMashup: null,
   highestFloor: 1,
   currentFloor: 1,
   focusFloor: 1,
@@ -233,6 +233,9 @@ function loadJourney() {
     window.MASHUP_DATA?.hydrateJourney?.(journey, data);
     if (data.speciesShields && typeof data.speciesShields === "object") {
       ["vineBuffer", "seaInsulator", "runePurifier"].forEach(k => { if (Number.isInteger(data.speciesShields[k])) journey.speciesShields[k] = Math.max(0, Math.min(5, data.speciesShields[k])); });
+    }
+    if (data.slotLevels && typeof data.slotLevels === "object") {
+      ["船体", "引擎", "武器", "外挂"].forEach(s => { if (Number.isInteger(data.slotLevels[s])) journey.slotLevels[s] = Math.max(1, Math.min(C.SLOT_UPGRADE_MAX || 10, data.slotLevels[s])); });
     }
     if (data.buffs && typeof data.buffs === "object") {
       journey.buffs.rollBonus = Number.isInteger(data.buffs.rollBonus) ? Math.max(0, data.buffs.rollBonus) : 0;
@@ -537,10 +540,12 @@ function getHomePerks() {
   const fac = getBaseFacilityBonus();
   const gal = getGalaxyBonuses();
   const st = journey.starTech || { hpLv: 0, atkLv: 0 };
+  const sl = C.getSlotUpgradeBonus?.(journey.slotLevels) || { hp: 0, dmg: 0, shield: 0, armor: 0 };
   return {
-    bonusHp: (lv >= 5 ? 18 : lv >= 4 ? 14 : lv >= 3 ? 10 : lv >= 2 ? 6 : lv >= 1 ? 4 : 0) + fac.bonusHp + (st.hpLv || 0) * 4,
-    bonusDamage: (lv >= 5 ? 8 : lv >= 4 ? 6 : lv >= 3 ? 4 : lv >= 2 ? 2 : 0) + fac.bonusDamage + gal.atk + (st.atkLv || 0) * 2,
-    bonusShield: (lv >= 5 ? 8 : lv >= 4 ? 4 : 0) + (f.has("hull-sofa") ? 6 : 0) + fac.bonusShield + gal.shield,
+    bonusHp: (lv >= 5 ? 18 : lv >= 4 ? 14 : lv >= 3 ? 10 : lv >= 2 ? 6 : lv >= 1 ? 4 : 0) + fac.bonusHp + (st.hpLv || 0) * 4 + sl.hp,
+    bonusDamage: (lv >= 5 ? 8 : lv >= 4 ? 6 : lv >= 3 ? 4 : lv >= 2 ? 2 : 0) + fac.bonusDamage + gal.atk + (st.atkLv || 0) * 2 + sl.dmg,
+    bonusShield: (lv >= 5 ? 8 : lv >= 4 ? 4 : 0) + (f.has("hull-sofa") ? 6 : 0) + fac.bonusShield + gal.shield + sl.shield,
+    bonusArmor: sl.armor || 0,
     bonusEnergy: (lv >= 5 ? 20 : lv >= 3 ? 15 : 0) + (f.has("ship-lamp") ? 15 : 0) + fac.bonusEnergy,
     fastWake: f.has("cat-bed"),
     lapBonusCard: f.has("reading-chair"),
@@ -683,19 +688,18 @@ function getPlayerCombatPower() {
   const hull = shipModules.find(m => m.id === shipLoadout.船体) || shipModules[0];
   const engine = shipModules.find(m => m.id === shipLoadout.引擎) || shipModules[3];
   const weapon = shipModules.find(m => m.id === shipLoadout.武器) || shipModules[6];
-  const perks = getHomePerks();
-  const b = journey.buffs || {};
-  const weaponAtk = weapon.damage + perks.bonusDamage + (b.overchargeAtk || 0) + (b.fruitPower ? 4 : 0);
+  const gadget = shipLoadout.外挂 ? shipModules.find(m => m.id === shipLoadout.外挂) : null;
+  const boss = getCurrentBoss();
+  const em = C.ELEMENT_META || {};
+  const wCounters = weapon.type === boss.weak || em[weapon.type]?.counters === boss.type;
+  const wWeak = em[boss.type]?.counters === weapon.type;
+  const gCounters = gadget && (gadget.type === boss.weak || em[gadget.type]?.counters === boss.type);
+  const perks = getHomePerks(), b = journey.buffs || {};
+  const weaponAtk = (weapon.damage + perks.bonusDamage + (b.overchargeAtk || 0) + (b.fruitPower ? 4 : 0)) * (wCounters ? 1.5 : wWeak ? 0.65 : 1);
   return Math.round(
-    (hull.hp + perks.bonusHp) * 0.40 +
-    hull.armor * 1.8 +
-    engine.speed * 1.35 +
-    weaponAtk * 1.32 +
-    (shipLoadout.外挂 ? 5 : 0) +
-    (b.bossShieldBreak ? 5 : 0) +
-    (b.challengeShield ? 4 : 0) +
-    (b.glitchGuard ? 5 : 0) +
-    (b.firstStrikeCrit ? 4 : 0)
+    (hull.hp + perks.bonusHp) * 0.42 + (hull.armor + (perks.bonusArmor || 0)) * 1.85 +
+    engine.speed * 1.45 + perks.bonusShield * 0.85 + weaponAtk * 1.42 +
+    (gadget ? (gCounters ? 18 : 7) : 0) + (b.bossShieldBreak ? 6 : 0) + (b.challengeShield ? 5 : 0) + (b.glitchGuard ? 6 : 0) + (b.firstStrikeCrit ? 5 : 0)
   );
 }
 
@@ -982,12 +986,14 @@ function tickJourney() {
   const hSpec = getFloorSpec(hFloor, p.id);
   rollBtn.classList.toggle("is-siege", inSiege && !effSiege.shielded);
   rollBtn.classList.toggle("is-shielded", inSiege && effSiege.shielded);
+  const flSp = (hSpec.combatMode === "skirmish" || hSpec.combatMode === "elite") ? C.getFloorEnemySpecies?.(p.id, hFloor) : null;
   rollBtn.textContent = rest > 0
     ? t("休息 {time}", { time: timeLabel(rest) })
     : journey.energy.value === 0 ? t("体力不足")
     : inSiege && effSiege.shielded ? t("攀登第{floor}层 · 🛡️-{dmg}血", { floor: hFloor, dmg: effSiege.dmg })
     : inSiege ? t("攀登第{floor}层 · ⚠-{dmg}血", { floor: hFloor, dmg: effSiege.dmg })
     : hSpec.isBoss ? t("🛸 迎战第{floor}层首领", { floor: hFloor })
+    : flSp ? t("🚀 攀登第 {floor} 层 · {icon}{label} · ⚡1", { floor: hFloor, icon: flSp.elemIcon, label: t(hSpec.combatMode === "elite" ? "精英" : "巡逻") })
     : t("🚀 攀登第 {floor} 层 · ⚡1", { floor: hFloor });
   setDiceResult("{emoji} {sky} · 第 {floor}/{max} 关 ({kind})", { emoji: p.emoji, sky: p.nameParams ? t(p.name, p.nameParams) : p.name, floor: hFloor, max: p.floors, kind: hSpec.kind });
   if ($("energy-dialog").open) {
@@ -1193,7 +1199,7 @@ function board() {
     yardDecors: journey.yardGrid,
     yardPlacements: journey.yardPlacements,
     season: p.season ?? fSpec.season, planetCleared: !!(journey.conqueredPlanets?.[p.id] || st.cleared),
-    threatWave: th.wave, threatRatio, threatAlert: !!th.alertActive, threatColor: boss.domeColor || "#a855f7"
+    threatWave: th.wave, threatRatio, threatAlert: !!th.alertActive, threatColor: boss.domeColor || "#a855f7", bossSprite: boss.sprite || "boss_gravity"
   });
   renderThreatBar();
   renderTacticalCards();

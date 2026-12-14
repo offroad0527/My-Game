@@ -341,6 +341,40 @@
     return !!(spec && (spec.isBoss || spec.kind === "敌机巡逻" || spec.kind === "精英护航"));
   }
 
+  const SLOT_UPGRADE_MAX = 10;
+  function getSlotUpgradeCost(slot, curLv = 1) {
+    const lv = Math.max(1, Number(curLv) || 1);
+    if (lv >= SLOT_UPGRADE_MAX) return null;
+    const matMap = { 船体: "木料", 引擎: "导线", 武器: "齿轮", 外挂: lv % 2 ? "导线" : "木料" };
+    const partMap = { 船体: "titaniumPlate", 引擎: "warpCoil", 武器: "plasmaCore", 外挂: "alloyBeam" };
+    const cost = { [matMap[slot] || "齿轮"]: 1 + lv };
+    if (lv >= 5) cost[partMap[slot] || "alloyBeam"] = 1;
+    return { cost, stars: 2 + lv * 2 };
+  }
+
+  function getSlotUpgradeBonus(slotLevels = {}) {
+    const h = Math.max(0, (Number(slotLevels.船体) || 1) - 1);
+    const e = Math.max(0, (Number(slotLevels.引擎) || 1) - 1);
+    const w = Math.max(0, (Number(slotLevels.武器) || 1) - 1);
+    const g = Math.max(0, (Number(slotLevels.外挂) || 1) - 1);
+    return { hp: h * 6, armor: h, shield: e * 4 + g * 3, speed: Number((e * 0.4).toFixed(1)), dmg: w * 3 + g * 2 };
+  }
+
+  function getFloorEnemySpecies(planetId = 1, floorNum = 1) {
+    const cycle = ["bio", "magnetic", "gravity", "cryo", "thermal"];
+    const weakMap = { bio: "magnetic", gravity: "bio", cryo: "gravity", thermal: "cryo", magnetic: "thermal" };
+    const type = cycle[(Math.max(1, Number(planetId) || 1) * 2 + Math.max(1, Number(floorNum) || 1)) % cycle.length];
+    const em = ELEMENT_META[type] || ELEMENT_META.bio;
+    const names = {
+      bio: ["虫群先遣队", "噬星精英虫群"],
+      magnetic: ["磁甲巡逻队", "磁极狙击编队"],
+      gravity: ["岩灵哨兵", "星陨重岩卫队"],
+      cryo: ["寒霜侦察队", "极寒冰刃编队"],
+      thermal: ["熔岩先锋", "烈焰爆裂编队"]
+    }[type];
+    return { type, weak: weakMap[type] || "bio", elemIcon: em.icon, elemName: em.name, skirmishName: names[0], eliteName: names[1] };
+  }
+
   window.GAME_CATALOG = Object.freeze({
     ICONS,
     ELEMENT_META,
@@ -364,6 +398,10 @@
     getBossTierForFloor,
     BASE_FACILITIES,
     getFloorSpec,
-    isCombatFloor
+    isCombatFloor,
+    SLOT_UPGRADE_MAX,
+    getSlotUpgradeCost,
+    getSlotUpgradeBonus,
+    getFloorEnemySpecies
   });
 })();

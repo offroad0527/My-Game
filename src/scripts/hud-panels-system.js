@@ -741,9 +741,12 @@
         actionBtns.push('<span class="tile-cleared-badge">✅ ' + t("本关已通过 · 奖励已领取") + '</span>');
       }
     } else if (f === highestFloor) {
+      const flSp = (spec.combatMode === "skirmish" || spec.combatMode === "elite") ? C.getFloorEnemySpecies?.(spec.planetId, f) : null;
       actionBtns.push(
         '<button type="button" class="primary-button" id="tip-climb-floor">' +
-          (spec.isBoss ? '⚔️ ' + t("挑战第 {floor} 层首领", { floor: f }) : '🚀 ' + t("攀登第 {floor} 层 · ⚡1", { floor: f })) +
+          (spec.isBoss ? '⚔️ ' + t("挑战第 {floor} 层首领", { floor: f })
+            : flSp ? '🚀 ' + t("攀登第 {floor} 层 · {icon}{label} · ⚡1", { floor: f, icon: flSp.elemIcon, label: t(spec.combatMode === "elite" ? "精英" : "巡逻") })
+            : '🚀 ' + t("攀登第 {floor} 层 · ⚡1", { floor: f })) +
         '</button>'
       );
     } else if (isCombat) {

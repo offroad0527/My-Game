@@ -20,7 +20,7 @@ function mount({ container }) {
 
   container.innerHTML =
     '<div class="mashup-stage-wrap fusion25d-shell" data-phase="preview">' +
-      '<img class="fusion25d-bg" src="assets/workshop-fusion-bg.jpg?v=cg-v42" draggable="false" alt="">' +
+      '<img class="fusion25d-bg" src="assets/workshop-fusion-bg.jpg?v=cg-v43" draggable="false" alt="">' +
       '<canvas class="fusion25d-fx"></canvas>' +
       '<div class="fusion25d-reveal-badge" id="fusion-reveal-badge" hidden></div>' +
       '<div class="fusion25d-bench">' +
@@ -34,8 +34,8 @@ function mount({ container }) {
           '<span class="fusion25d-reactor-shadow"></span>' +
           '<div class="fusion25d-reactor-rig" id="fusion-reactor-rig">' +
             '<span class="fusion25d-core-glow" id="fusion-core-glow"></span>' +
-            '<img class="fusion25d-chamber" src="assets/workshop/reactor_chamber.png?v=cg-v42" draggable="false" alt="">' +
-            '<img class="fusion25d-lid" id="fusion-reactor-lid" src="assets/workshop/reactor_lid.png?v=cg-v42" draggable="false" alt="">' +
+            '<img class="fusion25d-chamber" src="assets/workshop/reactor_chamber.png?v=cg-v43" draggable="false" alt="">' +
+            '<img class="fusion25d-lid" id="fusion-reactor-lid" src="assets/workshop/reactor_lid.png?v=cg-v43" draggable="false" alt="">' +
           "</div>" +
         "</button>" +
         '<div class="fusion25d-slot is-right">' +
@@ -161,13 +161,14 @@ function mount({ container }) {
 
     if (phase === "live" && currentRes) {
       revealEl.hidden = false;
-      const emoji = currentRes.isEasterEgg
-        ? currentRes.egg.emoji
-        : currentRes.item.emoji + currentRes.part.emoji;
+      const matchedMod = (window.GAME_CATALOG?.SHIP_MODULES || []).find(m => m.mashupId && (m.mashupId === currentRes.id || m.id === currentRes.moduleId));
+      const iconHtml = matchedMod && window.SHIP_VISUALS?.renderModuleIcon
+        ? window.SHIP_VISUALS.renderModuleIcon(matchedMod, "sm")
+        : `<span>${currentRes.isEasterEgg ? currentRes.egg.emoji : currentRes.item.emoji + currentRes.part.emoji}</span>`;
       const label = currentRes.isEasterEgg
         ? t(currentRes.egg.name)
         : t("{adj}{item}", { adj: t(currentRes.part.adj), item: t(currentRes.item.name) });
-      revealEl.innerHTML = `<span>${emoji}</span><b>${label}</b>`;
+      revealEl.innerHTML = `${iconHtml}<b>${label}</b>`;
     } else {
       revealEl.hidden = true;
     }

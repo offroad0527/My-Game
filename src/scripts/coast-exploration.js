@@ -1,5 +1,5 @@
 /**
- * Fullscreen 2.5D Illustrated Coastal Tide Hunt Scene (cg-v42).
+ * Fullscreen 2.5D Illustrated Coastal Tide Hunt Scene (cg-v43).
  * Illustrated sandy cove with animated rising surf tide, 11 buried treasure mounds,
  * grumpy smoking alarm clock cameo, 5-trash ocean cleanup mission, and tap/WASD explorer.
  */
@@ -37,12 +37,12 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
   container.innerHTML =
     '<div class="scene3d-shell coast-3d-wrap exp25d-shell" data-eco="0" data-dug="0">' +
       '<div class="exp25d-stage" id="coast-stage">' +
-        '<img class="exp25d-bg" src="assets/explore/coast-bay-bg.jpg?v=cg-v42" draggable="false" alt="">' +
+        '<img class="exp25d-bg" src="assets/explore/coast-bay-bg.jpg?v=cg-v43" draggable="false" alt="">' +
         '<canvas class="exp25d-fx is-tide-layer" id="coast-fx"></canvas>' +
         '<div class="exp25d-entities" id="coast-entities"></div>' +
         '<div class="exp25d-entities coast25d-hazards" id="coast-hazards"></div>' +
         '<div class="exp25d-explorer" id="coast-player">' +
-          '<img src="assets/props/explorer.png?v=cg-v42" draggable="false" alt="">' +
+          '<img src="assets/props/explorer.png?v=cg-v43" draggable="false" alt="">' +
         '</div>' +
       '</div>' +
       '<div class="hud3d-top">' +

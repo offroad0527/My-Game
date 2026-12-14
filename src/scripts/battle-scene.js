@@ -21,17 +21,22 @@ import {
   pickSafeWarpPoint,
   fireBossStolenWeapon,
   drawBossStolenPods
-} from "./shooter-weapons.js?v=cg-v42";
+} from "./shooter-weapons.js?v=cg-v43";
 import {
   SPECIES_BOSSES,
   SPECIES_SHIELDS,
+  SPECIES_SNARES,
   evaluateLoadoutRisk,
   spawnSpeciesBossAttack,
   updateSpeciesHazards,
   clearSpeciesHazardsByGadget,
   drawSpeciesHazards,
-  drawShapedEnemyBullet
-} from "./boss-species.js?v=cg-v42";
+  drawShapedEnemyBullet,
+  tapBreakSnare,
+  shakeBreakSnare,
+  shieldBreakSnare,
+  drawPlayerSnare
+} from "./boss-species.js?v=cg-v43";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
@@ -99,18 +104,18 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
 
 function loadShooterSprites() {
   const manifest = {
-    player: "assets/shooter/player_ship.png?v=cg-v42",
-    drone: "assets/shooter/enemy_drone.png?v=cg-v42",
-    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v42",
-    boss_bio: "assets/shooter/boss_bio.png?v=cg-v42",
-    boss_magnetic: "assets/shooter/boss_magnetic.png?v=cg-v42",
-    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v42",
-    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v42",
-    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v42",
-    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v42",
-    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v42",
-    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v42",
-    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v42"
+    player: "assets/shooter/player_ship.png?v=cg-v43",
+    drone: "assets/shooter/enemy_drone.png?v=cg-v43",
+    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v43",
+    boss_bio: "assets/shooter/boss_bio.png?v=cg-v43",
+    boss_magnetic: "assets/shooter/boss_magnetic.png?v=cg-v43",
+    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v43",
+    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v43",
+    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v43",
+    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v43",
+    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v43",
+    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v43",
+    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v43"
   };
   const sprites = {};
   Object.entries(manifest).forEach(([key, src]) => {
@@ -178,11 +183,15 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   const initRisk = evaluateLoadoutRisk(enemy.type, loadout, modules, speciesShields);
   let startBannerText = t("⚠ 第一波护航敌机接近中 · 拖动战机闪避弹幕");
   let initShieldAdj = startShield;
+  let initShieldReserve = Math.max(0, Number(speciesShields?.[initRisk.shieldMeta.id]) || 0);
+  let initShieldCharges = 0;
   let initDebuff = null, initRateM = 1, initDmgM = 1, initGadBlocked = false, initSlow = 0;
   if (initRisk.vulnerableSlots.length) {
-    if (initRisk.protected) {
+    if (initShieldReserve > 0) {
+      initShieldReserve--;
+      initShieldCharges = 2;
       onConsumeShield?.(initRisk.shieldMeta.id);
-      startBannerText = "🛡️ " + t("已消耗「{shield}」护佑，免疫「{trait}」！", { shield: t(initRisk.shieldMeta.name), trait: t(spInfo.trait) });
+      startBannerText = "🛡️ " + t("已激活「{shield}」：免疫装备受克并可挡下 2 次首领禁锢！", { shield: t(initRisk.shieldMeta.name) });
     } else {
       startBannerText = "⚠️ " + t("警告：{trait}！部分装备威力受抑", { trait: t(spInfo.trait) });
       if (enemy.type === "magnetic") { initDebuff = "magDisable"; initRateM = 0.72; initShieldAdj = Math.max(0, startShield - 18); }
@@ -191,6 +200,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       else if (enemy.type === "thermal") initDebuff = "flameBurn";
       else if (enemy.type === "bio") { initDebuff = "acidBurn"; initSlow = 2.0; }
     }
+  } else if (initShieldReserve > 0) {
+    startBannerText = "🛡️ " + t("「{shield} ×{n}」待命中 · 命中首领大招时自动抵挡！", { shield: t(initRisk.shieldMeta.name), n: initShieldReserve });
   }
 
   const hpFactor = combatMode === "elite" ? 14.0 : 23.5;
@@ -216,6 +227,10 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         '<button type="button" class="shooter-retreat-btn" id="shooter-retreat">' + t("撤退") + '</button>' +
       '</header>' +
       '<div class="shooter-banner" id="shooter-banner"></div>' +
+      '<div class="shooter-snare-alert" id="shooter-snare-alert" hidden>' +
+        '<div class="snare-alert-title" id="snare-alert-title"></div><div class="snare-alert-sub" id="snare-alert-sub"></div>' +
+        '<div class="snare-alert-actions"><button type="button" id="snare-tap-btn" class="snare-btn is-tap"></button><button type="button" id="snare-ult-btn" class="snare-btn is-ult" hidden></button><button type="button" id="snare-shield-btn" class="snare-btn is-shield" hidden></button></div>' +
+      '</div>' +
       '<footer class="shooter-hud-bottom">' +
         '<div class="shooter-player-meters">' +
           '<div class="shooter-meter-chip"><span>❤️</span><div class="shooter-bar is-hp"><i id="shooter-p-hp"></i><b id="shooter-p-hp-val"></b></div></div>' +
@@ -225,7 +240,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         '<div class="shooter-controls-row">' +
           '<div class="shooter-weapons-strip" id="shooter-weapons"></div>' +
           '<button type="button" class="shooter-ult-btn" id="shooter-ult">' +
-            '<span class="shooter-ult-icon">' + (gadget ? gadget.emoji : "💥") + '</span>' +
+            '<span class="shooter-ult-icon">' + (gadget ? (window.SHIP_VISUALS?.renderModuleIcon ? window.SHIP_VISUALS.renderModuleIcon(gadget, "sm") : gadget.emoji) : "💥") + '</span>' +
             '<b id="shooter-ult-label">' + t(gadget ? gadget.name : "全弹超载") + '</b>' +
             '<small id="shooter-ult-cost"></small>' +
           '</button>' +
@@ -282,6 +297,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     gadgetFreeCharge: false,
     tempMashup, tempMashupCd: 2.2, enemyMines: [], enemyBoomerangs: [], playerWall: null, playerMines: [], playerBoomerangs: [],
     hazardPools: [], electricTethers: [], gravityRings: [], icicleLocks: [], lavaDrops: [], magPullLeft: 0,
+    shieldReserve: initShieldReserve, shieldCharges: initShieldCharges, shieldBlockFlash: 0, snare: null, snareCd: 0,
     player: {
       x: 195,
       y: 640,
@@ -692,13 +708,14 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   }
   function onPointerMove(e) {
     if (ended || e.pointerId !== activePointerId) return;
-    const sm = state.playerSlowLeft > 0 ? 0.68 : 1;
+    const sm = state.snare ? 0.34 : state.playerSlowLeft > 0 ? 0.68 : 1;
     const dx = (e.clientX - lastPtrX) * 1.12 * sm;
     const dy = (e.clientY - lastPtrY) * 1.12 * sm;
     lastPtrX = e.clientX;
     lastPtrY = e.clientY;
     state.player.x = Math.max(26, Math.min(viewW - 26, state.player.x + dx));
     state.player.y = Math.max(106, Math.min(viewH - 138, state.player.y + dy));
+    if (state.snare) shakeBreakSnare(state, dx, { hitPlayer, addExplosion, addFloater, sfx, onConsumeShield });
   }
   function onPointerUp(e) {
     if (e.pointerId === activePointerId) activePointerId = null;
@@ -738,7 +755,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       const badge = mult > 1.2 ? '<em class="is-super">+50%</em>' : mult < 0.8 ? '<em class="is-weak">-35%</em>' : "";
       return (
         '<button type="button" class="shooter-wpn-btn' + (w.id === weapon.id ? " is-active" : "") + '" data-wpn="' + w.id + '">' +
-          '<span>' + w.emoji + '</span>' +
+          '<span>' + (window.SHIP_VISUALS?.renderModuleIcon ? window.SHIP_VISUALS.renderModuleIcon(w, "sm") : w.emoji) + '</span>' +
           '<small>' + t(w.name) + '</small>' +
           badge +
         '</button>'
@@ -801,6 +818,23 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     } else {
       bannerEl.classList.remove("is-visible");
     }
+    const snBox = container.querySelector("#shooter-snare-alert");
+    if (snBox) {
+      const sn = state.snare;
+      snBox.hidden = !sn;
+      if (sn) {
+        const snMeta = SPECIES_SNARES[sn.type] || SPECIES_SNARES.bio;
+        container.querySelector("#snare-alert-title").textContent = "⚠️ " + t(snMeta.title);
+        container.querySelector("#snare-alert-sub").textContent = t("移速大幅下降 · 快速晃动战机或点击挣脱 ({hp}/{max})", { hp: sn.hp, max: sn.maxHp });
+        container.querySelector("#snare-tap-btn").textContent = `👋 ${t(snMeta.breakVerb)} (${sn.maxHp - sn.hp}/${sn.maxHp})`;
+        const ultSnBtn = container.querySelector("#snare-ult-btn");
+        ultSnBtn.hidden = !ready;
+        ultSnBtn.textContent = `⚡ ${t("外挂绝技秒解")}`;
+        const shSnBtn = container.querySelector("#snare-shield-btn");
+        shSnBtn.hidden = (state.shieldReserve || 0) <= 0;
+        shSnBtn.textContent = `🛡️ ${t("启用「{shield}」秒解", { shield: t(initRisk.shieldMeta.name) })}`;
+      }
+    }
   }
 
   function updateSim(dt) {
@@ -829,9 +863,10 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     if (keysDown.has("arrowdown") || keysDown.has("s")) ky += 1;
     if (kx || ky) {
       const len = Math.hypot(kx, ky) || 1;
-      const slowM = state.playerSlowLeft > 0 ? 0.62 : 1;
+      const slowM = state.snare ? 0.34 : state.playerSlowLeft > 0 ? 0.62 : 1;
       p.x = Math.max(26, Math.min(viewW - 26, p.x + (kx / len) * p.speed * slowM * dt));
       p.y = Math.max(106, Math.min(viewH - 138, p.y + (ky / len) * p.speed * slowM * dt));
+      if (state.snare && kx) shakeBreakSnare(state, kx * p.speed * slowM * dt, { hitPlayer, addExplosion, addFloater, sfx, onConsumeShield });
     }
 
     // Parallax stars & clouds
@@ -1042,7 +1077,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
           } else {
             boss.patternCd -= dt * foeTimeScale;
             if (boss.patternCd <= 0) {
-              spawnSpeciesBossAttack(boss, state, boss.patternIdx++, viewW, viewH);
+              spawnSpeciesBossAttack(boss, state, boss.patternIdx++, viewW, viewH, { hitPlayer, addExplosion, addFloater, sfx, onConsumeShield });
               boss.patternCd = boss.enraged ? 1.05 : 1.32;
             }
             if (boss.stolenWeapons?.length) {
@@ -1381,6 +1416,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       ctx.arc(p.x, p.y, 35, 0, Math.PI * 2);
       ctx.stroke();
     }
+    drawPlayerSnare(ctx, state, state.elapsed);
 
     // 7. Enemy Bullets (shaped per monster species)
     state.enemyBullets.forEach((eb) => {
@@ -1424,6 +1460,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   container.querySelector("#shooter-retreat").onclick = () => { sfx("click"); exit(); };
   container.querySelector("#shooter-ult").onclick = () => triggerUltimate();
   container.querySelector("#shooter-finish").onclick = () => { sfx("click"); exit(); };
+  container.querySelector("#snare-tap-btn").onclick = () => tapBreakSnare(state, { hitPlayer, addExplosion, addFloater, sfx, onConsumeShield });
+  container.querySelector("#snare-ult-btn").onclick = () => triggerUltimate();
+  container.querySelector("#snare-shield-btn").onclick = () => shieldBreakSnare(state, { hitPlayer, addExplosion, addFloater, sfx, onConsumeShield });
 
   const unsubscribeLang = window.onLanguageChange?.(() => {
     renderHudStatic();

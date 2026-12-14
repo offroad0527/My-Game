@@ -1,4 +1,4 @@
-/* Integrated sculpted starship anatomy & battle-damage rendering for Hangar 2.5D & Battle Canvas (cg-v42). */
+/* Integrated sculpted starship anatomy & battle-damage rendering for Hangar 2.5D & Battle Canvas (cg-v43). */
 (() => {
   const HULL_PALETTES = {
     "hull-basic": { main: "#a16227", shade: "#713f12", rim: "#fde68a", glow: "rgba(217,119,6,.36)" },
@@ -313,7 +313,7 @@
 
     return (
       `<div class="ship25d-rig hull-${hullId}${damaged ? " is-damaged" : ""}" style="--hull-glow:${hp.glow};--wpn-col:${wCol}">` +
-        `<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v42" draggable="false" alt="">` +
+        `<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v43" draggable="false" alt="">` +
         `<svg class="ship25d-anatomy-svg" viewBox="0 0 160 160" aria-hidden="true">` +
           svgEngineLayer(engId, ep, damaged) +
           svgHullLayer(hullId, hp) +
@@ -447,5 +447,40 @@
     ctx.restore();
   }
 
-  window.SHIP_VISUALS = Object.freeze({ renderHangarShipMarkup, drawBattleShipOverlays });
+  const MODULE_ICON_SVGS = {
+    "weapon-ufo-vacuum": `<rect x="7" y="13" width="18" height="19" rx="3" fill="#92400e" stroke="#fbbf24" stroke-width="1.5"/><rect x="10" y="17" width="8" height="7" rx="1.2" fill="#1e293b"/><line x1="12" y1="13" x2="8" y2="5" stroke="#93c5fd" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="5" r="2" fill="#38bdf8"/><path d="M23 16c6 0 11 2 11 7s-5 7-11 7" fill="none" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/><path d="M23 16h3M23 30h3" stroke="#e2e8f0" stroke-width="3.2" stroke-linecap="round"/><path d="M31 19l4-3M31 27l4 3" stroke="#a855f7" stroke-width="1.6" stroke-linecap="round"/>`,
+    "gadget-blizzard-ac": `<rect x="6" y="11" width="22" height="18" rx="4" fill="#0e7490" stroke="#7dd3fc" stroke-width="1.6"/><circle cx="15" cy="20" r="6" fill="#082f49" stroke="#38bdf8" stroke-width="1.4"/><path d="M15 15v10M11 17.5l8 5M11 22.5l8-5" stroke="#bae6fd" stroke-width="1.5" stroke-linecap="round"/><path d="M27 14c4-3 7-1 8 2M28 20h8M27 26c4 3 7 1 8-2" fill="none" stroke="#e0f2fe" stroke-width="1.8" stroke-linecap="round"/><circle cx="34" cy="10" r="2" fill="#bae6fd"/><circle cx="35" cy="29" r="2" fill="#7dd3fc"/>`,
+    "gadget-disco-lamp": `<path d="M9 35h12M15 35V14c0-5 5-7 10-7" fill="none" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round"/><circle cx="25" cy="18" r="9.5" fill="#1e1b4b" stroke="#f472b6" stroke-width="1.6"/><path d="M16 18h18M25 8.5v19M18 12.5c4 2 10 2 14 0M18 23.5c4-2 10-2 14 0" fill="none" stroke="#e879f9" stroke-width="1.2"/><circle cx="22" cy="15" r="2.2" fill="#38bdf8"/><circle cx="28" cy="21" r="2.2" fill="#fde047"/><path d="M33 8l4-3M35 18h4M33 27l4 3" stroke="#fde047" stroke-width="1.5" stroke-linecap="round"/>`,
+    "weapon-flamethrower-fan": `<circle cx="16" cy="21" r="10.5" fill="#1e293b" stroke="#94a3b8" stroke-width="1.8"/><path d="M16 13c2.5 0 4 3 1.5 7l-1.5 1-1.5-1C12 16 13.5 13 16 13zM8 21c0-2.5 3-4 7-1.5l1 1.5-1 1.5C11 25 8 23.5 8 21zM24 21c0 2.5-3 4-7 1.5l-1-1.5 1-1.5C21 17 24 18.5 24 21z" fill="#38bdf8"/><path d="M23 13c6-5 13-3 12 4 3 2 2 8-4 8-3 4-9 2-9-2 4-2 5-6 1-10z" fill="#f97316"/><path d="M25 16c3-2 7-1 6 3 1 2-1 4-4 4-1-3-1-5-2-7z" fill="#fde047"/>`,
+    "weapon-icbm-toast": `<path d="M7 18c0-4 3-7 9-7s9 3 9 7v14H7V18z" fill="#94a3b8" stroke="#e2e8f0" stroke-width="1.6"/><rect x="11" y="21" width="10" height="4" rx="1.5" fill="#334155"/><path d="M21 17l11-11 3 3-11 11z" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.2"/><polygon points="29,6 35,5 34,11" fill="#ef4444"/><path d="M17 20l-4 4 3 2 4-4z" fill="#f97316"/><circle cx="13" cy="28" r="2" fill="#f97316"/>`,
+    "weapon-pogo-toaster": `<rect x="10" y="9" width="20" height="14" rx="4" fill="#cbd5e1" stroke="#4ade80" stroke-width="1.6"/><rect x="14" y="6" width="5" height="5" rx="1" fill="#d97706"/><rect x="21" y="6" width="5" height="5" rx="1" fill="#d97706"/><path d="M20 23l-5 3 10 3-10 3 10 3h-5v3" fill="none" stroke="#4ade80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="13" y="36" width="14" height="2.5" rx="1.2" fill="#86efac"/>`,
+    "gadget-runaway-clock": `<circle cx="13" cy="11" r="4" fill="#fb7185"/><circle cx="27" cy="11" r="4" fill="#fb7185"/><circle cx="20" cy="19" r="9.5" fill="#fffbeb" stroke="#f59e0b" stroke-width="2"/><path d="M20 13v6l4.5 2.5" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/><path d="M14 28l-3 4 5 2-3 4M26 28l3 4-5 2 3 4" fill="none" stroke="#fde047" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+    "gadget-fridge-lamp": `<rect x="11" y="7" width="18" height="27" rx="3" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1.8"/><line x1="11" y1="18" x2="29" y2="18" stroke="#0284c7" stroke-width="1.6"/><line x1="25" y1="11" x2="25" y2="15" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round"/><line x1="25" y1="21" x2="25" y2="27" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round"/><circle cx="20" cy="12" r="3" fill="#fef08a"/><path d="M6 12l3 1M34 12l-3 1M6 26l3-1M34 26l-3-1" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round"/>`,
+    "gadget-hot-mic": `<rect x="14" y="6" width="12" height="17" rx="6" fill="#475569" stroke="#e2e8f0" stroke-width="1.6"/><path d="M14 13h12M14 17h12" stroke="#94a3b8" stroke-width="1.2"/><path d="M11 19c0 5 4 8 9 8s9-3 9-8M20 27v7M14 34h12" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/><path d="M29 10c4-2 6 3 4 7M7 11c-4 3-3 8 1 9" fill="none" stroke="#fb923c" stroke-width="2.2" stroke-linecap="round"/><circle cx="31" cy="22" r="2.2" fill="#ef4444"/>`,
+    "weapon-basic": `<rect x="16" y="7" width="8" height="24" rx="3" fill="#fde047" stroke="#fef9c3" stroke-width="1.4"/><polygon points="20,4 25,11 15,11" fill="#fff"/><path d="M11 19h18" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round"/>`,
+    "weapon-bio-vine": `<path d="M11 33c2-9 6-17 9-26 3 9 7 17 9 26" fill="none" stroke="#22c55e" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="12" r="5" fill="#4ade80" stroke="#bbf7d0" stroke-width="1.4"/><path d="M11 22c-3-2-5 1-3 4M29 22c3-2 5 1 3 4" fill="none" stroke="#86efac" stroke-width="2" stroke-linecap="round"/>`,
+    "weapon-meteor-hammer": `<path d="M20 34V18" stroke="#a8a29e" stroke-width="3.2" stroke-linecap="round"/><polygon points="10,10 20,5 30,10 31,19 20,23 9,19" fill="#78716c" stroke="#c084fc" stroke-width="1.8"/><circle cx="17" cy="13" r="2.5" fill="#e9d5ff"/>`,
+    "weapon-cryo-beam": `<polygon points="20,4 25,16 34,20 25,24 20,36 15,24 6,20 15,16" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.5"/><circle cx="20" cy="20" r="4" fill="#fff"/>`,
+    "weapon-arc": `<path d="M11 29V17a9 9 0 0 1 18 0v12" fill="none" stroke="#60a5fa" stroke-width="5" stroke-linecap="round"/><path d="M11 28v4M29 28v4" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round"/><path d="M16 14l4 4-3 3 5 4" fill="none" stroke="#fde047" stroke-width="2" stroke-linecap="round"/>`,
+    "weapon-plasma": `<rect x="11" y="13" width="18" height="19" rx="4" fill="#ea580c" stroke="#fed7aa" stroke-width="1.6"/><circle cx="20" cy="22" r="5" fill="#fef08a"/><polygon points="20,4 26,13 14,13" fill="#fb923c"/>`,
+    "gadget-spore-pod": `<ellipse cx="20" cy="22" rx="10" ry="11" fill="#15803d" stroke="#86efac" stroke-width="1.8"/><circle cx="16" cy="18" r="2.5" fill="#bbf7d0"/><circle cx="24" cy="24" r="3" fill="#4ade80"/><path d="M20 11V5M14 13l-4-4M26 13l4-4" stroke="#4ade80" stroke-width="2" stroke-linecap="round"/>`,
+    "hull-basic": `<path d="M20 6l12 5v9c0 8-5 13-12 16-7-3-12-8-12-16v-9z" fill="#b45309" stroke="#fde68a" stroke-width="1.6"/><path d="M14 14h12M14 21h12" stroke="#f59e0b" stroke-width="1.5"/>`,
+    "hull-reinforced": `<path d="M20 6l12 5v9c0 8-5 13-12 16-7-3-12-8-12-16v-9z" fill="#475569" stroke="#93c5fd" stroke-width="1.8"/><circle cx="20" cy="19" r="5" fill="#1e293b" stroke="#cbd5e1" stroke-width="2"/>`,
+    "hull-titanium": `<path d="M20 5l13 5v10c0 9-5.5 14-13 17-7.5-3-13-8-13-17V10z" fill="#0369a1" stroke="#7dd3fc" stroke-width="1.8"/><polygon points="20,11 26,19 20,27 14,19" fill="#bae6fd"/>`,
+    "engine-basic": `<polygon points="20,6 27,22 20,19 13,22" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><path d="M16 23l4 11 4-11" fill="#f97316"/>`,
+    "engine-turbo": `<rect x="11" y="10" width="7" height="16" rx="2" fill="#38bdf8"/><rect x="22" y="10" width="7" height="16" rx="2" fill="#38bdf8"/><path d="M14.5 27v7M25.5 27v7" stroke="#fde047" stroke-width="3" stroke-linecap="round"/>`,
+    "engine-warp": `<circle cx="20" cy="20" r="11" fill="none" stroke="#a855f7" stroke-width="2.6"/><circle cx="20" cy="20" r="6" fill="#38bdf8"/><path d="M10 10l20 20M30 10L10 30" stroke="#e9d5ff" stroke-width="1.4" stroke-linecap="round"/>`
+  };
+
+  function renderModuleIcon(modOrId, sizeClass = "md") {
+    const id = typeof modOrId === "string" ? modOrId : modOrId?.id;
+    const svgBody = MODULE_ICON_SVGS[id];
+    if (svgBody) {
+      return `<span class="mod-svg-icon is-${sizeClass}" aria-hidden="true"><svg viewBox="0 0 40 40">${svgBody}</svg></span>`;
+    }
+    const fallback = typeof modOrId === "object" && modOrId?.emoji ? modOrId.emoji : "❔";
+    return `<span class="mod-svg-icon is-${sizeClass} is-emoji" aria-hidden="true">${fallback}</span>`;
+  }
+
+  window.SHIP_VISUALS = Object.freeze({ renderHangarShipMarkup, drawBattleShipOverlays, renderModuleIcon });
 })();

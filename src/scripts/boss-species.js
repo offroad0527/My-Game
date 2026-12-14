@@ -1,4 +1,4 @@
-/* Five-Species Alien Boss Roster, Protective Shields, Counter-Hazard Risks, Signature Attacks & Shaped Projectiles (cg-v42). */
+/* Five-Species Alien Boss Roster, Protective Shields, Counter-Hazard Risks, Signature Attacks & Shaped Projectiles (cg-v43). */
 const t = (...a) => (window.t ? window.t(...a) : a[0]);
 
 export const SPECIES_BOSSES = [
@@ -62,13 +62,106 @@ export function evaluateLoadoutRisk(bossType, loadout = {}, modules = [], specie
   };
 }
 
-export function spawnSpeciesBossAttack(boss, state, patternIdx, viewW, viewH) {
+export const SPECIES_SNARES = {
+  bio: { title: "糟糕！被虫族毒藤缠绕！", breakVerb: "挣脱毒藤", color: "#4ade80", dot: 8, maxHits: 4 },
+  magnetic: { title: "糟糕！被强磁电弧锁死！", breakVerb: "挣断磁链", color: "#38bdf8", dot: 8, maxHits: 4 },
+  gravity: { title: "糟糕！被重力石化枷锁禁锢！", breakVerb: "震碎石锁", color: "#f59e0b", dot: 8, maxHits: 4 },
+  cryo: { title: "糟糕！战机被极寒冰封！", breakVerb: "破冰解封", color: "#7dd3fc", dot: 7, maxHits: 4 },
+  thermal: { title: "糟糕！被熔岩火环引燃！", breakVerb: "扑灭烈焰", color: "#f97316", dot: 9, maxHits: 4 }
+};
+
+export function triggerSpeciesSnare(bossType, state, api) {
+  const sp = SPECIES_BOSSES.find((b) => b.type === bossType) || SPECIES_BOSSES[0];
+  const shieldMeta = SPECIES_SHIELDS[sp.shieldKey] || SPECIES_SHIELDS.vineBuffer;
+  const sn = SPECIES_SNARES[bossType] || SPECIES_SNARES.bio;
+  const p = state.player;
+  if ((state.shieldCharges || 0) <= 0 && (state.shieldReserve || 0) > 0) {
+    state.shieldReserve--;
+    state.shieldCharges = 2;
+    state.speciesDebuff = null;
+    state.weaponRateMult = 1;
+    state.weaponDmgMult = 1;
+    state.gadgetBlocked = false;
+    api?.onConsumeShield?.(shieldMeta.id);
+  }
+  if ((state.shieldCharges || 0) > 0) {
+    state.shieldCharges--;
+    state.shieldBlockFlash = 1.15;
+    api?.addExplosion?.(p.x, p.y, "#fde047", 22, true);
+    api?.sfx?.("victory");
+    api?.addFloater?.(p.x, p.y - 34, "🛡️ " + t("护盾抵挡!"), "#4ade80");
+    state.phaseBannerText = "🛡️ " + t("{shield}挡下「{snare}」！（还可挡 {left} 次）", {
+      shield: t(shieldMeta.name), snare: t(sn.title), left: state.shieldCharges + (state.shieldReserve || 0) * 2
+    });
+    state.phaseBannerLeft = 2.4;
+    return false;
+  }
+  state.snare = { type: bossType, hp: sn.maxHits, maxHp: sn.maxHits, life: 5.5, tickCd: 0.75, shakeAccum: 0, lastDir: 0 };
+  api?.sfx?.("error");
+  api?.addFloater?.(p.x, p.y - 36, "⚠️ " + t(sn.title), sn.color);
+  return true;
+}
+
+export function tapBreakSnare(state, api) {
+  const sn = state.snare;
+  if (!sn) return false;
+  sn.hp -= 1;
+  api?.sfx?.("click");
+  api?.addExplosion?.(state.player.x, state.player.y, "#fde047", 8, false);
+  if (sn.hp <= 0) {
+    state.snare = null;
+    api?.sfx?.("assemble");
+    api?.addFloater?.(state.player.x, state.player.y - 30, "💥 " + t("挣脱禁锢!"), "#4ade80");
+    return true;
+  }
+  return false;
+}
+
+export function shakeBreakSnare(state, dx, api) {
+  const sn = state.snare;
+  if (!sn || Math.abs(dx) < 1.2) return false;
+  const dir = dx > 0 ? 1 : -1;
+  sn.shakeAccum = (sn.shakeAccum || 0) + Math.abs(dx);
+  if ((sn.lastDir && dir !== sn.lastDir && sn.shakeAccum >= 18) || sn.shakeAccum >= 46) {
+    sn.lastDir = dir;
+    sn.shakeAccum = 0;
+    return tapBreakSnare(state, api);
+  }
+  sn.lastDir = dir;
+  return false;
+}
+
+export function shieldBreakSnare(state, api) {
+  const sn = state.snare;
+  if (!sn || (state.shieldReserve || 0) <= 0) return false;
+  const sp = SPECIES_BOSSES.find((b) => b.type === sn.type) || SPECIES_BOSSES[0];
+  const shieldMeta = SPECIES_SHIELDS[sp.shieldKey] || SPECIES_SHIELDS.vineBuffer;
+  state.shieldReserve--;
+  state.shieldCharges = 1;
+  state.snare = null;
+  state.speciesDebuff = null;
+  state.weaponRateMult = 1;
+  state.weaponDmgMult = 1;
+  state.gadgetBlocked = false;
+  state.shieldBlockFlash = 1.15;
+  api?.onConsumeShield?.(shieldMeta.id);
+  api?.sfx?.("victory");
+  api?.addExplosion?.(state.player.x, state.player.y, "#fde047", 24, true);
+  api?.addFloater?.(state.player.x, state.player.y - 34, "🛡️ " + t("护盾震碎禁锢!"), "#fde047");
+  return true;
+}
+
+export function spawnSpeciesBossAttack(boss, state, patternIdx, viewW, viewH, api = null) {
   const bx = boss.x, by = boss.y + boss.radius * 0.5;
   const px = state.player.x, py = state.player.y;
   const tierMult = boss.difficulty === "extreme" ? 1.26 : boss.difficulty === "hard" ? 1.14 : 1.04;
   const speed = (196 + Math.min(80, (boss.wave || 1) * 12)) * tierMult;
   const dmg = Math.min(30, Math.max(14, boss.bulletDamage || 18));
   const mode = patternIdx % 3;
+  if (mode === 1 && state.elapsed > 4.8 && (state.snareCd || 0) <= 0 && !state.snare) {
+    state.snareCd = 8.5;
+    triggerSpeciesSnare(boss.type, state, api);
+  }
 
   if (boss.type === "bio") {
     if (mode === 0) {
@@ -153,6 +246,21 @@ export function spawnSpeciesBossAttack(boss, state, patternIdx, viewW, viewH) {
 export function updateSpeciesHazards(state, dt, viewW, viewH, foeTimeScale, api) {
   const p = state.player;
   const { hitPlayer, addExplosion, addFloater, sfx } = api;
+
+  if (state.snareCd > 0) state.snareCd = Math.max(0, state.snareCd - dt * foeTimeScale);
+  if (state.shieldBlockFlash > 0) state.shieldBlockFlash = Math.max(0, state.shieldBlockFlash - dt);
+  if (state.snare) {
+    const sn = state.snare;
+    const meta = SPECIES_SNARES[sn.type] || SPECIES_SNARES.bio;
+    sn.life -= dt * foeTimeScale;
+    sn.tickCd -= dt;
+    if (sn.tickCd <= 0) {
+      sn.tickCd = 0.95;
+      hitPlayer(meta.dot);
+      addFloater(p.x, p.y - 26, `-${meta.dot}`, meta.color);
+    }
+    if (sn.life <= 0) state.snare = null;
+  }
 
   if (state.magPullLeft > 0 && state.boss) {
     state.magPullLeft = Math.max(0, state.magPullLeft - dt * foeTimeScale);
@@ -284,6 +392,10 @@ export function clearSpeciesHazardsByGadget(skill, bossType, state, { addFloater
     state.enemies = state.enemies.filter((e) => e.kind !== "orbitRock");
     if (state.speciesDebuff === "cryoShatter") { state.speciesDebuff = null; state.weaponDmgMult = 1; clears.push("🌿 再生修复震裂!"); }
   }
+  if (state.snare) {
+    state.snare = null;
+    clears.push("⚡ 绝技震碎禁锢!");
+  }
   if (clears.length) {
     addFloater(state.player.x, state.player.y - 42, t(clears[0]), "#4ade80");
     addExplosion(state.player.x, state.player.y, "#4ade80", 14, true);
@@ -291,6 +403,21 @@ export function clearSpeciesHazardsByGadget(skill, bossType, state, { addFloater
 }
 
 export function drawSpeciesHazards(ctx, state, elapsed) {
+  if (state.snareCd > 0) state.snareCd = Math.max(0, state.snareCd - dt * foeTimeScale);
+  if (state.shieldBlockFlash > 0) state.shieldBlockFlash = Math.max(0, state.shieldBlockFlash - dt);
+  if (state.snare) {
+    const sn = state.snare;
+    const meta = SPECIES_SNARES[sn.type] || SPECIES_SNARES.bio;
+    sn.life -= dt * foeTimeScale;
+    sn.tickCd -= dt;
+    if (sn.tickCd <= 0) {
+      sn.tickCd = 0.95;
+      hitPlayer(meta.dot);
+      addFloater(p.x, p.y - 26, `-${meta.dot}`, meta.color);
+    }
+    if (sn.life <= 0) state.snare = null;
+  }
+
   if (state.magPullLeft > 0 && state.boss) {
     ctx.save();
     ctx.strokeStyle = `rgba(56, 189, 248, ${(0.25 + 0.25 * Math.sin(elapsed * 16)).toFixed(2)})`;
@@ -382,4 +509,86 @@ export function drawShapedEnemyBullet(ctx, eb, elapsed) {
   ctx.restore();
 }
 
-window.BOSS_SPECIES = Object.freeze({ SPECIES_BOSSES, SPECIES_SHIELDS, evaluateLoadoutRisk });
+export function drawPlayerSnare(ctx, state, elapsed) {
+  const { x, y } = state.player;
+  if (state.shieldBlockFlash > 0) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, state.shieldBlockFlash);
+    ctx.strokeStyle = "#fde047";
+    ctx.fillStyle = "rgba(74, 222, 128, 0.22)";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(x, y, 42 + (1.15 - state.shieldBlockFlash) * 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  const sn = state.snare;
+  if (!sn) return;
+  ctx.save();
+  ctx.translate(x, y);
+  if (sn.type === "bio") {
+    ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 3.2;
+    for (let k = -1; k <= 1; k++) {
+      ctx.beginPath();
+      ctx.moveTo(-34, k * 14);
+      ctx.bezierCurveTo(-12, k * 14 - 16, 12, k * 14 + 16, 34, k * 14);
+      ctx.stroke();
+      ctx.fillStyle = "#86efac";
+      ctx.beginPath(); ctx.arc(Math.sin(elapsed * 8 + k) * 18, k * 12, 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (sn.type === "magnetic") {
+    ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3;
+    ctx.setLineDash([7, 4]);
+    ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = "#a855f7"; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(-28, -18); ctx.lineTo(28, 18); ctx.moveTo(28, -18); ctx.lineTo(-28, 18); ctx.stroke();
+  } else if (sn.type === "gravity") {
+    ctx.fillStyle = "rgba(120, 113, 108, 0.85)"; ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2.4;
+    [-22, 22].forEach((ox) => { ctx.beginPath(); ctx.ellipse(ox, 4, 11, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+  } else if (sn.type === "cryo") {
+    ctx.fillStyle = "rgba(125, 211, 252, 0.46)"; ctx.strokeStyle = "#e0f2fe"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(0, -38); ctx.lineTo(28, -10); ctx.lineTo(22, 30); ctx.lineTo(-22, 30); ctx.lineTo(-28, -10); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+  } else {
+    ctx.strokeStyle = "#f97316"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, 0, 32 + Math.sin(elapsed * 14) * 3, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#fde047";
+    for (let k = 0; k < 5; k++) {
+      const a = elapsed * 5 + (k * Math.PI * 2) / 5;
+      ctx.beginPath(); ctx.arc(Math.cos(a) * 31, Math.sin(a) * 31, 4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+export function renderShieldSectionHtml(speciesShields = {}, selectedShieldId = null, tr = t) {
+  const pills = Object.values(SPECIES_SHIELDS).map((s) => {
+    const cnt = speciesShields?.[s.id] || 0;
+    const active = selectedShieldId === s.id;
+    return `<button type="button" class="hangar-prep-chip shield-pill-btn${cnt > 0 ? " is-active" : ""}${active ? " is-selected" : ""}" data-shield-info="${s.id}">${s.emoji} ${tr(s.name)} ×${cnt}<span class="shield-bang">❗</span></button>`;
+  }).join("");
+  const sel = selectedShieldId ? SPECIES_SHIELDS[selectedShieldId] : null;
+  const infoCard = sel ? `<div class="shield-info-card"><b>${sel.emoji} ${tr(sel.name)}（${tr("{zone}探险掉落", { zone: tr(sel.zone) })}）</b><p>${tr(sel.desc)}</p><button type="button" class="locate-chip" data-go-shield="${sel.zone}">🧭 ${tr("去{zone}获取", { zone: tr(sel.zone) })}</button></div>` : "";
+  return `<div class="ship-buff-row">${pills}</div>${infoCard}`;
+}
+
+export function renderPowerGuideHtml({ myPwr, bossPwr, boss, hull, engine, weapon, gadget, perks, buffs, slotLevels, elemMeta, tr = t }) {
+  const wEm = elemMeta?.[weapon?.type || "pulse"] || { icon: "⚪", name: "脉冲", counters: null };
+  const isCounter = wEm.id === boss?.weak || wEm.counters === boss?.type;
+  const isWeak = elemMeta?.[boss?.type]?.counters === wEm.id;
+  const sl = slotLevels || { 船体: 1, 引擎: 1, 武器: 1, 外挂: 1 };
+  const slotSum = (sl.船体 || 1) + (sl.引擎 || 1) + (sl.武器 || 1) + (sl.外挂 || 1) - 4;
+  return `<div class="hangar-power-guide">
+    <div class="power-guide-head"><b>⚔️ ${tr("当前战力 {my} / 目标首领 {boss}", { my: myPwr, boss: bossPwr })}</b><span>${myPwr >= bossPwr ? "✅ " + tr("战力占优") : "⚠️ " + tr("建议先强化后再迎战")}</span></div>
+    <div class="power-guide-list">
+      <div class="power-guide-row"><span>⭐ ${tr("属性克制")}: ${wEm.icon} ${tr(wEm.name)} ${isCounter ? tr("(+50% 战力飙升!)") : isWeak ? tr("(-35% 被克制)") : tr("(未克制 · 推荐 {weak})", { weak: tr(elemMeta?.[boss?.weak]?.name || "克制属性") })}</span><button type="button" class="item-choice" data-power-go="weapon">${tr("换克制武器")}</button></div>
+      <div class="power-guide-row"><span>⚡ ${tr("槽位强化 (已强化 +{n} 级)", { n: slotSum })}: ${tr("耐久+{hp} · 火力+{dmg} · 护盾+{sh}", { hp: perks?.bonusHp || 0, dmg: perks?.bonusDamage || 0, sh: perks?.bonusShield || 0 })}</span><button type="button" class="item-choice" data-power-go="slot">${tr("强化槽位")}</button></div>
+      <div class="power-guide-row"><span>🏛️ ${tr("基地设施 & 家园等级")}: ${tr("永久加成生命/火力/护盾")}</span><button type="button" class="item-choice" data-power-go="base">${tr("升级基地")}</button></div>
+      <div class="power-guide-row"><span>🧪 ${tr("战前果实与战术卡")}: ${(buffs?.fruitPower || buffs?.overchargeAtk || buffs?.glitchGuard) ? tr("已激活部分增益") : tr("尚未开启增益")}</span><button type="button" class="item-choice" data-power-go="prep">${tr("去补给")}</button></div>
+    </div>
+  </div>`;
+}
+
+window.BOSS_SPECIES = Object.freeze({ SPECIES_BOSSES, SPECIES_SHIELDS, SPECIES_SNARES, evaluateLoadoutRisk, renderShieldSectionHtml, renderPowerGuideHtml });
