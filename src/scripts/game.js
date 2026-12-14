@@ -570,9 +570,8 @@ function getCurrentBoss() {
   const base = window.BATTLE_SCENE?.getBossForPlanetFloor
     ? window.BATTLE_SCENE.getBossForPlanetFloor(p.id, bossFloor)
     : (() => {
-        const w = Math.ceil(bossFloor / 5);
-        const b = FALLBACK_BOSSES[(p.id + w - 2) % FALLBACK_BOSSES.length];
-        return { ...b, wave: w, bossFloor, difficulty: "normal", difficultyLabel: "普通星舰", difficultyIcon: "🟢", rewardParts: 1 };
+        const w = Math.ceil(bossFloor / 5), b = FALLBACK_BOSSES[(p.id + w - 2) % FALLBACK_BOSSES.length], ps = 1 + (p.id - 1) * 0.32, fs = 1 + Math.max(0, bossFloor - 5) * 0.055;
+        return { ...b, hp: Math.round(b.hp * ps * fs), shield: Math.round(b.shield * ps * fs), attack: Math.round(b.attack * (1 + (p.id - 1) * 0.24) * (1 + Math.max(0, bossFloor - 5) * 0.04)), wave: w, bossFloor, difficulty: "normal", difficultyLabel: "普通星舰", difficultyIcon: "🟢", rewardParts: 1 };
       })();
   const alienParts = [...(journey.threat?.alienParts || [])];
   const bonus = getAlienPartBonus();
@@ -703,15 +702,15 @@ function getPlayerCombatPower() {
   const b = journey.buffs || {};
   const weaponAtk = weapon.damage + perks.bonusDamage + (b.overchargeAtk || 0) + (b.fruitPower ? 4 : 0);
   return Math.round(
-    (hull.hp + perks.bonusHp) * 0.45 +
-    hull.armor * 2 +
-    engine.speed * 1.5 +
-    weaponAtk * 1.4 +
-    (shipLoadout.外挂 ? 6 : 0) +
+    (hull.hp + perks.bonusHp) * 0.34 +
+    hull.armor * 1.6 +
+    engine.speed * 1.2 +
+    weaponAtk * 1.25 +
+    (shipLoadout.外挂 ? 5 : 0) +
     (b.bossShieldBreak ? 5 : 0) +
     (b.challengeShield ? 4 : 0) +
-    (b.glitchGuard ? 6 : 0) +
-    (b.firstStrikeCrit ? 5 : 0)
+    (b.glitchGuard ? 5 : 0) +
+    (b.firstStrikeCrit ? 4 : 0)
   );
 }
 

@@ -1,30 +1,270 @@
-/* Modular visual customization & battle-damage rendering for Hangar 2.5D & Battle Canvas (cg-v38). */
+/* Integrated sculpted starship anatomy & battle-damage rendering for Hangar 2.5D & Battle Canvas (cg-v39). */
 (() => {
   const HULL_PALETTES = {
-    "hull-basic": { main: "#b47b44", rim: "#fde68a", glow: "rgba(217,119,6,.35)" },
-    "hull-reinforced": { main: "#64748b", rim: "#fbbf24", glow: "rgba(251,191,36,.42)" },
-    "hull-titanium": { main: "#0284c7", rim: "#67e8f9", glow: "rgba(56,189,248,.6)" }
+    "hull-basic": { main: "#a16227", shade: "#713f12", rim: "#fde68a", glow: "rgba(217,119,6,.36)" },
+    "hull-reinforced": { main: "#475569", shade: "#1e293b", rim: "#fbbf24", glow: "rgba(251,191,36,.44)" },
+    "hull-titanium": { main: "#0369a1", shade: "#0c4a6e", rim: "#67e8f9", glow: "rgba(56,189,248,.62)" }
   };
 
   const ENGINE_STYLES = {
-    "engine-basic": { flame: "#fb923c", glow: "rgba(251,146,60,.5)", twin: false, warp: false },
-    "engine-turbo": { flame: "#38bdf8", glow: "rgba(56,189,248,.65)", twin: true, warp: false },
-    "engine-warp": { flame: "#a855f7", glow: "rgba(192,132,252,.78)", twin: true, warp: true }
+    "engine-basic": { flame: "#fb923c", core: "#fef08a", glow: "rgba(251,146,60,.52)", twin: false, warp: false },
+    "engine-turbo": { flame: "#38bdf8", core: "#e0f2fe", glow: "rgba(56,189,248,.68)", twin: true, warp: false },
+    "engine-warp": { flame: "#a855f7", core: "#f5d0fe", glow: "rgba(192,132,252,.8)", twin: true, warp: true }
   };
 
-  const WEAPON_VISUALS = {
-    "weapon-basic": { col: "#fde047", icon: "🔫" },
-    "weapon-bio-vine": { col: "#4ade80", icon: "🌱" },
-    "weapon-cryo-beam": { col: "#7dd3fc", icon: "❄️" },
-    "weapon-arc": { col: "#60a5fa", icon: "🧲" },
-    "weapon-plasma": { col: "#fb923c", icon: "💥" },
-    "weapon-flamethrower-fan": { col: "#f97316", icon: "🔥🌀" },
-    "weapon-icbm-toast": { col: "#facc15", icon: "🍞🚀" },
-    "weapon-ufo-vacuum": { col: "#38bdf8", icon: "📻🧲" },
-    "weapon-pogo-toaster": { col: "#4ade80", icon: "🍞🦘" }
+  const WEAPON_COLORS = {
+    "weapon-basic": "#fde047",
+    "weapon-bio-vine": "#4ade80",
+    "weapon-cryo-beam": "#7dd3fc",
+    "weapon-arc": "#60a5fa",
+    "weapon-plasma": "#fb923c",
+    "weapon-flamethrower-fan": "#f97316",
+    "weapon-icbm-toast": "#facc15",
+    "weapon-ufo-vacuum": "#38bdf8",
+    "weapon-pogo-toaster": "#4ade80"
   };
 
-  function renderHangarShipMarkup({ loadout = {}, modules = [], damaged = false, tempMashup = null }) {
+  const TEMP_PART_COLORS = {
+    chili: "#fb923c",
+    rocket: "#38bdf8",
+    spring: "#4ade80",
+    magnet: "#a855f7",
+    ice: "#67e8f9",
+    disco: "#f472b6"
+  };
+
+  function symBoth(fn) {
+    return fn(-1) + fn(1);
+  }
+
+  function svgHullLayer(hullId, hp) {
+    if (hullId === "hull-titanium") {
+      return (
+        symBoth((s) => {
+          const x1 = 80 + s * 13, x2 = 80 + s * 44, x3 = 80 + s * 52, x4 = 80 + s * 18;
+          const kx1 = 80 + s * 9, kx2 = 80 + s * 22;
+          return (
+            `<polygon points="${x1},74 ${x2},92 ${x3},106 ${x4},104" fill="${hp.main}" stroke="${hp.rim}" stroke-width="1.8" stroke-linejoin="round"/>` +
+            `<line x1="${80 + s * 16}" y1="81" x2="${80 + s * 46}" y2="101" stroke="#38bdf8" stroke-width="1.5" opacity=".88"/>` +
+            `<polygon points="${kx1},46 ${kx2},60 ${80 + s * 15},67 ${kx1},57" fill="${hp.shade}" stroke="${hp.rim}" stroke-width="1.4"/>`
+          );
+        }) +
+        `<polygon points="80,55 86,67 80,79 74,67" fill="${hp.shade}" stroke="${hp.rim}" stroke-width="1.6"/>` +
+        `<circle cx="80" cy="67" r="2.6" fill="#67e8f9"/>`
+      );
+    }
+    if (hullId === "hull-reinforced") {
+      return (
+        symBoth((s) => {
+          const bx = s < 0 ? 44 : 98;
+          const gx = 80 + s * 20;
+          return (
+            `<rect x="${bx}" y="76" width="18" height="24" rx="4" transform="rotate(${s * 18} ${bx + 9} 88)" fill="${hp.main}" stroke="${hp.rim}" stroke-width="1.8"/>` +
+            `<line x1="${bx + 4}" y1="82" x2="${bx + 14}" y2="82" stroke="${hp.rim}" stroke-width="1.3"/>` +
+            `<circle cx="${gx}" cy="88" r="5" fill="${hp.shade}" stroke="${hp.rim}" stroke-width="1.6"/>`
+          );
+        }) +
+        `<rect x="73" y="58" width="14" height="16" rx="3" fill="${hp.main}" stroke="${hp.rim}" stroke-width="1.6"/>`
+      );
+    }
+    return symBoth((s) => {
+      const p1 = `${80 + s * 14},78 ${80 + s * 36},92 ${80 + s * 32},103 ${80 + s * 16},98`;
+      return (
+        `<polygon points="${p1}" fill="${hp.main}" stroke="${hp.rim}" stroke-width="1.4" stroke-linejoin="round"/>` +
+        `<circle cx="${80 + s * 22}" cy="89" r="1.4" fill="${hp.rim}"/>` +
+        `<circle cx="${80 + s * 29}" cy="95" r="1.4" fill="${hp.rim}"/>`
+      );
+    });
+  }
+
+  function svgEngineLayer(engId, ep, damaged) {
+    const dim = damaged ? 0.35 : 0.92;
+    const len = damaged ? 13 : 26;
+    let out = "";
+    if (ep.twin) {
+      out += symBoth((s) => {
+        const cx = 80 + s * 15;
+        return (
+          `<polygon points="${cx - 6},114 ${cx + 6},114 ${cx + 8},125 ${cx - 8},125" fill="#334155" stroke="${ep.flame}" stroke-width="1.5"/>` +
+          `<ellipse cx="${cx}" cy="${126 + len * 0.45}" rx="6.5" ry="${len * 0.55}" fill="${ep.flame}" opacity="${dim}"/>` +
+          `<ellipse cx="${cx}" cy="${125 + len * 0.25}" rx="3.2" ry="${len * 0.32}" fill="${ep.core}" opacity="${dim}"/>`
+        );
+      });
+    } else {
+      out +=
+        `<polygon points="73,115 87,115 89,125 71,125" fill="#475569" stroke="${ep.flame}" stroke-width="1.4"/>` +
+        `<ellipse cx="80" cy="${126 + len * 0.44}" rx="7.5" ry="${len * 0.54}" fill="${ep.flame}" opacity="${dim}"/>` +
+        `<ellipse cx="80" cy="${125 + len * 0.24}" rx="3.8" ry="${len * 0.32}" fill="${ep.core}" opacity="${dim}"/>`;
+    }
+    if (ep.warp) {
+      out +=
+        symBoth((s) => {
+          const ax = 80 + s * 26;
+          return (
+            `<path d="M${80 + s * 14} 112 Q${ax + s * 18} 102 ${ax + s * 16} 122 Q${ax} 131 ${80 + s * 14} 121" fill="none" stroke="#c084fc" stroke-width="2.4" opacity=".88"/>` +
+            `<circle cx="${ax + s * 12}" cy="114" r="3" fill="#e879f9"/>`
+          );
+        });
+    }
+    return out;
+  }
+
+  function svgWeaponLayer(wpnId) {
+    if (wpnId === "weapon-bio-vine") {
+      return symBoth((s) => {
+        const wx = 80 + s * 54, mx = 80 + s * 32, sx = 80 + s * 16;
+        return (
+          `<path d="M${sx},84 Q${mx},76 ${mx + s * 8},94 T${wx},102" fill="none" stroke="#15803d" stroke-width="4.4" stroke-linecap="round"/>` +
+          `<path d="M${sx},84 Q${mx},76 ${mx + s * 8},94 T${wx},102" fill="none" stroke="#4ade80" stroke-width="2.1" stroke-linecap="round"/>` +
+          `<ellipse cx="${mx}" cy="80" rx="5.5" ry="2.8" transform="rotate(${s * -24} ${mx} 80)" fill="#22c55e" stroke="#bbf7d0" stroke-width="1"/>` +
+          `<ellipse cx="${80 + s * 44}" cy="96" rx="5" ry="2.6" transform="rotate(${s * 18} ${80 + s * 44} 96)" fill="#4ade80" stroke="#dcfce7" stroke-width="1"/>` +
+          `<path d="M${wx - s * 4},104 L${wx},86 L${wx + s * 5},104 Z" fill="#166534" stroke="#86efac" stroke-width="1.3"/>` +
+          `<circle cx="${wx}" cy="84" r="4.2" fill="#f472b6" stroke="#bbf7d0" stroke-width="1.2"/>`
+        );
+      });
+    }
+    if (wpnId === "weapon-pogo-toaster" || wpnId === "weapon-icbm-toast") {
+      const isMissile = wpnId === "weapon-icbm-toast";
+      return symBoth((s) => {
+        const cx = 80 + s * 42;
+        const body =
+          `<rect x="${cx - 10}" y="82" width="20" height="22" rx="4" fill="#cbd5e1" stroke="#475569" stroke-width="1.6"/>` +
+          `<rect x="${cx - 7}" y="85" width="14" height="5" rx="1.5" fill="#1e293b"/>` +
+          `<path d="M${cx - 5},85 L${cx - 5},74 Q${cx},71 ${cx + 5},74 L${cx + 5},85 Z" fill="#d97706" stroke="#fde68a" stroke-width="1.3"/>` +
+          `<rect x="${cx - 3.5}" y="76" width="7" height="7" fill="#fef08a"/>`;
+        const extra = isMissile
+          ? `<polygon points="${cx - 5},76 ${cx},63 ${cx + 5},76" fill="#c084fc" stroke="#f5d0fe" stroke-width="1.2"/>` +
+            `<line x1="${cx - 6}" y1="95" x2="${cx + 6}" y2="95" stroke="#f97316" stroke-width="2.2"/>`
+          : `<path d="M${cx - 5},104 L${cx + 5},107 L${cx - 5},110 L${cx + 5},113" fill="none" stroke="#4ade80" stroke-width="2.3" stroke-linecap="round"/>`;
+        return extra + body;
+      });
+    }
+    if (wpnId === "weapon-cryo-beam") {
+      return symBoth((s) => {
+        const cx = 80 + s * 44;
+        return (
+          `<polygon points="${cx - 6},102 ${cx},64 ${cx + 6},102 ${cx},112" fill="rgba(125,211,252,.86)" stroke="#e0f2fe" stroke-width="1.5"/>` +
+          `<polygon points="${cx - s * 13},94 ${cx - s * 4},83 ${cx - s * 2},100" fill="#38bdf8" stroke="#bae6fd" stroke-width="1.1"/>` +
+          `<circle cx="${cx}" cy="90" r="3" fill="#ffffff"/>`
+        );
+      });
+    }
+    if (wpnId === "weapon-arc") {
+      return symBoth((s) => {
+        const cx = 80 + s * 42;
+        return (
+          `<rect x="${cx - 7}" y="86" width="14" height="16" rx="3" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.5"/>` +
+          `<path d="M${cx - 5},86 L${cx - 5},70 M${cx + 5},86 L${cx + 5},70" stroke="#93c5fd" stroke-width="2.6" stroke-linecap="round"/>` +
+          `<path d="M${cx - 4},73 L${cx},76 L${cx + 4},72" fill="none" stroke="#fef08a" stroke-width="1.4"/>`
+        );
+      });
+    }
+    if (wpnId === "weapon-plasma") {
+      return symBoth((s) => {
+        const cx = 80 + s * 40;
+        return (
+          `<rect x="${cx - 6}" y="72" width="12" height="32" rx="3" fill="#334155" stroke="#fb923c" stroke-width="1.6"/>` +
+          `<rect x="${cx - 4}" y="67" width="8" height="7" rx="1.5" fill="#fb923c"/>` +
+          `<line x1="${cx - 3}" y1="81" x2="${cx + 3}" y2="81" stroke="#fde047" stroke-width="2"/>` +
+          `<line x1="${cx - 3}" y1="88" x2="${cx + 3}" y2="88" stroke="#fde047" stroke-width="2"/>`
+        );
+      });
+    }
+    if (wpnId === "weapon-flamethrower-fan") {
+      return symBoth((s) => {
+        const cx = 80 + s * 42, cy = 91;
+        return (
+          `<g transform="translate(${cx},${cy})">` +
+            `<circle r="12" fill="#1e293b" stroke="#f97316" stroke-width="2.2"/>` +
+            `<g class="ship25d-fan-rotor">` +
+              `<path d="M-2,-9 L3,-2 L-3,0 Z M9,-2 L2,3 L0,-3 Z M2,9 L-3,2 L3,0 Z M-9,2 L-2,-3 L0,3 Z" fill="#fb923c" stroke="#fef08a" stroke-width=".7"/>` +
+            `</g>` +
+            `<circle r="3" fill="#fde047"/>` +
+          `</g>`
+        );
+      });
+    }
+    if (wpnId === "weapon-ufo-vacuum") {
+      return symBoth((s) => {
+        const cx = 80 + s * 44;
+        return (
+          `<rect x="${cx - 6}" y="86" width="12" height="16" rx="3" fill="#92400e" stroke="#fbbf24" stroke-width="1.4"/>` +
+          `<polygon points="${cx - 8},76 ${cx + 8},76 ${cx + 4},87 ${cx - 4},87" fill="#0ea5e9" stroke="#bae6fd" stroke-width="1.4"/>` +
+          `<ellipse cx="${cx}" cy="71" rx="8" ry="2.8" fill="none" stroke="#67e8f9" stroke-width="1.5"/>`
+        );
+      });
+    }
+    return symBoth((s) => {
+      const cx = 80 + s * 36;
+      return (
+        `<rect x="${cx - 3}" y="77" width="6" height="18" rx="2" fill="#475569" stroke="#fde047" stroke-width="1.3"/>` +
+        `<circle cx="${cx}" cy="75" r="2.4" fill="#fde047"/>`
+      );
+    });
+  }
+
+  function svgGadgetLayer(gadId) {
+    if (!gadId) return "";
+    if (gadId === "gadget-disco-lamp") {
+      return (
+        `<g transform="translate(80,68)">` +
+          `<circle r="10.5" fill="#312e81" stroke="#f472b6" stroke-width="1.8"/>` +
+          `<polygon points="0,-9 8,-2 5,8 -5,8 -8,-2" fill="#a855f7" opacity=".75" stroke="#fde047" stroke-width="1"/>` +
+          `<circle cx="-3" cy="-3" r="2.2" fill="#38bdf8"/><circle cx="3.5" cy="1" r="2" fill="#fde047"/>` +
+          `<line x1="-13" y1="-8" x2="-9" y2="-4" stroke="#f472b6" stroke-width="1.5"/>` +
+          `<line x1="13" y1="-8" x2="9" y2="-4" stroke="#38bdf8" stroke-width="1.5"/>` +
+        `</g>`
+      );
+    }
+    if (gadId === "gadget-blizzard-ac") {
+      return (
+        `<g transform="translate(80,69)">` +
+          `<rect x="-11" y="-7" width="22" height="14" rx="4" fill="#0f172a" stroke="#7dd3fc" stroke-width="1.7"/>` +
+          `<line x1="-7" y1="-2" x2="7" y2="-2" stroke="#bae6fd" stroke-width="1.6"/>` +
+          `<line x1="-7" y1="2.5" x2="7" y2="2.5" stroke="#38bdf8" stroke-width="1.6"/>` +
+        `</g>`
+      );
+    }
+    if (gadId === "gadget-runaway-clock") {
+      return (
+        `<g transform="translate(80,69)">` +
+          `<circle cx="-7" cy="-8" r="3.4" fill="#f59e0b"/><circle cx="7" cy="-8" r="3.4" fill="#f59e0b"/>` +
+          `<circle r="9" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>` +
+          `<path d="M0,-5 L0,0 L4,2" fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>` +
+        `</g>`
+      );
+    }
+    if (gadId === "gadget-fridge-lamp") {
+      return (
+        `<g transform="translate(80,68)">` +
+          `<path d="M-9,5 L-7,-6 Q0,-12 7,-6 L9,5 Z" fill="rgba(186,230,253,.88)" stroke="#38bdf8" stroke-width="1.8"/>` +
+          `<circle cx="0" cy="-1" r="3.5" fill="#fef08a"/>` +
+        `</g>`
+      );
+    }
+    return (
+      `<g transform="translate(80,68)">` +
+        `<rect x="-9" y="-8" width="18" height="15" rx="6" fill="#475569" stroke="#fb923c" stroke-width="1.8"/>` +
+        `<line x1="-5" y1="-3" x2="5" y2="-3" stroke="#fed7aa" stroke-width="1.4"/>` +
+        `<line x1="-5" y1="1" x2="5" y2="1" stroke="#f97316" stroke-width="1.4"/>` +
+      `</g>`
+    );
+  }
+
+  function svgSocketHighlight(slot) {
+    if (!slot) return "";
+    const ring = (cx, cy, r) =>
+      `<g class="ship25d-socket-ring">` +
+        `<circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(74,222,128,.16)" stroke="#4ade80" stroke-width="2.2" stroke-dasharray="5 3"/>` +
+        `<circle cx="${cx}" cy="${cy}" r="${r + 4}" fill="none" stroke="#fde047" stroke-width="1.2" opacity=".7"/>` +
+      `</g>`;
+    if (slot === "武器") return ring(38, 91, 16) + ring(122, 91, 16);
+    if (slot === "外挂") return ring(80, 68, 17);
+    if (slot === "引擎") return ring(80, 120, 22);
+    return ring(80, 82, 26);
+  }
+
+  function renderHangarShipMarkup({ loadout = {}, damaged = false, tempMashup = null, highlightSlot = null }) {
     const hullId = loadout.船体 || "hull-basic";
     const engId = loadout.引擎 || "engine-basic";
     const wpnId = loadout.武器 || "weapon-basic";
@@ -32,65 +272,39 @@
 
     const hp = HULL_PALETTES[hullId] || HULL_PALETTES["hull-basic"];
     const ep = ENGINE_STYLES[engId] || ENGINE_STYLES["engine-basic"];
-    const wv = WEAPON_VISUALS[wpnId] || WEAPON_VISUALS["weapon-basic"];
-    const gadMod = gadId ? modules.find((m) => m.id === gadId) : null;
+    const wCol = WEAPON_COLORS[wpnId] || "#fde047";
+    const tCol = tempMashup ? (TEMP_PART_COLORS[tempMashup.partId] || "#fbbf24") : null;
 
-    const hullSvg =
-      `<svg class="ship25d-layer-svg" viewBox="0 0 120 120" aria-hidden="true">` +
-        (hullId === "hull-titanium"
-          ? `<polygon points="18,66 36,52 38,78 16,80" fill="${hp.main}" stroke="${hp.rim}" stroke-width="2.2"/>` +
-            `<polygon points="102,66 84,52 82,78 104,80" fill="${hp.main}" stroke="${hp.rim}" stroke-width="2.2"/>` +
-            `<polygon points="60,26 67,44 60,52 53,44" fill="${hp.rim}" opacity=".85"/>`
-          : hullId === "hull-reinforced"
-          ? `<rect x="20" y="58" width="16" height="18" rx="4" fill="${hp.main}" stroke="${hp.rim}" stroke-width="2"/>` +
-            `<rect x="84" y="58" width="16" height="18" rx="4" fill="${hp.main}" stroke="${hp.rim}" stroke-width="2"/>` +
-            `<circle cx="60" cy="46" r="6" fill="${hp.main}" stroke="${hp.rim}" stroke-width="1.8"/>`
-          : `<path d="M26 70 L38 58 L38 76 Z" fill="${hp.main}" stroke="${hp.rim}" stroke-width="1.5"/>` +
-            `<path d="M94 70 L82 58 L82 76 Z" fill="${hp.main}" stroke="${hp.rim}" stroke-width="1.5"/>`) +
-      `</svg>`;
-
-    const flameCls = damaged ? " is-dim" : "";
-    const engineHtml =
-      `<div class="ship25d-engines${flameCls}" style="--eng-col:${ep.flame};--eng-glow:${ep.glow}">` +
-        (ep.warp ? `<span class="ship25d-warp-wing is-l"></span><span class="ship25d-warp-wing is-r"></span>` : "") +
-        (ep.twin
-          ? `<span class="ship25d-jet is-l"></span><span class="ship25d-jet is-r"></span>`
-          : `<span class="ship25d-jet is-center"></span>`) +
-      `</div>`;
-
-    const weaponHtml =
-      `<div class="ship25d-weapons" style="--wpn-col:${wv.col}">` +
-        `<span class="ship25d-pod is-l">${wv.icon}</span>` +
-        `<span class="ship25d-pod is-r">${wv.icon}</span>` +
-      `</div>`;
-
-    const gadgetHtml = gadMod
-      ? `<span class="ship25d-gadget-badge" title="${gadMod.name}">${gadMod.emoji}</span>`
+    const tempSvg = tempMashup
+      ? `<g transform="translate(124,62)">` +
+          `<circle r="8" fill="#0f172a" stroke="${tCol}" stroke-width="1.8"/>` +
+          `<rect x="-2.2" y="-12" width="4.4" height="7" rx="1.2" fill="${tCol}"/>` +
+          `<circle r="3" fill="#fef08a"/>` +
+        `</g>`
       : "";
 
-    const tempHtml = tempMashup
-      ? `<span class="ship25d-temp-pod" title="${tempMashup.name}">🧪 ${tempMashup.emoji}</span>`
-      : "";
-
-    const damageHtml = damaged
-      ? `<svg class="ship25d-damage-svg" viewBox="0 0 120 120" aria-hidden="true">` +
-          `<path d="M48 34 L57 49 L46 58 L62 72 L53 86" fill="none" stroke="#1e293b" stroke-width="4.2" stroke-linecap="round"/>` +
-          `<path d="M48 34 L57 49 L46 58 L62 72 L53 86" fill="none" stroke="#f97316" stroke-width="1.7" stroke-linecap="round"/>` +
-          `<path d="M74 44 L66 56 L79 68" fill="none" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>` +
-          `<path d="M74 44 L66 56 L79 68" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3 3" stroke-linecap="round"/>` +
-        `</svg>` +
-        `<span class="ship25d-smoke s1">💨</span><span class="ship25d-smoke s2">⚡</span>`
+    const dmgSvg = damaged
+      ? `<g opacity=".95">` +
+          `<ellipse cx="52" cy="86" rx="10" ry="6" fill="rgba(15,23,42,.72)"/>` +
+          `<path d="M58,40 L69,56 L56,69 L72,86 L61,102" fill="none" stroke="#0f172a" stroke-width="4.4" stroke-linecap="round"/>` +
+          `<path d="M58,40 L69,56 L56,69 L72,86 L61,102" fill="none" stroke="#f97316" stroke-width="1.8" stroke-linecap="round"/>` +
+          `<path d="M98,54 L87,68 L102,82" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="3 3" stroke-linecap="round"/>` +
+          `<circle cx="48" cy="70" r="6" fill="rgba(148,163,184,.36)"/><circle cx="43" cy="60" r="4.5" fill="rgba(100,116,139,.28)"/>` +
+        `</g>`
       : "";
 
     return (
-      `<div class="ship25d-rig hull-${hullId}${damaged ? " is-damaged" : ""}" style="--hull-glow:${hp.glow};--wpn-col:${wv.col}">` +
-        engineHtml +
-        `<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v38" draggable="false" alt="">` +
-        hullSvg +
-        weaponHtml +
-        gadgetHtml +
-        tempHtml +
-        damageHtml +
+      `<div class="ship25d-rig hull-${hullId}${damaged ? " is-damaged" : ""}" style="--hull-glow:${hp.glow};--wpn-col:${wCol}">` +
+        `<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v39" draggable="false" alt="">` +
+        `<svg class="ship25d-anatomy-svg" viewBox="0 0 160 160" aria-hidden="true">` +
+          svgEngineLayer(engId, ep, damaged) +
+          svgHullLayer(hullId, hp) +
+          svgWeaponLayer(wpnId) +
+          svgGadgetLayer(gadId) +
+          tempSvg +
+          dmgSvg +
+          svgSocketHighlight(highlightSlot) +
+        `</svg>` +
       `</div>`
     );
   }
@@ -100,95 +314,116 @@
     const hullId = loadout.船体 || "hull-basic";
     const engId = loadout.引擎 || "engine-basic";
     const wpnId = loadout.武器 || "weapon-basic";
+    const gadId = loadout.外挂 || null;
     const hp = HULL_PALETTES[hullId] || HULL_PALETTES["hull-basic"];
     const ep = ENGINE_STYLES[engId] || ENGINE_STYLES["engine-basic"];
-    const wv = WEAPON_VISUALS[wpnId] || WEAPON_VISUALS["weapon-basic"];
+    const wCol = WEAPON_COLORS[wpnId] || "#fde047";
+    const sc = size / 160;
 
     ctx.save();
     ctx.translate(x, y);
+    ctx.scale(sc, sc);
 
-    // Thruster flame geometry based on equipped Engine
-    const pulse = damaged ? 0.5 : (0.85 + Math.sin(elapsed * 26) * 0.2);
-    const jetOffsets = ep.twin ? [-10, 10] : [0];
+    // 1. Engine thrusters & warp arcs
+    const pulse = damaged ? 0.52 : (0.88 + Math.sin(elapsed * 26) * 0.18);
+    const jetOffsets = ep.twin ? [-15, 15] : [0];
     jetOffsets.forEach((ox) => {
       ctx.fillStyle = ep.flame;
-      ctx.globalAlpha = damaged ? 0.42 : 0.85;
+      ctx.globalAlpha = damaged ? 0.4 : 0.88;
       ctx.beginPath();
-      ctx.moveTo(ox - 4, size * 0.34);
-      ctx.lineTo(ox + 4, size * 0.34);
-      ctx.lineTo(ox, size * 0.34 + 16 * pulse);
-      ctx.closePath();
+      ctx.ellipse(ox, 50 + 11 * pulse, 6, 13 * pulse, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = ep.core;
+      ctx.beginPath();
+      ctx.ellipse(ox, 47 + 6 * pulse, 3, 7 * pulse, 0, 0, Math.PI * 2);
       ctx.fill();
     });
+    ctx.globalAlpha = 0.96;
     if (ep.warp) {
-      ctx.strokeStyle = "rgba(192,132,252,0.72)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 4, size * 0.48, Math.PI * 0.12, Math.PI * 0.88);
-      ctx.stroke();
+      ctx.strokeStyle = "#c084fc";
+      ctx.lineWidth = 2.4;
+      [-1, 1].forEach((s) => {
+        ctx.beginPath();
+        ctx.arc(s * 24, 34, 14, s > 0 ? -0.9 : 1.9, s > 0 ? 1.2 : 4.0);
+        ctx.stroke();
+      });
     }
 
-    // Hull wing armor accents
-    ctx.globalAlpha = 0.92;
+    // 2. Hull flank armor plates
     ctx.fillStyle = hp.main;
     ctx.strokeStyle = hp.rim;
     ctx.lineWidth = 1.6;
-    if (hullId === "hull-titanium") {
-      [-1, 1].forEach((s) => {
+    [-1, 1].forEach((s) => {
+      if (hullId === "hull-titanium") {
         ctx.beginPath();
-        ctx.moveTo(s * 18, 2);
-        ctx.lineTo(s * 30, 14);
-        ctx.lineTo(s * 20, 20);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      });
-    } else if (hullId === "hull-reinforced") {
-      [-22, 16].forEach((rx) => {
-        ctx.fillRect(rx, 4, 6, 13);
-        ctx.strokeRect(rx, 4, 6, 13);
-      });
-    }
-
-    // Twin wing weapon pods colored by equipped weapon
-    ctx.fillStyle = wv.col;
-    [-22, 22].forEach((wx) => {
-      ctx.beginPath();
-      ctx.arc(wx, 2, 4.4, 0, Math.PI * 2);
-      ctx.fill();
+        ctx.moveTo(s * 14, -4); ctx.lineTo(s * 46, 14); ctx.lineTo(s * 50, 26); ctx.lineTo(s * 18, 22);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (hullId === "hull-reinforced") {
+        ctx.fillRect(s < 0 ? -36 : 18, -4, 18, 22);
+        ctx.strokeRect(s < 0 ? -36 : 18, -4, 18, 22);
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(s * 14, -2); ctx.lineTo(s * 34, 12); ctx.lineTo(s * 18, 20);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
     });
 
-    // Temp mashup orbiting mini-pod
-    if (tempMashup) {
-      const ox = Math.cos(elapsed * 2.8) * 34;
-      const oy = Math.sin(elapsed * 2.8) * 14 - 8;
-      ctx.fillStyle = "rgba(251, 191, 36, 0.25)";
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(ox, oy, 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.font = "11px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("🧪", ox, oy + 1);
+    // 3. Embedded twin wing weapons
+    [-1, 1].forEach((s) => {
+      const cx = s * 42;
+      if (wpnId === "weapon-bio-vine") {
+        ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 3.6;
+        ctx.beginPath(); ctx.moveTo(s * 16, 4); ctx.quadraticCurveTo(s * 32, -3, s * 52, 20); ctx.stroke();
+        ctx.fillStyle = "#4ade80"; ctx.beginPath(); ctx.arc(s * 52, 10, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#f472b6"; ctx.beginPath(); ctx.arc(s * 52, 4, 3.2, 0, Math.PI * 2); ctx.fill();
+      } else if (wpnId === "weapon-pogo-toaster" || wpnId === "weapon-icbm-toast") {
+        ctx.fillStyle = "#cbd5e1"; ctx.strokeStyle = "#475569";
+        ctx.fillRect(cx - 9, 2, 18, 20); ctx.strokeRect(cx - 9, 2, 18, 20);
+        ctx.fillStyle = "#d97706"; ctx.fillRect(cx - 5, -7, 10, 10);
+        ctx.fillStyle = wpnId === "weapon-icbm-toast" ? "#c084fc" : "#fde047";
+        ctx.fillRect(cx - 3, -10, 6, 5);
+      } else if (wpnId === "weapon-flamethrower-fan") {
+        ctx.save(); ctx.translate(cx, 11);
+        ctx.fillStyle = "#1e293b"; ctx.strokeStyle = "#f97316"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.rotate(elapsed * 14 * s);
+        ctx.fillStyle = "#fb923c";
+        for (let k = 0; k < 4; k++) { ctx.rotate(Math.PI * 0.5); ctx.fillRect(-1.5, -8, 3, 7); }
+        ctx.restore();
+      } else if (wpnId === "weapon-cryo-beam") {
+        ctx.fillStyle = "#7dd3fc"; ctx.strokeStyle = "#e0f2fe";
+        ctx.beginPath(); ctx.moveTo(cx - 5, 22); ctx.lineTo(cx, -14); ctx.lineTo(cx + 5, 22); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      } else {
+        ctx.fillStyle = wCol;
+        ctx.fillRect(cx - 4, -6, 8, 20);
+      }
+    });
+
+    // 4. Dorsal gadget mount
+    if (gadId) {
+      ctx.fillStyle = gadId === "gadget-disco-lamp" ? "#a855f7" : gadId === "gadget-blizzard-ac" ? "#38bdf8" : gadId === "gadget-runaway-clock" ? "#fbbf24" : "#f97316";
+      ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(0, -12, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
 
-    // Battle-damaged crack & smoke trail indicator
+    // 5. Temp mashup mechanical mini-turret orbit
+    if (tempMashup) {
+      const ox = Math.cos(elapsed * 2.8) * 68;
+      const oy = Math.sin(elapsed * 2.8) * 26 - 14;
+      const tCol = TEMP_PART_COLORS[tempMashup.partId] || "#fde047";
+      ctx.fillStyle = "#0f172a"; ctx.strokeStyle = tCol; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(ox, oy, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = tCol; ctx.fillRect(ox - 2.5, oy - 13, 5, 7);
+    }
+
+    // 6. Battle-damaged hull crack & vector smoke
     if (damaged) {
-      ctx.strokeStyle = "#f97316";
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(-6, -12);
-      ctx.lineTo(2, -2);
-      ctx.lineTo(-4, 8);
-      ctx.stroke();
-      const smokeY = 18 + ((elapsed * 24) % 16);
-      ctx.fillStyle = "rgba(100,116,139,0.55)";
-      ctx.beginPath();
-      ctx.arc(-5, smokeY, 4.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.strokeStyle = "#f97316"; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(-18, -28); ctx.lineTo(-4, -8); ctx.lineTo(-14, 12); ctx.stroke();
+      const smokeY = 34 + ((elapsed * 42) % 28);
+      ctx.fillStyle = "rgba(100,116,139,0.52)";
+      ctx.beginPath(); ctx.arc(-10, smokeY, 8, 0, Math.PI * 2); ctx.fill();
     }
 
     ctx.restore();

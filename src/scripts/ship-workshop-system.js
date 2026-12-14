@@ -606,6 +606,8 @@
     setFinishLabelKey("返回星图");
     let inBattle = false;
     let activeDrawer = null; // null | "船体" | "引擎" | "武器" | "外挂" | "status" | "prep"
+    let pendingInstallId = null;
+    let prepFeedback = null;
     let repairFeedback = null;
     let justInstalled = false;
     const card = $("event-card");
@@ -629,7 +631,7 @@
       const weak = weakMap[type] || "bio";
       const zoneMat = ({ 森林: "木料", 海岸: "导线", 遗迹: "齿轮" })[fSpec.zone] || "木料";
       const isElite = mode === "elite";
-      const scale = 1 + (planetId - 1) * 0.22 + (floorNum - 1) * 0.03;
+      const scale = (1 + (planetId - 1) * 0.3) * (1 + (floorNum - 1) * 0.05);
       return {
         name: isElite
           ? ["铁幕护航巡洋舰", "磁暴狙击编队", "烈焰陨石前锋", "极寒拦截舰队"][(planetId + floorNum) % 4]
@@ -644,9 +646,9 @@
         type,
         weak,
         zone: fSpec.zone,
-        hp: Math.round((isElite ? 32 : 20) * scale),
-        shield: Math.round((isElite ? 12 : 4) * scale),
-        attack: Math.round((isElite ? 9 : 6) * (1 + (planetId - 1) * 0.14)),
+        hp: Math.round((isElite ? 48 : 32) * scale),
+        shield: Math.round((isElite ? 20 : 8) * scale),
+        attack: Math.round((isElite ? 14 : 11) * (1 + (planetId - 1) * 0.22) * (1 + (floorNum - 1) * 0.038)),
         scale: isElite ? 1.02 : 0.92,
         rewardStars: isElite ? 4 + Math.floor(planetId / 2) : 2 + Math.floor(planetId / 2),
         rewardMat: zoneMat,
@@ -760,12 +762,13 @@
         const costText = m.cost ? formatCost(m.cost) : t("基础模块");
         const hintLine = m.mashupHint ? t(m.mashupHint) : (m.hint ? t(m.hint) : "");
         const actionBtn = unlocked
-          ? '<button class="item-choice" data-equip="' + m.id + '" ' + (active ? "disabled" : "") + '>' + t(active ? "已装配" : "装配") + '</button>'
-          : '<button class="item-choice" data-goto-forge="' + m.id + '">🛠️ ' + t("前往工坊打造") + '</button>';
+          ? (active
+              ? '<button type="button" class="item-choice" disabled>' + t("已装配") + '</button>'
+              : '<button type="button" class="item-choice hangar-grab-btn" data-grab-equip="' + m.id + '">✋ ' + t("抓起安装") + '</button>')
+          : '<button type="button" class="item-choice" data-goto-forge="' + m.id + '">🛠️ ' + t("前往工坊打造") + '</button>';
         const missingRow = !unlocked && m.cost ? window.HOME_SYSTEM?.renderMissingSourceChips(m.cost, 0, ctx) || "" : "";
         const dragAttr = unlocked && !active ? ' data-drag-equip="' + m.id + '"' : "";
-        const dragHint = unlocked && !active ? '<span class="hangar-drag-tag">✋ ' + t("拖至战机") + '</span>' : "";
-        return '<div class="ship-module ' + (active ? "is-equipped " : "") + (isCounterPick ? "is-counter-pick" : "") + '"' + dragAttr + '><div><b>' + m.emoji + ' ' + t(m.name) + (isCounterPick ? ' <span class="counter-badge">⭐ ' + t("克制") + '</span>' : '') + dragHint + '</b><small>' + stat + ' · ' + costText + (hintLine ? ' · ' + hintLine : '') + '</small>' + missingRow + '</div>' + actionBtn + '</div>';
+        return '<div class="ship-module ' + (active ? "is-equipped " : "") + (isCounterPick ? "is-counter-pick" : "") + '"' + dragAttr + '><div><b>' + m.emoji + ' ' + t(m.name) + (isCounterPick ? ' <span class="counter-badge">⭐ ' + t("克制") + '</span>' : '') + '</b><small>' + stat + ' · ' + costText + (hintLine ? ' · ' + hintLine : '') + '</small>' + missingRow + '</div>' + actionBtn + '</div>';
       };
 
       const slotNodesHtml = slotDefs.map(({ slot, icon, cls }) => {
@@ -818,8 +821,8 @@
       const repairCardCount = Math.max(0, journey.cards?.repair || 0);
       const overdriveActive = (journey.buffs.overchargeAtk || 0) >= 5 && !!journey.buffs.firstStrikeCrit;
       const hpMult = journey.shipDamaged ? 0.8 : 1;
-      const totalHp = Math.round((eqHull.hp + (perks.bonusHp || 0)) * 3.4 * hpMult);
-      const totalShield = Math.round((8 + (eqEngine.speed || 2) + (perks.bonusShield || 0) + (journey.buffs.challengeShield || 0) + (journey.buffs.glitchGuard ? 15 : 0) + (journey.buffs.fruitPower ? 6 : 0)) * 3);
+      const totalHp = Math.round((eqHull.hp + (perks.bonusHp || 0)) * 2.1 * hpMult);
+      const totalShield = Math.round((8 + (eqEngine.speed || 2) + (perks.bonusShield || 0) + (journey.buffs.challengeShield || 0) + (journey.buffs.glitchGuard ? 15 : 0) + (journey.buffs.fruitPower ? 6 : 0)) * 1.8);
       const totalAtk = eqWeapon.damage + (perks.bonusDamage || 0) + (journey.buffs.overchargeAtk || 0) + (journey.buffs.fruitPower ? 4 : 0);
 
       let drawerHtml = "";
@@ -858,13 +861,14 @@
         } else if (activeDrawer === "prep") {
           drawerTitle = "🧪 " + t("战前补给与战术卡");
           drawerBody =
+            (prepFeedback ? '<div class="hangar-prep-toast">' + t(prepFeedback.key, resolveParams(prepFeedback.params)) + '</div>' : "") +
             '<p class="hangar-prep-hint">' + t("消耗家园果实、战术卡或星币为下场空战叠加开局增益，随时生效。") + '</p>' +
             '<div class="hangar-prep-bar">' +
-              '<button type="button" id="ship-eat-fruit" class="hangar-prep-chip" ' + (!journey.garden.fruits || journey.buffs.fruitPower ? "disabled" : "") + '>🍎 ' + t(journey.buffs.fruitPower ? "果实+4攻+6盾" : "吃果 ({n})", { n: journey.garden.fruits }) + '</button>' +
-              '<button type="button" class="hangar-prep-chip ' + (journey.buffs.glitchGuard ? "is-active" : "") + '" data-hangar-card="shield" ' + (shieldCardCount <= 0 || journey.buffs.glitchGuard ? "disabled" : "") + '>🛡️ ' + t("护盾卡") + ' ×' + shieldCardCount + '</button>' +
-              '<button type="button" class="hangar-prep-chip ' + (overdriveActive ? "is-active" : "") + '" data-hangar-card="overdrive" ' + (overdriveCardCount <= 0 || overdriveActive ? "disabled" : "") + '>⚡ ' + t("过载卡") + ' ×' + overdriveCardCount + '</button>' +
+              '<button type="button" id="ship-eat-fruit" class="hangar-prep-chip ' + (journey.buffs.fruitPower ? "is-active" : "") + '" ' + (!journey.garden.fruits || journey.buffs.fruitPower ? "disabled" : "") + '>🍎 ' + (journey.buffs.fruitPower ? t("果实 ✓已生效") : t("吃果 ({n})", { n: journey.garden.fruits })) + '</button>' +
+              '<button type="button" class="hangar-prep-chip ' + (journey.buffs.glitchGuard ? "is-active" : "") + '" data-hangar-card="shield" ' + (shieldCardCount <= 0 || journey.buffs.glitchGuard ? "disabled" : "") + '>🛡️ ' + (journey.buffs.glitchGuard ? t("护盾卡 ✓已生效 ({n})", { n: shieldCardCount }) : t("护盾卡") + ' ×' + shieldCardCount) + '</button>' +
+              '<button type="button" class="hangar-prep-chip ' + (overdriveActive ? "is-active" : "") + '" data-hangar-card="overdrive" ' + (overdriveCardCount <= 0 || overdriveActive ? "disabled" : "") + '>⚡ ' + (overdriveActive ? t("过载卡 ✓已生效 ({n})", { n: overdriveCardCount }) : t("过载卡") + ' ×' + overdriveCardCount) + '</button>' +
               '<button type="button" class="hangar-prep-chip" data-hangar-card="repair" ' + (repairCardCount <= 0 ? "disabled" : "") + '>🔧 ' + t("急修卡") + ' ×' + repairCardCount + '</button>' +
-              '<button type="button" id="ship-star-overcharge" class="hangar-prep-chip" ' + (getStars() < 4 || journey.buffs.overchargeAtk ? "disabled" : "") + '>✨ ' + t(journey.buffs.overchargeAtk ? "过载+4已开" : "4★火力+4") + '</button>' +
+              '<button type="button" id="ship-star-overcharge" class="hangar-prep-chip ' + (journey.buffs.overchargeAtk ? "is-active" : "") + '" ' + (getStars() < 4 || journey.buffs.overchargeAtk ? "disabled" : "") + '>✨ ' + t(journey.buffs.overchargeAtk ? "过载+4已开" : "4★火力+4") + '</button>' +
               (journey.islandIntegrity < 100 ? '<button type="button" id="ship-star-repair" class="hangar-prep-chip" ' + (getStars() < 4 ? "disabled" : "") + '>🏛️ ' + t("4★修岛 ({pct}%)", { pct: journey.islandIntegrity }) + '</button>' : "") +
             '</div>' +
             (activeBuffChips.length ? '<div class="ship-buff-row">' + activeBuffChips.join("") + '</div>' : "");
@@ -881,7 +885,7 @@
           drawerTitle = slotDef.icon + " " + t("{slot}装配", { slot: t(activeDrawer) });
           const activeSlotModules = shipModules.filter(m => m.slot === activeDrawer);
           if (activeDrawer !== "武器") {
-            drawerBody = '<div class="hangar-pop-tip">✋ ' + t("按住已解锁装备拖向中央战机安装，或直接点击装配") + '</div>' +
+            drawerBody = '<div class="hangar-pop-tip">✋ ' + t("按住「抓起安装」直接拖向战机，或轻点收起列表后拖至高亮挂点") + '</div>' +
               activeSlotModules.map(m => renderModuleCard(m, false)).join("");
           } else {
             const counterStrip = '<div class="element-counter-strip">' + t("五行相克：🌱生物 → 🪨引力 → ❄️冷凝 → 🔥热能 → 🧲磁能（克制 +50% · 拖向战机安装）") + '</div>';
@@ -910,9 +914,16 @@
         }
       }
 
+      const pendingMod = pendingInstallId ? shipModules.find(m => m.id === pendingInstallId) : null;
       const shipMarkup = window.SHIP_VISUALS?.renderHangarShipMarkup
-        ? window.SHIP_VISUALS.renderHangarShipMarkup({ loadout: shipLoadout, modules: shipModules, damaged: !!journey.shipDamaged, tempMashup: journey.tempMashup })
-        : '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v38" draggable="false" alt="">';
+        ? window.SHIP_VISUALS.renderHangarShipMarkup({ loadout: shipLoadout, modules: shipModules, damaged: !!journey.shipDamaged, tempMashup: journey.tempMashup, highlightSlot: pendingMod?.slot || null })
+        : '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v39" draggable="false" alt="">';
+      const floatingPieceHtml = pendingMod && !activeDrawer
+        ? '<div class="hangar-floating-piece" id="hangar-floating-piece" data-floating-equip="' + pendingMod.id + '">' +
+            '<span>' + pendingMod.emoji + '</span><b>' + t(pendingMod.name) + '</b><small>✋ ' + t("拖到战机挂点") + '</small>' +
+            '<button type="button" class="hangar-floating-cancel" id="hangar-cancel-pending" aria-label="' + t("取消") + '">✕</button>' +
+          '</div>'
+        : "";
 
       const repairHtml = journey.shipDamaged
         ? '<div class="hangar25d-repair-strip">' +
@@ -927,7 +938,7 @@
 
       c.innerHTML =
         '<div class="hangar25d-shell" style="--ship-aura:' + (eqWeaponElem.color || "#38bdf8") + '">' +
-          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v38" draggable="false" alt="">' +
+          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v39" draggable="false" alt="">' +
           '<div class="hangar25d-vignette"></div>' +
           '<header class="hangar25d-top">' +
             '<div class="hangar25d-boss-pill">' +
@@ -947,7 +958,7 @@
             '<div class="hangar25d-holo-pad"></div>' +
             '<div class="hangar25d-ship-center">' +
               '<div class="hangar25d-ship-aura"></div>' +
-              '<button type="button" id="hangar-ship-dropzone" class="hangar25d-ship-btn' + (justInstalled ? " is-just-installed" : "") + '" data-hangar-drawer="status" aria-label="' + t("查看飞船状态") + '">' +
+              '<button type="button" id="hangar-ship-dropzone" class="hangar25d-ship-btn' + (justInstalled ? " is-just-installed" : "") + (pendingMod ? " is-awaiting-drop" : "") + '" data-hangar-drawer="status" aria-label="' + t("查看飞船状态") + '">' +
                 shipMarkup +
               '</button>' +
               '<button type="button" class="hangar25d-status-pill' + (activeDrawer === "status" ? " is-selected" : "") + '" data-hangar-drawer="status">' +
@@ -956,6 +967,7 @@
               repairHtml +
             '</div>' +
             slotNodesHtml +
+            floatingPieceHtml +
             popoverHtml +
           '</main>' +
           '<footer class="hangar25d-dock">' +
@@ -972,44 +984,63 @@
       window.HOME_SYSTEM?.bindLocateButtons(c, ctx);
       $("hangar-close-btn")?.addEventListener("click", closeHangar);
       c.querySelectorAll("[data-hangar-drawer]").forEach(btn => btn.onclick = () => {
-        sfx("click");
         const target = btn.dataset.hangarDrawer;
+        if (btn.id === "hangar-ship-dropzone" && pendingInstallId) {
+          installModule(pendingInstallId);
+          return;
+        }
+        sfx("click");
+        pendingInstallId = null;
+        if (target !== "prep") prepFeedback = null;
         activeDrawer = activeDrawer === target ? null : target;
         drawShip();
       });
-      $("hangar-drawer-close")?.addEventListener("click", () => { sfx("click"); activeDrawer = null; drawShip(); });
+      $("hangar-drawer-close")?.addEventListener("click", () => { sfx("click"); activeDrawer = null; prepFeedback = null; drawShip(); });
       $("hangar-drawer-backdrop")?.addEventListener("click", (e) => {
-        if (e.target.id === "hangar-drawer-backdrop") { sfx("click"); activeDrawer = null; drawShip(); }
+        if (e.target.id === "hangar-drawer-backdrop") { sfx("click"); activeDrawer = null; prepFeedback = null; drawShip(); }
+      });
+      $("hangar-cancel-pending")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        sfx("click");
+        pendingInstallId = null;
+        drawShip();
       });
       c.querySelectorAll("[data-hangar-card]").forEach(btn => btn.onclick = () => {
-        if (ctx.playTacticalCard?.(btn.dataset.hangarCard)) drawShip();
+        const cid = btn.dataset.hangarCard;
+        if (!ctx.playTacticalCard?.(cid)) return;
+        const msgMap = {
+          shield: "✅ 护盾卡已激活：下战开局 +15 护盾 · 围攻减伤 70%！",
+          overdrive: "✅ 过载卡已激活：下战火力 +5 且首击 1.5 倍暴击！",
+          repair: journey.islandIntegrity >= 100 ? "✅ 急修卡已转为补充 +3⚡ 体力！" : "✅ 急修卡生效：基地完好度 +20%！"
+        };
+        prepFeedback = { key: msgMap[cid] || "✅ 战术卡已生效！" };
+        drawShip();
       });
       const installModule = (modId) => {
         const m = shipModules.find(x => x.id === modId);
         if (!m || !shipUnlocked.has(m.id)) return;
         sfx("assemble");
         shipLoadout[m.slot] = m.id;
+        pendingInstallId = null;
+        activeDrawer = null;
         justInstalled = true;
         saveGame();
         drawShip();
       };
-      c.querySelectorAll("[data-equip]").forEach(btn => btn.onclick = (e) => {
-        e.stopPropagation();
-        installModule(btn.dataset.equip);
-      });
-      // Drag unlocked module cards from popover directly onto center ship!
-      c.querySelectorAll("[data-drag-equip]").forEach((cardEl) => {
-        cardEl.addEventListener("pointerdown", (e) => {
-          if (e.target.closest("button")) return;
-          const modId = cardEl.dataset.dragEquip;
+      const bindDragInstaller = (el, modId, isFromPopover) => {
+        el.addEventListener("pointerdown", (e) => {
+          if (e.target.closest("[data-goto-forge], .hangar-floating-cancel")) return;
           const mod = shipModules.find(x => x.id === modId);
           const shipDrop = $("hangar-ship-dropzone");
+          const popoverEl = c.querySelector(".hangar25d-popover");
           if (!mod || !shipDrop) return;
           const startX = e.clientX, startY = e.clientY;
           let ghost = null, dragging = false;
           const onMove = (ev) => {
-            if (!dragging && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 10) {
+            if (!dragging && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 6) {
               dragging = true;
+              if (popoverEl) popoverEl.classList.add("is-hidden-drag");
+              shipDrop.classList.add("is-awaiting-drop");
               ghost = document.createElement("div");
               ghost.className = "hangar-drag-ghost";
               ghost.textContent = mod.emoji + " " + t(mod.name);
@@ -1019,7 +1050,7 @@
             ghost.style.left = ev.clientX + "px";
             ghost.style.top = ev.clientY + "px";
             const r = shipDrop.getBoundingClientRect();
-            const inside = ev.clientX >= r.left - 18 && ev.clientX <= r.right + 18 && ev.clientY >= r.top - 18 && ev.clientY <= r.bottom + 18;
+            const inside = ev.clientX >= r.left - 28 && ev.clientX <= r.right + 28 && ev.clientY >= r.top - 28 && ev.clientY <= r.bottom + 28;
             shipDrop.classList.toggle("is-drop-ready", inside);
           };
           const onUp = (ev) => {
@@ -1030,15 +1061,31 @@
             if (ghost) ghost.remove();
             if (dragging) {
               const r = shipDrop.getBoundingClientRect();
-              const inside = ev.clientX >= r.left - 18 && ev.clientX <= r.right + 18 && ev.clientY >= r.top - 18 && ev.clientY <= r.bottom + 18;
-              if (inside) { activeDrawer = null; installModule(modId); }
+              const inside = ev.clientX >= r.left - 28 && ev.clientX <= r.right + 28 && ev.clientY >= r.top - 28 && ev.clientY <= r.bottom + 28;
+              if (inside) installModule(modId);
+              else {
+                if (popoverEl) popoverEl.classList.remove("is-hidden-drag");
+                if (!pendingInstallId) shipDrop.classList.remove("is-awaiting-drop");
+              }
+            } else if (isFromPopover) {
+              activeDrawer = null;
+              pendingInstallId = modId;
+              sfx("click");
+              drawShip();
+            } else {
+              installModule(modId);
             }
           };
           window.addEventListener("pointermove", onMove);
           window.addEventListener("pointerup", onUp);
           window.addEventListener("pointercancel", onUp);
         });
+      };
+      c.querySelectorAll("[data-drag-equip]").forEach((cardEl) => {
+        bindDragInstaller(cardEl, cardEl.dataset.dragEquip, true);
       });
+      const floatingEl = $("hangar-floating-piece");
+      if (floatingEl) bindDragInstaller(floatingEl, floatingEl.dataset.floatingEquip, false);
       $("hangar-repair-basic")?.addEventListener("click", () => {
         const cost = { 木料: 2, 导线: 1, 齿轮: 1 };
         const enough = Object.entries(cost).every(([k, n]) => getResCount(k) >= n);
@@ -1076,15 +1123,21 @@
       });
       $("ship-eat-fruit")?.addEventListener("click", () => {
         if (!journey.garden.fruits || journey.buffs.fruitPower) return;
-        sfx("victory"); journey.garden.fruits--; journey.buffs.fruitPower = true; board(); saveGame(); drawShip();
+        sfx("victory"); journey.garden.fruits--; journey.buffs.fruitPower = true;
+        prepFeedback = { key: "✅ 已食用果实：下战火力 +4 · 开局护盾 +6！" };
+        board(); saveGame(); drawShip();
       });
       $("ship-star-overcharge")?.addEventListener("click", () => {
         if (getStars() < 4 || journey.buffs.overchargeAtk) return;
-        sfx("assemble"); addStars(-4); journey.buffs.overchargeAtk = 4; board(); saveGame(); drawShip();
+        sfx("assemble"); addStars(-4); journey.buffs.overchargeAtk = 4;
+        prepFeedback = { key: "✅ 4★星币超频已开启：下战火力 +4！" };
+        board(); saveGame(); drawShip();
       });
       $("ship-star-repair")?.addEventListener("click", () => {
         if (getStars() < 4 || journey.islandIntegrity >= 100) return;
-        sfx("victory"); addStars(-4); journey.islandIntegrity = Math.min(100, journey.islandIntegrity + 25); board(); saveGame(); drawShip();
+        sfx("victory"); addStars(-4); journey.islandIntegrity = Math.min(100, journey.islandIntegrity + 25);
+        prepFeedback = { key: "✅ 已修复基地完好度至 {pct}%！", params: { pct: journey.islandIntegrity } };
+        board(); saveGame(); drawShip();
       });
       $("start-battle").onclick = () => { if (!canFightNow) return; sfx("click"); fight(); };
     }

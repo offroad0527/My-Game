@@ -19,7 +19,7 @@ import {
   drawSkyBackdrop,
   drawWarpPortals,
   pickSafeWarpPoint
-} from "./shooter-weapons.js?v=cg-v38";
+} from "./shooter-weapons.js?v=cg-v39";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
@@ -30,9 +30,9 @@ const WAVE_BOSSES = [
     name: "引力侦察舰",
     type: "gravity",
     weak: "bio",
-    hp: 28,
-    shield: 10,
-    attack: 8,
+    hp: 46,
+    shield: 18,
+    attack: 13,
     saucerColor: "#566b85",
     domeColor: "#a855f7",
     scale: 1.0,
@@ -47,9 +47,9 @@ const WAVE_BOSSES = [
     name: "磁暴突击舰",
     type: "magnetic",
     weak: "thermal",
-    hp: 38,
-    shield: 16,
-    attack: 10,
+    hp: 58,
+    shield: 24,
+    attack: 15,
     saucerColor: "#3b6998",
     domeColor: "#38bdf8",
     scale: 1.12,
@@ -64,9 +64,9 @@ const WAVE_BOSSES = [
     name: "烈焰重装母舰",
     type: "thermal",
     weak: "cryo",
-    hp: 48,
-    shield: 20,
-    attack: 12,
+    hp: 70,
+    shield: 30,
+    attack: 18,
     saucerColor: "#7c3f34",
     domeColor: "#f97316",
     scale: 1.22,
@@ -81,9 +81,9 @@ const WAVE_BOSSES = [
     name: "极地霜核旗舰",
     type: "cryo",
     weak: "gravity",
-    hp: 58,
-    shield: 24,
-    attack: 14,
+    hp: 84,
+    shield: 36,
+    attack: 21,
     saucerColor: "#46778a",
     domeColor: "#7dd3fc",
     scale: 1.3,
@@ -106,9 +106,9 @@ function getBossForWave(wave = 1) {
     difficultyLabel: "普通星舰",
     difficultyIcon: "🟢",
     rewardParts: 1,
-    hp: base.hp + cycle * 12,
-    shield: base.shield + cycle * 4,
-    attack: base.attack + cycle * 2
+    hp: base.hp + cycle * 22,
+    shield: base.shield + cycle * 8,
+    attack: base.attack + cycle * 4
   };
 }
 
@@ -130,10 +130,12 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
   const stepIdx = Math.max(1, Math.ceil(f / 5));
   const archIdx = (pid + stepIdx - 2) % WAVE_BOSSES.length;
   const base = WAVE_BOSSES[archIdx];
-  const planetScale = 1 + (pid - 1) * 0.22;
-  const hp = Math.round(base.hp * planetScale * tier.hpMult);
-  const shield = Math.round(base.shield * planetScale * tier.shieldMult);
-  const attack = Math.round(base.attack * (1 + (pid - 1) * 0.14) * tier.atkMult);
+  const planetScale = 1 + (pid - 1) * 0.32;
+  const floorScale = 1 + Math.max(0, f - 5) * 0.055;
+  const atkScale = (1 + (pid - 1) * 0.24) * (1 + Math.max(0, f - 5) * 0.04);
+  const hp = Math.round(base.hp * planetScale * floorScale * tier.hpMult);
+  const shield = Math.round(base.shield * planetScale * floorScale * tier.shieldMult);
+  const attack = Math.round(base.attack * atkScale * tier.atkMult);
   const scale = Number((base.scale * (tierKey === "extreme" ? 1.18 : tierKey === "hard" ? 1.1 : 1.0)).toFixed(2));
   return {
     ...base,
@@ -154,16 +156,16 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
 
 function loadShooterSprites() {
   const manifest = {
-    player: "assets/shooter/player_ship.png?v=cg-v38",
-    drone: "assets/shooter/enemy_drone.png?v=cg-v38",
-    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v38",
-    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v38",
-    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v38",
-    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v38",
-    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v38",
-    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v38",
-    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v38",
-    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v38"
+    player: "assets/shooter/player_ship.png?v=cg-v39",
+    drone: "assets/shooter/enemy_drone.png?v=cg-v39",
+    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v39",
+    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v39",
+    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v39",
+    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v39",
+    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v39",
+    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v39",
+    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v39",
+    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v39"
   };
   const sprites = {};
   Object.entries(manifest).forEach(([key, src]) => {
@@ -211,13 +213,13 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   const flameShield = !!buffs?.flameShield;
   if (buffs?.flameShield) buffs.flameShield = false;
 
-  const HP_SCALE = 3.4;
-  const SHIELD_SCALE = 3.0;
-  const maxPlayerHp = Math.max(70, Math.round((hull.hp + bonusHp) * HP_SCALE * (shipDamaged ? 0.8 : 1)));
-  const maxPlayerShield = Math.max(20, Math.round((8 + engine.speed + bonusShield + challengeShield + glitchGuard) * SHIELD_SCALE));
+  const HP_SCALE = 2.1;
+  const SHIELD_SCALE = 1.8;
+  const maxPlayerHp = Math.max(55, Math.round((hull.hp + bonusHp) * HP_SCALE * (shipDamaged ? 0.8 : 1)));
+  const maxPlayerShield = Math.max(18, Math.round((8 + engine.speed + bonusShield + challengeShield + glitchGuard) * SHIELD_SCALE));
   const startShield = Math.min(
     maxPlayerShield,
-    Math.round(((frostArmor ? 10 : 0) + (hasFruitPower ? 6 : 0) + bonusShield + challengeShield + glitchGuard + 4) * SHIELD_SCALE)
+    Math.round(((frostArmor ? 8 : 0) + (hasFruitPower ? 6 : 0) + bonusShield * 0.45 + challengeShield + glitchGuard + 2) * SHIELD_SCALE)
   );
 
   const unlockedWeapons = modules.filter((m) => m.slot === "武器" && unlocked.includes(m.id));
@@ -226,9 +228,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   const combatMode = enemy.combatMode || "boss";
   const skyTheme = PLANET_SKY_THEMES[enemy.planetId || 1] || PLANET_SKY_THEMES[1];
 
-  const hpFactor = combatMode === "elite" ? 14.5 : 26.5;
-  const bossMaxHp = Math.max(360, Math.round(enemy.hp * hpFactor));
-  const bossMaxShield = Math.max(0, Math.round(enemy.shield * (1 - bossShieldBreak) * (combatMode === "elite" ? 10.5 : 17.5)));
+  const hpFactor = combatMode === "elite" ? 14.0 : 23.5;
+  const bossMaxHp = Math.max(460, Math.round(enemy.hp * hpFactor));
+  const bossMaxShield = Math.max(0, Math.round(enemy.shield * (1 - bossShieldBreak) * (combatMode === "elite" ? 10.5 : 16.5)));
 
   container.innerHTML =
     '<div class="shooter-root">' +
@@ -297,6 +299,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     orbsCollected: 0,
     powerLevel: 1,
     wingmen: 0,
+    wingmanLeft: 0,
     volleyCounter: 0,
     shakeLeft: 0,
     shakeAmp: 0,
@@ -305,9 +308,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     firstCritReady,
     hasFlameBuff: flameShield,
     overdriveLeft: 0,
-    chillAllLeft: frostArmor ? 2.4 : 0,
+    chillAllLeft: frostArmor ? 2.0 : 0,
     gadgetFreeCharge: false,
-    tempMashup, tempMashupCd: 2.0, enemyMines: [], enemyBoomerangs: [], playerWall: null, playerMines: [], playerBoomerangs: [],
+    tempMashup, tempMashupCd: 2.2, enemyMines: [], enemyBoomerangs: [], playerWall: null, playerMines: [], playerBoomerangs: [],
     player: {
       x: 195,
       y: 640,
@@ -315,8 +318,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       maxHp: maxPlayerHp,
       shield: startShield,
       maxShield: maxPlayerShield,
-      energy: Math.min(55, 35 + Math.round(bonusEnergy * 0.4)),
-      invulnLeft: 0.6,
+      energy: Math.min(20, Math.round(bonusEnergy * 0.35)),
+      invulnLeft: 0.5,
       hitFlash: 0,
       speed: 280 + engine.speed * 22
     },
@@ -376,7 +379,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     state.enemies.length = 0;
     const margin = 46;
     const span = viewW - margin * 2;
-    const wScale = 1 + ((enemy.planetId || 1) - 1) * 0.18 + ((enemy.wave || 1) - 1) * 0.16;
+    const wScale = 1 + ((enemy.planetId || 1) - 1) * 0.26 + ((enemy.wave || 1) - 1) * 0.22;
     if (waveNum === 1) {
       for (let i = 0; i < 3; i++) {
         const homeX = margin + (span * (i + 0.5)) / 3;
@@ -384,33 +387,32 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         state.enemies.push({
           kind: isSwarm ? "swarmer" : "drone",
           sprite: "drone",
-          hp: Math.round((isSwarm ? 96 : 112) * wScale),
-          maxHp: Math.round((isSwarm ? 96 : 112) * wScale),
+          hp: Math.round((isSwarm ? 145 : 165) * wScale),
+          maxHp: Math.round((isSwarm ? 145 : 165) * wScale),
           shield: 0,
           x: isSwarm ? -24 : homeX,
           y: isSwarm ? 110 : -45 - Math.abs(i - 1) * 28,
           homeX,
           homeY: 132 + (i % 2) * 38,
-          flankVx: isSwarm ? 135 : 0,
+          flankVx: isSwarm ? 142 : 0,
           radius: 22,
           type: enemy.type,
-          shootCd: 0.8 + i * 0.3,
+          shootCd: 0.65 + i * 0.25,
           phase: i * 1.4,
           hitFlash: 0,
           blinkState: "idle"
         });
       }
+      spawnTacticalEnemy(state, "shielder", viewW * 0.5, 224, wScale, enemy.type, enemy.attack);
+      spawnTacticalEnemy(state, "boomer", viewW * 0.78, 152, wScale, enemy.type, enemy.attack);
       if (combatMode !== "skirmish") {
-        spawnTacticalEnemy(state, "shielder", viewW * 0.5, 224, wScale, enemy.type, enemy.attack);
-        spawnTacticalEnemy(state, "bomber", viewW * 0.24, 152, wScale, enemy.type, enemy.attack);
-      } else {
-        spawnTacticalEnemy(state, "shielder", viewW * 0.5, 220, wScale, enemy.type, enemy.attack);
+        spawnTacticalEnemy(state, "bomber", viewW * 0.22, 152, wScale, enemy.type, enemy.attack);
       }
       if (combatMode === "elite" || combatMode === "boss") {
         spawnAsteroidWave(2);
       }
     } else {
-      // Wave 2 introduces Shielder + Mine Bomber + Boomerang Sniper + Flanking Swarmers
+      // Wave 2 introduces Shielder + Mine Bomber + Homing Boomerang Sniper + Flanking Swarmers
       spawnTacticalEnemy(state, "shielder", viewW * 0.5, 224, wScale, enemy.type, enemy.attack);
       spawnTacticalEnemy(state, "bomber", viewW * 0.22, 146, wScale, enemy.type, enemy.attack);
       spawnTacticalEnemy(state, "boomer", viewW * 0.78, 146, wScale, enemy.type, enemy.attack);
@@ -419,8 +421,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         state.enemies.push({
           kind: "sniper",
           sprite: "drone",
-          hp: Math.round(148 * wScale),
-          maxHp: Math.round(148 * wScale),
+          hp: Math.round(210 * wScale),
+          maxHp: Math.round(210 * wScale),
           shield: 0,
           x: viewW * xf,
           y: -55 - i * 18,
@@ -428,8 +430,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
           homeY: 130,
           radius: 23,
           type: enemy.type,
-          shootCd: 1.3 + i * 0.7,
-          blinkCd: 3.8 + i * 1.4,
+          shootCd: 1.0 + i * 0.6,
+          blinkCd: 3.4 + i * 1.3,
           blinkState: "idle",
           phase: i * 2.1,
           hitFlash: 0
@@ -440,17 +442,17 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         state.enemies.push({
           kind: "swarmer",
           sprite: "drone",
-          hp: Math.round(115 * wScale),
-          maxHp: Math.round(115 * wScale),
+          hp: Math.round(160 * wScale),
+          maxHp: Math.round(160 * wScale),
           shield: 0,
           x: fromLeft ? -24 : viewW + 24,
           y: 96 + idx * 44,
           homeX: viewW * (fromLeft ? 0.35 : 0.65),
           homeY: 158,
-          flankVx: fromLeft ? 145 : -145,
+          flankVx: fromLeft ? 152 : -152,
           radius: 21,
           type: enemy.type,
-          shootCd: 0.85 + idx * 0.45,
+          shootCd: 0.7 + idx * 0.4,
           phase: idx * 1.9,
           hitFlash: 0,
           blinkState: "idle"
@@ -461,17 +463,17 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         state.enemies.push({
           kind: "cruiser",
           sprite: "cruiser",
-          hp: Math.round(290 * wScale),
-          maxHp: Math.round(290 * wScale),
-          shield: Math.round(65 * wScale),
+          hp: Math.round(410 * wScale),
+          maxHp: Math.round(410 * wScale),
+          shield: Math.round(90 * wScale),
           x: viewW * xf,
           y: -90,
           homeX: viewW * xf,
           homeY: 205,
           radius: 30,
           type: enemy.type,
-          shootCd: 1.05 + i * 0.4,
-          blinkCd: 4.6 + i * 1.3,
+          shootCd: 0.9 + i * 0.35,
+          blinkCd: 4.2 + i * 1.2,
           blinkState: "idle",
           phase: i * Math.PI,
           hitFlash: 0
@@ -518,9 +520,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       maxHp: bossMaxHp,
       shield: bossMaxShield,
       maxShield: bossMaxShield,
-      bulletDamage: Math.max(12, Math.round(enemy.attack * (isMini ? 1.85 : 2.15))),
+      bulletDamage: Math.max(22, Math.round(enemy.attack * (isMini ? 1.65 : 1.85))),
       bulletColor: enemy.domeColor || "#f43f5e",
-      patternCd: isMini ? 1.05 : 1.15,
+      patternCd: isMini ? 0.92 : 1.02,
       patternIdx: 0,
       blinkCd: 5.2,
       blinkState: "idle",
@@ -562,9 +564,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   }
 
   function spawnPowerUp(x, y, forcedKind = null) {
-    const pool = state.powerLevel < 3
-      ? (state.wingmen < 2 ? ["power", "wingman", "shield", "overdrive"] : ["power", "shield", "overdrive"])
-      : (state.wingmen < 2 ? ["wingman", "shield", "overdrive"] : ["shield", "overdrive"]);
+    const pool = state.powerLevel < 2
+      ? (state.wingmen < 1 ? ["power", "wingman", "shield", "overdrive"] : ["power", "shield", "overdrive"])
+      : (state.wingmen < 1 ? ["wingman", "shield", "overdrive"] : ["shield", "overdrive"]);
     const kind = forcedKind || pool[Math.floor(Math.random() * pool.length)];
     state.pickups.push({
       kind,
@@ -614,7 +616,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   function hitPlayer(rawDmg) {
     const p = state.player;
     if (p.invulnLeft > 0 || ended) return;
-    p.invulnLeft = 0.42;
+    p.invulnLeft = 0.26;
     p.hitFlash = 0.2;
     triggerShake(0.22, 5.5);
     sfx("fault");
@@ -798,7 +800,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
 
     const pwrEl = container.querySelector("#shooter-pwr-chip");
     if (pwrEl) {
-      pwrEl.textContent = `🔥 Lv.${state.powerLevel}` + (state.wingmen > 0 ? ` · 🤖×${state.wingmen}` : "");
+      pwrEl.textContent = `🔥 Lv.${state.powerLevel}` + (state.wingmen > 0 ? ` · 🤖${Math.ceil(state.wingmanLeft)}s` : "");
     }
     const p = state.player;
     container.querySelector("#shooter-p-hp").style.width = `${Math.max(0, (p.hp / p.maxHp) * 100).toFixed(1)}%`;
@@ -831,6 +833,10 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     if (state.shakeLeft > 0) state.shakeLeft = Math.max(0, state.shakeLeft - dt);
     if (state.overdriveLeft > 0) state.overdriveLeft = Math.max(0, state.overdriveLeft - dt);
     if (state.chillAllLeft > 0) state.chillAllLeft = Math.max(0, state.chillAllLeft - dt);
+    if (state.wingmen > 0) {
+      state.wingmanLeft = Math.max(0, (state.wingmanLeft || 0) - dt);
+      if (state.wingmanLeft <= 0) state.wingmen = 0;
+    }
 
     const p = state.player;
     if (p.invulnLeft > 0) p.invulnLeft = Math.max(0, p.invulnLeft - dt);
@@ -859,7 +865,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     state.fireCooldown -= dt;
     if (state.fireCooldown <= 0) {
       state.fireCooldown = fireWeaponVolley(weapon, state);
-      p.energy = Math.min(100, p.energy + 1.8);
+      p.energy = Math.min(100, p.energy + 0.95);
     }
     if (state.tempMashup) {
       state.tempMashupCd -= dt;
@@ -922,27 +928,27 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         foe.shootCd -= dt * foeTimeScale;
         if (foe.shootCd <= 0 && foe.y > 65 && foe.x > 16 && foe.x < viewW - 16) {
           if (foe.kind === "bomber") {
-            foe.shootCd = 3.1;
-            state.enemyMines.push({ x: foe.x, y: foe.y + 18, vy: 118, vx: 0, hp: 34, maxHp: 34, timer: 3.0, radius: 16, damage: foe.damage || Math.round(enemy.attack * 1.85) });
+            foe.shootCd = 2.65;
+            state.enemyMines.push({ x: foe.x, y: foe.y + 18, vy: 124, vx: 0, hp: 40, maxHp: 40, timer: 2.75, radius: 16, damage: foe.damage || Math.max(26, Math.round(enemy.attack * 1.9)) });
           } else if (foe.kind === "boomer") {
-            foe.shootCd = 2.9;
-            state.enemyBoomerangs.push({ x: foe.x, y: foe.y + 16, vx: (p.x >= foe.x ? 1 : -1) * 90, vy: 225, phase: "out", turnY: Math.max(250, p.y - 70), hoverLeft: 0.35, radius: 13, damage: foe.damage || Math.round(enemy.attack * 1.7), age: 0 });
+            foe.shootCd = 2.45;
+            state.enemyBoomerangs.push({ x: foe.x, y: foe.y + 16, vx: (p.x >= foe.x ? 1 : -1) * 115, vy: 225, phase: "out", outLeft: 0.34, huntLeft: 2.35, speed: 238, hp: 36, maxHp: 36, radius: 13, damage: foe.damage || Math.max(24, Math.round(enemy.attack * 1.75)), age: 0, trail: [] });
           } else if (foe.kind === "sniper") {
-            foe.shootCd = 2.6;
+            foe.shootCd = 2.25;
             state.telegraphs.push({
-              x: p.x, y0: foe.y + 18, width: 28, warnDuration: 0.95, fireDuration: 0.38,
-              age: 0, damage: Math.max(12, Math.round(enemy.attack * 1.9)), color: "#fb7185", ticked: false
+              x: p.x, y0: foe.y + 18, width: 32, warnDuration: 0.85, fireDuration: 0.38,
+              age: 0, damage: Math.max(26, Math.round(enemy.attack * 1.95)), color: "#fb7185", ticked: false
             });
           } else {
-            foe.shootCd = foe.kind === "cruiser" ? 1.55 : foe.kind === "shielder" ? 2.15 : foe.kind === "swarmer" ? 1.35 : 1.9;
+            foe.shootCd = foe.kind === "cruiser" ? 1.32 : foe.kind === "shielder" ? 1.75 : foe.kind === "swarmer" ? 1.15 : 1.55;
             const aim = Math.atan2(p.y - foe.y, p.x - foe.x);
-            const spd = 185 + (enemy.wave || 1) * 12;
-            const shots = foe.kind === "cruiser" ? [-0.26, 0, 0.26] : [0];
+            const spd = 215 + (enemy.wave || 1) * 14;
+            const shots = foe.kind === "cruiser" ? [-0.26, 0, 0.26] : foe.kind === "shielder" ? [-0.14, 0.14] : [0];
             shots.forEach((off) => {
               state.enemyBullets.push({
                 x: foe.x, y: foe.y + 18, vx: Math.cos(aim + off) * spd, vy: Math.sin(aim + off) * spd,
-                r: 5.5, color: foe.kind === "cruiser" ? "#fb923c" : foe.kind === "swarmer" ? "#fde047" : "#f43f5e",
-                damage: Math.max(10, Math.round(enemy.attack * 1.85)), age: 0
+                r: 5.8, color: foe.kind === "cruiser" ? "#fb923c" : foe.kind === "swarmer" ? "#fde047" : "#f43f5e",
+                damage: Math.max(20, Math.round(enemy.attack * 1.55)), age: 0
               });
             });
           }
@@ -951,14 +957,14 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       if (foe.hp <= 0) {
         state.kills++;
         addExplosion(foe.x, foe.y, "#fb923c", 18, true);
-        dropOrbs(foe.x, foe.y, foe.kind === "cruiser" ? 5 : foe.kind === "seeker" ? 1 : 3);
+        dropOrbs(foe.x, foe.y, foe.kind === "cruiser" ? 4 : foe.kind === "seeker" ? 1 : 2);
         const stealKind = foe.kind === "shielder" ? "steal_shield" : foe.kind === "bomber" ? "steal_bomb" : foe.kind === "boomer" ? "steal_boomerang" : null;
         if (stealKind) {
           state.pickups.push({ kind: stealKind, isSteal: true, x: foe.x, y: foe.y, vx: 0, vy: -50, age: 0 });
-        } else if ((foe.kind === "cruiser" || foe.kind === "sniper") && Math.random() < 0.55) {
+        } else if ((foe.kind === "cruiser" || foe.kind === "sniper") && Math.random() < 0.26) {
           spawnPowerUp(foe.x, foe.y);
         }
-        p.energy = Math.min(100, p.energy + (foe.kind === "cruiser" ? 12 : 7));
+        p.energy = Math.min(100, p.energy + (foe.kind === "cruiser" ? 8 : 4));
         sfx("assemble");
         state.enemies.splice(i, 1);
       }
@@ -974,7 +980,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       if (ast.x < ast.radius || ast.x > viewW - ast.radius) ast.vx *= -1;
       if (Math.hypot(ast.x - p.x, ast.y - p.y) <= ast.radius + 20) {
         addExplosion(ast.x, ast.y, "#94a3b8", 14, false);
-        hitPlayer(Math.max(10, Math.round(enemy.attack * 1.4)));
+        hitPlayer(Math.max(18, Math.round(enemy.attack * 1.4)));
         state.asteroids.splice(i, 1);
         if (ended) return;
         continue;
@@ -982,8 +988,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       if (ast.hp <= 0) {
         state.kills++;
         addExplosion(ast.x, ast.y, "#cbd5e1", 14, true);
-        dropOrbs(ast.x, ast.y, 3);
-        if (Math.random() < 0.4) spawnPowerUp(ast.x, ast.y);
+        dropOrbs(ast.x, ast.y, 2);
+        if (Math.random() < 0.16) spawnPowerUp(ast.x, ast.y);
         sfx("dismantle");
         state.asteroids.splice(i, 1);
         continue;
@@ -994,9 +1000,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     // Wave transition
     if (state.phase === 1 && state.enemies.length === 0) {
       state.phase = 2;
-      state.phaseBannerText = t("⚠ 第二波精英突防 · 击落敌机赢火力强化");
+      state.phaseBannerText = t("⚠ 第二波精英突防 · 敌军火力升级！");
       state.phaseBannerLeft = 2.2;
-      spawnPowerUp(viewW * 0.5, 165, state.powerLevel < 2 ? "power" : "wingman");
       spawnEscortWave(2);
     } else if (state.phase === 2 && state.enemies.length === 0) {
       if (combatMode === "skirmish") {
@@ -1055,7 +1060,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
             boss.patternCd -= dt * foeTimeScale;
             if (boss.patternCd <= 0) {
               spawnBossPattern(boss, state, boss.patternIdx++);
-              boss.patternCd = boss.enraged ? 0.98 : 1.32;
+              boss.patternCd = boss.enraged ? 0.85 : 1.12;
             }
           }
         }
@@ -1188,11 +1193,11 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
           const meta = STEAL_PICKUP_META[pk.kind] || STEAL_PICKUP_META.steal_shield;
           sfx("victory");
           if (pk.kind === "steal_shield") {
-            state.playerWall = { x: p.x, y: Math.max(110, p.y - 40), halfW: 54, hp: 120, maxHp: 120, life: 14 };
+            state.playerWall = { x: p.x, y: Math.max(96, p.y - 58), halfW: 48, hits: 4, maxHits: 4, life: 5.0, maxLife: 5.0 };
           } else if (pk.kind === "steal_bomb") {
-            state.playerMines.push({ x: p.x, y: p.y - 32, vy: -175, timer: 1.5, damage: Math.max(58, Math.round((weapon.damage + state.bonusDamage) * 3.4)) });
+            state.playerMines.push({ x: p.x, y: p.y - 32, vy: -175, timer: 1.5, damage: Math.max(58, Math.round((weapon.damage + state.bonusDamage) * 3.1)) });
           } else {
-            [-1, 1].forEach((s) => state.playerBoomerangs.push({ x: p.x + s * 16, y: p.y - 20, vx: s * 140, vy: -280, hitsLeft: 4, hitCd: 0, damage: Math.max(24, Math.round((weapon.damage + state.bonusDamage) * 1.45)), age: 0 }));
+            [-1, 1].forEach((s) => state.playerBoomerangs.push({ x: p.x + s * 16, y: p.y - 20, vx: s * 160, vy: -290, hitsLeft: 4, hitCd: 0, lastTarget: null, trail: [], damage: Math.max(22, Math.round((weapon.damage + state.bonusDamage) * 1.3)), age: 0 }));
           }
           addFloater(p.x, p.y - 28, t(meta.label), meta.color);
           state.particles.push({ kind: "ring", x: p.x, y: p.y, r: 8, maxR: 54, col: meta.color, age: 0, life: 0.34 });
@@ -1200,22 +1205,23 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
           const meta = POWERUP_TYPES[pk.kind] || POWERUP_TYPES.overdrive;
           sfx("victory");
           if (pk.kind === "power") {
-            state.powerLevel = Math.min(3, (state.powerLevel || 1) + 1);
+            state.powerLevel = Math.min(2, (state.powerLevel || 1) + 1);
             addFloater(p.x, p.y - 26, t(meta.label, { lv: state.powerLevel }), meta.color);
           } else if (pk.kind === "wingman") {
-            state.wingmen = Math.min(2, (state.wingmen || 0) + 1);
-            addFloater(p.x, p.y - 26, t(meta.label, { n: state.wingmen }), meta.color);
+            state.wingmen = 1;
+            state.wingmanLeft = 10;
+            addFloater(p.x, p.y - 26, t(meta.label, { n: 1 }), meta.color);
           } else if (pk.kind === "shield") {
-            p.shield = Math.min(p.maxShield, p.shield + Math.round(p.maxShield * 0.45));
+            p.shield = Math.min(p.maxShield, p.shield + Math.round(p.maxShield * 0.32));
             addFloater(p.x, p.y - 26, t(meta.label), meta.color);
           } else {
-            state.overdriveLeft = Math.max(state.overdriveLeft, 4.5);
+            state.overdriveLeft = Math.max(state.overdriveLeft, 4.0);
             addFloater(p.x, p.y - 26, t(meta.label), meta.color);
           }
           state.particles.push({ kind: "ring", x: p.x, y: p.y, r: 8, maxR: 48, col: meta.color, age: 0, life: 0.3 });
         } else {
-          p.energy = Math.min(100, p.energy + (pk.kind === "energy" ? 13 : 8));
-          p.shield = Math.min(p.maxShield, p.shield + 4);
+          p.energy = Math.min(100, p.energy + (pk.kind === "energy" ? 8 : 4));
+          if (pk.kind === "energy") p.shield = Math.min(p.maxShield, p.shield + 1);
         }
         state.pickups.splice(i, 1);
       } else if (pk.y > viewH + 30) {
@@ -1328,10 +1334,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
 
     // 6. Player Ship + Wingman Drones + Modular Overlays + Shield Aura
     const p = state.player;
-    const wingCount = Math.max(0, Math.min(2, state.wingmen || 0));
+    const wingCount = Math.max(0, Math.min(1, state.wingmen || 0));
     if (wingCount > 0) {
-      const wOffs = wingCount === 1 ? [-42] : [-42, 42];
-      wOffs.forEach((ox, idx) => {
+      [-42].forEach((ox, idx) => {
         const wx = p.x + ox;
         const wy = p.y + 8 + Math.sin(state.elapsed * 5 + idx * 2) * 3;
         ctx.save();

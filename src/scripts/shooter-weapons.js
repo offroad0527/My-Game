@@ -156,12 +156,12 @@ export function fireWeaponVolley(weapon, state) {
   const px = state.player.x;
   const py = state.player.y - 24;
   const elemType = weapon?.type || "pulse";
-  const basePower = Math.max(7, ((weapon?.damage || 10) + (state.bonusDamage || 0)) * 0.78);
+  const basePower = Math.max(6, ((weapon?.damage || 10) + (state.bonusDamage || 0)) * 0.68);
   const boostMult = (state.hasFlameBuff ? 1.25 : 1) * (state.overdriveLeft > 0 ? 1.32 : 1);
   const firstCrit = !!state.firstCritReady;
   if (firstCrit) state.firstCritReady = false;
-  const pwrLv = Math.max(1, Math.min(3, state.powerLevel || 1));
-  const pwrMult = pwrLv >= 3 ? 1.36 : pwrLv === 2 ? 1.18 : 1;
+  const pwrLv = Math.max(1, Math.min(2, state.powerLevel || 1));
+  const pwrMult = pwrLv === 2 ? 1.15 : 1;
   const volleyDmg = basePower * boostMult * pwrMult * (firstCrit ? 1.5 : 1);
   if (state.hasFlameBuff) state.hasFlameBuff = false;
 
@@ -264,15 +264,12 @@ export function fireWeaponVolley(weapon, state) {
     });
   }
 
-  // Wingman Drones support volley
-  const wingCount = Math.max(0, Math.min(2, state.wingmen || 0));
+  // Wingman Drone support volley (max 1 temporary wingman)
+  const wingCount = Math.max(0, Math.min(1, state.wingmen || 0));
   if (wingCount > 0 && ((state.volleyCounter = (state.volleyCounter || 0) + 1) % 2 === 0)) {
-    const offsets = wingCount === 1 ? [-42] : [-42, 42];
-    offsets.forEach((ox) => {
-      spawnShot(bullets, {
-        x: px + ox, y: py + 26, vx: 0, vy: -720, r: 5,
-        damage: Math.max(7, volleyDmg * 0.32), type: elemType, color: "#38bdf8", trail: "#bae6fd", shape: "lance"
-      });
+    spawnShot(bullets, {
+      x: px - 42, y: py + 26, vx: 0, vy: -720, r: 5,
+      damage: Math.max(6, volleyDmg * 0.28), type: elemType, color: "#38bdf8", trail: "#bae6fd", shape: "lance"
     });
   }
 
@@ -490,9 +487,9 @@ export function spawnBossPattern(boss, state, patternIdx) {
   const px = state.player.x;
   const py = state.player.y;
   const col = boss.bulletColor || "#f43f5e";
-  const tierMult = boss.difficulty === "extreme" ? 1.28 : boss.difficulty === "hard" ? 1.15 : 1.05;
-  const speed = (196 + Math.min(92, (boss.wave || 1) * 15)) * tierMult;
-  const dmg = Math.max(11, boss.bulletDamage || 18);
+  const tierMult = boss.difficulty === "extreme" ? 1.32 : boss.difficulty === "hard" ? 1.18 : 1.08;
+  const speed = (220 + Math.min(100, (boss.wave || 1) * 16)) * tierMult;
+  const dmg = Math.max(22, boss.bulletDamage || 24);
   const mode = patternIdx % 5;
 
   if (mode === 0) {
@@ -574,44 +571,44 @@ export function spawnBossPattern(boss, state, patternIdx) {
     });
   }
   if (patternIdx % 2 === 1) {
-    // Boss weaves in timed red mines & returning boomerang blades
+    // Boss weaves in timed red mines & curving homing boomerang blades
     state.enemyMines.push({
       x: Math.max(46, Math.min(340, px + (Math.random() - 0.5) * 90)),
-      y: by + 16, vy: 112, vx: 0, hp: 38, maxHp: 38, timer: 2.9, radius: 16, damage: Math.round(dmg * 1.35)
+      y: by + 16, vy: 118, vx: 0, hp: 44, maxHp: 44, timer: 2.75, radius: 16, damage: Math.round(dmg * 1.38)
     });
-    if (boss.enraged) {
-      [-1, 1].forEach((s) => {
-        state.enemyBoomerangs.push({
-          x: bx + s * 34, y: by + 10, vx: s * 115, vy: 215, phase: "out",
-          turnY: Math.max(240, py - 75), hoverLeft: 0.35, radius: 13, damage: Math.round(dmg * 1.1), age: 0
-        });
+    const sides = boss.enraged ? [-1, 1] : [patternIdx % 4 === 1 ? -1 : 1];
+    sides.forEach((s) => {
+      state.enemyBoomerangs.push({
+        x: bx + s * 34, y: by + 10, vx: s * 130, vy: 215, phase: "out",
+        outLeft: 0.36, huntLeft: boss.enraged ? 2.65 : 2.3, speed: boss.enraged ? 260 : 240,
+        hp: 38, maxHp: 38, radius: 13, damage: Math.round(dmg * 1.15), age: 0, trail: []
       });
-    }
+    });
   }
 }
 
 export function spawnTacticalEnemy(state, kind, x, y, wScale, enemyType, enemyAtk) {
   if (kind === "shielder") {
     state.enemies.push({
-      kind: "shielder", sprite: "cruiser", hp: Math.round(165 * wScale), maxHp: Math.round(165 * wScale),
-      shield: 0, wallHp: Math.round(150 * wScale), wallMaxHp: Math.round(150 * wScale),
+      kind: "shielder", sprite: "cruiser", hp: Math.round(235 * wScale), maxHp: Math.round(235 * wScale),
+      shield: 0, wallHp: Math.round(230 * wScale), wallMaxHp: Math.round(230 * wScale),
       x, y: -75, homeX: x, homeY: y, radius: 30, type: enemyType,
-      shootCd: 2.1, blinkState: "idle", phase: Math.random() * 3, hitFlash: 0,
-      damage: Math.round(enemyAtk * 1.6)
+      shootCd: 1.75, blinkState: "idle", phase: Math.random() * 3, hitFlash: 0,
+      damage: Math.max(20, Math.round(enemyAtk * 1.55))
     });
   } else if (kind === "bomber") {
     state.enemies.push({
-      kind: "bomber", sprite: "drone", hp: Math.round(115 * wScale), maxHp: Math.round(115 * wScale),
+      kind: "bomber", sprite: "drone", hp: Math.round(170 * wScale), maxHp: Math.round(170 * wScale),
       shield: 0, x, y: -60, homeX: x, homeY: y, radius: 24, type: enemyType,
-      shootCd: 1.8, blinkState: "idle", phase: Math.random() * 3, hitFlash: 0,
-      damage: Math.round(enemyAtk * 1.75)
+      shootCd: 1.55, blinkState: "idle", phase: Math.random() * 3, hitFlash: 0,
+      damage: Math.max(26, Math.round(enemyAtk * 1.9))
     });
   } else if (kind === "boomer") {
     state.enemies.push({
-      kind: "boomer", sprite: "drone", hp: Math.round(122 * wScale), maxHp: Math.round(122 * wScale),
+      kind: "boomer", sprite: "drone", hp: Math.round(180 * wScale), maxHp: Math.round(180 * wScale),
       shield: 0, x, y: -60, homeX: x, homeY: y, radius: 24, type: enemyType,
-      shootCd: 2.0, blinkState: "idle", phase: Math.random() * 3, hitFlash: 0,
-      damage: Math.round(enemyAtk * 1.65)
+      shootCd: 1.65, blinkState: "idle", phase: Math.random() * 3, hitFlash: 0,
+      damage: Math.max(24, Math.round(enemyAtk * 1.75))
     });
   }
 }
@@ -652,27 +649,34 @@ export function updateTacticalSystems(state, dt, viewW, viewH, foeTimeScale, api
   const p = state.player;
   const { damageTarget, hitPlayer, addExplosion, addFloater, sfx } = api;
 
-  // Player captured inverted blue-gold wall duration & enemy bullet blocking
+  // Player captured finite 4-hit detached holographic shield barrier (5s max)
   if (state.playerWall) {
     state.playerWall.life -= dt;
     state.playerWall.x = p.x;
-    state.playerWall.y = Math.max(110, p.y - 40);
-    if (state.playerWall.hp <= 0 || state.playerWall.life <= 0) {
-      addExplosion(state.playerWall.x, state.playerWall.y, "#38bdf8", 12, true);
+    state.playerWall.y = Math.max(96, p.y - 58);
+    if (state.playerWall.hits <= 0 || state.playerWall.life <= 0) {
+      addExplosion(state.playerWall.x, state.playerWall.y, "#38bdf8", 14, true);
+      addFloater(state.playerWall.x, state.playerWall.y, "🛡️ 护幕消散", "#7dd3fc");
       state.playerWall = null;
     } else {
       for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
         const eb = state.enemyBullets[i];
-        if (Math.abs(eb.x - state.playerWall.x) <= state.playerWall.halfW && Math.abs(eb.y - state.playerWall.y) <= 14) {
-          state.playerWall.hp = Math.max(0, state.playerWall.hp - Math.max(8, Math.round(eb.damage * 0.65)));
+        if (Math.abs(eb.x - state.playerWall.x) <= state.playerWall.halfW && Math.abs(eb.y - state.playerWall.y) <= 13) {
+          state.playerWall.hits -= 1;
           state.enemyBullets.splice(i, 1);
-          addExplosion(eb.x, eb.y, "#67e8f9", 5, false);
+          addExplosion(eb.x, eb.y, "#67e8f9", 6, false);
+          if (state.playerWall.hits <= 0) break;
         }
+      }
+      if (state.playerWall && state.playerWall.hits <= 0) {
+        addExplosion(state.playerWall.x, state.playerWall.y, "#38bdf8", 14, true);
+        addFloater(state.playerWall.x, state.playerWall.y, "💥 护幕破碎!", "#fde047");
+        state.playerWall = null;
       }
     }
   }
 
-  // Player bullets interacting with Enemy Shield Walls & Red Timed Mines
+  // Player bullets interacting with Enemy Shield Walls, Red Timed Mines & Tracking Boomerangs
   const walls = state.enemies.filter((e) => e.kind === "shielder" && e.wallHp > 0 && e.blinkState !== "warping");
   for (let i = state.playerBullets.length - 1; i >= 0; i--) {
     const b = state.playerBullets[i];
@@ -695,6 +699,22 @@ export function updateTacticalSystems(state, dt, viewW, viewH, foeTimeScale, api
             state.enemyMines.splice(m, 1);
             sfx("dismantle");
           }
+        }
+        if (!b.bouncesLeft) { state.playerBullets.splice(i, 1); consumed = true; }
+        break;
+      }
+    }
+    if (consumed) continue;
+    // Check shooting down curving homing enemy boomerangs
+    for (let k = state.enemyBoomerangs.length - 1; k >= 0; k--) {
+      const bm = state.enemyBoomerangs[k];
+      if (Math.hypot(bm.x - b.x, bm.y - b.y) <= bm.radius + b.r + 2) {
+        bm.hp = (bm.hp ?? 34) - b.damage;
+        addExplosion(b.x, b.y, "#fb7185", 4, false);
+        if (bm.hp <= 0) {
+          addExplosion(bm.x, bm.y, "#f43f5e", 12, true);
+          state.enemyBoomerangs.splice(k, 1);
+          sfx("dismantle");
         }
         if (!b.bouncesLeft) { state.playerBullets.splice(i, 1); consumed = true; }
         break;
@@ -726,44 +746,57 @@ export function updateTacticalSystems(state, dt, viewW, viewH, foeTimeScale, api
     mn.vx *= 0.92;
     if (mn.timer <= 0) {
       addExplosion(mn.x, mn.y, "#f43f5e", 22, true);
-      if (Math.hypot(mn.x - p.x, mn.y - p.y) <= 88) hitPlayer(mn.damage || 18);
+      if (Math.hypot(mn.x - p.x, mn.y - p.y) <= 88) hitPlayer(mn.damage || 26);
       state.enemyMines.splice(i, 1);
     }
   }
 
-  // Enemy Red Returning Boomerangs (fly down -> brake -> lock onto player & return)
+  // Enemy Red Curving Homing Boomerangs (fly out -> continuous curving pursuit with lock tether!)
   for (let i = state.enemyBoomerangs.length - 1; i >= 0; i--) {
     const bm = state.enemyBoomerangs[i];
     bm.age += dt;
+    if (!bm.trail) bm.trail = [];
+    bm.trail.push({ x: bm.x, y: bm.y });
+    if (bm.trail.length > 12) bm.trail.shift();
+
     if (bm.phase === "out") {
+      bm.outLeft = (bm.outLeft ?? 0.36) - dt * foeTimeScale;
       bm.x += bm.vx * dt * foeTimeScale;
       bm.y += bm.vy * dt * foeTimeScale;
       if (bm.x < 24 || bm.x > viewW - 24) bm.vx *= -1;
-      if (bm.y >= bm.turnY) { bm.phase = "lock"; bm.hoverLeft = 0.36; }
-    } else if (bm.phase === "lock") {
-      bm.hoverLeft -= dt * foeTimeScale;
-      if (bm.hoverLeft <= 0) {
-        bm.phase = "back";
-        const a = Math.atan2(p.y - bm.y, p.x - bm.x);
-        bm.vx = Math.cos(a) * 265;
-        bm.vy = Math.sin(a) * 265;
-      }
+      if (bm.outLeft <= 0 || bm.y >= viewH * 0.62) bm.phase = "hunt";
+    } else if (bm.phase === "hunt") {
+      bm.huntLeft = (bm.huntLeft ?? 2.4) - dt * foeTimeScale;
+      const spd = bm.speed || 245;
+      const curA = Math.atan2(bm.vy, bm.vx);
+      const wantA = Math.atan2(p.y - bm.y, p.x - bm.x);
+      let diff = wantA - curA;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      const maxTurn = 2.75 * dt * foeTimeScale;
+      const nextA = curA + Math.max(-maxTurn, Math.min(maxTurn, diff));
+      bm.vx = Math.cos(nextA) * spd;
+      bm.vy = Math.sin(nextA) * spd;
+      bm.x += bm.vx * dt * foeTimeScale;
+      bm.y += bm.vy * dt * foeTimeScale;
+      if (bm.huntLeft <= 0) bm.phase = "exit";
     } else {
       bm.x += bm.vx * dt * foeTimeScale;
       bm.y += bm.vy * dt * foeTimeScale;
     }
-    if (state.playerWall && Math.abs(bm.x - state.playerWall.x) <= state.playerWall.halfW && Math.abs(bm.y - state.playerWall.y) <= 16) {
-      state.playerWall.hp = Math.max(0, state.playerWall.hp - Math.round((bm.damage || 14) * 0.7));
+
+    if (state.playerWall && Math.abs(bm.x - state.playerWall.x) <= state.playerWall.halfW && Math.abs(bm.y - state.playerWall.y) <= 15) {
+      state.playerWall.hits -= 1;
       addExplosion(bm.x, bm.y, "#38bdf8", 10, true);
       state.enemyBoomerangs.splice(i, 1);
       continue;
     }
-    if (Math.hypot(bm.x - p.x, bm.y - p.y) <= bm.radius + 18) {
-      hitPlayer(bm.damage || 16);
+    if (Math.hypot(bm.x - p.x, bm.y - p.y) <= bm.radius + 17) {
+      hitPlayer(bm.damage || 24);
       state.enemyBoomerangs.splice(i, 1);
       continue;
     }
-    if (bm.y > viewH + 40 || bm.y < -60 || bm.x < -40 || bm.x > viewW + 40) state.enemyBoomerangs.splice(i, 1);
+    if (bm.y > viewH + 55 || bm.y < -70 || bm.x < -55 || bm.x > viewW + 55) state.enemyBoomerangs.splice(i, 1);
   }
 
   // Player Captured Cyan Timed Pulse Mines
@@ -778,7 +811,7 @@ export function updateTacticalSystems(state, dt, viewW, viewH, foeTimeScale, api
       sfx("victory");
       state.enemies.forEach((f) => {
         if (Math.hypot(f.x - pm.x, f.y - pm.y) <= 135) {
-          if (f.wallHp) f.wallHp = Math.max(0, f.wallHp - 95);
+          if (f.wallHp) f.wallHp = Math.max(0, f.wallHp - 110);
           damageTarget(f, pm.damage, "magnetic", false);
         }
       });
@@ -789,19 +822,31 @@ export function updateTacticalSystems(state, dt, viewW, viewH, foeTimeScale, api
     }
   }
 
-  // Player Captured Gold-Cyan Homing Boomerangs
+  // Player Captured Gold-Cyan Curving Homing Boomerangs
   const tgList = [...state.enemies.filter((e) => e.blinkState !== "warping"), ...(state.boss && state.boss.blinkState !== "warping" ? [state.boss] : [])];
   for (let i = state.playerBoomerangs.length - 1; i >= 0; i--) {
     const pb = state.playerBoomerangs[i];
     pb.age += dt;
+    if (!pb.trail) pb.trail = [];
+    pb.trail.push({ x: pb.x, y: pb.y });
+    if (pb.trail.length > 12) pb.trail.shift();
     if (tgList.length) {
-      const tg = tgList[i % tgList.length];
-      const ang = Math.atan2(tg.y - pb.y, tg.x - pb.x);
-      pb.vx += (Math.cos(ang) * 340 - pb.vx) * Math.min(1, dt * 6);
-      pb.vy += (Math.sin(ang) * 340 - pb.vy) * Math.min(1, dt * 6);
-      if (Math.hypot(tg.x - pb.x, tg.y - pb.y) <= tg.radius + 16 && pb.hitCd <= 0) {
-        pb.hitCd = 0.28;
+      const candidates = tgList.length > 1 && pb.lastTarget ? tgList.filter((q) => q !== pb.lastTarget) : tgList;
+      const tg = candidates[i % candidates.length];
+      const spd = 365;
+      const curA = Math.atan2(pb.vy, pb.vx);
+      const wantA = Math.atan2(tg.y - pb.y, tg.x - pb.x);
+      let diff = wantA - curA;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      const maxTurn = 5.6 * dt;
+      const nextA = curA + Math.max(-maxTurn, Math.min(maxTurn, diff));
+      pb.vx = Math.cos(nextA) * spd;
+      pb.vy = Math.sin(nextA) * spd;
+      if (Math.hypot(tg.x - pb.x, tg.y - pb.y) <= tg.radius + 17 && pb.hitCd <= 0) {
+        pb.hitCd = 0.24;
         pb.hitsLeft--;
+        pb.lastTarget = tg;
         damageTarget(tg, pb.damage, "gravity", tg === state.boss);
         addExplosion(pb.x, pb.y, "#fde047", 8, false);
       }
@@ -809,19 +854,64 @@ export function updateTacticalSystems(state, dt, viewW, viewH, foeTimeScale, api
     if (pb.hitCd > 0) pb.hitCd -= dt;
     pb.x += pb.vx * dt;
     pb.y += pb.vy * dt;
-    if (pb.hitsLeft <= 0 || pb.age > 4.2) state.playerBoomerangs.splice(i, 1);
+    if (pb.hitsLeft <= 0 || pb.age > 4.6) state.playerBoomerangs.splice(i, 1);
   }
 }
 
-function drawNutWall(ctx, x, y, halfW, ratio, isPlayer) {
+function drawPlayerHoloBarrier(ctx, wall) {
+  const halfW = wall.halfW;
+  const timeRatio = Math.max(0, Math.min(1, wall.life / Math.max(0.1, wall.maxLife || 5)));
+  ctx.save();
+  ctx.translate(wall.x, wall.y);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, halfW, 9, 0, Math.PI, 0, true);
+  ctx.fillStyle = "rgba(56, 189, 248, 0.28)";
+  ctx.fill();
+  ctx.lineWidth = 2.8;
+  ctx.strokeStyle = wall.hits <= 1 ? "#fde047" : "#38bdf8";
+  ctx.stroke();
+  // Time remaining thin bar along arc
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = "#e0f2fe";
+  ctx.beginPath();
+  ctx.moveTo(-halfW * 0.72 * timeRatio, 7);
+  ctx.lineTo(halfW * 0.72 * timeRatio, 7);
+  ctx.stroke();
+  // Finite hit charge pips
+  const maxH = wall.maxHits || 4;
+  for (let i = 0; i < maxH; i++) {
+    const px = (i - (maxH - 1) * 0.5) * 14;
+    ctx.fillStyle = i < wall.hits ? "#fde047" : "rgba(148,163,184,0.3)";
+    ctx.beginPath();
+    ctx.moveTo(px, -14); ctx.lineTo(px + 4, -10); ctx.lineTo(px, -6); ctx.lineTo(px - 4, -10);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawBoomerangTrail(ctx, trail, color) {
+  if (!trail || trail.length < 2) return;
+  for (let i = 1; i < trail.length; i++) {
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = (i / trail.length) * 0.68;
+    ctx.lineWidth = 1.4 + (i / trail.length) * 3.6;
+    ctx.beginPath();
+    ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
+    ctx.lineTo(trail[i].x, trail[i].y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawNutWall(ctx, x, y, halfW, ratio) {
   ctx.save();
   ctx.translate(x, y);
   ctx.beginPath();
-  ctx.ellipse(0, 0, halfW, 11, 0, Math.PI, 0, isPlayer);
-  ctx.fillStyle = isPlayer ? "rgba(56, 189, 248, 0.34)" : "rgba(244, 63, 94, 0.34)";
+  ctx.ellipse(0, 0, halfW, 11, 0, Math.PI, 0, false);
+  ctx.fillStyle = "rgba(244, 63, 94, 0.34)";
   ctx.fill();
   ctx.lineWidth = 3.2;
-  ctx.strokeStyle = isPlayer ? (ratio > 0.35 ? "#38bdf8" : "#fde047") : (ratio > 0.35 ? "#f43f5e" : "#fb923c");
+  ctx.strokeStyle = ratio > 0.35 ? "#f43f5e" : "#fb923c";
   ctx.stroke();
   if (ratio < 0.68) {
     ctx.strokeStyle = "#fef08a";
@@ -838,12 +928,12 @@ export function drawTacticalSystems(ctx, state, elapsed) {
   // Enemy crimson-purple front nut shield walls
   state.enemies.forEach((foe) => {
     if (foe.kind === "shielder" && foe.wallHp > 0 && foe.blinkState !== "warping") {
-      drawNutWall(ctx, foe.x, foe.y + 30, 46, foe.wallHp / Math.max(1, foe.wallMaxHp), false);
+      drawNutWall(ctx, foe.x, foe.y + 30, 46, foe.wallHp / Math.max(1, foe.wallMaxHp));
     }
   });
-  // Player captured inverted blue-gold front shield wall
-  if (state.playerWall && state.playerWall.hp > 0) {
-    drawNutWall(ctx, state.playerWall.x, state.playerWall.y, state.playerWall.halfW, state.playerWall.hp / Math.max(1, state.playerWall.maxHp), true);
+  // Player captured finite 4-hit detached holo barrier
+  if (state.playerWall && state.playerWall.hits > 0) {
+    drawPlayerHoloBarrier(ctx, state.playerWall);
   }
   // Red enemy timed mines
   state.enemyMines.forEach((mn) => {
@@ -869,25 +959,46 @@ export function drawTacticalSystems(ctx, state, elapsed) {
     ctx.fillText("💠", 0, 1);
     ctx.restore();
   });
-  // Red returning enemy boomerangs
+  // Red curving homing enemy boomerangs + lock-on tether + curved trail
   state.enemyBoomerangs.forEach((bm) => {
+    if (bm.phase === "hunt") {
+      ctx.save();
+      ctx.strokeStyle = "rgba(244, 63, 94, 0.42)";
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.moveTo(bm.x, bm.y); ctx.lineTo(state.player.x, state.player.y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+    drawBoomerangTrail(ctx, bm.trail, "#fb7185");
     ctx.save();
     ctx.translate(bm.x, bm.y);
-    ctx.rotate(elapsed * 14);
-    ctx.strokeStyle = bm.phase === "lock" ? "#fde047" : "#f43f5e";
+    ctx.rotate(elapsed * 16);
+    ctx.strokeStyle = bm.phase === "hunt" ? "#f43f5e" : "#fb923c";
     ctx.lineWidth = 3.2;
-    ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 1.2); ctx.stroke();
+    for (let k = 0; k < 3; k++) {
+      ctx.rotate((Math.PI * 2) / 3);
+      ctx.beginPath(); ctx.arc(0, 0, 12, -0.35, 0.95); ctx.stroke();
+    }
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath(); ctx.arc(0, 0, 3.2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   });
-  // Gold-cyan captured homing boomerangs
+  // Gold-cyan captured curving homing boomerangs + ribbon trail
   state.playerBoomerangs.forEach((pb) => {
+    drawBoomerangTrail(ctx, pb.trail, "#38bdf8");
     ctx.save();
     ctx.translate(pb.x, pb.y);
-    ctx.rotate(-elapsed * 16);
+    ctx.rotate(-elapsed * 18);
     ctx.strokeStyle = "#fde047";
-    ctx.shadowColor = "#38bdf8"; ctx.shadowBlur = 8;
+    ctx.shadowColor = "#38bdf8"; ctx.shadowBlur = 10;
     ctx.lineWidth = 3.4;
-    ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 1.3); ctx.stroke();
+    for (let k = 0; k < 2; k++) {
+      ctx.rotate(Math.PI);
+      ctx.beginPath(); ctx.arc(0, 0, 12, -0.25, 1.35); ctx.stroke();
+    }
+    ctx.fillStyle = "#67e8f9";
+    ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   });
 }

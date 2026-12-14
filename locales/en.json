@@ -2377,5 +2377,21 @@
   "缴获蓝盾墙！": "Captured Blue Nut Shield!",
   "缴获脉冲雷！": "Captured Pulse Mine!",
   "缴获回旋刃！": "Captured Homing Boomerang!",
-  "战力强化": "Power Boost"
+  "战力强化": "Power Boost",
+  "抓起安装": "Grab & Mount",
+  "拖到战机挂点": "Drag to Ship Socket",
+  "取消": "Cancel",
+  "按住「抓起安装」直接拖向战机，或轻点收起列表后拖至高亮挂点": "Hold Grab & Mount to drag straight onto your ship, or tap to collapse & snap onto glowing sockets",
+  "果实 ✓已生效": "Fruit ✓Active",
+  "护盾卡 ✓已生效 ({n})": "Shield Card ✓Active ({n})",
+  "过载卡 ✓已生效 ({n})": "Overdrive Card ✓Active ({n})",
+  "剩{n}": "{n} left",
+  "✅ 护盾卡已激活：下战开局 +15 护盾 · 围攻减伤 70%！": "✅ Shield Card active: +15 Shield next battle & -70% siege dmg!",
+  "✅ 过载卡已激活：下战火力 +5 且首击 1.5 倍暴击！": "✅ Overdrive active: +5 ATK & 1.5x first-hit crit next battle!",
+  "✅ 急修卡已转为补充 +3⚡ 体力！": "✅ Quick Repair converted to +3⚡ Energy!",
+  "✅ 急修卡生效：基地完好度 +20%！": "✅ Quick Repair active: Base integrity +20%!",
+  "✅ 已食用果实：下战火力 +4 · 开局护盾 +6！": "✅ Fruit eaten: +4 ATK & +6 Shield next battle!",
+  "✅ 4★星币超频已开启：下战火力 +4！": "✅ 4★ Overcharge enabled: +4 ATK next battle!",
+  "✅ 已修复基地完好度至 {pct}%！": "✅ Base repaired to {pct}% integrity!",
+  "⚠ 第二波精英突防 · 敌军火力升级！": "⚠ Wave 2 Elite Assault · Enemy Firepower Escalating!"
 }

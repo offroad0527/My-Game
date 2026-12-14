@@ -74,10 +74,10 @@
   ];
 
   const FALLBACK_BOSSES = [
-    { wave: 1, name: "引力侦察舰", type: "gravity", weak: "bio", hp: 28, shield: 10, attack: 8, domeColor: "#a855f7", rewardStars: 4, rewardMat: "齿轮", rewardMatCount: 2, rewardPart: "alloyBeam", rewardCard: "overdrive" },
-    { wave: 2, name: "磁暴突击舰", type: "magnetic", weak: "thermal", hp: 38, shield: 16, attack: 10, domeColor: "#38bdf8", rewardStars: 5, rewardMat: "导线", rewardMatCount: 2, rewardPart: "titaniumPlate", rewardCard: "repair" },
-    { wave: 3, name: "烈焰重装母舰", type: "thermal", weak: "cryo", hp: 48, shield: 20, attack: 12, domeColor: "#f97316", rewardStars: 6, rewardMat: "木料", rewardMatCount: 2, rewardPart: "plasmaCore", rewardCard: "shield" },
-    { wave: 4, name: "极地霜核旗舰", type: "cryo", weak: "gravity", hp: 58, shield: 24, attack: 14, domeColor: "#7dd3fc", rewardStars: 8, rewardMat: "齿轮", rewardMatCount: 3, rewardPart: "warpCoil", rewardCard: "overdrive" }
+    { wave: 1, name: "引力侦察舰", type: "gravity", weak: "bio", hp: 46, shield: 18, attack: 13, domeColor: "#a855f7", rewardStars: 4, rewardMat: "齿轮", rewardMatCount: 2, rewardPart: "alloyBeam", rewardCard: "overdrive" },
+    { wave: 2, name: "磁暴突击舰", type: "magnetic", weak: "thermal", hp: 58, shield: 24, attack: 15, domeColor: "#38bdf8", rewardStars: 5, rewardMat: "导线", rewardMatCount: 2, rewardPart: "titaniumPlate", rewardCard: "repair" },
+    { wave: 3, name: "烈焰重装母舰", type: "thermal", weak: "cryo", hp: 70, shield: 30, attack: 18, domeColor: "#f97316", rewardStars: 6, rewardMat: "木料", rewardMatCount: 2, rewardPart: "plasmaCore", rewardCard: "shield" },
+    { wave: 4, name: "极地霜核旗舰", type: "cryo", weak: "gravity", hp: 84, shield: 36, attack: 21, domeColor: "#7dd3fc", rewardStars: 8, rewardMat: "齿轮", rewardMatCount: 3, rewardPart: "warpCoil", rewardCard: "overdrive" }
   ];
 
   const ALIEN_PART_EFFECTS = {
