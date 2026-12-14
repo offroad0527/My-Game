@@ -1,5 +1,5 @@
 /* Fullscreen Interactive 2.5D Star Base Harbor: seamless illustrated diorama + clickable facilities & orbiting planet gems. */
-import { t } from "./i18n.js?v=cg-v40";
+import { t } from "./i18n.js?v=cg-v41";
 
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
 
@@ -20,7 +20,7 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
     '<div class="base3d-wrap">' +
       '<div class="base25d-host" id="base25d-host">' +
         '<div class="base25d-stage" id="base25d-stage">' +
-          '<img class="base25d-art" src="assets/base-starport-bg.jpg?v=cg-v40" draggable="false" alt="">' +
+          '<img class="base25d-art" src="assets/base-starport-bg.jpg?v=cg-v41" draggable="false" alt="">' +
           '<canvas class="base25d-fx" id="base25d-fx"></canvas>' +
           '<div class="base25d-nodes" id="base25d-nodes"></div>' +
         '</div>' +
@@ -77,21 +77,36 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
     fCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  const LOCK_TIPS = {
+    greenhouse: "击退第5关首领解锁",
+    explore: "击退第5关首领解锁",
+    arcade: "第8关解锁",
+    plaza: "第10关解锁",
+    codex: "第10关解锁"
+  };
+
+  function getLocks() {
+    return window.HUD_PANELS?.getFeatureLocks?.(getJourney(), ctx.getPreviewMode?.()) ||
+      { base: true, cards: true, greenhouse: true, explore: true, arcade: true, plaza: true, codex: true };
+  }
+
   function renderNodes() {
     const j = getJourney();
     const coreLv = j.homeLevel || 0;
     const conqueredIds = Object.keys(j.conqueredPlanets || {}).map(Number).filter((x) => x > 0);
+    const locks = getLocks();
 
     const facHtml = FACILITY_LAYOUT.map((fac) => {
+      const locked = fac.id in locks && !locks[fac.id];
       const lv = fac.usesLevel ? coreLv : (j.baseBuildings?.[fac.id] || 0);
-      const isAct = activeTab === fac.id;
+      const isAct = !locked && activeTab === fac.id;
       const pods = j.wreckagePods || 0;
-      const lvTag = fac.usesLevel ? `Lv.${lv}/5` : (fac.id === "forge" && pods > 0) ? `🛸×${pods}` : (lv > 0 ? `Lv.${lv}` : "");
+      const lvTag = locked ? "🔒" : (fac.usesLevel ? `Lv.${lv}/5` : (fac.id === "forge" && pods > 0) ? `🛸×${pods}` : (lv > 0 ? `Lv.${lv}` : ""));
       return (
-        `<button type="button" class="base25d-fac-btn${isAct ? " is-active" : ""}" data-fac="${fac.id}" ` +
+        `<button type="button" class="base25d-fac-btn${isAct ? " is-active" : ""}${locked ? " is-fac-locked" : ""}" data-fac="${fac.id}" ` +
           `style="left:${(fac.x * 100).toFixed(2)}%;top:${(fac.y * 100).toFixed(2)}%;z-index:${Math.round(fac.y * 100)}">` +
           `<span class="base25d-fac-shadow"></span>` +
-          `<img class="base25d-fac-img" src="${fac.file}?v=cg-v40" style="--fac-w:${fac.w}px;--fac-h:${fac.h}px" draggable="false" alt="">` +
+          `<img class="base25d-fac-img" src="${fac.file}?v=cg-v41" style="--fac-w:${fac.w}px;--fac-h:${fac.h}px" draggable="false" alt="">` +
           `<span class="base25d-fac-tag">${tFn(fac.label)}${lvTag ? `<em>${lvTag}</em>` : ""}</span>` +
         `</button>`
       );
@@ -122,6 +137,7 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
     exitBtn.textContent = "🚀 " + tFn("返回拓荒星");
 
     const pods = j.wreckagePods || 0;
+    const locks = getLocks();
     const pills = [
       { id: "command", icon: "🏛️", label: "总控升级" },
       { id: "codex", icon: "🌌", label: "星球图鉴" },
@@ -132,9 +148,10 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
       { id: "arcade", icon: "🎲", label: "幸运骰" },
       { id: "plaza", icon: "✨", label: "装扮广场" }
     ];
-    dockEl.innerHTML = pills.map((p) =>
-      '<button type="button" class="base3d-pill ' + (activeTab === p.id ? "is-active" : "") + '" data-base-tab="' + p.id + '">' + p.icon + ' ' + tFn(p.label) + (p.badge || "") + '</button>'
-    ).join("");
+    dockEl.innerHTML = pills.map((p) => {
+      const locked = p.id in locks && !locks[p.id];
+      return '<button type="button" class="base3d-pill ' + (activeTab === p.id ? "is-active" : "") + (locked ? " is-fac-locked" : "") + '" data-base-tab="' + p.id + '">' + (locked ? "🔒" : p.icon) + ' ' + tFn(p.label) + (locked ? "" : (p.badge || "")) + '</button>';
+    }).join("");
     dockEl.querySelectorAll("[data-base-tab]").forEach((btn) => {
       btn.onclick = () => openFacility(btn.dataset.baseTab);
     });
@@ -160,6 +177,12 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
   }
 
   function openFacility(facId) {
+    const locks = getLocks();
+    if (facId in locks && !locks[facId]) {
+      (sound || sfx)("error");
+      subTxt.textContent = "🔒 " + tFn(LOCK_TIPS[facId] || "尚未解锁");
+      return;
+    }
     (sound || sfx)("click");
     if (facId === "forge") {
       ctx.setReturnBaseTab?.("hub");

@@ -1,4 +1,4 @@
-/* Integrated sculpted starship anatomy & battle-damage rendering for Hangar 2.5D & Battle Canvas (cg-v40). */
+/* Integrated sculpted starship anatomy & battle-damage rendering for Hangar 2.5D & Battle Canvas (cg-v41). */
 (() => {
   const HULL_PALETTES = {
     "hull-basic": { main: "#a16227", shade: "#713f12", rim: "#fde68a", glow: "rgba(217,119,6,.36)" },
@@ -295,7 +295,7 @@
 
     return (
       `<div class="ship25d-rig hull-${hullId}${damaged ? " is-damaged" : ""}" style="--hull-glow:${hp.glow};--wpn-col:${wCol}">` +
-        `<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v40" draggable="false" alt="">` +
+        `<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v41" draggable="false" alt="">` +
         `<svg class="ship25d-anatomy-svg" viewBox="0 0 160 160" aria-hidden="true">` +
           svgEngineLayer(engId, ep, damaged) +
           svgHullLayer(hullId, hp) +

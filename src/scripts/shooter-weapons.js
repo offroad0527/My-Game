@@ -1,4 +1,5 @@
 /* Real-time vertical space shooter weapon ballistics, gadget ultimates, and boss bullet patterns. */
+const t = (...a) => (window.t ? window.t(...a) : a[0]);
 
 export const PLANET_SKY_THEMES = {
   1: {
@@ -659,7 +660,7 @@ export function updateTacticalSystems(state, dt, viewW, viewH, foeTimeScale, api
     state.playerWall.y = Math.max(96, p.y - 58);
     if (state.playerWall.hits <= 0 || state.playerWall.life <= 0) {
       addExplosion(state.playerWall.x, state.playerWall.y, "#38bdf8", 14, true);
-      addFloater(state.playerWall.x, state.playerWall.y, "🛡️ 护幕消散", "#7dd3fc");
+      addFloater(state.playerWall.x, state.playerWall.y, t("🛡️ 护幕消散"), "#7dd3fc");
       state.playerWall = null;
     } else {
       for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
@@ -673,7 +674,7 @@ export function updateTacticalSystems(state, dt, viewW, viewH, foeTimeScale, api
       }
       if (state.playerWall && state.playerWall.hits <= 0) {
         addExplosion(state.playerWall.x, state.playerWall.y, "#38bdf8", 14, true);
-        addFloater(state.playerWall.x, state.playerWall.y, "💥 护幕破碎!", "#fde047");
+        addFloater(state.playerWall.x, state.playerWall.y, t("💥 护幕破碎!"), "#fde047");
         state.playerWall = null;
       }
     }
@@ -732,7 +733,7 @@ export function updateTacticalSystems(state, dt, viewW, viewH, foeTimeScale, api
           sh.wallHp = Math.max(0, sh.wallHp - b.damage);
           sh.hitFlash = 0.08;
           addExplosion(b.x, wy, "#fb7185", 5, false);
-          if (sh.wallHp <= 0) addFloater(sh.x, wy, "💥 破盾!", "#fde047");
+          if (sh.wallHp <= 0) addFloater(sh.x, wy, t("💥 破盾!"), "#fde047");
           state.playerBullets.splice(i, 1);
           break;
         }
@@ -1083,4 +1084,46 @@ export function drawParticlesAndFloaters(ctx, state) {
     ctx.fillText(fl.text, fl.x, fl.y);
   });
   ctx.globalAlpha = 1;
+}
+
+export function fireBossStolenWeapon(boss, state, { addFloater, sfx }) {
+  const list = boss?.stolenWeapons;
+  if (!list?.length) return;
+  const wpnId = list[(boss.stolenIdx = (boss.stolenIdx || 0) + 1) % list.length];
+  const px = state.player.x, py = state.player.y;
+  const dmg = Math.min(32, Math.max(16, Math.round((boss.bulletDamage || 20) * 1.05)));
+  const aim = Math.atan2(py - boss.y, px - boss.x);
+  addFloater(boss.x, boss.y + boss.radius + 14, "🛸 " + t("缴获武装反击!"), "#fda4af");
+  sfx?.("error");
+  [-1, 1].forEach((s) => {
+    const ox = s * (boss.radius * 0.72), sx = boss.x + ox, sy = boss.y + 12;
+    if (wpnId === "weapon-pogo-toaster" || wpnId === "weapon-icbm-toast") {
+      state.enemyBullets.push({ x: sx, y: sy, vx: s * 95, vy: 215, r: 8, color: "#f43f5e", damage: dmg, homing: 2.1, age: 0 });
+    } else if (wpnId === "weapon-bio-vine") {
+      [-0.22, 0.22].forEach((d, idx) => state.enemyBullets.push({ x: sx, y: sy, vx: Math.sin(d) * 190, vy: 210, r: 7, color: "#c084fc", damage: dmg * 0.85, wave: true, wavePhase: idx * 2, age: 0 }));
+    } else if (wpnId === "weapon-cryo-beam") {
+      state.enemyBullets.push({ x: sx, y: sy, vx: Math.cos(aim) * 265, vy: Math.sin(aim) * 265, r: 7.5, color: "#38bdf8", damage: dmg * 0.9, slowSec: 1.2, age: 0 });
+    } else if (wpnId === "weapon-flamethrower-fan") {
+      [-0.28, 0, 0.28].forEach((off) => state.enemyBullets.push({ x: sx, y: sy, vx: Math.cos(aim + off) * 230, vy: Math.sin(aim + off) * 230, r: 7.5, color: "#f97316", damage: dmg * 0.8, age: 0 }));
+    } else {
+      state.enemyBullets.push({ x: sx, y: sy, vx: Math.cos(aim) * 225, vy: Math.sin(aim) * 225, r: 8, color: "#a855f7", damage: dmg, homing: wpnId === "weapon-arc" || wpnId === "weapon-ufo-vacuum" ? 2.2 : 0, age: 0 });
+    }
+  });
+}
+
+export function drawBossStolenPods(ctx, boss, elapsed) {
+  if (!boss?.stolenWeapons?.length) return;
+  const r = boss.radius || 46;
+  ctx.save();
+  [-1, 1].forEach((s) => {
+    const px = boss.x + s * (r * 0.78), py = boss.y + 8;
+    const pulse = 0.7 + 0.3 * Math.sin(elapsed * 8);
+    ctx.fillStyle = `rgba(244, 63, 94, ${0.35 * pulse})`;
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#f43f5e";
+    ctx.fillRect(px - 3, py + 4, 6, 9);
+  });
+  ctx.restore();
 }

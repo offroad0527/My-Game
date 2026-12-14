@@ -67,7 +67,7 @@ let journey = {
   garden: { saplings: 0, flowers: 0, fruits: 0, planted: 0, plots: [] },
   shipParts: { plasmaCore: 0, titaniumPlate: 0, warpCoil: 0, alloyBeam: 0 },
   islandIntegrity: 100,
-  threat: { wave: 1, stepsLeft: 8, maxSteps: 8, alertActive: false, wins: 0, overdueRolls: 0, alienParts: [] },
+  threat: { wave: 1, stepsLeft: 8, maxSteps: 8, alertActive: false, wins: 0, overdueRolls: 0, alienParts: [], stolenWeapons: [] },
   campaignCleared: false,
   activePlanetId: 1,
   unlockedPlanets: [1],
@@ -131,45 +131,21 @@ function refreshDiscoveryText() {
   else el.textContent = discoveries.size ? t("已发现 {count} 种作品配方", { count: discoveries.size }) : t("尚未发现隐藏配方");
 }
 
-function getResName(key) {
-  return shipPartsMeta[key]?.name || key;
-}
-
-function getResCount(key) {
-  if (key in materials) return materials[key];
-  if (key in journey.shipParts) return journey.shipParts[key];
-  return 0;
-}
-
-function spendResCost(cost) {
-  if (!cost) return;
-  Object.entries(cost).forEach(([k, v]) => {
-    if (k in materials) materials[k] -= v;
-    else if (k in journey.shipParts) journey.shipParts[k] -= v;
-  });
-}
-
-function formatCost(cost) {
-  return Object.entries(cost).map(([n, v]) => t("{item} ×{count}", { item: t(getResName(n)), count: v })).join(" + ");
-}
-
-function formatMissingCost(cost) {
-  return Object.entries(cost)
-    .filter(([n, v]) => getResCount(n) < v)
-    .map(([n, v]) => t("{item} 还差 {count}", { item: t(getResName(n)), count: v - getResCount(n) }))
-    .join(t("、"));
-}
-
+function getResName(key) { return shipPartsMeta[key]?.name || key; }
+function getResCount(key) { return key in materials ? materials[key] : (key in journey.shipParts ? journey.shipParts[key] : 0); }
+function spendResCost(cost) { if (cost) Object.entries(cost).forEach(([k, v]) => { if (k in materials) materials[k] -= v; else if (k in journey.shipParts) journey.shipParts[k] -= v; }); }
+function formatCost(cost) { return Object.entries(cost).map(([n, v]) => t("{item} ×{count}", { item: t(getResName(n)), count: v })).join(" + "); }
+function formatMissingCost(cost) { return Object.entries(cost).filter(([n, v]) => getResCount(n) < v).map(([n, v]) => t("{item} 还差 {count}", { item: t(getResName(n)), count: v - getResCount(n) })).join(t("、")); }
 function formatMissingItems(missingEntries, missingStars) {
   const list = missingEntries.map(([name, count]) => t("{item} ×{count}", { item: t(getResName(name)), count: count - getResCount(name) }));
   if (missingStars > 0) list.push(t("星币 ×{count}", { count: missingStars }));
   return list.join(t("、"));
 }
-
-function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...progressSnapshot(), journey })); } catch (e) {} }
+function readSaveRaw() { return sdk?.loadCloudData ? sdk.loadCloudData(SAVE_KEY) : localStorage.getItem(SAVE_KEY); }
+function saveGame() { try { const r = JSON.stringify({ ...progressSnapshot(), journey }); sdk?.saveCloudData ? sdk.saveCloudData(SAVE_KEY, r) : localStorage.setItem(SAVE_KEY, r); } catch (e) {} }
 function loadGame() {
   try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+    const s = JSON.parse(readSaveRaw() || "null");
     if (!s) return;
     if (Number.isInteger(s.pos) && s.pos >= 0 && s.pos < kinds.length) pos = s.pos;
     if (Number.isFinite(s.stars)) stars = Math.max(0, s.stars);
@@ -208,7 +184,7 @@ function progressSnapshot() {
 
 function loadJourney() {
   try {
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"), data = saved?.journey || {};
+    const saved = JSON.parse(readSaveRaw() || "null"), data = saved?.journey || {};
     journey.energy = J.normalizeEnergy(data.energy);
     journey.restUntil = Number.isFinite(data.restUntil) ? Math.min(data.restUntil, Date.now() + J.REST_MS) : 0;
     journey.homeLevel = Number.isInteger(data.homeLevel) ? Math.max(0, Math.min(5, data.homeLevel)) : 0;
@@ -279,8 +255,13 @@ function loadJourney() {
         alertActive: !!data.threat.alertActive,
         wins: Number.isInteger(data.threat.wins) ? Math.max(0, data.threat.wins) : 0,
         overdueRolls: Number.isInteger(data.threat.overdueRolls) ? Math.max(0, data.threat.overdueRolls) : 0,
-        alienParts: Array.isArray(data.threat.alienParts) ? data.threat.alienParts.filter(k => validParts.has(k)).slice(0, 6) : []
+        alienParts: Array.isArray(data.threat.alienParts) ? data.threat.alienParts.filter(k => validParts.has(k)).slice(0, 6) : [],
+        stolenWeapons: Array.isArray(data.threat.stolenWeapons) ? [...new Set(data.threat.stolenWeapons.filter(id => shipModules.some(m => m.id === id && m.slot === "武器" && m.id !== "weapon-basic")))].slice(0, 3) : []
       };
+      if (journey.threat.stolenWeapons.includes(shipLoadout.武器)) {
+        const alt = shipModules.find(m => m.slot === "武器" && shipUnlocked.has(m.id) && !journey.threat.stolenWeapons.includes(m.id));
+        shipLoadout.武器 = alt ? alt.id : "weapon-basic";
+      }
     }
     if (data.cards && typeof data.cards === "object") {
       const legacyStep1 = Number.isInteger(data.cards.step1) ? Math.max(0, data.cards.step1) : 0;
@@ -580,7 +561,8 @@ function getCurrentBoss() {
     hp: base.hp + bonus.hp,
     shield: base.shield + bonus.shield,
     attack: base.attack + bonus.atk,
-    alienParts
+    alienParts,
+    stolenWeapons: [...(journey.threat?.stolenWeapons || [])]
   };
 }
 
@@ -922,6 +904,8 @@ function openHomeDecor3D(returnToHome = true) {
 }
 
 function openBaseHub3D(initialTab = "command") {
+  const locks = window.HUD_PANELS?.getFeatureLocks?.(journey, previewMode);
+  if (locks && !locks.base) { sfx("error"); setBoardMessage("🔒 第 3 关起开放星际基地与制造工坊！"); return; }
   if (!window.BASE_HUB_3D && window.__SUBSCENES_READY__) {
     return window.__SUBSCENES_READY__.then(() => openBaseHub3D(initialTab));
   }
@@ -1464,9 +1448,10 @@ sdk?.onPauseChange?.(paused => {
   }
   tickJourney();
 });
+sdk?.onAccountChange?.(() => renderGuide());
 $("reset-button").onclick = () => {
   if (confirm(t("确定清空本机保存的游戏进度吗？此操作无法撤销。"))) {
-    localStorage.removeItem(SAVE_KEY);
+    sdk?.removeCloudData ? sdk.removeCloudData(SAVE_KEY) : localStorage.removeItem(SAVE_KEY);
     location.reload();
   }
 };

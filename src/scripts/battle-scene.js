@@ -18,8 +18,10 @@ import {
   drawParticlesAndFloaters,
   drawSkyBackdrop,
   drawWarpPortals,
-  pickSafeWarpPoint
-} from "./shooter-weapons.js?v=cg-v40";
+  pickSafeWarpPoint,
+  fireBossStolenWeapon,
+  drawBossStolenPods
+} from "./shooter-weapons.js?v=cg-v41";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
@@ -156,16 +158,16 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
 
 function loadShooterSprites() {
   const manifest = {
-    player: "assets/shooter/player_ship.png?v=cg-v40",
-    drone: "assets/shooter/enemy_drone.png?v=cg-v40",
-    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v40",
-    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v40",
-    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v40",
-    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v40",
-    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v40",
-    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v40",
-    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v40",
-    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v40"
+    player: "assets/shooter/player_ship.png?v=cg-v41",
+    drone: "assets/shooter/enemy_drone.png?v=cg-v41",
+    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v41",
+    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v41",
+    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v41",
+    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v41",
+    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v41",
+    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v41",
+    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v41",
+    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v41"
   };
   const sprites = {};
   Object.entries(manifest).forEach(([key, src]) => {
@@ -309,6 +311,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     hasFlameBuff: flameShield,
     overdriveLeft: 0,
     chillAllLeft: frostArmor ? 2.0 : 0,
+    playerSlowLeft: 0,
     gadgetFreeCharge: false,
     tempMashup, tempMashupCd: 2.2, enemyMines: [], enemyBoomerangs: [], playerWall: null, playerMines: [], playerBoomerangs: [],
     player: {
@@ -521,6 +524,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       bulletColor: enemy.domeColor || "#f43f5e",
       patternCd: isMini ? 1.0 : 1.12,
       patternIdx: 0,
+      stolenWeapons: [...(enemy.stolenWeapons || [])],
+      stolenCd: 2.5,
+      stolenIdx: 0,
       blinkCd: 5.2,
       blinkState: "idle",
       phaseInvuln: 0,
@@ -528,7 +534,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       hitFlash: 0
     };
     state.boss = boss;
-    state.phaseBannerText = "⚠️ " + t("迎战：{boss}", { boss: t(enemy.name) });
+    state.phaseBannerText = boss.stolenWeapons.length
+      ? "⚠️ " + t(enemy.name) + " · " + t("敌舰已挂载你被缴获的武装！击败夺回！")
+      : "⚠️ " + t("迎战：{boss}", { boss: t(enemy.name) });
     state.phaseBannerLeft = 2.6;
     triggerShake(0.32, 6);
     sfx("click");
@@ -713,8 +721,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   }
   function onPointerMove(e) {
     if (ended || e.pointerId !== activePointerId) return;
-    const dx = (e.clientX - lastPtrX) * 1.12;
-    const dy = (e.clientY - lastPtrY) * 1.12;
+    const sm = state.playerSlowLeft > 0 ? 0.68 : 1;
+    const dx = (e.clientX - lastPtrX) * 1.12 * sm;
+    const dy = (e.clientY - lastPtrY) * 1.12 * sm;
     lastPtrX = e.clientX;
     lastPtrY = e.clientY;
     state.player.x = Math.max(26, Math.min(viewW - 26, state.player.x + dx));
@@ -830,6 +839,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     if (state.shakeLeft > 0) state.shakeLeft = Math.max(0, state.shakeLeft - dt);
     if (state.overdriveLeft > 0) state.overdriveLeft = Math.max(0, state.overdriveLeft - dt);
     if (state.chillAllLeft > 0) state.chillAllLeft = Math.max(0, state.chillAllLeft - dt);
+    if (state.playerSlowLeft > 0) state.playerSlowLeft = Math.max(0, state.playerSlowLeft - dt);
     if (state.wingmen > 0) {
       state.wingmanLeft = Math.max(0, (state.wingmanLeft || 0) - dt);
       if (state.wingmanLeft <= 0) state.wingmen = 0;
@@ -848,8 +858,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     if (keysDown.has("arrowdown") || keysDown.has("s")) ky += 1;
     if (kx || ky) {
       const len = Math.hypot(kx, ky) || 1;
-      p.x = Math.max(26, Math.min(viewW - 26, p.x + (kx / len) * p.speed * dt));
-      p.y = Math.max(106, Math.min(viewH - 138, p.y + (ky / len) * p.speed * dt));
+      const slowM = state.playerSlowLeft > 0 ? 0.62 : 1;
+      p.x = Math.max(26, Math.min(viewW - 26, p.x + (kx / len) * p.speed * slowM * dt));
+      p.y = Math.max(106, Math.min(viewH - 138, p.y + (ky / len) * p.speed * slowM * dt));
     }
 
     // Parallax stars & clouds
@@ -1061,10 +1072,18 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
               spawnBossPattern(boss, state, boss.patternIdx++);
               boss.patternCd = boss.enraged ? 0.96 : 1.24;
             }
+            if (boss.stolenWeapons?.length) {
+              boss.stolenCd -= dt * foeTimeScale;
+              if (boss.stolenCd <= 0) {
+                boss.stolenCd = boss.enraged ? 2.1 : 2.7;
+                fireBossStolenWeapon(boss, state, { addFloater, sfx });
+              }
+            }
           }
         }
       }
       if (boss.hp <= 0) {
+        if (boss.stolenWeapons?.length) addFloater(boss.x, boss.y, t("⚡ 夺回缴获武装！"), "#fde047");
         state.kills++;
         finishCombat(true);
         return;
@@ -1139,10 +1158,22 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       }
     }
 
-    // Update Enemy Bullets
+    // Update Enemy Bullets (supports boss stolen-weapon wave, homing & chill effects)
     for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
       const eb = state.enemyBullets[i];
       eb.age += dt;
+      if (eb.wave) eb.x += Math.cos(eb.age * 12 + (eb.wavePhase || 0)) * 75 * dt * foeTimeScale;
+      if (eb.homing && eb.age < 1.8) {
+        const want = Math.atan2(p.y - eb.y, p.x - eb.x);
+        const cur = Math.atan2(eb.vy, eb.vx);
+        let diff = want - cur;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const turn = Math.max(-eb.homing * dt * foeTimeScale, Math.min(eb.homing * dt * foeTimeScale, diff));
+        const spd = Math.hypot(eb.vx, eb.vy);
+        eb.vx = Math.cos(cur + turn) * spd;
+        eb.vy = Math.sin(cur + turn) * spd;
+      }
       eb.x += eb.vx * dt * foeTimeScale;
       eb.y += eb.vy * dt * foeTimeScale;
       if (eb.y > viewH + 30 || eb.y < -30 || eb.x < -30 || eb.x > viewW + 30) {
@@ -1150,6 +1181,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         continue;
       }
       if (Math.hypot(eb.x - p.x, eb.y - p.y) <= eb.r + 20) {
+        if (eb.slowSec) state.playerSlowLeft = Math.max(state.playerSlowLeft || 0, eb.slowSec);
         state.enemyBullets.splice(i, 1);
         hitPlayer(eb.damage);
         if (ended) return;
@@ -1319,6 +1351,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       ctx.save();
       if (b.phaseInvuln > 0) ctx.globalAlpha = 0.65 + 0.3 * Math.sin(state.elapsed * 30);
       drawSprite(b.sprite, b.x, b.y, b.radius * 2.35, b.hitFlash, state.chillAllLeft > 0);
+      drawBossStolenPods(ctx, b, state.elapsed);
       if (b.shield > 0) {
         ctx.strokeStyle = "rgba(125, 211, 252, 0.55)";
         ctx.lineWidth = 2.4;

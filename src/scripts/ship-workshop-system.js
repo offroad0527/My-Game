@@ -753,22 +753,32 @@
       const eqWeaponCounters = eqWeaponElem.id === boss.weak || eqWeaponElem.counters === boss.type;
       const eqWeaponWeak = elemMeta[boss.type]?.counters === eqWeaponElem.id;
 
+      const formatPartCounts = (list) => {
+        const counts = {};
+        (list || []).forEach(pk => { counts[pk] = (counts[pk] || 0) + 1; });
+        return Object.entries(counts).map(([pk, n]) => (C.SHIP_PARTS_META?.[pk]?.emoji || "") + t(getResName(pk)) + (n > 1 ? " ×" + n : "")).join(t("、"));
+      };
+
+      const stolenSet = new Set(journey.threat?.stolenWeapons || []);
       const renderModuleCard = (m, isCounterPick) => {
-        const unlocked = shipUnlocked.has(m.id), active = shipLoadout[m.slot] === m.id;
+        const unlocked = shipUnlocked.has(m.id), active = shipLoadout[m.slot] === m.id, stolen = stolenSet.has(m.id);
         const stat = m.hp ? t("耐久 {hp} · 护甲 {armor}", { hp: m.hp, armor: m.armor })
           : m.speed ? t("机动 {speed}", { speed: m.speed })
           : m.gadgetDesc ? t(m.gadgetDesc)
           : t("火力 {damage} · {kind}", { damage: m.damage, kind: t(elemMeta[m.type]?.name || "脉冲") });
         const costText = m.cost ? formatCost(m.cost) : t("基础模块");
         const hintLine = m.mashupHint ? t(m.mashupHint) : (m.hint ? t(m.hint) : "");
-        const actionBtn = unlocked
-          ? (active
-              ? '<button type="button" class="item-choice" disabled>' + t("已装配") + '</button>'
-              : '<button type="button" class="item-choice hangar-grab-btn" data-grab-equip="' + m.id + '">✋ ' + t("抓起安装") + '</button>')
-          : '<button type="button" class="item-choice" data-goto-forge="' + m.id + '">🛠️ ' + t("前往工坊打造") + '</button>';
+        const actionBtn = stolen
+          ? '<button type="button" class="item-choice" disabled>🔒 ' + t("击败首领夺回") + '</button>'
+          : unlocked
+            ? (active
+                ? '<button type="button" class="item-choice" disabled>' + t("已装配") + '</button>'
+                : '<button type="button" class="item-choice hangar-grab-btn" data-grab-equip="' + m.id + '">✋ ' + t("抓起安装") + '</button>')
+            : '<button type="button" class="item-choice" data-goto-forge="' + m.id + '">🛠️ ' + t("前往工坊打造") + '</button>';
         const missingRow = !unlocked && m.cost ? window.HOME_SYSTEM?.renderMissingSourceChips(m.cost, 0, ctx) || "" : "";
-        const dragAttr = unlocked && !active ? ' data-drag-equip="' + m.id + '"' : "";
-        return '<div class="ship-module ' + (active ? "is-equipped " : "") + (isCounterPick ? "is-counter-pick" : "") + '"' + dragAttr + '><div><b>' + m.emoji + ' ' + t(m.name) + (isCounterPick ? ' <span class="counter-badge">⭐ ' + t("克制") + '</span>' : '') + '</b><small>' + stat + ' · ' + costText + (hintLine ? ' · ' + hintLine : '') + '</small>' + missingRow + '</div>' + actionBtn + '</div>';
+        const dragAttr = unlocked && !active && !stolen ? ' data-drag-equip="' + m.id + '"' : "";
+        const stolenTag = stolen ? '<span class="hangar-stolen-tag">🛸 ' + t("已被敌舰缴获") + '</span>' : "";
+        return '<div class="ship-module ' + (active ? "is-equipped " : "") + (isCounterPick ? "is-counter-pick" : "") + '"' + dragAttr + '><div><b>' + m.emoji + ' ' + t(m.name) + (isCounterPick ? ' <span class="counter-badge">⭐ ' + t("克制") + '</span>' : '') + stolenTag + '</b><small>' + stat + ' · ' + costText + (hintLine ? ' · ' + hintLine : '') + '</small>' + missingRow + '</div>' + actionBtn + '</div>';
       };
 
       const slotNodesHtml = slotDefs.map(({ slot, icon, cls }) => {
@@ -802,11 +812,14 @@
 
       const alienPartsList = boss.alienParts || [];
       const alienBonus = getAlienPartBonus?.() || { atk: 0, siege: 0, shield: 0, hp: 0 };
-      const alienPartsHtml = alienPartsList.length
+      const stolenList = [...stolenSet];
+      const stolenNames = stolenList.map(id => { const m = shipModules.find(x => x.id === id); return m ? m.emoji + t(m.name) : id; }).join(t("、"));
+      const alienPartsHtml = (alienPartsList.length
         ? '<div class="hangar-alien-alert">🛸 ' + t("敌舰已缴获 {n} 件配件（击退可全额夺回）：", { n: alienPartsList.length }) +
-          alienPartsList.map(pk => (C.SHIP_PARTS_META?.[pk]?.emoji || "") + t(getResName(pk))).join(t("、")) +
+          formatPartCounts(alienPartsList) +
           '（' + t("火力+{atk} 护盾+{shield}", { atk: alienBonus.atk, shield: alienBonus.shield }) + '）</div>'
-        : "";
+        : "") +
+        (stolenList.length ? '<div class="hangar-alien-alert">⚠️ ' + t("敌舰已挂载你被缴获的武器：{list}（战中反击 · 击败夺回）", { list: stolenNames }) + '</div>' : "");
 
       const activePlanet = ctx.getActivePlanet?.() || { id: 1, name: "漂流樱云母星", floors: 15 };
       const pState = ctx.getPlanetState?.(activePlanet.id) || { highestFloor: journey.highestFloor || 1 };
@@ -917,7 +930,7 @@
       const pendingMod = pendingInstallId ? shipModules.find(m => m.id === pendingInstallId) : null;
       const shipMarkup = window.SHIP_VISUALS?.renderHangarShipMarkup
         ? window.SHIP_VISUALS.renderHangarShipMarkup({ loadout: shipLoadout, modules: shipModules, damaged: !!journey.shipDamaged, tempMashup: journey.tempMashup, highlightSlot: pendingMod?.slot || null })
-        : '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v40" draggable="false" alt="">';
+        : '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v41" draggable="false" alt="">';
       const floatingPieceHtml = pendingMod && !activeDrawer
         ? '<div class="hangar-floating-piece" id="hangar-floating-piece" data-floating-equip="' + pendingMod.id + '" title="' + t(pendingMod.name) + '">' +
             '<span class="hangar-floating-icon">' + pendingMod.emoji + '</span>' +
@@ -931,6 +944,7 @@
             '<div class="hangar25d-repair-btns">' +
               '<button type="button" id="hangar-repair-basic" class="item-choice">🔧 ' + t("基础修（木×2 导×1 齿×1）") + '</button>' +
               '<button type="button" id="hangar-repair-part" class="item-choice">💠 ' + t("精修（钛板/合金梁 ×1）") + '</button>' +
+              '<button type="button" id="hangar-repair-ad" class="item-choice">🎬 ' + t("广告免费精修") + '</button>' +
             '</div>' +
             (repairFeedback ? '<small>' + t(repairFeedback.key, resolveParams(repairFeedback.params)) + '</small>' : "") +
           '</div>'
@@ -938,7 +952,7 @@
 
       c.innerHTML =
         '<div class="hangar25d-shell" style="--ship-aura:' + (eqWeaponElem.color || "#38bdf8") + '">' +
-          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v40" draggable="false" alt="">' +
+          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v41" draggable="false" alt="">' +
           '<div class="hangar25d-vignette"></div>' +
           '<header class="hangar25d-top">' +
             '<div class="hangar25d-boss-pill">' +
@@ -1115,6 +1129,21 @@
         repairFeedback = { key: "✨ 合金精修完成！战机焕然一新。" };
         sfx("victory"); renderInventory(); board(); saveGame(); drawShip();
       });
+      $("hangar-repair-ad")?.addEventListener("click", async () => {
+        const btn = $("hangar-repair-ad");
+        if (btn) btn.disabled = true;
+        const res = await sdk?.requestRewardedAd?.();
+        if (res?.rewarded) {
+          journey.shipDamaged = false;
+          justInstalled = true;
+          repairFeedback = { key: "🎬 广告紧急焊接完成！战机已恢复满分耐久。" };
+          sfx("victory"); sdk?.happytime?.(); saveGame(); drawShip();
+        } else {
+          if (btn) btn.disabled = false;
+          repairFeedback = { key: "广告未完成，战机尚未修复。" };
+          drawShip();
+        }
+      });
       c.querySelectorAll("[data-goto-forge]").forEach(btn => btn.onclick = () => {
         sfx("click"); card?.classList.remove("is-hangar-3d"); ctx.openWorkshopForModule?.(btn.dataset.gotoForge);
       });
@@ -1156,11 +1185,12 @@
         container: c, modules: shipModules, loadout: shipLoadout, unlocked: [...shipUnlocked],
         battleNumber: getBattleCount() + 1, buffs: journey.buffs, enemyConfig: waveBoss, homePerks,
         shipDamaged: !!journey.shipDamaged, tempMashup: journey.tempMashup || null,
-        onExit: () => {
+        onExit: async () => {
           card?.classList.remove("is-fullscreen-3d", "is-hangar-3d");
           if (journey.islandIntegrity <= 0) {
             showIslandCrash();
           } else if (lastBattleWon) {
+            await sdk?.requestMidgameAd?.();
             ctx.closeEventOverlay?.();
             board();
             saveGame();
@@ -1199,6 +1229,9 @@
               if (pk in journey.shipParts) journey.shipParts[pk]++;
             });
             journey.threat.alienParts = [];
+            const reclaimedWpns = [...(journey.threat.stolenWeapons || [])];
+            journey.threat.stolenWeapons = [];
+            if (reclaimedWpns.length && shipLoadout.武器 === "weapon-basic") shipLoadout.武器 = reclaimedWpns[0];
             const cardMeta = grantTacticalCard(waveBoss.rewardCard || null);
             const nextWave = (journey.threat.wave || 1) + 1;
             const nextSteps = getWaveMaxSteps(nextWave);
@@ -1219,8 +1252,12 @@
             const unlockNotice = stageAfter > stageBefore
               ? (stageAfter === 2 ? " · 🎉 " + t("新解锁：混搭实验台与基地设施扩建！") : " · 🎉 " + t("新解锁：全属性高阶混搭与深空航线！"))
               : "";
-            const reclaimNotice = reclaimed.length
-              ? " · 🧲 " + t("夺回外星缴获配件：{list}", { list: reclaimed.map(pk => (C.SHIP_PARTS_META?.[pk]?.emoji || "") + t(getResName(pk))).join(t("、")) })
+            const partCounts = {};
+            reclaimed.forEach(pk => { partCounts[pk] = (partCounts[pk] || 0) + 1; });
+            const reclaimList = Object.entries(partCounts).map(([pk, n]) => (C.SHIP_PARTS_META?.[pk]?.emoji || "") + t(getResName(pk)) + (n > 1 ? " ×" + n : ""));
+            reclaimedWpns.forEach(id => { const m = shipModules.find(x => x.id === id); if (m) reclaimList.push(m.emoji + t(m.name)); });
+            const reclaimNotice = reclaimList.length
+              ? " · 🧲 " + t("夺回外星缴获装备：{list}", { list: reclaimList.join(t("、")) })
               : "";
             const wreckageNotice = " · 🛸 " + t("拖回外星战舰残骸 ×1（回基地工坊拆解）") + (bossDrop ? " + " + bossDrop.item.emoji + t(bossDrop.item.name) : "");
             const dblNotice = multLoot > 1 ? " · 🌀 " + t("传送翼双倍战利品") : "";
@@ -1242,13 +1279,31 @@
             renderInventory(); board();
             setBoardMessage("🎉 击退「{boss}」！已返回星图开启第 {floor} 关（+1 🌀 任意传送翼 & +1 🎲 幸运骰）。", { boss: waveBoss.name, floor: journey.highestFloor });
           } else {
-            const alienGain = grantAlienVictoryPart?.();
+            const lostWpnId = shipLoadout.武器;
+            const lostWpnMod = lostWpnId && lostWpnId !== "weapon-basic" ? shipModules.find(x => x.id === lostWpnId) : null;
+            let confiscatedWpn = null;
+            if (lostWpnMod) {
+              if (!Array.isArray(journey.threat.stolenWeapons)) journey.threat.stolenWeapons = [];
+              if (!journey.threat.stolenWeapons.includes(lostWpnId) && journey.threat.stolenWeapons.length < 3) {
+                journey.threat.stolenWeapons.push(lostWpnId);
+              }
+              const stolenNow = new Set(journey.threat.stolenWeapons);
+              const altWpn = shipModules.find(m => m.slot === "武器" && shipUnlocked.has(m.id) && !stolenNow.has(m.id));
+              shipLoadout.武器 = altWpn ? altWpn.id : "weapon-basic";
+              confiscatedWpn = lostWpnMod;
+            }
+            const alienGain = confiscatedWpn ? null : grantAlienVictoryPart?.();
             journey.islandIntegrity = Math.max(0, journey.islandIntegrity - 30);
             journey.threat.alertActive = false;
             journey.threat.stepsLeft = 3;
             journey.threat.overdueRolls = 0;
             renderInventory(); board();
-            if (alienGain) {
+            if (confiscatedWpn) {
+              const fbMod = shipModules.find(m => m.id === shipLoadout.武器);
+              result.rewardHeadline = "⚠️ " + t("撤离休整 · 敌舰缴获了你的武器！");
+              result.rewardDetail = t("「{weapon}」已被外星首领夺走并挂载，下场战斗将用它反击你！已自动切回「{fallback}」，击败首领即可夺回。浮岛完好度降至 {pct}%。", { weapon: t(confiscatedWpn.name), fallback: t(fbMod?.name || "脉冲发射器"), pct: journey.islandIntegrity });
+              setBoardMessage("🚨 敌舰缴获了「{weapon}」并在下战反击！先用备用武器击败首领夺回。", { weapon: confiscatedWpn.name });
+            } else if (alienGain) {
               const pName = t(getResName(alienGain.partKey));
               const efName = t(alienGain.effect.label);
               result.rewardHeadline = "⚠️ " + t("撤离休整 · 外星舰缴获配件强化！");
@@ -1258,9 +1313,9 @@
             }
             if (journey.islandIntegrity <= 0) {
               setBoardMessage("🚨 浮岛完好度归零！返回浮岛将面临失守抉择。");
-            } else if (alienGain) {
+            } else if (alienGain && !confiscatedWpn) {
               setBoardMessage("外星突袭获胜并装配「{part}」（{effect}）！浮岛降至 {pct}%，回岛整备后再夺回！", { part: getResName(alienGain.partKey), effect: alienGain.effect.label, pct: journey.islandIntegrity });
-            } else {
+            } else if (!confiscatedWpn) {
               setBoardMessage("外星突袭造成浮岛完好度降至 {pct}%！争取到 3 步重整时间，回中央家园修复或改船再战。", { pct: journey.islandIntegrity });
             }
           }

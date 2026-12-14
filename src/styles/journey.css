@@ -841,3 +841,10 @@
 .base-explore-upgrade-row .item-choice{padding:4px 9px;font-size:10px}
 .map25d-piece.is-cleared-once .map25d-prop-img{filter:saturate(.78) brightness(.9) drop-shadow(0 2px 3px rgba(10,25,38,.32))}
 .map25d-piece.is-cleared-once .map25d-num-stone{border-color:#34d399;color:#a7f3d0}
+.base25d-fac-btn.is-fac-locked .base25d-fac-img{filter:grayscale(.75) brightness(.6);opacity:.65}
+.base25d-fac-btn.is-fac-locked .base25d-fac-tag,.base3d-pill.is-fac-locked{opacity:.65;border-color:rgba(148,163,184,.3)}
+.tower-nav-btn.is-locked-nav{opacity:.52}
+.hangar-stolen-tag{display:inline-block;margin-left:5px;padding:0 6px;border-radius:999px;background:rgba(244,63,94,.22);border:1px solid rgba(251,113,133,.5);color:#fda4af;font-size:9px;font-weight:800}
+.profile-cloud-name{display:inline-flex;align-items:center;gap:5px}
+.profile-cloud-avatar{width:16px;height:16px;border-radius:50%;object-fit:cover}
+.profile-login-btn{padding:3px 7px;font-size:10px}

@@ -81,16 +81,60 @@
     tickJourney();
   }
 
+  function getFeatureLocks(journey, previewMode = false) {
+    const highest = Math.max(1, journey?.highestFloor || 1);
+    const hasConquered = Object.keys(journey?.conqueredPlanets || {}).length > 0;
+    const wins = journey?.threat?.wins || 0;
+    const all = !!previewMode || hasConquered;
+    return {
+      base: all || highest >= 3 || (journey?.homeLevel || 0) >= 1,
+      cards: all || wins >= 1 || highest >= 6,
+      greenhouse: all || wins >= 1 || highest >= 6,
+      explore: all || wins >= 1 || highest >= 6,
+      arcade: all || highest >= 8,
+      plaza: all || highest >= 10 || (journey?.homeLevel || 0) >= 2,
+      codex: all || highest >= 10 || (journey?.homeLevel || 0) >= 2
+    };
+  }
+
+  function renderProfileAccountBadge(ctx) {
+    const { t, sdk, getJourney } = ctx;
+    const box = document.querySelector(".player-details");
+    if (!box) return;
+    const j = getJourney();
+    const u = sdk?.getUser?.();
+    const canLogin = !!sdk?.isAccountAvailable?.();
+    const lvl = (j?.threat?.wins || 0) + 1;
+    const avatarHtml = u?.profilePictureUrl ? '<img class="profile-cloud-avatar" src="' + u.profilePictureUrl + '" alt="">' : "";
+    const statusText = u
+      ? "☁️ " + t("云存档已同步")
+      : canLogin
+        ? '<button type="button" id="profile-cloud-login" class="item-choice profile-login-btn">☁️ ' + t("登录同步云存档") + '</button>'
+        : "💾 " + t("本机存档自动保存");
+    box.innerHTML =
+      '<small>' + t("岛屿探险员") + '</small>' +
+      '<b class="profile-cloud-name">' + avatarHtml + (u?.username ? u.username : t("小修")) + ' · Lv.' + lvl + '</b>' +
+      '<span>' + statusText + '</span>';
+    document.getElementById("profile-cloud-login")?.addEventListener("click", async () => {
+      ctx.sfx("click");
+      await sdk?.promptAccountLogin?.();
+      renderProfileAccountBadge(ctx);
+    });
+  }
+
   function renderGuide(ctx) {
-    const { $, t, getGuideState, getBattleCount } = ctx;
+    const { $, t, getJourney, getShipUnlocked, getBattleCount } = ctx;
+    renderProfileAccountBadge(ctx);
     const el = $("guide-progress");
     if (!el) return;
-    const gs = getGuideState();
+    const j = getJourney();
+    const highest = j?.highestFloor || 1;
+    const craftedGear = (getShipUnlocked?.()?.size || 3) > 3;
     const steps = [
-      { done: gs.regions.size >= 3, title: "探索森林、海岸和遗迹", detail: "落到森林关体验四季，冬季可得木料；海岸和遗迹可用右侧🌿采集。" },
-      { done: gs.craftedTool, title: "在工坊制作工具", detail: "放大镜用于找不同；维修包用于故障格。材料够时再制作。" },
-      { done: gs.usedTool, title: "遇到合适关卡时试用工具", detail: "使用是可选的；也可以把工具留到之后。" },
-      { done: getBattleCount() > 0, title: "配置飞船并迎战", detail: "船体、引擎、武器影响战斗；可以直接出击，也可先收集材料改装。" }
+      { done: highest >= 3, title: "逐层攀登浮空岛", detail: "点击底部「攀登」推进云层，探索森林、海岸与遗迹收集材料。" },
+      { done: highest >= 3 && (craftedGear || (j?.homeLevel || 0) > 0), title: "解锁基地与混搭工坊", detail: "第 3 关起开放星际基地与制造工坊，打造或混搭专属武器与外挂。" },
+      { done: getBattleCount() > 0, title: "拖拽改装迎战首领", detail: "在停机坪按五行克制拖装武器，战损后用材料或广告修复再战。" },
+      { done: (j?.threat?.wins || 0) > 0, title: "夺回装备 · 征服星系", detail: "击退每 5 层首领夺回被缴获装备，攻克顶层解锁全新星球！" }
     ];
     el.innerHTML = steps.map((x, i) => '<div class="guide-step ' + (x.done ? "is-done" : "") + '"><span>' + (x.done ? "✓" : (i + 1)) + '</span><div><b>' + t(x.title) + '</b><small>' + t(x.detail) + '</small></div></div>').join("");
   }
@@ -436,45 +480,60 @@
     const teleportActive = !!(getTeleportMode() || getRemotePickerOpen());
     const highest = journey.highestFloor || 1;
     const lang = window.I18N?.getLang?.() || "zh";
-    const sig = `${lang}|${blocked ? 1 : 0}|${tickets}|${teleportActive ? 1 : 0}|${shieldCount}|${shieldActive ? 1 : 0}|${overdriveCount}|${overdriveActive ? 1 : 0}|${repairCount}|${journey.islandIntegrity}|${highest}|${journey.activePlanetId || 1}`;
+    const locks = getFeatureLocks(journey, ctx.getPreviewMode?.());
+    const homeBtn = $("tower-home-btn");
+    if (homeBtn) homeBtn.classList.toggle("is-locked-nav", !locks.base);
+    if (!locks.base) {
+      host.hidden = true;
+      lastCardsRenderSig = "locked|" + lang;
+      renderRemotePicker(ctx);
+      return;
+    }
+    host.hidden = false;
+    const sig = `${lang}|${locks.cards ? 1 : 0}|${blocked ? 1 : 0}|${tickets}|${teleportActive ? 1 : 0}|${shieldCount}|${shieldActive ? 1 : 0}|${overdriveCount}|${overdriveActive ? 1 : 0}|${repairCount}|${journey.islandIntegrity}|${highest}|${journey.activePlanetId || 1}`;
     if (sig !== lastCardsRenderSig) {
       lastCardsRenderSig = sig;
+      const cardsHtml = locks.cards
+        ? '<button type="button" id="pill-teleport-wing" class="tactical-card-btn ' + (teleportActive ? "is-active" : "") + '" title="' + t("免体力直达前线或战斗层（战斗双倍战利品）") + '" ' + (blocked ? "disabled" : "") + '>' +
+            '<span>🌀</span><span>' + t("传送翼") + '</span><em>×' + tickets + '</em>' +
+          '</button>' +
+          '<button type="button" id="pill-shield-card" class="tactical-card-btn ' + (shieldActive ? "is-active" : "") + '" title="' + t("下战开局 +15 护盾 · 围攻减伤 70% · 免疫故障") + '" ' + (blocked || shieldCount <= 0 || shieldActive ? "disabled" : "") + '>' +
+            '<span>🛡️</span><span>' + t(shieldActive ? "护盾已开" : "护盾") + '</span><em>×' + shieldCount + '</em>' +
+          '</button>' +
+          '<button type="button" id="pill-overdrive-card" class="tactical-card-btn ' + (overdriveActive ? "is-active" : "") + '" title="' + t("下战火力 +5 且首击触发 1.5 倍暴击") + '" ' + (blocked || overdriveCount <= 0 || overdriveActive ? "disabled" : "") + '>' +
+            '<span>⚡</span><span>' + t(overdriveActive ? "过载就绪" : "过载") + '</span><em>×' + overdriveCount + '</em>' +
+          '</button>' +
+          '<button type="button" id="pill-repair-card" class="tactical-card-btn" title="' + t("立刻恢复基地完好度 +20%（满血时改为 +3 体力）") + '" ' + (blocked || repairCount <= 0 ? "disabled" : "") + '>' +
+            '<span>🔧</span><span>' + t("急修") + '</span><em>×' + repairCount + '</em>' +
+          '</button>'
+        : "";
       host.innerHTML =
-        '<button type="button" id="pill-teleport-wing" class="tactical-card-btn ' + (teleportActive ? "is-active" : "") + '" title="' + t("免体力直达前线或战斗层（战斗双倍战利品）") + '" ' + (blocked ? "disabled" : "") + '>' +
-          '<span>🌀</span><span>' + t("传送翼") + '</span><em>×' + tickets + '</em>' +
-        '</button>' +
-        '<button type="button" id="pill-shield-card" class="tactical-card-btn ' + (shieldActive ? "is-active" : "") + '" title="' + t("下战开局 +15 护盾 · 围攻减伤 70% · 免疫故障") + '" ' + (blocked || shieldCount <= 0 || shieldActive ? "disabled" : "") + '>' +
-          '<span>🛡️</span><span>' + t(shieldActive ? "护盾已开" : "护盾") + '</span><em>×' + shieldCount + '</em>' +
-        '</button>' +
-        '<button type="button" id="pill-overdrive-card" class="tactical-card-btn ' + (overdriveActive ? "is-active" : "") + '" title="' + t("下战火力 +5 且首击触发 1.5 倍暴击") + '" ' + (blocked || overdriveCount <= 0 || overdriveActive ? "disabled" : "") + '>' +
-          '<span>⚡</span><span>' + t(overdriveActive ? "过载就绪" : "过载") + '</span><em>×' + overdriveCount + '</em>' +
-        '</button>' +
-        '<button type="button" id="pill-repair-card" class="tactical-card-btn" title="' + t("立刻恢复基地完好度 +20%（满血时改为 +3 体力）") + '" ' + (blocked || repairCount <= 0 ? "disabled" : "") + '>' +
-          '<span>🔧</span><span>' + t("急修") + '</span><em>×' + repairCount + '</em>' +
-        '</button>' +
+        cardsHtml +
         '<button type="button" id="pill-home-shortcut" class="tactical-card-btn" title="' + t("进入独立星际基地、星球图鉴与工坊") + '" ' + (blocked ? "disabled" : "") + '>' +
           '<span>🏛️</span><span>' + t("基地") + '</span>' +
         '</button>';
-      $("pill-teleport-wing").onclick = () => {
-        if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
-        sfx("click");
-        const nextOpen = !(getRemotePickerOpen() || getTeleportMode());
-        setRemotePickerOpen(nextOpen);
-        setTeleportMode(nextOpen && tickets > 0);
-        renderRemotePicker(ctx);
-      };
-      $("pill-shield-card").onclick = () => {
-        if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
-        playTacticalCard(ctx, "shield");
-      };
-      $("pill-overdrive-card").onclick = () => {
-        if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
-        playTacticalCard(ctx, "overdrive");
-      };
-      $("pill-repair-card").onclick = () => {
-        if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
-        playTacticalCard(ctx, "repair");
-      };
+      if (locks.cards) {
+        $("pill-teleport-wing").onclick = () => {
+          if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+          sfx("click");
+          const nextOpen = !(getRemotePickerOpen() || getTeleportMode());
+          setRemotePickerOpen(nextOpen);
+          setTeleportMode(nextOpen && tickets > 0);
+          renderRemotePicker(ctx);
+        };
+        $("pill-shield-card").onclick = () => {
+          if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+          playTacticalCard(ctx, "shield");
+        };
+        $("pill-overdrive-card").onclick = () => {
+          if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+          playTacticalCard(ctx, "overdrive");
+        };
+        $("pill-repair-card").onclick = () => {
+          if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+          playTacticalCard(ctx, "repair");
+        };
+      }
       $("pill-home-shortcut").onclick = () => {
         if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
         sfx("click");
@@ -851,6 +910,7 @@
 
   window.HUD_PANELS = Object.freeze({
     energyPanel,
+    getFeatureLocks,
     renderGuide,
     renderCodex,
     renderInventory,
