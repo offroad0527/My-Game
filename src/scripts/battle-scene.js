@@ -19,7 +19,7 @@ import {
   drawSkyBackdrop,
   drawWarpPortals,
   pickSafeWarpPoint
-} from "./shooter-weapons.js?v=cg-v39";
+} from "./shooter-weapons.js?v=cg-v40";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
@@ -132,7 +132,7 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
   const base = WAVE_BOSSES[archIdx];
   const planetScale = 1 + (pid - 1) * 0.32;
   const floorScale = 1 + Math.max(0, f - 5) * 0.055;
-  const atkScale = (1 + (pid - 1) * 0.24) * (1 + Math.max(0, f - 5) * 0.04);
+  const atkScale = (1 + (pid - 1) * 0.18) * (1 + Math.max(0, f - 5) * 0.025);
   const hp = Math.round(base.hp * planetScale * floorScale * tier.hpMult);
   const shield = Math.round(base.shield * planetScale * floorScale * tier.shieldMult);
   const attack = Math.round(base.attack * atkScale * tier.atkMult);
@@ -156,16 +156,16 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
 
 function loadShooterSprites() {
   const manifest = {
-    player: "assets/shooter/player_ship.png?v=cg-v39",
-    drone: "assets/shooter/enemy_drone.png?v=cg-v39",
-    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v39",
-    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v39",
-    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v39",
-    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v39",
-    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v39",
-    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v39",
-    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v39",
-    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v39"
+    player: "assets/shooter/player_ship.png?v=cg-v40",
+    drone: "assets/shooter/enemy_drone.png?v=cg-v40",
+    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v40",
+    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v40",
+    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v40",
+    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v40",
+    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v40",
+    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v40",
+    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v40",
+    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v40"
   };
   const sprites = {};
   Object.entries(manifest).forEach(([key, src]) => {
@@ -213,13 +213,13 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   const flameShield = !!buffs?.flameShield;
   if (buffs?.flameShield) buffs.flameShield = false;
 
-  const HP_SCALE = 2.1;
-  const SHIELD_SCALE = 1.8;
-  const maxPlayerHp = Math.max(55, Math.round((hull.hp + bonusHp) * HP_SCALE * (shipDamaged ? 0.8 : 1)));
-  const maxPlayerShield = Math.max(18, Math.round((8 + engine.speed + bonusShield + challengeShield + glitchGuard) * SHIELD_SCALE));
+  const HP_SCALE = 2.75;
+  const SHIELD_SCALE = 2.3;
+  const maxPlayerHp = Math.max(70, Math.round((hull.hp + bonusHp) * HP_SCALE * (shipDamaged ? 0.8 : 1)));
+  const maxPlayerShield = Math.max(22, Math.round((8 + engine.speed + bonusShield + challengeShield + glitchGuard) * SHIELD_SCALE));
   const startShield = Math.min(
     maxPlayerShield,
-    Math.round(((frostArmor ? 8 : 0) + (hasFruitPower ? 6 : 0) + bonusShield * 0.45 + challengeShield + glitchGuard + 2) * SHIELD_SCALE)
+    Math.round(maxPlayerShield * 0.52 + ((frostArmor ? 8 : 0) + (hasFruitPower ? 6 : 0) + challengeShield + glitchGuard) * SHIELD_SCALE * 0.5)
   );
 
   const unlockedWeapons = modules.filter((m) => m.slot === "武器" && unlocked.includes(m.id));
@@ -318,8 +318,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       maxHp: maxPlayerHp,
       shield: startShield,
       maxShield: maxPlayerShield,
-      energy: Math.min(20, Math.round(bonusEnergy * 0.35)),
-      invulnLeft: 0.5,
+      energy: Math.min(45, 25 + Math.round(bonusEnergy * 0.4)),
+      invulnLeft: 0.55,
       hitFlash: 0,
       speed: 280 + engine.speed * 22
     },
@@ -387,8 +387,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         state.enemies.push({
           kind: isSwarm ? "swarmer" : "drone",
           sprite: "drone",
-          hp: Math.round((isSwarm ? 145 : 165) * wScale),
-          maxHp: Math.round((isSwarm ? 145 : 165) * wScale),
+          hp: Math.round((isSwarm ? 125 : 145) * wScale),
+          maxHp: Math.round((isSwarm ? 125 : 145) * wScale),
           shield: 0,
           x: isSwarm ? -24 : homeX,
           y: isSwarm ? 110 : -45 - Math.abs(i - 1) * 28,
@@ -397,7 +397,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
           flankVx: isSwarm ? 142 : 0,
           radius: 22,
           type: enemy.type,
-          shootCd: 0.65 + i * 0.25,
+          shootCd: 0.8 + i * 0.25,
           phase: i * 1.4,
           hitFlash: 0,
           blinkState: "idle"
@@ -405,9 +405,6 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       }
       spawnTacticalEnemy(state, "shielder", viewW * 0.5, 224, wScale, enemy.type, enemy.attack);
       spawnTacticalEnemy(state, "boomer", viewW * 0.78, 152, wScale, enemy.type, enemy.attack);
-      if (combatMode !== "skirmish") {
-        spawnTacticalEnemy(state, "bomber", viewW * 0.22, 152, wScale, enemy.type, enemy.attack);
-      }
       if (combatMode === "elite" || combatMode === "boss") {
         spawnAsteroidWave(2);
       }
@@ -421,8 +418,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         state.enemies.push({
           kind: "sniper",
           sprite: "drone",
-          hp: Math.round(210 * wScale),
-          maxHp: Math.round(210 * wScale),
+          hp: Math.round(180 * wScale),
+          maxHp: Math.round(180 * wScale),
           shield: 0,
           x: viewW * xf,
           y: -55 - i * 18,
@@ -430,8 +427,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
           homeY: 130,
           radius: 23,
           type: enemy.type,
-          shootCd: 1.0 + i * 0.6,
-          blinkCd: 3.4 + i * 1.3,
+          shootCd: 1.15 + i * 0.6,
+          blinkCd: 3.6 + i * 1.3,
           blinkState: "idle",
           phase: i * 2.1,
           hitFlash: 0
@@ -442,17 +439,17 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         state.enemies.push({
           kind: "swarmer",
           sprite: "drone",
-          hp: Math.round(160 * wScale),
-          maxHp: Math.round(160 * wScale),
+          hp: Math.round(140 * wScale),
+          maxHp: Math.round(140 * wScale),
           shield: 0,
           x: fromLeft ? -24 : viewW + 24,
           y: 96 + idx * 44,
           homeX: viewW * (fromLeft ? 0.35 : 0.65),
           homeY: 158,
-          flankVx: fromLeft ? 152 : -152,
+          flankVx: fromLeft ? 148 : -148,
           radius: 21,
           type: enemy.type,
-          shootCd: 0.7 + idx * 0.4,
+          shootCd: 0.85 + idx * 0.4,
           phase: idx * 1.9,
           hitFlash: 0,
           blinkState: "idle"
@@ -463,17 +460,17 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         state.enemies.push({
           kind: "cruiser",
           sprite: "cruiser",
-          hp: Math.round(410 * wScale),
-          maxHp: Math.round(410 * wScale),
-          shield: Math.round(90 * wScale),
+          hp: Math.round(350 * wScale),
+          maxHp: Math.round(350 * wScale),
+          shield: Math.round(75 * wScale),
           x: viewW * xf,
           y: -90,
           homeX: viewW * xf,
           homeY: 205,
           radius: 30,
           type: enemy.type,
-          shootCd: 0.9 + i * 0.35,
-          blinkCd: 4.2 + i * 1.2,
+          shootCd: 1.0 + i * 0.35,
+          blinkCd: 4.4 + i * 1.2,
           blinkState: "idle",
           phase: i * Math.PI,
           hitFlash: 0
@@ -520,9 +517,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       maxHp: bossMaxHp,
       shield: bossMaxShield,
       maxShield: bossMaxShield,
-      bulletDamage: Math.max(22, Math.round(enemy.attack * (isMini ? 1.65 : 1.85))),
+      bulletDamage: Math.min(30, Math.max(14, Math.round(10 + enemy.attack * (isMini ? 0.65 : 0.72)))),
       bulletColor: enemy.domeColor || "#f43f5e",
-      patternCd: isMini ? 0.92 : 1.02,
+      patternCd: isMini ? 1.0 : 1.12,
       patternIdx: 0,
       blinkCd: 5.2,
       blinkState: "idle",
@@ -616,7 +613,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   function hitPlayer(rawDmg) {
     const p = state.player;
     if (p.invulnLeft > 0 || ended) return;
-    p.invulnLeft = 0.26;
+    p.invulnLeft = 0.42;
     p.hitFlash = 0.2;
     triggerShake(0.22, 5.5);
     sfx("fault");
@@ -865,7 +862,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     state.fireCooldown -= dt;
     if (state.fireCooldown <= 0) {
       state.fireCooldown = fireWeaponVolley(weapon, state);
-      p.energy = Math.min(100, p.energy + 0.95);
+      p.energy = Math.min(100, p.energy + 1.35);
     }
     if (state.tempMashup) {
       state.tempMashupCd -= dt;
@@ -927,28 +924,30 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         }
         foe.shootCd -= dt * foeTimeScale;
         if (foe.shootCd <= 0 && foe.y > 65 && foe.x > 16 && foe.x < viewW - 16) {
+          const hazardDmg = Math.min(36, Math.max(18, Math.round(12 + enemy.attack * 0.85)));
+          const regularDmg = Math.min(26, Math.max(12, Math.round(8 + enemy.attack * 0.62)));
           if (foe.kind === "bomber") {
-            foe.shootCd = 2.65;
-            state.enemyMines.push({ x: foe.x, y: foe.y + 18, vy: 124, vx: 0, hp: 40, maxHp: 40, timer: 2.75, radius: 16, damage: foe.damage || Math.max(26, Math.round(enemy.attack * 1.9)) });
+            foe.shootCd = 2.75;
+            state.enemyMines.push({ x: foe.x, y: foe.y + 18, vy: 118, vx: 0, hp: 38, maxHp: 38, timer: 2.85, radius: 16, damage: foe.damage || hazardDmg });
           } else if (foe.kind === "boomer") {
-            foe.shootCd = 2.45;
-            state.enemyBoomerangs.push({ x: foe.x, y: foe.y + 16, vx: (p.x >= foe.x ? 1 : -1) * 115, vy: 225, phase: "out", outLeft: 0.34, huntLeft: 2.35, speed: 238, hp: 36, maxHp: 36, radius: 13, damage: foe.damage || Math.max(24, Math.round(enemy.attack * 1.75)), age: 0, trail: [] });
+            foe.shootCd = 2.65;
+            state.enemyBoomerangs.push({ x: foe.x, y: foe.y + 16, vx: (p.x >= foe.x ? 1 : -1) * 110, vy: 215, phase: "out", outLeft: 0.34, huntLeft: 2.3, speed: 225, hp: 34, maxHp: 34, radius: 13, damage: foe.damage || hazardDmg, age: 0, trail: [] });
           } else if (foe.kind === "sniper") {
-            foe.shootCd = 2.25;
+            foe.shootCd = 2.4;
             state.telegraphs.push({
-              x: p.x, y0: foe.y + 18, width: 32, warnDuration: 0.85, fireDuration: 0.38,
-              age: 0, damage: Math.max(26, Math.round(enemy.attack * 1.95)), color: "#fb7185", ticked: false
+              x: p.x, y0: foe.y + 18, width: 30, warnDuration: 0.92, fireDuration: 0.38,
+              age: 0, damage: hazardDmg, color: "#fb7185", ticked: false
             });
           } else {
-            foe.shootCd = foe.kind === "cruiser" ? 1.32 : foe.kind === "shielder" ? 1.75 : foe.kind === "swarmer" ? 1.15 : 1.55;
+            foe.shootCd = foe.kind === "cruiser" ? 1.45 : foe.kind === "shielder" ? 1.9 : foe.kind === "swarmer" ? 1.25 : 1.7;
             const aim = Math.atan2(p.y - foe.y, p.x - foe.x);
-            const spd = 215 + (enemy.wave || 1) * 14;
+            const spd = 195 + (enemy.wave || 1) * 10;
             const shots = foe.kind === "cruiser" ? [-0.26, 0, 0.26] : foe.kind === "shielder" ? [-0.14, 0.14] : [0];
             shots.forEach((off) => {
               state.enemyBullets.push({
                 x: foe.x, y: foe.y + 18, vx: Math.cos(aim + off) * spd, vy: Math.sin(aim + off) * spd,
                 r: 5.8, color: foe.kind === "cruiser" ? "#fb923c" : foe.kind === "swarmer" ? "#fde047" : "#f43f5e",
-                damage: Math.max(20, Math.round(enemy.attack * 1.55)), age: 0
+                damage: regularDmg, age: 0
               });
             });
           }
@@ -1060,7 +1059,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
             boss.patternCd -= dt * foeTimeScale;
             if (boss.patternCd <= 0) {
               spawnBossPattern(boss, state, boss.patternIdx++);
-              boss.patternCd = boss.enraged ? 0.85 : 1.12;
+              boss.patternCd = boss.enraged ? 0.96 : 1.24;
             }
           }
         }
@@ -1220,8 +1219,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
           }
           state.particles.push({ kind: "ring", x: p.x, y: p.y, r: 8, maxR: 48, col: meta.color, age: 0, life: 0.3 });
         } else {
-          p.energy = Math.min(100, p.energy + (pk.kind === "energy" ? 8 : 4));
-          if (pk.kind === "energy") p.shield = Math.min(p.maxShield, p.shield + 1);
+          p.energy = Math.min(100, p.energy + (pk.kind === "energy" ? 10 : 5));
+          if (pk.kind === "energy") p.shield = Math.min(p.maxShield, p.shield + 2);
         }
         state.pickups.splice(i, 1);
       } else if (pk.y > viewH + 30) {

@@ -156,7 +156,7 @@ export function fireWeaponVolley(weapon, state) {
   const px = state.player.x;
   const py = state.player.y - 24;
   const elemType = weapon?.type || "pulse";
-  const basePower = Math.max(6, ((weapon?.damage || 10) + (state.bonusDamage || 0)) * 0.68);
+  const basePower = Math.max(7, ((weapon?.damage || 10) + (state.bonusDamage || 0)) * 0.75);
   const boostMult = (state.hasFlameBuff ? 1.25 : 1) * (state.overdriveLeft > 0 ? 1.32 : 1);
   const firstCrit = !!state.firstCritReady;
   if (firstCrit) state.firstCritReady = false;
@@ -487,9 +487,9 @@ export function spawnBossPattern(boss, state, patternIdx) {
   const px = state.player.x;
   const py = state.player.y;
   const col = boss.bulletColor || "#f43f5e";
-  const tierMult = boss.difficulty === "extreme" ? 1.32 : boss.difficulty === "hard" ? 1.18 : 1.08;
-  const speed = (220 + Math.min(100, (boss.wave || 1) * 16)) * tierMult;
-  const dmg = Math.max(22, boss.bulletDamage || 24);
+  const tierMult = boss.difficulty === "extreme" ? 1.28 : boss.difficulty === "hard" ? 1.15 : 1.05;
+  const speed = (198 + Math.min(82, (boss.wave || 1) * 12)) * tierMult;
+  const dmg = Math.min(30, Math.max(14, boss.bulletDamage || 18));
   const mode = patternIdx % 5;
 
   if (mode === 0) {
@@ -572,43 +572,46 @@ export function spawnBossPattern(boss, state, patternIdx) {
   }
   if (patternIdx % 2 === 1) {
     // Boss weaves in timed red mines & curving homing boomerang blades
+    const hazDmg = Math.min(36, Math.round(dmg * 1.2));
     state.enemyMines.push({
       x: Math.max(46, Math.min(340, px + (Math.random() - 0.5) * 90)),
-      y: by + 16, vy: 118, vx: 0, hp: 44, maxHp: 44, timer: 2.75, radius: 16, damage: Math.round(dmg * 1.38)
+      y: by + 16, vy: 114, vx: 0, hp: 40, maxHp: 40, timer: 2.85, radius: 16, damage: hazDmg
     });
     const sides = boss.enraged ? [-1, 1] : [patternIdx % 4 === 1 ? -1 : 1];
     sides.forEach((s) => {
       state.enemyBoomerangs.push({
-        x: bx + s * 34, y: by + 10, vx: s * 130, vy: 215, phase: "out",
-        outLeft: 0.36, huntLeft: boss.enraged ? 2.65 : 2.3, speed: boss.enraged ? 260 : 240,
-        hp: 38, maxHp: 38, radius: 13, damage: Math.round(dmg * 1.15), age: 0, trail: []
+        x: bx + s * 34, y: by + 10, vx: s * 120, vy: 205, phase: "out",
+        outLeft: 0.36, huntLeft: boss.enraged ? 2.5 : 2.2, speed: boss.enraged ? 240 : 225,
+        hp: 36, maxHp: 36, radius: 13, damage: hazDmg, age: 0, trail: []
       });
     });
   }
 }
 
 export function spawnTacticalEnemy(state, kind, x, y, wScale, enemyType, enemyAtk) {
+  const regularDmg = Math.min(26, Math.max(12, Math.round(8 + enemyAtk * 0.62)));
+  const hazardDmg = Math.min(36, Math.max(18, Math.round(12 + enemyAtk * 0.85)));
   if (kind === "shielder") {
     state.enemies.push({
-      kind: "shielder", sprite: "cruiser", hp: Math.round(235 * wScale), maxHp: Math.round(235 * wScale),
-      shield: 0, wallHp: Math.round(230 * wScale), wallMaxHp: Math.round(230 * wScale),
+      kind: "shielder", sprite: "cruiser", hp: Math.round(205 * wScale), maxHp: Math.round(205 * wScale),
+      shield: 0, wallHp: Math.round(195 * wScale), wallMaxHp: Math.round(195 * wScale),
       x, y: -75, homeX: x, homeY: y, radius: 30, type: enemyType,
-      shootCd: 1.75, blinkState: "idle", phase: Math.random() * 3, hitFlash: 0,
-      damage: Math.max(20, Math.round(enemyAtk * 1.55))
+      shootCd: 1.9, blinkState: "idle", phase: Math.random() * 3, hitFlash: 0,
+      damage: regularDmg
     });
   } else if (kind === "bomber") {
     state.enemies.push({
-      kind: "bomber", sprite: "drone", hp: Math.round(170 * wScale), maxHp: Math.round(170 * wScale),
+      kind: "bomber", sprite: "drone", hp: Math.round(148 * wScale), maxHp: Math.round(148 * wScale),
       shield: 0, x, y: -60, homeX: x, homeY: y, radius: 24, type: enemyType,
-      shootCd: 1.55, blinkState: "idle", phase: Math.random() * 3, hitFlash: 0,
-      damage: Math.max(26, Math.round(enemyAtk * 1.9))
+      shootCd: 1.75, blinkState: "idle", phase: Math.random() * 3, hitFlash: 0,
+      damage: hazardDmg
     });
   } else if (kind === "boomer") {
     state.enemies.push({
-      kind: "boomer", sprite: "drone", hp: Math.round(180 * wScale), maxHp: Math.round(180 * wScale),
+      kind: "boomer", sprite: "drone", hp: Math.round(155 * wScale), maxHp: Math.round(155 * wScale),
       shield: 0, x, y: -60, homeX: x, homeY: y, radius: 24, type: enemyType,
-      shootCd: 1.65, blinkState: "idle", phase: Math.random() * 3, hitFlash: 0,
-      damage: Math.max(24, Math.round(enemyAtk * 1.75))
+      shootCd: 1.85, blinkState: "idle", phase: Math.random() * 3, hitFlash: 0,
+      damage: hazardDmg
     });
   }
 }

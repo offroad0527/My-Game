@@ -584,7 +584,7 @@
 
   function showShipyard(ctx, applyEventHeader, setTitleState, setDescState, setFinishLabelKey, openKind = "飞船工坊") {
     const {
-      $, t, sfx, sdk, C, getJourney, getMaterials, getShipUnlocked, getShipLoadout,
+      $, t, sfx, sdk, C, resolveParams, getJourney, getMaterials, getShipUnlocked, getShipLoadout,
       getStars, addStars, getResName, getResCount, spendResCost, formatCost, formatMissingCost,
       getHomePerks, getCurrentBoss, getAlienPartBonus, grantAlienVictoryPart,
       getPlayerCombatPower, getBossCombatPower,
@@ -821,8 +821,8 @@
       const repairCardCount = Math.max(0, journey.cards?.repair || 0);
       const overdriveActive = (journey.buffs.overchargeAtk || 0) >= 5 && !!journey.buffs.firstStrikeCrit;
       const hpMult = journey.shipDamaged ? 0.8 : 1;
-      const totalHp = Math.round((eqHull.hp + (perks.bonusHp || 0)) * 2.1 * hpMult);
-      const totalShield = Math.round((8 + (eqEngine.speed || 2) + (perks.bonusShield || 0) + (journey.buffs.challengeShield || 0) + (journey.buffs.glitchGuard ? 15 : 0) + (journey.buffs.fruitPower ? 6 : 0)) * 1.8);
+      const totalHp = Math.round((eqHull.hp + (perks.bonusHp || 0)) * 2.75 * hpMult);
+      const totalShield = Math.round((8 + (eqEngine.speed || 2) + (perks.bonusShield || 0) + (journey.buffs.challengeShield || 0) + (journey.buffs.glitchGuard ? 15 : 0) + (journey.buffs.fruitPower ? 6 : 0)) * 2.3);
       const totalAtk = eqWeapon.damage + (perks.bonusDamage || 0) + (journey.buffs.overchargeAtk || 0) + (journey.buffs.fruitPower ? 4 : 0);
 
       let drawerHtml = "";
@@ -917,10 +917,10 @@
       const pendingMod = pendingInstallId ? shipModules.find(m => m.id === pendingInstallId) : null;
       const shipMarkup = window.SHIP_VISUALS?.renderHangarShipMarkup
         ? window.SHIP_VISUALS.renderHangarShipMarkup({ loadout: shipLoadout, modules: shipModules, damaged: !!journey.shipDamaged, tempMashup: journey.tempMashup, highlightSlot: pendingMod?.slot || null })
-        : '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v39" draggable="false" alt="">';
+        : '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v40" draggable="false" alt="">';
       const floatingPieceHtml = pendingMod && !activeDrawer
-        ? '<div class="hangar-floating-piece" id="hangar-floating-piece" data-floating-equip="' + pendingMod.id + '">' +
-            '<span>' + pendingMod.emoji + '</span><b>' + t(pendingMod.name) + '</b><small>✋ ' + t("拖到战机挂点") + '</small>' +
+        ? '<div class="hangar-floating-piece" id="hangar-floating-piece" data-floating-equip="' + pendingMod.id + '" title="' + t(pendingMod.name) + '">' +
+            '<span class="hangar-floating-icon">' + pendingMod.emoji + '</span>' +
             '<button type="button" class="hangar-floating-cancel" id="hangar-cancel-pending" aria-label="' + t("取消") + '">✕</button>' +
           '</div>'
         : "";
@@ -938,7 +938,7 @@
 
       c.innerHTML =
         '<div class="hangar25d-shell" style="--ship-aura:' + (eqWeaponElem.color || "#38bdf8") + '">' +
-          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v39" draggable="false" alt="">' +
+          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v40" draggable="false" alt="">' +
           '<div class="hangar25d-vignette"></div>' +
           '<header class="hangar25d-top">' +
             '<div class="hangar25d-boss-pill">' +
@@ -1043,7 +1043,7 @@
               shipDrop.classList.add("is-awaiting-drop");
               ghost = document.createElement("div");
               ghost.className = "hangar-drag-ghost";
-              ghost.textContent = mod.emoji + " " + t(mod.name);
+              ghost.textContent = mod.emoji;
               document.body.appendChild(ghost);
             }
             if (!dragging) return;

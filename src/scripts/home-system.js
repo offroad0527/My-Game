@@ -160,7 +160,7 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v39" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v40" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';
@@ -593,7 +593,7 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v39" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v40" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';
