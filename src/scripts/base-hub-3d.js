@@ -1,5 +1,5 @@
 /* Fullscreen Interactive 2.5D Star Base Harbor: seamless illustrated diorama + clickable facilities & orbiting planet gems. */
-import { t } from "./i18n.js?v=cg-v35";
+import { t } from "./i18n.js?v=cg-v36";
 
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
 
@@ -20,7 +20,7 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
     '<div class="base3d-wrap">' +
       '<div class="base25d-host" id="base25d-host">' +
         '<div class="base25d-stage" id="base25d-stage">' +
-          '<img class="base25d-art" src="assets/base-starport-bg.jpg?v=cg-v35" draggable="false" alt="">' +
+          '<img class="base25d-art" src="assets/base-starport-bg.jpg?v=cg-v36" draggable="false" alt="">' +
           '<canvas class="base25d-fx" id="base25d-fx"></canvas>' +
           '<div class="base25d-nodes" id="base25d-nodes"></div>' +
         '</div>' +
@@ -91,7 +91,7 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
         `<button type="button" class="base25d-fac-btn${isAct ? " is-active" : ""}" data-fac="${fac.id}" ` +
           `style="left:${(fac.x * 100).toFixed(2)}%;top:${(fac.y * 100).toFixed(2)}%;z-index:${Math.round(fac.y * 100)}">` +
           `<span class="base25d-fac-shadow"></span>` +
-          `<img class="base25d-fac-img" src="${fac.file}?v=cg-v35" style="--fac-w:${fac.w}px;--fac-h:${fac.h}px" draggable="false" alt="">` +
+          `<img class="base25d-fac-img" src="${fac.file}?v=cg-v36" style="--fac-w:${fac.w}px;--fac-h:${fac.h}px" draggable="false" alt="">` +
           `<span class="base25d-fac-tag">${tFn(fac.label)}${lvTag ? `<em>${lvTag}</em>` : ""}</span>` +
         `</button>`
       );
@@ -162,18 +162,22 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
   function openFacility(facId) {
     (sound || sfx)("click");
     if (facId === "forge") {
+      ctx.setReturnBaseTab?.("hub");
       onClose?.({ nextAction: () => ctx.openWorkshopForModule?.(null) });
       return;
     }
     if (facId === "hangar") {
+      ctx.setReturnBaseTab?.("hub");
       onClose?.({ nextAction: () => ctx.open?.("飞船工坊", 0) });
       return;
     }
     if (facId === "arcade") {
+      ctx.setReturnBaseTab?.("hub");
       onClose?.({ nextAction: () => ctx.openHomeDiceArcade?.() });
       return;
     }
     if (facId === "plaza") {
+      ctx.setReturnBaseTab?.("hub");
       onClose?.({ nextAction: () => ctx.openHomeDecor3D?.(true) });
       return;
     }
@@ -203,6 +207,7 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
 
   exitBtn.onclick = () => {
     (sound || sfx)("click");
+    ctx.setReturnBaseTab?.(null);
     onClose?.({ nextAction: null });
   };
 

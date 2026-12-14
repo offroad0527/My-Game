@@ -276,9 +276,12 @@
     const closeWorkshop = () => {
       ctx.getSalvageView?.()?.dispose?.(); ctx.setSalvageView?.(null);
       getMashupStage()?.dispose?.(); setMashupStage(null);
-      ctx.closeEventOverlay();
-      const idleHint = getIdleBoardHint();
-      setBoardMessage(idleHint.key, idleHint.params);
+      if (ctx.returnToOrigin) ctx.returnToOrigin();
+      else {
+        ctx.closeEventOverlay();
+        const idleHint = getIdleBoardHint();
+        setBoardMessage(idleHint.key, idleHint.params);
+      }
     };
     $("workshop-close-btn").onclick = closeWorkshop;
     $("workshop-hangar-btn").onclick = () => {
@@ -354,7 +357,7 @@
                 '<p>' + salvageResult.summaryText + '</p>' +
                 '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">' +
                   '<button id="salvage-back-workshop" class="primary-button">🔧 ' + t("返回制造工坊") + '</button>' +
-                  '<button id="salvage-back-map" class="item-choice">✕ ' + t("返回星图") + '</button>' +
+                  '<button id="salvage-back-map" class="item-choice">✕ ' + t(ctx.getReturnBaseTab?.() ? "返回基地" : "返回星图") + '</button>' +
                 '</div>' +
               '</div>' +
             '</div>';
@@ -393,7 +396,7 @@
       if (tabForge) { tabForge.textContent = "🔨 " + t("锻造"); tabForge.classList.toggle("is-active", activeTab === "forge"); }
       if (tabTools) { tabTools.textContent = "🧰 " + t("工具"); tabTools.classList.toggle("is-active", activeTab === "tools"); }
       if (hangarBtn) hangarBtn.textContent = "🚀 " + t("停机坪");
-      if (closeBtn) closeBtn.textContent = "✕ " + t("返回");
+      if (closeBtn) closeBtn.textContent = "✕ " + t(ctx.getReturnBaseTab?.() ? "返回基地" : "返回");
 
       const body = $("workshop-body");
       if (!body) return;
@@ -597,9 +600,12 @@
     const closeHangar = () => {
       sfx("click");
       card?.classList.remove("is-fullscreen-3d", "is-hangar-3d");
-      ctx.closeEventOverlay?.();
-      const idleHint = ctx.getIdleBoardHint?.();
-      if (idleHint) setBoardMessage(idleHint.key, idleHint.params);
+      if (ctx.returnToOrigin) ctx.returnToOrigin();
+      else {
+        ctx.closeEventOverlay?.();
+        const idleHint = ctx.getIdleBoardHint?.();
+        if (idleHint) setBoardMessage(idleHint.key, idleHint.params);
+      }
     };
 
     function buildEncounterConfig(mode, planetId, floorNum) {
@@ -870,7 +876,7 @@
 
       c.innerHTML =
         '<div class="hangar25d-shell" style="--ship-aura:' + (eqWeaponElem.color || "#38bdf8") + '">' +
-          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v35" draggable="false" alt="">' +
+          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v36" draggable="false" alt="">' +
           '<div class="hangar25d-vignette"></div>' +
           '<header class="hangar25d-top">' +
             '<div class="hangar25d-boss-pill">' +
@@ -880,7 +886,7 @@
               '</div>' +
               '<small>' + (elemMeta[boss.type]?.icon || "🛸") + ' ' + elemName(boss.type) + ' · ⭐ ' + t("弱点：{weak}", { weak: elemName(boss.weak) }) + ' · ' + (th.alertActive ? t("🚨 已抵近！") : t("剩 {steps} 步", { steps: th.stepsLeft })) + '</small>' +
             '</div>' +
-            '<button type="button" id="hangar-close-btn" class="hud3d-ghost-btn">✕ ' + t("返回") + '</button>' +
+            '<button type="button" id="hangar-close-btn" class="hud3d-ghost-btn">✕ ' + t(ctx.getReturnBaseTab?.() ? "返回基地" : "返回") + '</button>' +
           '</header>' +
           '<main class="hangar25d-stage">' +
             '<svg class="hangar25d-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
@@ -891,7 +897,7 @@
             '<div class="hangar25d-ship-center">' +
               '<div class="hangar25d-ship-aura"></div>' +
               '<button type="button" class="hangar25d-ship-btn" data-hangar-drawer="status" aria-label="' + t("查看飞船状态") + '">' +
-                '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v35" draggable="false" alt="">' +
+                '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v36" draggable="false" alt="">' +
               '</button>' +
               '<button type="button" class="hangar25d-status-pill' + (activeDrawer === "status" ? " is-selected" : "") + '" data-hangar-drawer="status">' +
                 '📊 ' + t("飞船状态") + ' · 🛡️' + totalHp + ' ⚡' + (eqEngine.speed || 2) + ' 🔥' + totalAtk +

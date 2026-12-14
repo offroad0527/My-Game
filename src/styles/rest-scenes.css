@@ -339,24 +339,26 @@
 .workshop3d-topbar{
   position:absolute;
   top:max(8px,env(safe-area-inset-top));
-  left:10px;
-  right:10px;
+  left:8px;
+  right:8px;
   z-index:12;
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:8px;
+  flex-wrap:nowrap;
+  gap:4px;
   pointer-events:none;
 }
 .workshop3d-topbar>*{pointer-events:auto}
-.workshop3d-tabs{display:inline-flex;gap:6px;flex-wrap:wrap}
+.workshop3d-tabs{display:inline-flex;gap:4px;flex-wrap:nowrap;min-width:0}
 .workshop3d-tab{
   border:1px solid rgba(186,219,245,.28);
   border-radius:10px;
-  background:rgba(13,26,44,.75);
+  background:rgba(13,26,44,.78);
   color:#d0e2f7;
-  padding:6px 11px;
+  padding:5px 9px;
   font:700 11px inherit;
+  white-space:nowrap;
   cursor:pointer;
 }
 .workshop3d-tab.is-active{

@@ -1,5 +1,5 @@
 /**
- * Fullscreen 2.5D Illustrated Coastal Tide Hunt Scene (cg-v35).
+ * Fullscreen 2.5D Illustrated Coastal Tide Hunt Scene (cg-v36).
  * Illustrated sandy cove with animated rising surf tide, 11 buried treasure mounds,
  * grumpy smoking alarm clock cameo, 5-trash ocean cleanup mission, and tap/WASD explorer.
  */
@@ -37,11 +37,12 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
   container.innerHTML =
     '<div class="scene3d-shell coast-3d-wrap exp25d-shell" data-eco="0" data-dug="0">' +
       '<div class="exp25d-stage" id="coast-stage">' +
-        '<img class="exp25d-bg" src="assets/explore/coast-bay-bg.jpg?v=cg-v35" draggable="false" alt="">' +
+        '<img class="exp25d-bg" src="assets/explore/coast-bay-bg.jpg?v=cg-v36" draggable="false" alt="">' +
         '<canvas class="exp25d-fx is-tide-layer" id="coast-fx"></canvas>' +
         '<div class="exp25d-entities" id="coast-entities"></div>' +
+        '<div class="exp25d-entities coast25d-hazards" id="coast-hazards"></div>' +
         '<div class="exp25d-explorer" id="coast-player">' +
-          '<img src="assets/props/explorer.png?v=cg-v35" draggable="false" alt="">' +
+          '<img src="assets/props/explorer.png?v=cg-v36" draggable="false" alt="">' +
         '</div>' +
       '</div>' +
       '<div class="hud3d-top">' +
@@ -61,6 +62,7 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
   const wrap = container.querySelector(".coast-3d-wrap");
   const stageEl = wrap.querySelector("#coast-stage");
   const entitiesEl = wrap.querySelector("#coast-entities");
+  const hazardsEl = wrap.querySelector("#coast-hazards");
   const playerEl = wrap.querySelector("#coast-player");
   const fxCanvas = wrap.querySelector("#coast-fx");
   const fCtx = fxCanvas.getContext("2d");
@@ -76,11 +78,17 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
   const foundParts = [];
   let elapsedTideMs = 0;
   let closed = false, rafId = 0;
-  let statusState = { key: "退潮露出 11 处可疑凸起，涨潮淹没前点击下方撤离即可带走全部战利品。" };
-  let bannerState = { key: "点击沙滩任意位置跑过去挖掘半埋宝物！" };
+  let statusState = { key: "退潮露出宝藏与巡逻海怪：踩发光「震荡海螺」可震晕海怪，涨潮前带宝撤离！" };
+  let bannerState = { key: "小心巡逻海怪！趁空档挖宝，踩震荡海螺可震晕海怪！" };
   const keysDown = new Set();
 
-  const player = { x: 50, y: 74, tx: 50, ty: 74, facing: 1, stunUntil: 0, targetAnchorId: null, targetTrashId: null };
+  const player = { x: 50, y: 74, tx: 50, ty: 74, facing: 1, stunUntil: 0, invulnUntil: 0, targetAnchorId: null, targetTrashId: null, targetConch: false };
+  const seaMonsters = [
+    { id: 0, icon: "🦀", x: 26, y: 42, minX: 18, maxX: 82, dir: 1, spd: 16.5, stunUntil: 0 },
+    { id: 1, icon: "🐙", x: 74, y: 60, minX: 20, maxX: 80, dir: -1, spd: 13.5, stunUntil: 0 }
+  ];
+  const conch = { x: 34, y: 56, ready: true, respawnAt: 0 };
+  const shockwaves = [];
   const particles = [], popups = [], critters = [];
   const gulls = [
     { x: 15, y: 12, sp: 8, ph: 0 },
@@ -115,7 +123,20 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
         `<span class="exp25d-ring is-eco"></span><b>${it.icon}</b>` +
       `</button>`
     ).join("");
-    entitiesEl.innerHTML = ancHtml + trHtml;
+    const conchHtml = conch.ready
+      ? `<button type="button" class="exp25d-entity exp25d-node coast25d-conch" data-c-conch="1" style="left:${conch.x}%;top:${conch.y}%">` +
+          `<span class="exp25d-ring is-conch"></span><b>🐚⚡</b>` +
+        `</button>`
+      : "";
+    entitiesEl.innerHTML = ancHtml + trHtml + conchHtml;
+  }
+
+  function renderMonstersDom() {
+    hazardsEl.innerHTML = seaMonsters.map((m) =>
+      `<div class="exp25d-entity coast25d-monster" data-c-monster="${m.id}" style="left:${m.x}%;top:${m.y}%">` +
+        `<span class="coast25d-danger-ring"></span><b>${m.icon}</b><em class="coast25d-stun-tag" hidden>💫</em>` +
+      `</div>`
+    ).join("");
   }
 
   function refreshDomHud() {
@@ -290,11 +311,28 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
     refreshDomHud();
   }
 
-  function finishHunt(success, reasonKey, reasonParams = undefined) {
+  function triggerConch(now = performance.now()) {
+    if (!conch.ready || closed) return;
+    conch.ready = false;
+    conch.respawnAt = now + 7000;
+    const sw = Math.max(1, stageEl.clientWidth), sh = Math.max(1, stageEl.clientHeight);
+    shockwaves.push({ x: (conch.x / 100) * sw, y: (conch.y / 100) * sh, r: 8, maxR: Math.max(sw, sh) * 0.48, life: 1.0 });
+    seaMonsters.forEach((m) => { m.stunUntil = now + 3500; });
+    sfx("shield");
+    emitSand(conch.x, conch.y, "#38bdf8", 14);
+    addPopup(conch.x, conch.y, t("🌊⚡ 震晕海怪 3.5s!"), "#7dd3fc");
+    bannerState = { key: "🐚 震荡海螺触发！海怪全员晕眩 3.5 秒，趁现在抓紧挖宝！" };
+    statusState = { key: "海螺声波已击晕巡逻海怪，海螺将在 7 秒后重新充能。" };
+    renderEntitiesDom();
+    refreshDomHud();
+  }
+
+  function finishHunt(success, reasonKey, reasonParams = undefined, emptyRetreat = false) {
     if (closed) return;
     dispose();
     onResult({
       success,
+      emptyRetreat,
       wires,
       gears,
       stars: bonusStars + ecoStars,
@@ -307,12 +345,18 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
 
   const onStageClick = (e) => {
     if (!active || closed || performance.now() < player.stunUntil) return;
+    const cBtn = e.target.closest?.("[data-c-conch]");
+    if (cBtn && conch.ready) {
+      if (Math.hypot(player.x - conch.x, player.y - conch.y) < 10) triggerConch();
+      else { player.tx = conch.x; player.ty = conch.y; player.targetConch = true; player.targetTrashId = null; player.targetAnchorId = null; }
+      return;
+    }
     const tBtn = e.target.closest?.("[data-c-trash]");
     if (tBtn) {
       const it = trashItems.find((x) => x.id === Number(tBtn.dataset.cTrash));
       if (it && !it.picked) {
         if (Math.hypot(player.x - it.x, player.y - it.y) < 10) pickTrash(it);
-        else { player.tx = it.x; player.ty = it.y; player.targetTrashId = it.id; player.targetAnchorId = null; }
+        else { player.tx = it.x; player.ty = it.y; player.targetTrashId = it.id; player.targetAnchorId = null; player.targetConch = false; }
       }
       return;
     }
@@ -321,7 +365,7 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
       const anc = anchors.find((x) => x.id === Number(aBtn.dataset.cAnchor));
       if (anc && !anc.dug) {
         if (Math.hypot(player.x - anc.x, player.y - anc.y) < 10) digAnchor(anc);
-        else { player.tx = anc.x; player.ty = anc.y; player.targetAnchorId = anc.id; player.targetTrashId = null; }
+        else { player.tx = anc.x; player.ty = anc.y; player.targetAnchorId = anc.id; player.targetTrashId = null; player.targetConch = false; }
       }
       return;
     }
@@ -330,6 +374,7 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
     player.ty = Math.max(28, Math.min(82, ((e.clientY - r.top) / r.height) * 100));
     player.targetAnchorId = null;
     player.targetTrashId = null;
+    player.targetConch = false;
   };
   stageEl.addEventListener("click", onStageClick);
 
@@ -342,6 +387,12 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
 
   wrap.querySelector("#coast-evac").onclick = () => {
     if (ecoActive || closed) return;
+    const totalLoot = wires + gears + bonusStars + ecoStars + foundParts.length;
+    if (totalLoot <= 0) {
+      sfx("click");
+      finishHunt(false, "空手撤离海岸，本次未挖掘任何宝物或带回战利品。", undefined, true);
+      return;
+    }
     sfx("victory");
     finishHunt(true, "赶在涨潮前安全撤离！带走导线 ×{wires}、齿轮 ×{gears}、星币 +{stars}。", {
       wires, gears, stars: bonusStars + ecoStars
@@ -381,6 +432,14 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
       }
     }
 
+    if (active && !conch.ready && now >= conch.respawnAt) {
+      conch.ready = true;
+      conch.x = 26 + Math.random() * 48;
+      conch.y = 48 + Math.random() * 20;
+      addPopup(conch.x, conch.y, "🐚⚡", "#7dd3fc");
+      renderEntitiesDom();
+    }
+
     if (active && now >= player.stunUntil) {
       let kx = 0, ky = 0;
       if (keysDown.has("ArrowLeft") || keysDown.has("KeyA")) kx -= 1;
@@ -391,7 +450,7 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
         const len = Math.hypot(kx, ky) || 1;
         player.tx = Math.max(12, Math.min(88, player.x + (kx / len) * 6));
         player.ty = Math.max(28, Math.min(82, player.y + (ky / len) * 6));
-        player.targetAnchorId = null; player.targetTrashId = null;
+        player.targetAnchorId = null; player.targetTrashId = null; player.targetConch = false;
       }
       const dx = player.tx - player.x, dy = player.ty - player.y;
       const dist = Math.hypot(dx, dy);
@@ -401,7 +460,10 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
         player.y += (dy / dist) * step;
         if (Math.abs(dx) > 0.2) player.facing = dx >= 0 ? 1 : -1;
       } else {
-        if (player.targetTrashId !== null) {
+        if (player.targetConch) {
+          player.targetConch = false;
+          if (conch.ready) triggerConch(now);
+        } else if (player.targetTrashId !== null) {
           const it = trashItems.find((q) => q.id === player.targetTrashId);
           player.targetTrashId = null;
           if (it && !it.picked) pickTrash(it);
@@ -411,12 +473,50 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
           if (anc && !anc.dug) digAnchor(anc);
         }
       }
+      if (conch.ready && Math.hypot(player.x - conch.x, player.y - conch.y) < 7.5) triggerConch(now);
       for (const it of trashItems) if (!it.picked && Math.hypot(player.x - it.x, player.y - it.y) < 7.5) pickTrash(it);
       if (!ecoActive) {
         for (const anc of anchors) if (!anc.dug && Math.hypot(player.x - anc.x, player.y - anc.y) < 7.5) digAnchor(anc);
       }
     }
 
+    if (active) {
+      seaMonsters.forEach((m) => {
+        const stunned = now < m.stunUntil;
+        if (!stunned) {
+          m.x += m.dir * m.spd * dt;
+          if (m.x <= m.minX) { m.x = m.minX; m.dir = 1; }
+          if (m.x >= m.maxX) { m.x = m.maxX; m.dir = -1; }
+        }
+        const el = hazardsEl.querySelector(`[data-c-monster="${m.id}"]`);
+        if (el) {
+          el.style.left = `${m.x.toFixed(2)}%`;
+          el.style.top = `${m.y.toFixed(2)}%`;
+          el.classList.toggle("is-stunned", stunned);
+          const tag = el.querySelector(".coast25d-stun-tag");
+          if (tag) tag.hidden = !stunned;
+        }
+        if (!ecoActive && !stunned && now >= player.invulnUntil && Math.hypot(player.x - m.x, player.y - m.y) < 8.5) {
+          player.stunUntil = now + 750;
+          player.invulnUntil = now + 2000;
+          player.y = Math.min(82, player.y + 7);
+          player.tx = player.x;
+          player.ty = player.y;
+          sfx("error");
+          emitSand(player.x, player.y, "#fb7185", 14);
+          let dropTxt = "💥!";
+          if (wires > 0) { wires--; dropTxt = "💥 -1 ⚡"; }
+          else if (gears > 0) { gears--; dropTxt = "💥 -1 ⚙️"; }
+          else if (bonusStars > 0) { bonusStars--; dropTxt = "💥 -1 ★"; }
+          addPopup(player.x, player.y, dropTxt, "#fda4af");
+          bannerState = { key: "⚠️ 撞上巡逻海怪！被击退震落战利品！" };
+          statusState = { key: "躲开海怪红圈，或踩亮蓝色「震荡海螺」击晕海怪再挖宝！" };
+          refreshDomHud();
+        }
+      });
+    }
+
+    playerEl.classList.toggle("is-invuln", now < player.invulnUntil);
     playerEl.style.left = `${player.x.toFixed(2)}%`;
     playerEl.style.top = `${player.y.toFixed(2)}%`;
     playerEl.style.setProperty("--facing", String(player.facing));
@@ -485,6 +585,21 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
       }
     }
 
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const wv = shockwaves[i];
+      wv.r += (wv.maxR - wv.r) * 0.14 + 4;
+      wv.life -= 0.032;
+      if (wv.life <= 0) { shockwaves.splice(i, 1); continue; }
+      fCtx.save();
+      fCtx.globalAlpha = Math.max(0, wv.life * 0.8);
+      fCtx.strokeStyle = "#38bdf8";
+      fCtx.lineWidth = 3.5;
+      fCtx.beginPath();
+      fCtx.arc(wv.x, wv.y, wv.r, 0, Math.PI * 2);
+      fCtx.stroke();
+      fCtx.restore();
+    }
+
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx; p.y += p.vy; p.vy += 0.08; p.life -= 0.032;
@@ -534,22 +649,23 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
     overlaySlot.innerHTML = "";
     bottomHud.hidden = false;
     renderEntitiesDom();
+    renderMonstersDom();
     refreshDomHud();
   }
 
-  function showIntroOverlay({ statusText, onStart, onBack }) {
+  function showIntroOverlay({ statusText, onStart, onBack, backLabel = "返回浮岛" }) {
     bottomHud.hidden = true;
     overlaySlot.innerHTML =
       '<div class="prep3d-backdrop">' +
         '<div class="prep3d-sheet">' +
           '<div class="forest-season-badge">🌊 ' + t("海岸 · 区域探索") + '</div>' +
           '<h3>' + t("海岸潮汐寻宝") + '</h3>' +
-          '<p>' + t("消耗 1 体力趁退潮翻找导线与漂流零件，务必在涨潮淹没前携带战利品撤离。") + '</p>' +
+          '<p>' + t("消耗 1 体力趁退潮翻找导线与漂流零件；躲避巡逻海怪，踩亮「震荡海螺」可击晕它们，涨潮前带走战利品撤离。") + '</p>' +
           '<p>' + t("每圈首次落点仍额外获得 1 个区域材料。") + '</p>' +
           '<p id="region-status" style="color:#ffd19c">' + (statusText || "") + '</p>' +
           '<div class="prep3d-actions">' +
             '<button id="start-region" class="primary-button">' + t("开始探索 · ⚡1") + '</button>' +
-            '<button id="coast-back-intro" class="hud3d-ghost-btn">' + t("返回浮岛") + '</button>' +
+            '<button id="coast-back-intro" class="hud3d-ghost-btn">' + t(backLabel) + '</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -569,6 +685,7 @@ function mount({ container, partsPool = [], onResult, startPaused = false }) {
   }
 
   renderEntitiesDom();
+  renderMonstersDom();
   if (startPaused) bottomHud.hidden = true;
   else startHunt();
   rafId = requestAnimationFrame(animate);

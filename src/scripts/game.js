@@ -26,7 +26,7 @@ const shipUnlocked = new Set(["hull-basic", "engine-basic", "weapon-basic"]);
 let shipLoadout = { 船体: "hull-basic", 引擎: "engine-basic", 武器: "weapon-basic", 外挂: null }, battleCount = 0;
 const previewMode = new URLSearchParams(location.search).get("preview") === "1";
 const SAVE_KEY = previewMode ? "拆拆奇遇试玩存档-v1" : "拆拆奇遇存档-v1";
-let guideRegions = new Set(), guideCraftedTool = false, guideUsedTool = false, isMoving = false;
+let guideRegions = new Set(), guideCraftedTool = false, guideUsedTool = false, isMoving = false, returnBaseTab = null;
 const J = window.JOURNEY_RULES;
 const ORCHARD_CYCLE_MS = window.HOME_SYSTEM?.ORCHARD_CYCLE_MS || (10 * 60 * 1000);
 const getAlienPartBonus = () => {
@@ -799,7 +799,7 @@ function closeEventOverlay() {
   baseHubView?.dispose?.(); baseHubView = null;
   sdk?.gameplayStop?.();
   $("event-card").hidden = true; $("event-card").dataset.kind = "";
-  $("event-card").classList.remove("is-fullscreen-3d", "is-workshop-3d");
+  $("event-card").classList.remove("is-fullscreen-3d", "is-workshop-3d", "is-hangar-3d");
   $("event-content").innerHTML = "";
   activeEventRefresh = null;
   selected = null; saveGame(); tickJourney();
@@ -807,6 +807,17 @@ function closeEventOverlay() {
     const fx = pendingIslandEffect;
     pendingIslandEffect = null;
     window.ISLAND_MAP?.playEffect?.(fx);
+  }
+}
+
+function returnToOrigin() {
+  const back = returnBaseTab;
+  returnBaseTab = null;
+  closeEventOverlay();
+  if (back) openBaseHub3D(back === "hub" ? null : back);
+  else {
+    const idleHint = getIdleBoardHint();
+    setBoardMessage(idleHint.key, idleHint.params);
   }
 }
 
@@ -846,7 +857,8 @@ function getSystemCtx() {
     getTileLevel, getTileNextUpgrade, formatTileUpgradeCost, canAffordTileUpgrade, upgradeTileAt,
     getPlayerCombatPower, getBossCombatPower, getUnlockStage, getCurrentChapter, getActiveTileCount, getWaveMaxSteps,
     grantTacticalCard, renderInventory, renderGuide, renderCodex, renderTacticalCards, board, tickJourney, saveGame,
-    finish, closeEventOverlay, advanceThreatAfterTurn, playTacticalCard, playShieldCard, open,
+    finish, closeEventOverlay, returnToOrigin, getReturnBaseTab: () => returnBaseTab, setReturnBaseTab: (tab) => { returnBaseTab = tab || null; },
+    advanceThreatAfterTurn, playTacticalCard, playShieldCard, open,
     setActiveEventRefresh: (fn) => { activeEventRefresh = fn; }, setPendingIslandEffect: (fx) => { pendingIslandEffect = fx; },
     locateResource, setBoardMessage, getIdleBoardHint, showIslandCrash, runLeap,
     setMashupStage: (s) => { mashupStage = s; }, getMashupStage: () => mashupStage,
@@ -903,8 +915,13 @@ function openHomeDecor3D(returnToHome = true) {
       renderInventory();
       board();
       saveGame();
-      if (returnToHome) showHome(true);
-      else closeEventOverlay();
+      if (returnToHome || returnBaseTab) {
+        const back = returnBaseTab;
+        returnBaseTab = null;
+        openBaseHub3D(back && back !== "hub" ? back : null);
+      } else {
+        closeEventOverlay();
+      }
     }
   });
 }
@@ -953,6 +970,7 @@ function openWorkshopForModule(moduleId = null) {
 }
 
 function showHome(_canBuild = true, homeFb = null, decorFb = null, orchardFb = null) {
+  if (window.BASE_HUB_3D) { openBaseHub3D(null); return; }
   window.HOME_SYSTEM?.showHome(getSystemCtx(), homeFb, decorFb, orchardFb);
 }
 
@@ -1060,6 +1078,7 @@ function triggerInstantFloor(fSpec) {
 
 async function climbFloor(floorNum, { useTeleport = false } = {}) {
   if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+  returnBaseTab = null;
   const p = getActivePlanet();
   const st = getPlanetState(p.id);
   const f = Math.max(1, Math.min(p.floors, Math.floor(Number(floorNum) || 1)));
@@ -1330,7 +1349,7 @@ function open(k, floorOverride = null, openOpts = {}) {
   renderGuide(); saveGame();
 }
 
-$("ship-button").onclick = () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); open("飞船工坊"); };
+$("ship-button").onclick = () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; returnBaseTab = null; sfx("click"); open("飞船工坊"); };
 $("roll-button").onclick = async () => {
   if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return;
   await climbFloor(journey.highestFloor || 1, { useTeleport: false });
@@ -1339,7 +1358,7 @@ $("tower-up-btn")?.addEventListener("click", () => { if (isMoving) return; sfx("
 $("tower-down-btn")?.addEventListener("click", () => { if (isMoving) return; sfx("click"); panTower(-3); });
 $("tower-home-btn")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); open("家园"); });
 $("home-button")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); open("家园"); });
-$("explore-button")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return; sfx("click"); sdk?.gameplayStart?.(); exploreRegion(); });
+$("explore-button")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return; returnBaseTab = null; sfx("click"); sdk?.gameplayStart?.(); exploreRegion(); });
 
 window.addEventListener("island-home-selected", () => {
   if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return;
@@ -1348,13 +1367,14 @@ window.addEventListener("island-home-selected", () => {
 });
 window.addEventListener("island-threat-selected", () => {
   if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return;
-  sfx("click");
+  returnBaseTab = null; sfx("click");
   open("飞船工坊");
 });
 window.addEventListener("island-pavilion-selected", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); window.HUD_PANELS?.openHiddenPavilion?.(getSystemCtx()); });
 
 const enterPreviewTile = floorOrIndex => {
   if (isMoving || !$("event-card").hidden) return;
+  returnBaseTab = null;
   const f = Math.max(1, Number(floorOrIndex) || 1);
   journey.currentFloor = f;
   journey.highestFloor = Math.max(journey.highestFloor || 1, f);
@@ -1411,9 +1431,7 @@ $("finish-event").onclick = () => {
     journey.restUntil = 0; restView?.dispose(); restView = null;
   }
   sfx("click");
-  closeEventOverlay();
-  const idleHint = getIdleBoardHint();
-  setBoardMessage(idleHint.key, idleHint.params);
+  returnToOrigin();
 };
 
 loadGame(); loadJourney();

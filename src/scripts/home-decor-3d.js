@@ -10,6 +10,10 @@ function isHouseFootprint(x, z) {
   return Math.abs(x) <= 1.15 && Math.abs(z) <= 1.05;
 }
 
+function isInsideLawn(x, z) {
+  return (x / 3.4) ** 2 + (z / 2.35) ** 2 <= 1.0;
+}
+
 function snapCoord(v, min, max) {
   const snapped = Math.round(v / GRID_STEP) * GRID_STEP;
   return Math.max(min, Math.min(max, Number(snapped.toFixed(2))));
@@ -19,22 +23,23 @@ function cellKey(x, z) {
   return `${Math.round(x * 10)}_${Math.round(z * 10)}`;
 }
 
-// Project grid (x in [-3.6, 3.6], z in [-2.7, 2.7]) cleanly onto the 2.5D meadow lawn of decor-courtyard-bg.jpg
+// Project grid (x in [-2.7..2.7], z in [-1.8..1.8] inside oval meadow) onto decor-courtyard-bg.jpg
 function projectGridToPct(x, z) {
-  const depthScale = 1 + (z / 2.7) * 0.10;
-  const px = 0.5 + (x / 3.6) * 0.34 * depthScale;
-  const py = 0.492 + (z / 2.7) * 0.162;
-  return [Math.max(0.10, Math.min(0.90, px)), Math.max(0.28, Math.min(0.70, py)), depthScale];
+  const tZ = (z + 1.8) / 3.6;
+  const depthScale = 0.90 + tZ * 0.22;
+  const px = 0.5 + (x / 3.6) * 0.34 * (0.94 + tZ * 0.14);
+  const py = 0.515 + (z / 2.7) * 0.145;
+  return [Math.max(0.12, Math.min(0.88, px)), Math.max(0.32, Math.min(0.72, py)), depthScale];
 }
 
 function unprojectClientToGrid(clientX, clientY, stageRect) {
   const xn = (clientX - stageRect.left) / Math.max(1, stageRect.width);
   const yn = (clientY - stageRect.top) / Math.max(1, stageRect.height);
-  const zRaw = ((yn - 0.492) / 0.162) * 2.7;
-  const sz = snapCoord(zRaw, -2.7, 2.7);
-  const depthScale = 1 + (sz / 2.7) * 0.10;
-  const xRaw = ((xn - 0.5) / (0.34 * depthScale)) * 3.6;
-  const sx = snapCoord(xRaw, -3.6, 3.6);
+  const zRaw = ((yn - 0.515) / 0.145) * 2.7;
+  const sz = snapCoord(zRaw, -1.8, 1.8);
+  const tZ = (sz + 1.8) / 3.6;
+  const xRaw = ((xn - 0.5) / (0.34 * (0.94 + tZ * 0.14))) * 3.6;
+  const sx = snapCoord(xRaw, -2.7, 2.7);
   return { x: sx, z: sz };
 }
 
@@ -71,7 +76,7 @@ function mount({
   wrap.innerHTML =
     '<div class="decor25d-host" id="d25-host">' +
       '<div class="decor25d-stage" id="d25-stage">' +
-        '<img class="decor25d-art" src="assets/decor-courtyard-bg.jpg?v=cg-v35" draggable="false" alt="">' +
+        '<img class="decor25d-art" src="assets/decor-courtyard-bg.jpg?v=cg-v36" draggable="false" alt="">' +
         '<canvas class="decor25d-fx" id="d25-fx"></canvas>' +
         '<div class="decor25d-drop-ring" id="d25-ring" hidden></div>' +
         '<div class="decor25d-nodes" id="d25-nodes"></div>' +
@@ -140,26 +145,35 @@ function mount({
   }
 
   function canDropAt(x, z, excludeUid = null) {
-    if (x < -3.6 || x > 3.6 || z < -2.7 || z > 2.7) return false;
+    if (!isInsideLawn(x, z)) return false;
     if (isHouseFootprint(x, z)) return false;
     return !occupiedSet(excludeUid).has(cellKey(x, z));
   }
 
-  function findOpenCell() {
-    const preferred = [
-      [-1.8, 0.9], [1.8, 0.9], [-1.8, 0], [1.8, 0], [-2.7, 0.9], [2.7, 0.9],
-      [0, 1.8], [-0.9, 1.8], [0.9, 1.8], [-1.8, -0.9], [1.8, -0.9]
-    ];
-    for (const [px, pz] of preferred) {
-      if (canDropAt(px, pz)) return { x: px, z: pz };
-    }
+  function findOpenCell(nearX = 0, nearZ = 0.9) {
+    const candidates = [];
     for (const z of GRID_ROWS) {
       for (const x of GRID_COLS) {
-        if (canDropAt(x, z)) return { x, z };
+        if (canDropAt(x, z)) candidates.push({ x, z, d: Math.hypot(x - nearX, z - nearZ) });
       }
     }
-    return null;
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => a.d - b.d);
+    return { x: candidates[0].x, z: candidates[0].z };
   }
+
+  let migratedOutOfBounds = false;
+  journey.yardPlacements.forEach((p) => {
+    if (!isInsideLawn(p.x, p.z) || isHouseFootprint(p.x, p.z)) {
+      const open = findOpenCell(p.x, p.z);
+      if (open) {
+        p.x = open.x;
+        p.z = open.z;
+        migratedOutOfBounds = true;
+      }
+    }
+  });
+  if (migratedOutOfBounds) onUpdate?.();
 
   function calcProsperity() {
     return journey.yardPlacements.reduce((sum, p) => {
@@ -186,8 +200,8 @@ function mount({
     const homeHtml =
       `<div class="decor25d-cottage" style="left:${(hx * 100).toFixed(1)}%;top:${((hy - 0.02) * 100).toFixed(1)}%;z-index:${Math.round(hy * 100)}">` +
         `<span class="decor25d-shadow is-large"></span>` +
-        `<img class="decor25d-home-img" src="${homeImg}?v=cg-v35" draggable="false" alt="">` +
-        `<img class="decor25d-tinker-img" src="assets/props/explorer.png?v=cg-v35" draggable="false" alt="">` +
+        `<img class="decor25d-home-img" src="${homeImg}?v=cg-v36" draggable="false" alt="">` +
+        `<img class="decor25d-tinker-img" src="assets/props/explorer.png?v=cg-v36" draggable="false" alt="">` +
       `</div>`;
 
     const itemsHtml = journey.yardPlacements.map((p) => {
@@ -199,7 +213,7 @@ function mount({
         `<button type="button" class="decor25d-piece${isSel ? " is-selected" : ""}" data-uid="${p.uid}" ` +
           `style="left:${(px * 100).toFixed(2)}%;top:${(py * 100).toFixed(2)}%;z-index:${Math.round(py * 100) + 1};--d-scale:${sc.toFixed(2)}">` +
           `<span class="decor25d-shadow"></span>` +
-          `<img class="decor25d-item-img" src="assets/decor/${p.id}.png?v=cg-v35" style="transform:scaleX(${flipX})" draggable="false" alt="${t(meta?.name || p.id)}">` +
+          `<img class="decor25d-item-img" src="assets/decor/${p.id}.png?v=cg-v36" style="transform:scaleX(${flipX})" draggable="false" alt="${t(meta?.name || p.id)}">` +
         `</button>`
       );
     }).join("");
@@ -300,7 +314,7 @@ function mount({
         ? inStock.map((d) => {
             const cnt = journey.decorStock[d.id] || 0;
             return '<button type="button" class="decor3d-card" data-place-decor="' + d.id + '">' +
-              '<img class="decor25d-card-img" src="assets/decor/' + d.id + '.png?v=cg-v35" alt="">' +
+              '<img class="decor25d-card-img" src="assets/decor/' + d.id + '.png?v=cg-v36" alt="">' +
               '<b>' + t(d.name) + '</b><small>×' + cnt + ' · +' + d.prosperity + '</small>' +
             '</button>';
           }).join("")
@@ -338,7 +352,7 @@ function mount({
           : t("星币 ×{count}", { count: d.costStars });
         const canCraft = getStars() >= d.costStars && (!d.costMat || Object.entries(d.costMat).every(([k, n]) => getResCount(k) >= n));
         return '<button type="button" class="decor3d-card is-craft ' + (canCraft ? "" : "is-locked") + '" data-craft-decor="' + d.id + '">' +
-          '<img class="decor25d-card-img" src="assets/decor/' + d.id + '.png?v=cg-v35" alt="">' +
+          '<img class="decor25d-card-img" src="assets/decor/' + d.id + '.png?v=cg-v36" alt="">' +
           '<b>' + t(d.name) + ' (+' + d.prosperity + ')</b><small>' + costText + '</small>' +
           (stockCnt + placedCnt > 0 ? '<span class="d3-owned">' + t("拥有 {n}", { n: stockCnt + placedCnt }) + '</span>' : "") +
         '</button>';
@@ -459,6 +473,24 @@ function mount({
     const sec = nowMs * 0.001;
     stage.style.transform = `translate3d(0, ${(Math.sin(sec * 1.15) * 3).toFixed(1)}px, 0)`;
     fCtx.clearRect(0, 0, stageW, stageH);
+    if (draggingUid) {
+      const occ = occupiedSet(draggingUid);
+      fCtx.save();
+      for (const z of GRID_ROWS) {
+        for (const x of GRID_COLS) {
+          if (!isInsideLawn(x, z) || isHouseFootprint(x, z) || occ.has(cellKey(x, z))) continue;
+          const [gx, gy] = projectGridToPct(x, z);
+          fCtx.fillStyle = "rgba(134, 239, 172, 0.45)";
+          fCtx.strokeStyle = "rgba(74, 222, 128, 0.85)";
+          fCtx.lineWidth = 1.4;
+          fCtx.beginPath();
+          fCtx.ellipse(gx * stageW, gy * stageH, 9, 4.5, 0, 0, Math.PI * 2);
+          fCtx.fill();
+          fCtx.stroke();
+        }
+      }
+      fCtx.restore();
+    }
     petals.forEach((p) => {
       const py = ((p.y + sec * p.vy) % 0.85) * stageH;
       const px = (p.x + Math.sin(sec * 1.3 + p.ph) * 0.04) * stageW;

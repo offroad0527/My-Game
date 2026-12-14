@@ -1,5 +1,5 @@
 /**
- * Region Exploration Modules (cg-v35):
+ * Region Exploration Modules (cg-v36):
  * - mountCoast: fallback grid coast collector (kept for compatibility; active coast uses 2.5D coast-exploration.js)
  * - mountRuins: Fullscreen 2.5D 2-Act Ancient Star-Temple Adventure:
  *   Act 1 (Seal Gate): 5 coupled bronze cog gears + 3 glowing energy circuits + sliding stone sanctuary doors.
@@ -141,9 +141,13 @@ const GEAR_POSITIONS = [
   { x: 76, y: 63, tint: "#b78d56" }
 ];
 
+const GEAR_LINK_PAIRS = [
+  [0, 1], [1, 2], [2, 3], [3, 4], [0, 2], [2, 4]
+];
+
 const CHAMBER_NODE_DEFS = [
   { id: "stele", x: 20, y: 50, icon: "🗿", label: "星纹石碑", rewardText: "+1★ · 解锁圣坛" },
-  { id: "brazier", x: 80, y: 50, icon: "🔥", label: "永恒圣火盆", rewardText: "+1⚙️ · 解锁圣坛" },
+  { id: "brazier", x: 80, y: 50, icon: "🔥", label: "永恒圣火盆", rewardText: "+1⚙️ · 致盲守卫" },
   { id: "amphora", x: 26, y: 74, icon: "🏺", label: "尘封星陶罐", rewardText: "+2★" },
   { id: "escapement", x: 74, y: 74, icon: "⚙️", label: "古代星轮座", rewardText: "+1⚙️" },
   { id: "altar", x: 50, y: 34, icon: "💎", label: "中央星核圣坛", rewardText: "秘宝通关" }
@@ -161,25 +165,37 @@ function gearSvg(tint, aligned, rotDeg) {
   );
 }
 
-function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, onResult, onExit }) {
+function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, returnLabel = "返回浮岛", onResult, onExit }) {
   window.ISLAND_MAP?.setPaused?.(true);
 
   let phase = "gate"; // "gate" -> "chamber"
   let dials = [0, 0, 0, 0, 0];
   let visualSteps = [0, 0, 0, 0, 0];
   let initialDials = [0, 0, 0, 0, 0];
+  let needClicks = [0, 0, 0, 0, 0];
+  let initialNeedClicks = [0, 0, 0, 0, 0];
+  let activeGearIdx = null;
+  let hintGearIdx = null;
   let moves = 0;
   let unlocked = false;
   let closed = false;
   let rafId = 0;
   let transitionTimer = 0;
-  let statusState = { key: "点击古代齿轮顺时针转动 90°（会联动相邻齿轮），全部朝上即可开启遗迹宝库！", params: null };
+  let statusState = { key: "青铜链条连着联动齿轮！全部对齐正上方 ▲ 即可开门（可点下方「提示一步」）。", params: null };
 
   // Act 2 Sanctuary Chamber state
   const chamberDone = new Set();
   let extraGears = 0;
   let bonusStars = 0;
-  const explorer = { x: 50, y: 61, tx: 50, ty: 61, facing: 1, targetNodeId: null };
+  let hearts = 3;
+  let guardsStunUntil = 0;
+  let playerInvulnUntil = 0;
+  let guardsCaughtOut = false;
+  const guards = [
+    { id: 0, x: 28, y: 44, minX: 24, maxX: 72, dir: 1, spd: 14.5, range: 18.5 },
+    { id: 1, x: 72, y: 63, minX: 26, maxX: 76, dir: -1, spd: 13.0, range: 17.5 }
+  ];
+  const explorer = { x: 50, y: 79, tx: 50, ty: 79, facing: 1, targetNodeId: null };
   const keysDown = new Set();
   const particles = [];
   const popups = [];
@@ -191,28 +207,37 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
   function generatePuzzle() {
     do {
       dials = [0, 0, 0, 0, 0];
+      needClicks = [0, 0, 0, 0, 0];
       const steps = 4 + Math.floor(Math.random() * 2);
-      for (let s = 0; s < steps; s++) rotateAt(dials, Math.floor(Math.random() * 5));
+      for (let s = 0; s < steps; s++) {
+        const g = Math.floor(Math.random() * 5);
+        rotateAt(dials, g);
+        needClicks[g] = (needClicks[g] + 3) % 4;
+      }
     } while (dials.every((d) => d === 0));
     initialDials = [...dials];
+    initialNeedClicks = [...needClicks];
     visualSteps = [...dials];
     moves = 0;
+    hintGearIdx = null;
   }
   generatePuzzle();
 
   container.innerHTML =
     '<div class="scene3d-shell exp25d-shell ruins25d-wrap">' +
       '<div class="exp25d-stage" id="ruins-stage">' +
-        '<img class="exp25d-bg" id="ruins-bg" src="assets/explore/ruins-gate-bg.jpg?v=cg-v35" draggable="false" alt="">' +
+        '<img class="exp25d-bg" id="ruins-bg" src="assets/explore/ruins-gate-bg.jpg?v=cg-v36" draggable="false" alt="">' +
         '<div class="ruins25d-gate-layer" id="ruins-gate-layer">' +
           '<div class="ruins25d-portal-glow" id="ruins-portal-glow"></div>' +
           '<div class="ruins25d-door-mask"><div class="ruins25d-door is-left" id="ruins-door-l"></div><div class="ruins25d-door is-right" id="ruins-door-r"></div></div>' +
+          '<svg class="ruins25d-links" id="ruins-links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>' +
           '<div class="ruins25d-circuits" id="ruins-circuits"></div>' +
           '<div class="ruins25d-gears" id="ruins-gears"></div>' +
         '</div>' +
         '<div class="ruins25d-chamber-layer" id="ruins-chamber-layer" hidden>' +
           '<div class="exp25d-entities" id="ruins-chamber-nodes"></div>' +
-          '<div class="exp25d-explorer" id="ruins-player"><img src="assets/props/explorer.png?v=cg-v35" draggable="false" alt=""></div>' +
+          '<div class="exp25d-entities ruins25d-guards" id="ruins-guards"></div>' +
+          '<div class="exp25d-explorer" id="ruins-player"><img src="assets/props/explorer.png?v=cg-v36" draggable="false" alt=""></div>' +
         '</div>' +
         '<canvas class="exp25d-fx" id="ruins-fx"></canvas>' +
       '</div>' +
@@ -223,7 +248,10 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
       '<div class="hud3d-bottom">' +
         '<div id="ruins-hint" class="hud3d-hint-chip"></div>' +
         '<div class="hud3d-bar" style="justify-content:space-between">' +
-          '<button id="ruins-reset" class="hud3d-ghost-btn" type="button"></button>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+            '<button id="ruins-reset" class="hud3d-ghost-btn" type="button"></button>' +
+            '<button id="ruins-hint-btn" class="hud3d-ghost-btn" type="button"></button>' +
+          '</div>' +
           '<span id="ruins-tip-short" style="font-size:11px;color:#bfd7ee"></span>' +
           '<button id="ruins-exit" class="primary-button" type="button"></button>' +
         '</div>' +
@@ -235,9 +263,11 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
   const bgEl = shell.querySelector("#ruins-bg");
   const gateLayer = shell.querySelector("#ruins-gate-layer");
   const chamberLayer = shell.querySelector("#ruins-chamber-layer");
+  const linksSvg = shell.querySelector("#ruins-links");
   const circuitsEl = shell.querySelector("#ruins-circuits");
   const gearsEl = shell.querySelector("#ruins-gears");
   const chamberNodesEl = shell.querySelector("#ruins-chamber-nodes");
+  const guardsEl = shell.querySelector("#ruins-guards");
   const playerEl = shell.querySelector("#ruins-player");
   const fxCanvas = shell.querySelector("#ruins-fx");
   const fCtx = fxCanvas.getContext("2d");
@@ -248,6 +278,7 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
   const movesEl = shell.querySelector("#ruins-moves");
   const hintEl = shell.querySelector("#ruins-hint");
   const resetBtn = shell.querySelector("#ruins-reset");
+  const hintBtn = shell.querySelector("#ruins-hint-btn");
   const shortTipEl = shell.querySelector("#ruins-tip-short");
   const exitBtn = shell.querySelector("#ruins-exit");
 
@@ -283,61 +314,84 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
       movesEl.textContent = t("已调整 {moves} 步", { moves });
       hintEl.textContent = t(statusState.key, statusState.params || {});
       resetBtn.hidden = false;
-      resetBtn.textContent = "↺ " + t("重置机关");
+      resetBtn.textContent = "↺ " + t("重置");
       resetBtn.disabled = unlocked;
-      shortTipEl.textContent = t("对齐全部 5 座古代齿轮 (⬆️) 开启密室");
+      if (hintBtn) {
+        hintBtn.hidden = false;
+        hintBtn.textContent = "💡 " + t("提示一步");
+        hintBtn.disabled = unlocked;
+      }
+      shortTipEl.textContent = t("全部指针朝上 ▲ 开启密室");
       exitBtn.className = "hud3d-ghost-btn";
-      exitBtn.textContent = "← " + t("返回浮岛");
+      exitBtn.textContent = "← " + t(returnLabel);
     } else {
       const found = chamberDone.size;
       const altarOpen = chamberDone.has("stele") || chamberDone.has("brazier");
       titleEl.textContent = t("古代遗迹密室");
-      energyEl.textContent = `⚙️ +${2 + extraGears} · ✦ +${bonusStars}`;
+      energyEl.textContent = `❤️×${hearts} · ⚙️+${extraGears} · ✦+${bonusStars}`;
       conduitsEl.textContent = t("遗迹探索 {n}/5", { n: found });
-      movesEl.textContent = altarOpen ? "💎 " + t("圣坛已解封") : "🔒 " + t("先查石碑或圣火");
+      movesEl.textContent = altarOpen ? "💎 " + t("圣坛已解封") : "🔒 " + t("先查石碑或火盆");
       hintEl.textContent = t(statusState.key, statusState.params || {});
       resetBtn.hidden = true;
-      shortTipEl.textContent = t("点击星坛遗物或走过去探索内部秘宝");
+      if (hintBtn) hintBtn.hidden = true;
+      shortTipEl.textContent = t("躲开守卫红光 · 点燃圣火可定身守卫");
       exitBtn.className = "primary-button";
-      exitBtn.textContent = "📦 " + t("带走宝物撤离");
+      exitBtn.textContent = found > 0 ? "📦 " + t("带走宝物撤离") : "← " + t(returnLabel);
     }
+  }
+
+  function renderLinks() {
+    const activeTargets = activeGearIdx !== null ? new Set(RUINS_COUPLED[activeGearIdx] || []) : null;
+    linksSvg.innerHTML = GEAR_LINK_PAIRS.map(([a, b]) => {
+      const pa = GEAR_POSITIONS[a], pb = GEAR_POSITIONS[b];
+      const isAct = activeTargets && ((a === activeGearIdx && activeTargets.has(b)) || (b === activeGearIdx && activeTargets.has(a)));
+      const mx = (pa.x + pb.x) * 0.5;
+      const my = (pa.y + pb.y) * 0.5 + (Math.abs(a - b) > 1 ? 10 : 0);
+      return `<path class="ruins25d-link-chain${isAct ? " is-active" : ""}" d="M${pa.x} ${pa.y} Q${mx} ${my} ${pb.x} ${pb.y}"/>`;
+    }).join("");
   }
 
   function renderGate() {
     const lit = getLitConduits();
+    const linkedSet = activeGearIdx !== null ? new Set(RUINS_COUPLED[activeGearIdx] || []) : new Set();
     circuitsEl.innerHTML = [0, 1, 2].map((i) =>
       `<span class="ruins25d-beacon ${lit[i] ? "is-lit" : ""}" style="left:${35 + i * 15}%;top:32%">${lit[i] ? "💎" : "◇"}</span>`
     ).join("");
+    renderLinks();
     gearsEl.innerHTML = GEAR_POSITIONS.map((pos, idx) => {
       const aligned = dials[idx] === 0;
       const deg = visualSteps[idx] * 90;
+      const isLinked = linkedSet.has(idx);
+      const isHint = hintGearIdx === idx && !aligned;
       return (
-        `<button type="button" class="ruins25d-gear ${aligned ? "is-aligned" : ""}" data-r-gear="${idx}" ` +
+        `<button type="button" class="ruins25d-gear${aligned ? " is-aligned" : ""}${isLinked ? " is-linked" : ""}${isHint ? " is-hinted" : ""}" data-r-gear="${idx}" ` +
           `style="left:${pos.x}%;top:${pos.y}%" ${unlocked ? "disabled" : ""} aria-label="${t("古代齿轮")}">` +
-          `<span class="ruins25d-notch ${aligned ? "is-aligned" : ""}">▼</span>` +
+          `<span class="ruins25d-notch ${aligned ? "is-aligned" : ""}">▲</span>` +
           gearSvg(pos.tint, aligned, deg) +
+          `<span class="ruins25d-gear-num">${idx + 1}</span>` +
         `</button>`
       );
     }).join("");
     gearsEl.querySelectorAll("[data-r-gear]").forEach((btn) => {
-      btn.onclick = () => clickGear(Number(btn.dataset.rGear));
+      const gi = Number(btn.dataset.rGear);
+      btn.onpointerenter = () => {
+        if (activeGearIdx === gi) return;
+        activeGearIdx = gi;
+        renderLinks();
+        gearsEl.querySelectorAll("[data-r-gear]").forEach((b) => {
+          b.classList.toggle("is-linked", (RUINS_COUPLED[gi] || []).includes(Number(b.dataset.rGear)));
+        });
+      };
+      btn.onclick = () => clickGear(gi);
     });
   }
 
-  function renderChamberNodes() {
-    const altarReady = chamberDone.has("stele") || chamberDone.has("brazier");
-    chamberNodesEl.innerHTML = CHAMBER_NODE_DEFS.map((nd) => {
-      const done = chamberDone.has(nd.id);
-      const locked = nd.id === "altar" && !altarReady;
-      const cls = done ? "is-done" : locked ? "is-locked" : "is-ready";
-      return (
-        `<button type="button" class="exp25d-entity ruins25d-node ${cls}" data-c-node="${nd.id}" style="left:${nd.x}%;top:${nd.y}%">` +
-          `<span class="exp25d-ring ${nd.id === "altar" ? "is-gold" : ""}"></span>` +
-          `<b>${done ? "✅" : locked ? "🔒" : nd.icon}</b>` +
-          `<small>${t(nd.label)}</small>` +
-        `</button>`
-      );
-    }).join("");
+  function renderGuardsDom() {
+    guardsEl.innerHTML = guards.map((g) =>
+      `<div class="exp25d-entity ruins25d-guard" data-r-guard="${g.id}" style="left:${g.x}%;top:${g.y}%">` +
+        `<span class="ruins25d-guard-body">🗿</span><em class="ruins25d-guard-stun" hidden>💫</em>` +
+      `</div>`
+    ).join("");
   }
 
   function enterChamber() {
@@ -345,29 +399,39 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
     phase = "chamber";
     gateLayer.hidden = true;
     chamberLayer.hidden = false;
-    bgEl.src = "assets/explore/ruins-chamber-bg.jpg?v=cg-v35";
-    statusState = { key: "已步入古代星穹密室！先探查左右「星纹石碑 / 永恒圣火盆」解封中央星核圣坛！" };
+    bgEl.src = "assets/explore/ruins-chamber-bg.jpg?v=cg-v36";
+    statusState = { key: "密室有青铜守卫巡逻！先绕去点燃「永恒圣火盆」致盲守卫 4.5 秒，再开圣坛拿宝！" };
     addBurst(50, 50, "#fde047", 24);
     addPopup(50, 40, "🏛️ " + t("遗迹密室已开启"), "#fde047");
     renderChamberNodes();
+    renderGuardsDom();
     refreshHud();
   }
 
   function finishRuins(relicsFound = chamberDone.size) {
     if (closed) return;
     cleanup();
-    onResult?.({ extraGears, bonusStars, relicsFound });
+    onResult?.({
+      extraGears,
+      bonusStars,
+      relicsFound,
+      altarClaimed: chamberDone.has("altar"),
+      caughtOut: guardsCaughtOut
+    });
   }
 
   function clickGear(index) {
     if (closed || unlocked || phase !== "gate" || index < 0 || index >= 5) return;
     moves++;
+    activeGearIdx = index;
+    hintGearIdx = null;
     sfx("assemble");
     const affected = RUINS_COUPLED[index] || [index];
     affected.forEach((gi) => {
       dials[gi] = (dials[gi] + 1) % 4;
       visualSteps[gi] += 1;
     });
+    needClicks[index] = (needClicks[index] + 3) % 4;
     const gp = GEAR_POSITIONS[index];
     addBurst(gp.x, gp.y, "#fde047", 10);
 
@@ -386,16 +450,17 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
     }
 
     const alignedCount = dials.filter((d) => d === 0).length;
+    const linkedNames = affected.map((x) => x + 1).join("+");
     statusState = {
-      key: "第 {gear} 号齿轮转动并联动 {linked} 个齿轮！当前 {aligned}/5 朝上。",
-      params: { gear: index + 1, linked: affected.length, aligned: alignedCount }
+      key: "已转动 {gear} 号齿轮（联动 {list} 号）· 当前 {aligned}/5 朝上。",
+      params: { gear: index + 1, list: linkedNames, aligned: alignedCount }
     };
     renderGate();
     refreshHud();
   }
 
   function inspectNode(nodeId) {
-    if (closed || phase !== "chamber" || chamberDone.has(nodeId)) return;
+    if (closed || phase !== "chamber" || chamberDone.has(nodeId) || guardsCaughtOut) return;
     const nd = CHAMBER_NODE_DEFS.find((x) => x.id === nodeId);
     if (!nd) return;
     if (nodeId === "altar" && !chamberDone.has("stele") && !chamberDone.has("brazier")) {
@@ -408,14 +473,17 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
     chamberDone.add(nodeId);
     sfx("victory");
     addBurst(nd.x, nd.y, "#fde047", 16);
+    const now = performance.now();
     if (nodeId === "stele") {
       bonusStars += 1;
-      addPopup(nd.x, nd.y, "+1 ★ 🔓", "#7dd3fc");
-      statusState = { key: "破译「星纹石碑」古星图！获得 +1 ★，中央星核圣坛已解封！" };
+      guardsStunUntil = Math.max(guardsStunUntil, now + 2500);
+      addPopup(nd.x, nd.y, t("+1 ★ 🔓 守卫震慑"), "#7dd3fc");
+      statusState = { key: "破译「星纹石碑」！获 +1 ★、守卫短暂震慑 2.5s，中央圣坛已解封！" };
     } else if (nodeId === "brazier") {
       extraGears += 1;
-      addPopup(nd.x, nd.y, "+1 ⚙️ 🔥", "#fb923c");
-      statusState = { key: "点燃「永恒圣火盆」！驱散暗影拾取 +1 ⚙️ 齿轮，中央圣坛已解封！" };
+      guardsStunUntil = Math.max(guardsStunUntil, now + 4500);
+      addPopup(nd.x, nd.y, t("+1 ⚙️ 🔥致盲 4.5s"), "#fb923c");
+      statusState = { key: "点燃「永恒圣火盆」！强光致盲全体守卫 4.5 秒，趁机拿圣坛秘宝！" };
     } else if (nodeId === "amphora") {
       bonusStars += 2;
       addPopup(nd.x, nd.y, "+2 ★ 🏺", "#fde047");
@@ -430,7 +498,7 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
       bonusStars += bothLit ? 4 : 2;
       window.SDK_MANAGER?.happytime?.();
       addPopup(nd.x, nd.y, bothLit ? "+1⚙️ +4★ 💎" : "+1⚙️ +2★ 💎", "#fde047");
-      statusState = { key: "🎉 夺取「中央星核圣坛」秘宝！正带着全部遗迹战利品返回浮岛…" };
+      statusState = { key: "🎉 夺取「中央星核圣坛」秘宝！正带着全部遗迹战利品返回…" };
       renderChamberNodes();
       refreshHud();
       transitionTimer = setTimeout(() => finishRuins(chamberDone.size), 720);
@@ -470,9 +538,25 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
     if (closed || unlocked || phase !== "gate") return;
     sfx("click");
     dials = [...initialDials];
+    needClicks = [...initialNeedClicks];
     visualSteps = [...initialDials];
+    activeGearIdx = null;
+    hintGearIdx = null;
     moves = 0;
     statusState = { key: "机关已重置回初始位置，再试一次对齐全部朝上！" };
+    renderGate();
+    refreshHud();
+  };
+
+  hintBtn.onclick = () => {
+    if (closed || unlocked || phase !== "gate") return;
+    const g = needClicks.findIndex((c) => c > 0);
+    if (g < 0) return;
+    sfx("click");
+    activeGearIdx = g;
+    hintGearIdx = g;
+    const list = (RUINS_COUPLED[g] || [g]).map((x) => x + 1).join("+");
+    statusState = { key: "💡 提示：点击高亮的 {gear} 号齿轮（会联动 {list} 号）！", params: { gear: g + 1, list } };
     renderGate();
     refreshHud();
   };
@@ -501,41 +585,107 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, on
     rafId = requestAnimationFrame(animate);
     const dt = Math.min(0.05, Math.max(0.001, (now - prev) / 1000));
     prev = now;
+    const sw = Math.max(1, stageEl.clientWidth), sh = Math.max(1, stageEl.clientHeight);
+    fCtx.clearRect(0, 0, sw, sh);
 
     if (phase === "chamber") {
-      let kx = 0, ky = 0;
-      if (keysDown.has("ArrowLeft") || keysDown.has("KeyA")) kx -= 1;
-      if (keysDown.has("ArrowRight") || keysDown.has("KeyD")) kx += 1;
-      if (keysDown.has("ArrowUp") || keysDown.has("KeyW")) ky -= 1;
-      if (keysDown.has("ArrowDown") || keysDown.has("KeyS")) ky += 1;
-      if (kx || ky) {
-        const l = Math.hypot(kx, ky) || 1;
-        explorer.tx = Math.max(15, Math.min(85, explorer.x + (kx / l) * 6));
-        explorer.ty = Math.max(30, Math.min(82, explorer.y + (ky / l) * 6));
-        explorer.targetNodeId = null;
+      if (!guardsCaughtOut) {
+        let kx = 0, ky = 0;
+        if (keysDown.has("ArrowLeft") || keysDown.has("KeyA")) kx -= 1;
+        if (keysDown.has("ArrowRight") || keysDown.has("KeyD")) kx += 1;
+        if (keysDown.has("ArrowUp") || keysDown.has("KeyW")) ky -= 1;
+        if (keysDown.has("ArrowDown") || keysDown.has("KeyS")) ky += 1;
+        if (kx || ky) {
+          const l = Math.hypot(kx, ky) || 1;
+          explorer.tx = Math.max(15, Math.min(85, explorer.x + (kx / l) * 6));
+          explorer.ty = Math.max(30, Math.min(82, explorer.y + (ky / l) * 6));
+          explorer.targetNodeId = null;
+        }
+        const dx = explorer.tx - explorer.x, dy = explorer.ty - explorer.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0.8) {
+          const step = Math.min(dist, 38 * dt);
+          explorer.x += (dx / dist) * step;
+          explorer.y += (dy / dist) * step;
+          if (Math.abs(dx) > 0.2) explorer.facing = dx >= 0 ? 1 : -1;
+        } else if (explorer.targetNodeId) {
+          const tid = explorer.targetNodeId;
+          explorer.targetNodeId = null;
+          inspectNode(tid);
+        }
+        for (const nd of CHAMBER_NODE_DEFS) {
+          if (!chamberDone.has(nd.id) && Math.hypot(explorer.x - nd.x, explorer.y - nd.y) < 7.5) inspectNode(nd.id);
+        }
       }
-      const dx = explorer.tx - explorer.x, dy = explorer.ty - explorer.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 0.8) {
-        const step = Math.min(dist, 38 * dt);
-        explorer.x += (dx / dist) * step;
-        explorer.y += (dy / dist) * step;
-        if (Math.abs(dx) > 0.2) explorer.facing = dx >= 0 ? 1 : -1;
-      } else if (explorer.targetNodeId) {
-        const tid = explorer.targetNodeId;
-        explorer.targetNodeId = null;
-        inspectNode(tid);
-      }
-      for (const nd of CHAMBER_NODE_DEFS) {
-        if (!chamberDone.has(nd.id) && Math.hypot(explorer.x - nd.x, explorer.y - nd.y) < 7.5) inspectNode(nd.id);
-      }
+
+      const guardsStunned = now < guardsStunUntil;
+      guards.forEach((g) => {
+        if (!guardsStunned && !guardsCaughtOut) {
+          g.x += g.dir * g.spd * dt;
+          if (g.x <= g.minX) { g.x = g.minX; g.dir = 1; }
+          if (g.x >= g.maxX) { g.x = g.maxX; g.dir = -1; }
+        }
+        const gEl = guardsEl.querySelector(`[data-r-guard="${g.id}"]`);
+        if (gEl) {
+          gEl.style.left = `${g.x.toFixed(2)}%`;
+          gEl.style.top = `${g.y.toFixed(2)}%`;
+          gEl.classList.toggle("is-stunned", guardsStunned);
+          const sTag = gEl.querySelector(".ruins25d-guard-stun");
+          if (sTag) sTag.hidden = !guardsStunned;
+        }
+        const gx = (g.x / 100) * sw, gy = (g.y / 100) * sh;
+        const faceAng = g.dir > 0 ? 0 : Math.PI;
+        const radPx = (g.range / 100) * sw;
+        fCtx.save();
+        if (guardsStunned) {
+          fCtx.strokeStyle = "rgba(148, 163, 184, 0.5)";
+          fCtx.setLineDash([4, 4]);
+          fCtx.beginPath();
+          fCtx.arc(gx, gy, radPx * 0.45, 0, Math.PI * 2);
+          fCtx.stroke();
+        } else {
+          const coneGrad = fCtx.createRadialGradient(gx, gy, 4, gx, gy, radPx);
+          coneGrad.addColorStop(0, "rgba(244, 63, 94, 0.42)");
+          coneGrad.addColorStop(1, "rgba(244, 63, 94, 0.04)");
+          fCtx.fillStyle = coneGrad;
+          fCtx.beginPath();
+          fCtx.moveTo(gx, gy);
+          fCtx.arc(gx, gy, radPx, faceAng - 0.54, faceAng + 0.54);
+          fCtx.closePath();
+          fCtx.fill();
+        }
+        fCtx.restore();
+
+        if (!guardsStunned && !guardsCaughtOut && now >= playerInvulnUntil) {
+          const ex = explorer.x - g.x, ey = explorer.y - g.y;
+          const ed = Math.hypot(ex, ey);
+          let angDiff = Math.abs(Math.atan2(ey, ex) - faceAng);
+          if (angDiff > Math.PI) angDiff = Math.PI * 2 - angDiff;
+          if (ed < 6 || (ed < g.range && angDiff < 0.52)) {
+            hearts = Math.max(0, hearts - 1);
+            playerInvulnUntil = now + 2200;
+            explorer.x = 50; explorer.y = 79; explorer.tx = 50; explorer.ty = 79; explorer.targetNodeId = null;
+            sfx("error");
+            addBurst(explorer.x, explorer.y, "#fb7185", 16);
+            addPopup(g.x, g.y, "🚨 -1 ❤️", "#fda4af");
+            if (hearts <= 0) {
+              guardsCaughtOut = true;
+              statusState = { key: "🚨 警报大作！护心耗尽被守卫驱离密室…" };
+              refreshHud();
+              transitionTimer = setTimeout(() => finishRuins(chamberDone.size), 780);
+            } else {
+              statusState = { key: "被青铜守卫发现！剩余 {hp}/3 护心，点燃🔥火盆可致盲守卫。", params: { hp: hearts } };
+              refreshHud();
+            }
+          }
+        }
+      });
+
+      playerEl.classList.toggle("is-invuln", now < playerInvulnUntil);
       playerEl.style.left = `${explorer.x.toFixed(2)}%`;
       playerEl.style.top = `${explorer.y.toFixed(2)}%`;
       playerEl.style.setProperty("--facing", String(explorer.facing));
     }
-
-    const sw = Math.max(1, stageEl.clientWidth), sh = Math.max(1, stageEl.clientHeight);
-    fCtx.clearRect(0, 0, sw, sh);
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx; p.y += p.vy; p.vy += 0.08; p.life -= 0.032;

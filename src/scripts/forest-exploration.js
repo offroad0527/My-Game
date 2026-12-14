@@ -1,5 +1,5 @@
 /**
- * Fullscreen 2.5D Illustrated Four-Season Forest Exploration Scene (cg-v35).
+ * Fullscreen 2.5D Illustrated Four-Season Forest Exploration Scene (cg-v36).
  * Automatic Spring -> Summer -> Autumn -> Winter cycle with mystery prepare phase,
  * seasonal weather & lighting, active Blanket / Bug Spray skills, and tap/WASD explorer.
  */
@@ -61,11 +61,11 @@ function buildTreeMarkup(seasonIdx, mystery) {
   const src = mystery ? TREE_SPRITES[1] : (TREE_SPRITES[seasonIdx] || TREE_SPRITES[1]);
   return (
     '<span class="forest25d-tree-shadow"></span>' +
-    '<img class="forest25d-tree-img' + (mystery ? " is-mystery" : "") + '" src="' + src + '?v=cg-v35" draggable="false" alt="">'
+    '<img class="forest25d-tree-img' + (mystery ? " is-mystery" : "") + '" src="' + src + '?v=cg-v36" draggable="false" alt="">'
   );
 }
 
-function mount({ container, run, save, onResult, onEscape }) {
+function mount({ container, run, save, onResult, onEscape, returnLabel = "返回浮岛" }) {
   let closed = false;
   let rafId = 0;
   let freezeTimer = 0;
@@ -78,17 +78,18 @@ function mount({ container, run, save, onResult, onEscape }) {
 
   let blanketUses = 2;
   let sprayUses = 2;
+  let fullBagWarnUntil = 0;
   window.ISLAND_MAP?.setPaused?.(true);
 
   container.innerHTML =
     '<div class="scene3d-shell forest-3d-wrap exp25d-shell" data-season="' + (run.phase === "prepare" ? "mystery" : run.season) + '" data-warmth="' + Math.round(run.warmth ?? 100) + '" data-loot="' + (run.loot || 0) + '">' +
       '<div class="exp25d-stage" id="forest-stage">' +
-        '<img class="exp25d-bg is-season-' + (run.phase === "prepare" ? "mystery" : run.season) + '" id="forest-bg" src="assets/explore/forest-glade-bg.jpg?v=cg-v35" draggable="false" alt="">' +
+        '<img class="exp25d-bg is-season-' + (run.phase === "prepare" ? "mystery" : run.season) + '" id="forest-bg" src="assets/explore/forest-glade-bg.jpg?v=cg-v36" draggable="false" alt="">' +
         '<div class="exp25d-entities" id="forest-entities"></div>' +
         '<div class="exp25d-explorer" id="forest-player">' +
           '<div class="exp25d-player-shield" id="forest-player-shield" hidden></div>' +
           '<div class="exp25d-warmth-bar" id="forest-warmth-bar" hidden><i id="forest-warmth-fill"></i></div>' +
-          '<img src="assets/props/explorer.png?v=cg-v35" draggable="false" alt="">' +
+          '<img src="assets/props/explorer.png?v=cg-v36" draggable="false" alt="">' +
           '<span class="exp25d-gear-tag" id="forest-scarf-tag" hidden>🧣</span>' +
           '<span class="exp25d-gear-tag is-ice" id="forest-ice-tag" hidden>🧊</span>' +
         '</div>' +
@@ -282,7 +283,7 @@ function mount({ container, run, save, onResult, onEscape }) {
         gearBtn.hidden = true;
       }
     }
-    if (leaveBtn) leaveBtn.textContent = t(run.season === 3 ? "安全撤离" : "返回浮岛");
+    if (leaveBtn) leaveBtn.textContent = t(run.season === 3 ? "安全撤离" : returnLabel);
     if (warmthFillEl) warmthFillEl.style.width = `${Math.max(0, Math.min(100, run.warmth ?? 100))}%`;
     wrap.dataset.warmth = String(Math.max(0, Math.round(run.warmth ?? 100)));
     wrap.dataset.loot = String(run.loot);
@@ -294,12 +295,19 @@ function mount({ container, run, save, onResult, onEscape }) {
     onResult({ success, reason: reasonKey, season: run.season, loot: success ? run.loot : 0, timeout });
   }
 
-  function interactNode(node) {
+  function warnFullBag(x, y, hintKey = "背包已满，请点击返回带走收获！") {
+    const now = performance.now();
+    if (now < fullBagWarnUntil) return;
+    fullBagWarnUntil = now + 2000;
+    sfx("error");
+    setHint(hintKey);
+    addPopup(x, y, t("背包已满"), "#ffb499");
+  }
+
+  function interactNode(node, isAuto = false) {
     if (!node || node.collected || closed || run.frozen) return;
     if (run.loot >= slots()) {
-      sfx("error");
-      setHint("背包已满，请点击返回浮岛带走收获！");
-      addPopup(node.x, node.y, t("背包已满"), "#ffb499");
+      if (!isAuto) warnFullBag(node.x, node.y);
       return;
     }
     node.collected = true;
@@ -316,11 +324,10 @@ function mount({ container, run, save, onResult, onEscape }) {
     updateHudDom();
   }
 
-  function pickDrop(drop) {
+  function pickDrop(drop, isAuto = false) {
     if (!drop || drop.picked || closed || run.frozen) return;
     if (run.loot >= slots()) {
-      sfx("error");
-      setHint("背包已满，请点击返回浮岛带走收获！");
+      if (!isAuto) warnFullBag(drop.x, drop.y);
       return;
     }
     drop.picked = true;
@@ -359,8 +366,7 @@ function mount({ container, run, save, onResult, onEscape }) {
     }
     if (run.season === 3) {
       if (run.loot >= slots()) {
-        sfx("error");
-        setHint("背包已满，请立刻点击「安全撤离」带回木料！");
+        warnFullBag(tr.x, tr.y, "背包已满，请立刻点击「安全撤离」带回木料！");
         return;
       }
       tr.shakeUntil = now + 280;
@@ -611,8 +617,10 @@ function mount({ container, run, save, onResult, onEscape }) {
             if (tr) interactTree(tr, now);
           }
         }
-        for (const n of nodes) if (!n.collected && Math.hypot(player.x - n.x, player.y - n.y) < 7.5) interactNode(n);
-        for (const d of drops) if (!d.picked && Math.hypot(player.x - d.x, player.y - d.y) < 7.5) pickDrop(d);
+        if (run.loot < slots()) {
+          for (const n of nodes) if (!n.collected && Math.hypot(player.x - n.x, player.y - n.y) < 7.5) interactNode(n, true);
+          for (const d of drops) if (!d.picked && Math.hypot(player.x - d.x, player.y - d.y) < 7.5) pickDrop(d, true);
+        }
       }
 
       const hasSpray = run.gear.includes("spray");

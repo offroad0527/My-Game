@@ -83,7 +83,7 @@
     };
     $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
     $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-    import("./solar-system.js?v=cg-v35").then((module) => {
+    import("./solar-system.js?v=cg-v36").then((module) => {
       if (!host.isConnected || $("event-card").hidden) return;
       scene = module.mount(host); setRestView(scene);
       host.querySelector(".rest-loading").hidden = true;
@@ -105,6 +105,7 @@
     if (!window.FOREST_EXPLORATION && window.__SUBSCENES_READY__) {
       return window.__SUBSCENES_READY__.then(() => showForest(ctx, resume, selectedSeason));
     }
+    const backLabel = () => (ctx.getReturnBaseTab?.() ? "返回基地" : "返回浮岛");
     const journey = getJourney();
     const materials = getMaterials();
     const card = $("event-card");
@@ -130,7 +131,7 @@
               (forestResult.extraDrop ? '<p class="progress-copy">🧪 ' + t("Lv.3 额外搜集：{emoji} {name} ×1", { emoji: forestResult.extraDrop.item.emoji, name: t(forestResult.extraDrop.item.name) }) + '</p>' : "") +
             '</div>' +
           '</div>';
-        $("finish-event").textContent = t("返回浮岛");
+        $("finish-event").textContent = t(backLabel());
       } else {
         $("event-description").textContent = t("小修来到森林。准备好装备，再进入季节探索。");
         getForestView()?.refreshLang?.();
@@ -150,6 +151,7 @@
       container: $("event-content"),
       run: journey.forestRun,
       save: saveGame,
+      returnLabel: backLabel(),
       onSeasonChange: (nextS) => {
         journey.forestSeason = nextS;
         saveGame();
@@ -157,11 +159,17 @@
       onEscape: () => {
         journey.forestSeason = (journey.forestSeason + 1) % 4;
         journey.forestRun = null; saveGame();
-        card.hidden = true; card.dataset.kind = "";
-        card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
-        setActiveEventRefresh(null);
-        setBoardMessage("已离开森林");
         setForestView(null);
+        if (ctx.returnToOrigin) {
+          const fromBase = !!ctx.getReturnBaseTab?.();
+          ctx.returnToOrigin();
+          if (!fromBase) setBoardMessage("已离开森林");
+        } else {
+          card.hidden = true; card.dataset.kind = "";
+          card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
+          setActiveEventRefresh(null);
+          setBoardMessage("已离开森林");
+        }
       },
       onResult: (result) => {
         journey.forestSeason = (journey.forestSeason + 1) % 4;
@@ -181,10 +189,16 @@
         }
         saveGame(); renderInventory(); board();
         if (result.timeout) {
-          card.hidden = true; card.dataset.kind = "";
-          card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
-          setActiveEventRefresh(null);
-          setBoardMessage(result.reason);
+          if (ctx.returnToOrigin) {
+            const fromBase = !!ctx.getReturnBaseTab?.();
+            ctx.returnToOrigin();
+            if (!fromBase) setBoardMessage(result.reason);
+          } else {
+            card.hidden = true; card.dataset.kind = "";
+            card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
+            setActiveEventRefresh(null);
+            setBoardMessage(result.reason);
+          }
           return;
         }
         forestResult = result;
@@ -219,6 +233,7 @@
     card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
     getRegionView()?.dispose?.(); setRegionView(null);
 
+    const backLabel = () => (ctx.getReturnBaseTab?.() ? "返回基地" : "返回浮岛");
     let phase = "intro", statusState = null, resultState = null;
 
     const startCoastHunt = () => {
@@ -246,9 +261,11 @@
         startPaused: true,
         onResult: (res) => {
           setRegionView(null);
+          const hasRealLoot = (res.wires || 0) + (res.gears || 0) + (res.stars || 0) + (res.parts?.length || 0) > 0;
+          const rewardEligible = !!res.success && hasRealLoot && !res.emptyRetreat;
           const expLv = Math.max(1, Math.min(3, journey.exploreLevels?.海岸 || 1));
-          const exW = res.success && expLv >= 2 ? (expLv >= 3 ? 2 : 1) : 0;
-          const exS = res.success && expLv >= 2 ? (expLv - 1) : 0;
+          const exW = rewardEligible && expLv >= 2 ? (expLv >= 3 ? 2 : 1) : 0;
+          const exS = rewardEligible && expLv >= 2 ? (expLv - 1) : 0;
           materials.导线 += (res.wires || 0) + exW;
           materials.齿轮 += res.gears || 0;
           const totalStars = (res.stars || 0) + exS;
@@ -256,11 +273,11 @@
           if (Array.isArray(res.parts)) {
             res.parts.forEach((p) => { if (!bag.some((b) => b.id === p.id)) bag.push(p); });
           }
-          addGuideRegion("海岸");
+          if (hasRealLoot) addGuideRegion("海岸");
           let bonusCard = null;
           let mashupDrop = null;
           let extraDrop = null;
-          if (res.success) {
+          if (rewardEligible) {
             bonusCard = grantTacticalCard();
             mashupDrop = window.MASHUP_DATA?.grantDrop?.(journey, "海岸") || null;
             if (expLv >= 3) extraDrop = window.MASHUP_DATA?.grantDrop?.(journey, "海岸") || null;
@@ -268,18 +285,18 @@
           renderInventory(); renderGuide();
           phase = "result";
           resultState = {
-            titleKey: res.success ? "退潮寻宝满载而归！" : "被海浪拍回岸边",
+            titleKey: res.emptyRetreat ? "空手撤离海岸" : res.success ? "退潮寻宝满载而归！" : "被海浪拍回岸边",
             bodyKey: res.reasonKey,
             bodyParams: res.reasonParams,
             cardName: bonusCard?.name || null,
             mashupDrop,
             extraDrop,
-            exploreLv: res.success && expLv >= 2 ? expLv : 0,
+            exploreLv: rewardEligible && expLv >= 2 ? expLv : 0,
             exMat: exW,
             exStars: exS
           };
           renderRegion();
-          finish(totalStars);
+          finish(totalStars, { cleared: rewardEligible });
         }
       });
       setRegionView(rv);
@@ -294,10 +311,12 @@
           $("finish-event").hidden = true;
           getRegionView()?.showIntroOverlay?.({
             statusText: statusState ? t(statusState.key, resolveParams(statusState.params)) : "",
+            backLabel: backLabel(),
             onStart: startCoastHunt,
             onBack: () => {
               sfx("click");
               getRegionView()?.dispose?.(); setRegionView(null);
+              if (ctx.returnToOrigin) { ctx.returnToOrigin(); return; }
               card.hidden = true; card.dataset.kind = "";
               card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
               setActiveEventRefresh(null);
@@ -319,14 +338,14 @@
                 (resultState.extraDrop ? '<p class="progress-copy">🧪 ' + t("Lv.3 额外搜集：{emoji} {name} ×1", { emoji: resultState.extraDrop.item.emoji, name: t(resultState.extraDrop.item.name) }) + '</p>' : "") +
               '</div>' +
             '</div>';
-          $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t("返回浮岛");
+          $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t(backLabel());
         }
         return;
       }
 
       if (phase === "intro") {
         $("event-content").innerHTML = '<div class="goal-card"><b>' + t("准备探索 {zone}", { zone: t(zone) }) + '</b><p>' + t("每圈首次落点仍额外获得 1 个区域材料。") + '</p><button id="start-region" class="item-choice">' + t("开始探索 · ⚡1") + '</button><p id="region-status">' + (statusState ? t(statusState.key, resolveParams(statusState.params)) : "") + '</p></div>';
-        $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t("返回浮岛");
+        $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t(backLabel());
         $("start-region").onclick = () => {
           const spent = J.spendEnergy(journey.energy); journey.energy = spent.state;
           if (!spent.ok) { sfx("error"); statusState = { key: "体力不足，可在补给站恢复或兑换。" }; $("region-status").textContent = t(statusState.key); tickJourney(); return; }
@@ -345,9 +364,11 @@
             energy: journey.energy.value,
             energyCap: J.CAP,
             energyCost: 1,
+            returnLabel: backLabel(),
             onExit: () => {
               sfx("click");
               getRegionView()?.dispose?.(); setRegionView(null);
+              if (ctx.returnToOrigin) { ctx.returnToOrigin(); return; }
               card.hidden = true; card.dataset.kind = "";
               card.classList.remove("is-fullscreen-3d", "is-workshop-3d");
               setActiveEventRefresh(null);
@@ -355,7 +376,41 @@
             },
             onResult: (res = {}) => {
               setRegionView(null);
+              const found = res.relicsFound || 0;
+              const altarClaimed = !!res.altarClaimed;
+              if (found <= 0) {
+                renderInventory(); renderGuide();
+                phase = "result";
+                resultState = {
+                  titleKey: res.caughtOut ? "触发守卫警报，空手被迫撤离！" : "空手离开遗迹密室",
+                  bodyKey: "未搜寻任何遗迹秘宝便撤离，本次没有带回战利品。",
+                  bodyParams: {},
+                  cardName: null, mashupDrop: null, extraDrop: null, exploreLv: 0, exG: 0, exS: 0
+                };
+                renderRegion();
+                finish(0, { cleared: false });
+                return;
+              }
               const expLv = Math.max(1, Math.min(3, journey.exploreLevels?.遗迹 || 1));
+              if (!altarClaimed) {
+                const gotGears = res.extraGears || 0;
+                const gotStars = res.bonusStars || 0;
+                materials.齿轮 += gotGears;
+                if (gotStars > 0) addStars(gotStars);
+                addGuideRegion("遗迹");
+                const mashupDrop = found >= 2 ? (window.MASHUP_DATA?.grantDrop?.(journey, "遗迹") || null) : null;
+                renderInventory(); renderGuide();
+                phase = "result";
+                resultState = {
+                  titleKey: res.caughtOut ? "触发守卫警报，被迫撤离！" : "提前撤离遗迹密室",
+                  bodyKey: "带走沿途搜获的齿轮 ×{gears}、星币 +{stars}（未夺取中央圣坛核心秘宝）。",
+                  bodyParams: { gears: gotGears, stars: gotStars },
+                  cardName: null, mashupDrop, extraDrop: null, exploreLv: 0, exG: 0, exS: 0
+                };
+                renderRegion();
+                finish(gotStars, { cleared: !res.caughtOut && found >= 2 });
+                return;
+              }
               const exG = expLv >= 3 ? 2 : expLv >= 2 ? 1 : 0;
               const exS = expLv >= 2 ? (expLv - 1) : 0;
               const totalGears = 2 + (res?.extraGears || 0) + exG;
@@ -414,7 +469,7 @@
               (resultState.extraDrop ? '<p class="progress-copy">🧪 ' + t("Lv.3 额外搜集：{emoji} {name} ×1", { emoji: resultState.extraDrop.item.emoji, name: t(resultState.extraDrop.item.name) }) + '</p>' : "") +
             '</div>' +
           '</div>';
-        $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t("返回浮岛");
+        $("finish-event").hidden = false; $("finish-event").disabled = false; $("finish-event").textContent = t(backLabel());
       }
     };
     setActiveEventRefresh(renderRegion);
@@ -1048,7 +1103,7 @@
 
       $("finish-event").hidden = false;
       $("finish-event").disabled = false;
-      $("finish-event").textContent = t("返回浮岛");
+      $("finish-event").textContent = t(ctx.getReturnBaseTab?.() ? "返回基地" : "返回浮岛");
 
       $("dice-back-home")?.addEventListener("click", () => {
         sfx("click");
