@@ -1,5 +1,5 @@
 /**
- * Region Exploration Modules (cg-v41):
+ * Region Exploration Modules (cg-v42):
  * - mountCoast: fallback grid coast collector (kept for compatibility; active coast uses 2.5D coast-exploration.js)
  * - mountRuins: Fullscreen 2.5D 2-Act Ancient Star-Temple Adventure:
  *   Act 1 (Seal Gate): 5 coupled bronze cog gears + 3 glowing energy circuits + sliding stone sanctuary doors.
@@ -226,7 +226,7 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, re
   container.innerHTML =
     '<div class="scene3d-shell exp25d-shell ruins25d-wrap">' +
       '<div class="exp25d-stage" id="ruins-stage">' +
-        '<img class="exp25d-bg" id="ruins-bg" src="assets/explore/ruins-gate-bg.jpg?v=cg-v41" draggable="false" alt="">' +
+        '<img class="exp25d-bg" id="ruins-bg" src="assets/explore/ruins-gate-bg.jpg?v=cg-v42" draggable="false" alt="">' +
         '<div class="ruins25d-gate-layer" id="ruins-gate-layer">' +
           '<div class="ruins25d-portal-glow" id="ruins-portal-glow"></div>' +
           '<div class="ruins25d-door-mask"><div class="ruins25d-door is-left" id="ruins-door-l"></div><div class="ruins25d-door is-right" id="ruins-door-r"></div></div>' +
@@ -237,7 +237,7 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, re
         '<div class="ruins25d-chamber-layer" id="ruins-chamber-layer" hidden>' +
           '<div class="exp25d-entities" id="ruins-chamber-nodes"></div>' +
           '<div class="exp25d-entities ruins25d-guards" id="ruins-guards"></div>' +
-          '<div class="exp25d-explorer" id="ruins-player"><img src="assets/props/explorer.png?v=cg-v41" draggable="false" alt=""></div>' +
+          '<div class="exp25d-explorer" id="ruins-player"><img src="assets/props/explorer.png?v=cg-v42" draggable="false" alt=""></div>' +
         '</div>' +
         '<canvas class="exp25d-fx" id="ruins-fx"></canvas>' +
       '</div>' +
@@ -416,7 +416,7 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, re
     phase = "chamber";
     gateLayer.hidden = true;
     chamberLayer.hidden = false;
-    bgEl.src = "assets/explore/ruins-chamber-bg.jpg?v=cg-v41";
+    bgEl.src = "assets/explore/ruins-chamber-bg.jpg?v=cg-v42";
     statusState = { key: "密室有青铜守卫巡逻！先绕去点燃「永恒圣火盆」致盲守卫 4.5 秒，再开圣坛拿宝！" };
     addBurst(50, 50, "#fde047", 24);
     addPopup(50, 40, "🏛️ " + t("遗迹密室已开启"), "#fde047");

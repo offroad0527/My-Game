@@ -21,81 +21,22 @@ import {
   pickSafeWarpPoint,
   fireBossStolenWeapon,
   drawBossStolenPods
-} from "./shooter-weapons.js?v=cg-v41";
+} from "./shooter-weapons.js?v=cg-v42";
+import {
+  SPECIES_BOSSES,
+  SPECIES_SHIELDS,
+  evaluateLoadoutRisk,
+  spawnSpeciesBossAttack,
+  updateSpeciesHazards,
+  clearSpeciesHazardsByGadget,
+  drawSpeciesHazards,
+  drawShapedEnemyBullet
+} from "./boss-species.js?v=cg-v42";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
 
-const WAVE_BOSSES = [
-  {
-    wave: 1,
-    name: "引力侦察舰",
-    type: "gravity",
-    weak: "bio",
-    hp: 46,
-    shield: 18,
-    attack: 13,
-    saucerColor: "#566b85",
-    domeColor: "#a855f7",
-    scale: 1.0,
-    rewardStars: 4,
-    rewardMat: "齿轮",
-    rewardMatCount: 2,
-    rewardPart: "alloyBeam",
-    rewardCard: "overdrive"
-  },
-  {
-    wave: 2,
-    name: "磁暴突击舰",
-    type: "magnetic",
-    weak: "thermal",
-    hp: 58,
-    shield: 24,
-    attack: 15,
-    saucerColor: "#3b6998",
-    domeColor: "#38bdf8",
-    scale: 1.12,
-    rewardStars: 5,
-    rewardMat: "导线",
-    rewardMatCount: 2,
-    rewardPart: "titaniumPlate",
-    rewardCard: "repair"
-  },
-  {
-    wave: 3,
-    name: "烈焰重装母舰",
-    type: "thermal",
-    weak: "cryo",
-    hp: 70,
-    shield: 30,
-    attack: 18,
-    saucerColor: "#7c3f34",
-    domeColor: "#f97316",
-    scale: 1.22,
-    rewardStars: 6,
-    rewardMat: "木料",
-    rewardMatCount: 2,
-    rewardPart: "plasmaCore",
-    rewardCard: "shield"
-  },
-  {
-    wave: 4,
-    name: "极地霜核旗舰",
-    type: "cryo",
-    weak: "gravity",
-    hp: 84,
-    shield: 36,
-    attack: 21,
-    saucerColor: "#46778a",
-    domeColor: "#7dd3fc",
-    scale: 1.3,
-    rewardStars: 8,
-    rewardMat: "齿轮",
-    rewardMatCount: 3,
-    rewardPart: "warpCoil",
-    rewardCard: "overdrive"
-  }
-];
+const WAVE_BOSSES = SPECIES_BOSSES;
 
 function getBossForWave(wave = 1) {
   const w = Math.max(1, Math.floor(wave));
@@ -158,16 +99,18 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
 
 function loadShooterSprites() {
   const manifest = {
-    player: "assets/shooter/player_ship.png?v=cg-v41",
-    drone: "assets/shooter/enemy_drone.png?v=cg-v41",
-    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v41",
-    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v41",
-    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v41",
-    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v41",
-    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v41",
-    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v41",
-    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v41",
-    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v41"
+    player: "assets/shooter/player_ship.png?v=cg-v42",
+    drone: "assets/shooter/enemy_drone.png?v=cg-v42",
+    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v42",
+    boss_bio: "assets/shooter/boss_bio.png?v=cg-v42",
+    boss_magnetic: "assets/shooter/boss_magnetic.png?v=cg-v42",
+    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v42",
+    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v42",
+    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v42",
+    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v42",
+    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v42",
+    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v42",
+    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v42"
   };
   const sprites = {};
   Object.entries(manifest).forEach(([key, src]) => {
@@ -179,12 +122,14 @@ function loadShooterSprites() {
 }
 
 function bossSpriteKey(type) {
+  if (type === "bio") return "boss_bio";
+  if (type === "magnetic") return "boss_magnetic";
   if (type === "thermal") return "boss_thermal";
-  if (type === "cryo" || type === "magnetic") return "boss_cryo";
+  if (type === "cryo") return "boss_cryo";
   return "boss_gravity";
 }
 
-function mount({ container, modules, loadout, unlocked, battleNumber, buffs = null, enemyConfig = null, homePerks = null, shipDamaged = false, tempMashup = null, onExit, onResult }) {
+function mount({ container, modules, loadout, unlocked, battleNumber, buffs = null, enemyConfig = null, homePerks = null, shipDamaged = false, tempMashup = null, speciesShields = {}, onConsumeShield = null, onExit, onResult }) {
   window.ISLAND_MAP?.setPaused?.(true);
 
   const enemy = enemyConfig || getBossForWave(1);
@@ -229,6 +174,24 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   const sprites = loadShooterSprites();
   const combatMode = enemy.combatMode || "boss";
   const skyTheme = PLANET_SKY_THEMES[enemy.planetId || 1] || PLANET_SKY_THEMES[1];
+  const spInfo = SPECIES_BOSSES.find((b) => b.type === enemy.type) || SPECIES_BOSSES[2];
+  const initRisk = evaluateLoadoutRisk(enemy.type, loadout, modules, speciesShields);
+  let startBannerText = t("⚠ 第一波护航敌机接近中 · 拖动战机闪避弹幕");
+  let initShieldAdj = startShield;
+  let initDebuff = null, initRateM = 1, initDmgM = 1, initGadBlocked = false, initSlow = 0;
+  if (initRisk.vulnerableSlots.length) {
+    if (initRisk.protected) {
+      onConsumeShield?.(initRisk.shieldMeta.id);
+      startBannerText = "🛡️ " + t("已消耗「{shield}」护佑，免疫「{trait}」！", { shield: t(initRisk.shieldMeta.name), trait: t(spInfo.trait) });
+    } else {
+      startBannerText = "⚠️ " + t("警告：{trait}！部分装备威力受抑", { trait: t(spInfo.trait) });
+      if (enemy.type === "magnetic") { initDebuff = "magDisable"; initRateM = 0.72; initShieldAdj = Math.max(0, startShield - 18); }
+      else if (enemy.type === "gravity") { initDebuff = "cryoShatter"; initDmgM = 0.65; if (gadget?.type === "cryo") initGadBlocked = true; }
+      else if (enemy.type === "cryo") { initDebuff = "thermalFreeze"; initRateM = 0.65; if (gadget?.type === "thermal") initGadBlocked = true; }
+      else if (enemy.type === "thermal") initDebuff = "flameBurn";
+      else if (enemy.type === "bio") { initDebuff = "acidBurn"; initSlow = 2.0; }
+    }
+  }
 
   const hpFactor = combatMode === "elite" ? 14.0 : 23.5;
   const bossMaxHp = Math.max(460, Math.round(enemy.hp * hpFactor));
@@ -295,8 +258,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     elapsed: 0,
     phase: 1, // 1: escort wave 1, 2: escort wave 2, 3: boss battle
     waveTimer: 0,
-    phaseBannerLeft: 2.3,
-    phaseBannerText: t("⚠ 第一波护航敌机接近中 · 拖动战机闪避弹幕"),
+    phaseBannerLeft: 2.6,
+    phaseBannerText: startBannerText,
     kills: 0,
     orbsCollected: 0,
     powerLevel: 1,
@@ -311,15 +274,20 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     hasFlameBuff: flameShield,
     overdriveLeft: 0,
     chillAllLeft: frostArmor ? 2.0 : 0,
-    playerSlowLeft: 0,
+    playerSlowLeft: initSlow,
+    speciesDebuff: initDebuff,
+    weaponRateMult: initRateM,
+    weaponDmgMult: initDmgM,
+    gadgetBlocked: initGadBlocked,
     gadgetFreeCharge: false,
     tempMashup, tempMashupCd: 2.2, enemyMines: [], enemyBoomerangs: [], playerWall: null, playerMines: [], playerBoomerangs: [],
+    hazardPools: [], electricTethers: [], gravityRings: [], icicleLocks: [], lavaDrops: [], magPullLeft: 0,
     player: {
       x: 195,
       y: 640,
       hp: maxPlayerHp,
       maxHp: maxPlayerHp,
-      shield: startShield,
+      shield: initShieldAdj,
       maxShield: maxPlayerShield,
       energy: Math.min(45, 25 + Math.round(bonusEnergy * 0.4)),
       invulnLeft: 0.55,
@@ -654,14 +622,16 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     state.overdriveLeft = Math.max(state.overdriveLeft, ultProfile.overdriveSec);
     state.player.shield = Math.min(state.player.maxShield, state.player.shield + ultProfile.shieldGain);
     state.player.hp = Math.min(state.player.maxHp, state.player.hp + Math.round(state.player.maxHp * ultProfile.healRatio));
-    state.phaseBannerText = t(ultProfile.banner);
+    state.phaseBannerText = state.gadgetBlocked ? ("⚠️ " + t("外挂管路受克震裂，威力减半！")) : t(ultProfile.banner);
     state.phaseBannerLeft = 2.4;
     addExplosion(state.player.x, state.player.y, ultProfile.color, 26, true);
 
-    const blast = Math.max(45, Math.round((weapon.damage + state.bonusDamage) * 5.2));
+    const ultType = ultProfile.type || weapon.type;
+    const effScale = state.gadgetBlocked ? 0.52 : 1;
+    const blast = Math.max(45, Math.round((weapon.damage + state.bonusDamage) * 5.2 * effScale));
     state.enemies.forEach((foe) => {
       if (ultProfile.skill === "hotMic" && foe.wallHp) foe.wallHp = 0;
-      damageTarget(foe, blast * (ultProfile.skill === "hotMic" ? 1.3 : 1), ultProfile.skill === "hotMic" ? "thermal" : weapon.type, false);
+      damageTarget(foe, blast * (ultProfile.skill === "hotMic" ? 1.3 : 1), ultType, false);
       addExplosion(foe.x, foe.y, ultProfile.color, 10, false);
     });
     if (ultProfile.skill === "disco") {
@@ -669,14 +639,15 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         const a = -Math.PI * 0.85 + (i / 7) * Math.PI * 0.7;
         state.playerBullets.push({
           x: state.player.x, y: state.player.y - 20, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, r: 8,
-          damage: Math.round(blast * 0.42), type: "pulse", color: "#f472b6", shape: "disco", bouncesLeft: 3, age: 0, maxAge: 2.2
+          damage: Math.round(blast * 0.42), type: "magnetic", color: "#f472b6", shape: "disco", bouncesLeft: 3, age: 0, maxAge: 2.2
         });
       }
     }
     if (state.boss) {
-      damageTarget(state.boss, Math.max(blast, Math.round(state.boss.maxHp * ultProfile.blastRatio)), weapon.type, true);
+      damageTarget(state.boss, Math.max(blast, Math.round(state.boss.maxHp * ultProfile.blastRatio * effScale)), ultType, true);
       addExplosion(state.boss.x, state.boss.y, ultProfile.color, 22, true);
     }
+    if (!state.gadgetBlocked) clearSpeciesHazardsByGadget(ultProfile.skill, enemy.type, state, { addFloater, addExplosion });
     renderHudDynamic();
   }
 
@@ -898,6 +869,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
           continue;
         }
         if (foe.y > viewH + 30) { state.enemies.splice(i, 1); continue; }
+      } else if (foe.kind === "egg" || foe.kind === "orbitRock") {
+        // Handled by updateSpeciesHazards
       } else if (foe.blinkState === "warping") {
         foe.blinkTimer -= dt * Math.max(0.55, foeTimeScale);
         if (foe.blinkTimer <= 0 && foe.blinkDest) {
@@ -957,7 +930,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
             shots.forEach((off) => {
               state.enemyBullets.push({
                 x: foe.x, y: foe.y + 18, vx: Math.cos(aim + off) * spd, vy: Math.sin(aim + off) * spd,
-                r: 5.8, color: foe.kind === "cruiser" ? "#fb923c" : foe.kind === "swarmer" ? "#fde047" : "#f43f5e",
+                r: 6, shape: spInfo.bulletShape, color: foe.kind === "cruiser" ? "#fb923c" : foe.kind === "swarmer" ? "#fde047" : (spInfo.domeColor || "#f43f5e"),
                 damage: regularDmg, age: 0
               });
             });
@@ -1069,8 +1042,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
           } else {
             boss.patternCd -= dt * foeTimeScale;
             if (boss.patternCd <= 0) {
-              spawnBossPattern(boss, state, boss.patternIdx++);
-              boss.patternCd = boss.enraged ? 0.96 : 1.24;
+              spawnSpeciesBossAttack(boss, state, boss.patternIdx++, viewW, viewH);
+              boss.patternCd = boss.enraged ? 1.05 : 1.32;
             }
             if (boss.stolenWeapons?.length) {
               boss.stolenCd -= dt * foeTimeScale;
@@ -1098,6 +1071,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     }
 
     updateTacticalSystems(state, dt, viewW, viewH, foeTimeScale, { damageTarget, hitPlayer, addExplosion, addFloater, sfx });
+    updateSpeciesHazards(state, dt, viewW, viewH, foeTimeScale, { hitPlayer, addExplosion, addFloater, sfx });
     if (ended) return;
 
     // Update Player Bullets & Collisions (Visible Enemies + Asteroids + Visible Boss)
@@ -1196,7 +1170,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       if (tl.age >= tl.warnDuration && !tl.ticked) {
         tl.ticked = true;
         triggerShake(0.18, 4.5);
-        if (Math.abs(p.x - tl.x) <= tl.width * 0.5 + 14) hitPlayer(tl.damage);
+        const hit = tl.horiz ? (Math.abs(p.y - tl.y) <= tl.width * 0.5 + 14) : (Math.abs(p.x - tl.x) <= tl.width * 0.5 + 14);
+        if (hit) hitPlayer(tl.damage);
       }
       if (tl.age >= total) state.telegraphs.splice(i, 1);
     }
@@ -1304,11 +1279,24 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     drawSkyBackdrop(ctx, viewW, viewH, skyTheme, state, starsFar, starsFast, nebulaClouds, sprites[bgKey]);
     drawWarpPortals(ctx, state.warpPortals, state.elapsed);
 
-    // 2-5a. Telegraphs, Pickups, Player Bullets & Asteroids
-    drawBattleMisc(ctx, viewH, state);
+    // 2-5a. Telegraphs, Hazards, Pickups, Player Bullets & Asteroids
+    drawBattleMisc(ctx, viewH, state, viewW);
+    drawSpeciesHazards(ctx, state, state.elapsed);
 
     state.enemies.forEach((foe) => {
       if (foe.blinkState === "warping") return;
+      if (foe.kind === "egg" || foe.kind === "orbitRock") {
+        ctx.save();
+        ctx.translate(foe.x, foe.y);
+        ctx.fillStyle = foe.hitFlash > 0 ? "#fff" : (foe.kind === "egg" ? "#16a34a" : "#78716c");
+        ctx.strokeStyle = foe.kind === "egg" ? "#bbf7d0" : "#fbbf24";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, foe.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.font = "14px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(foe.kind === "egg" ? "🥚" : "🪨", 0, 1);
+        ctx.restore();
+        return;
+      }
       if (foe.kind === "seeker") {
         ctx.save();
         ctx.translate(foe.x, foe.y);
@@ -1394,12 +1382,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       ctx.stroke();
     }
 
-    // 7. Enemy Bullets (high-contrast glowing cores on top of ships)
+    // 7. Enemy Bullets (shaped per monster species)
     state.enemyBullets.forEach((eb) => {
-      ctx.fillStyle = eb.color;
-      ctx.beginPath(); ctx.arc(eb.x, eb.y, eb.r, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#fff7ed";
-      ctx.beginPath(); ctx.arc(eb.x, eb.y, eb.r * 0.48, 0, Math.PI * 2); ctx.fill();
+      drawShapedEnemyBullet(ctx, eb, state.elapsed);
     });
 
     // 8. Particles & Floating Damage Numbers

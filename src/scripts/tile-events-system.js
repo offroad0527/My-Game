@@ -83,7 +83,7 @@
     };
     $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
     $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-    import("./solar-system.js?v=cg-v41").then((module) => {
+    import("./solar-system.js?v=cg-v42").then((module) => {
       if (!host.isConnected || $("event-card").hidden) return;
       scene = module.mount(host); setRestView(scene);
       host.querySelector(".rest-loading").hidden = true;
@@ -127,6 +127,7 @@
               '<p>' + t(forestResult.reason) + '</p>' +
               '<p>' + (forestResult.success ? t("带回 {item} ×{loot}。", { item: t(window.FOREST_EXPLORATION.seasons[forestResult.season].item), loot: forestResult.loot }) : t("冬季未完成目标，未带回材料。")) + '</p>' +
               (forestResult.exploreLv >= 2 ? '<p class="progress-copy">🧭 ' + t("森林探险 Lv.{lv} 加成：额外材料与 +{stars} ★！", { lv: forestResult.exploreLv, stars: forestResult.exploreLv - 1 }) + '</p>' : "") +
+              (forestResult.shieldDrop ? '<p class="progress-copy">🌿 ' + t("额外获赠特技防护盾：{name} ×1（防石怪震碎/冰怪冻僵）", { name: t("韧藤缓冲盾") }) + '</p>' : "") +
               (forestResult.mashupDrop ? '<p class="progress-copy">🧪 ' + t("顺手搜集混搭材料：{emoji} {name} ×1", { emoji: forestResult.mashupDrop.item.emoji, name: t(forestResult.mashupDrop.item.name) }) + '</p>' : "") +
               (forestResult.extraDrop ? '<p class="progress-copy">🧪 ' + t("Lv.3 额外搜集：{emoji} {name} ×1", { emoji: forestResult.extraDrop.item.emoji, name: t(forestResult.extraDrop.item.name) }) + '</p>' : "") +
             '</div>' +
@@ -186,6 +187,9 @@
           result.exploreLv = expLv;
           result.mashupDrop = window.MASHUP_DATA?.grantDrop?.(journey, "森林") || null;
           if (expLv >= 3) result.extraDrop = window.MASHUP_DATA?.grantDrop?.(journey, "森林") || null;
+          journey.speciesShields = journey.speciesShields || { vineBuffer: 0, seaInsulator: 0, runePurifier: 0 };
+          journey.speciesShields.vineBuffer = Math.min(5, (journey.speciesShields.vineBuffer || 0) + 1);
+          result.shieldDrop = true;
         }
         saveGame(); renderInventory(); board();
         if (result.timeout) {
@@ -281,6 +285,8 @@
             bonusCard = grantTacticalCard();
             mashupDrop = window.MASHUP_DATA?.grantDrop?.(journey, "海岸") || null;
             if (expLv >= 3) extraDrop = window.MASHUP_DATA?.grantDrop?.(journey, "海岸") || null;
+            journey.speciesShields = journey.speciesShields || { vineBuffer: 0, seaInsulator: 0, runePurifier: 0 };
+            journey.speciesShields.seaInsulator = Math.min(5, (journey.speciesShields.seaInsulator || 0) + 1);
           }
           renderInventory(); renderGuide();
           phase = "result";
@@ -291,6 +297,7 @@
             cardName: bonusCard?.name || null,
             mashupDrop,
             extraDrop,
+            shieldDrop: rewardEligible,
             exploreLv: rewardEligible && expLv >= 2 ? expLv : 0,
             exMat: exW,
             exStars: exS
@@ -334,6 +341,7 @@
                 '<p>' + t(resultState.bodyKey, resolveParams(resultState.bodyParams)) + '</p>' +
                 (resultState.cardName ? '<p class="progress-copy">🃏 ' + t("额外获赠策略卡：{card} ×1", { card: t(resultState.cardName) }) + '</p>' : "") +
                 (resultState.exploreLv >= 2 ? '<p class="progress-copy">🧭 ' + t("海岸探险 Lv.{lv} 加成：+{mat} 导线、+{stars} ★！", { lv: resultState.exploreLv, mat: resultState.exMat, stars: resultState.exStars }) + '</p>' : "") +
+                (resultState.shieldDrop ? '<p class="progress-copy">🫧 ' + t("额外获赠特技防护盾：{name} ×1（防磁吸缴械/火山引燃）", { name: t("深海绝缘盾") }) + '</p>' : "") +
                 (resultState.mashupDrop ? '<p class="progress-copy">🧪 ' + t("顺手搜集混搭材料：{emoji} {name} ×1", { emoji: resultState.mashupDrop.item.emoji, name: t(resultState.mashupDrop.item.name) }) + '</p>' : "") +
                 (resultState.extraDrop ? '<p class="progress-copy">🧪 ' + t("Lv.3 额外搜集：{emoji} {name} ×1", { emoji: resultState.extraDrop.item.emoji, name: t(resultState.extraDrop.item.name) }) + '</p>' : "") +
               '</div>' +
@@ -431,6 +439,8 @@
               const bonusCard = grantTacticalCard();
               const mashupDrop = window.MASHUP_DATA?.grantDrop?.(journey, "遗迹") || null;
               const extraDrop = expLv >= 3 ? (window.MASHUP_DATA?.grantDrop?.(journey, "遗迹") || null) : null;
+              journey.speciesShields = journey.speciesShields || { vineBuffer: 0, seaInsulator: 0, runePurifier: 0 };
+              journey.speciesShields.runePurifier = Math.min(5, (journey.speciesShields.runePurifier || 0) + 1);
               renderInventory(); renderGuide();
               phase = "result";
               resultState = {
@@ -444,6 +454,7 @@
                 cardName: bonusCard.name,
                 mashupDrop,
                 extraDrop,
+                shieldDrop: true,
                 exploreLv: expLv >= 2 ? expLv : 0,
                 exG,
                 exS
@@ -465,6 +476,7 @@
               '<p>' + t(resultState.bodyKey, resolveParams(resultState.bodyParams)) + '</p>' +
               (resultState.cardName ? '<p class="progress-copy">🃏 ' + t("额外获赠策略卡：{card} ×1", { card: t(resultState.cardName) }) + '</p>' : "") +
               (resultState.exploreLv >= 2 ? '<p class="progress-copy">🧭 ' + t("遗迹探险 Lv.{lv} 加成：+{mat} 齿轮、+{stars} ★！", { lv: resultState.exploreLv, mat: resultState.exG, stars: resultState.exS }) + '</p>' : "") +
+              (resultState.shieldDrop ? '<p class="progress-copy">🔶 ' + t("额外获赠特技防护盾：{name} ×1（防虫母强酸腐蚀）", { name: t("符文净蚀盾") }) + '</p>' : "") +
               (resultState.mashupDrop ? '<p class="progress-copy">🧪 ' + t("顺手搜集混搭材料：{emoji} {name} ×1", { emoji: resultState.mashupDrop.item.emoji, name: t(resultState.mashupDrop.item.name) }) + '</p>' : "") +
               (resultState.extraDrop ? '<p class="progress-copy">🧪 ' + t("Lv.3 额外搜集：{emoji} {name} ×1", { emoji: resultState.extraDrop.item.emoji, name: t(resultState.extraDrop.item.name) }) + '</p>' : "") +
             '</div>' +

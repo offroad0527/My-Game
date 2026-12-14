@@ -74,7 +74,7 @@ let journey = {
   conqueredPlanets: {},
   planetProgress: { 1: { highestFloor: 1, currentFloor: 1, focusFloor: 1, floorLevels: {}, clearedBossFloors: [], clearedFloors: [] } },
   baseBuildings: { forge: 0, hangar: 0, greenhouse: 0 },
-  exploreLevels: { 森林: 1, 海岸: 1, 遗迹: 1 }, starTech: { hpLv: 0, atkLv: 0 }, shipDamaged: false, tempMashup: null,
+  exploreLevels: { 森林: 1, 海岸: 1, 遗迹: 1 }, speciesShields: { vineBuffer: 0, seaInsulator: 0, runePurifier: 0 }, starTech: { hpLv: 0, atkLv: 0 }, shipDamaged: false, tempMashup: null,
   highestFloor: 1,
   currentFloor: 1,
   focusFloor: 1,
@@ -231,6 +231,9 @@ function loadJourney() {
     journey.mashupBadges = Array.isArray(data.mashupBadges) ? [...new Set(data.mashupBadges.filter(x => typeof x === "string"))] : [];
     shipModules.forEach(m => { if (m.mashupId && journey.mashupBadges.includes(m.mashupId)) shipUnlocked.add(m.id); });
     window.MASHUP_DATA?.hydrateJourney?.(journey, data);
+    if (data.speciesShields && typeof data.speciesShields === "object") {
+      ["vineBuffer", "seaInsulator", "runePurifier"].forEach(k => { if (Number.isInteger(data.speciesShields[k])) journey.speciesShields[k] = Math.max(0, Math.min(5, data.speciesShields[k])); });
+    }
     if (data.buffs && typeof data.buffs === "object") {
       journey.buffs.rollBonus = Number.isInteger(data.buffs.rollBonus) ? Math.max(0, data.buffs.rollBonus) : 0;
       journey.buffs.flameShield = !!data.buffs.flameShield;

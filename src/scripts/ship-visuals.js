@@ -1,4 +1,4 @@
-/* Integrated sculpted starship anatomy & battle-damage rendering for Hangar 2.5D & Battle Canvas (cg-v41). */
+/* Integrated sculpted starship anatomy & battle-damage rendering for Hangar 2.5D & Battle Canvas (cg-v42). */
 (() => {
   const HULL_PALETTES = {
     "hull-basic": { main: "#a16227", shade: "#713f12", rim: "#fde68a", glow: "rgba(217,119,6,.36)" },
@@ -21,7 +21,8 @@
     "weapon-flamethrower-fan": "#f97316",
     "weapon-icbm-toast": "#facc15",
     "weapon-ufo-vacuum": "#38bdf8",
-    "weapon-pogo-toaster": "#4ade80"
+    "weapon-pogo-toaster": "#4ade80",
+    "weapon-meteor-hammer": "#f59e0b"
   };
 
   const TEMP_PART_COLORS = {
@@ -194,6 +195,15 @@
         );
       });
     }
+    if (wpnId === "weapon-meteor-hammer") {
+      return symBoth((s) => {
+        const cx = 80 + s * 42;
+        return (
+          `<polygon points="${cx - 8},98 ${cx - 5},70 ${cx + 5},70 ${cx + 8},98" fill="#57534e" stroke="#fbbf24" stroke-width="1.6"/>` +
+          `<circle cx="${cx}" cy="78" r="3.4" fill="#fde047"/>`
+        );
+      });
+    }
     return symBoth((s) => {
       const cx = 80 + s * 36;
       return (
@@ -231,6 +241,14 @@
           `<circle cx="-7" cy="-8" r="3.4" fill="#f59e0b"/><circle cx="7" cy="-8" r="3.4" fill="#f59e0b"/>` +
           `<circle r="9" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>` +
           `<path d="M0,-5 L0,0 L4,2" fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>` +
+        `</g>`
+      );
+    }
+    if (gadId === "gadget-spore-pod") {
+      return (
+        `<g transform="translate(80,68)">` +
+          `<ellipse rx="10" ry="7" fill="#166534" stroke="#4ade80" stroke-width="1.8"/>` +
+          `<circle cx="-3" cy="-1" r="2.3" fill="#bbf7d0"/><circle cx="3.5" cy="1" r="2.2" fill="#f472b6"/>` +
         `</g>`
       );
     }
@@ -295,7 +313,7 @@
 
     return (
       `<div class="ship25d-rig hull-${hullId}${damaged ? " is-damaged" : ""}" style="--hull-glow:${hp.glow};--wpn-col:${wCol}">` +
-        `<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v41" draggable="false" alt="">` +
+        `<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v42" draggable="false" alt="">` +
         `<svg class="ship25d-anatomy-svg" viewBox="0 0 160 160" aria-hidden="true">` +
           svgEngineLayer(engId, ep, damaged) +
           svgHullLayer(hullId, hp) +

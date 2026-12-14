@@ -91,32 +91,40 @@ export const WEAPON_PROFILES = {
   "weapon-pogo-toaster": {
     cadence: 0.24, speed: 600, color: "#4ade80", trail: "#fde047", shape: "toast",
     pattern: "pogoToast", bounces: 2, magnetBonus: 12
+  },
+  "weapon-meteor-hammer": {
+    cadence: 0.25, speed: 580, color: "#f59e0b", trail: "#fbbf24", shape: "plasma",
+    pattern: "heavyTwin", splash: 42, magnetBonus: 0
   }
 };
 
 export const GADGET_PROFILES = {
+  "gadget-spore-pod": {
+    id: "gadget-spore-pod", type: "bio", color: "#4ade80", banner: "孢子再生舱 · 藤蔓撑裂石甲！",
+    freezeSec: 2.8, shieldGain: 40, healRatio: 0.16, overdriveSec: 2.8, blastRatio: 0.22, skill: "sporePod"
+  },
   "gadget-blizzard-ac": {
-    id: "gadget-blizzard-ac", color: "#7dd3fc", banner: "暴风雪空调 · 绝对零度清场！",
-    freezeSec: 4.5, shieldGain: 45, healRatio: 0.12, overdriveSec: 2.5, blastRatio: 0.22
+    id: "gadget-blizzard-ac", type: "cryo", color: "#7dd3fc", banner: "暴风雪空调 · 绝对零度清场！",
+    freezeSec: 4.5, shieldGain: 45, healRatio: 0.12, overdriveSec: 2.5, blastRatio: 0.22, skill: "blizzard"
   },
   "gadget-runaway-clock": {
-    id: "gadget-runaway-clock", color: "#fbbf24", banner: "逃跑闹钟 · 时停超频连射！",
-    freezeSec: 3.6, shieldGain: 40, healRatio: 0.08, overdriveSec: 4.8, blastRatio: 0.18
+    id: "gadget-runaway-clock", type: "gravity", color: "#fbbf24", banner: "逃跑闹钟 · 时停超频连射！",
+    freezeSec: 3.6, shieldGain: 40, healRatio: 0.08, overdriveSec: 4.8, blastRatio: 0.18, skill: "overclock"
   },
   "gadget-fridge-lamp": {
-    id: "gadget-fridge-lamp", color: "#4ade80", banner: "深夜冰箱灯 · 护盾紧急修复！",
-    freezeSec: 2.2, shieldGain: 46, healRatio: 0.30, overdriveSec: 2.6, blastRatio: 0.16
+    id: "gadget-fridge-lamp", type: "cryo", color: "#4ade80", banner: "深夜冰箱灯 · 护盾紧急修复！",
+    freezeSec: 2.2, shieldGain: 46, healRatio: 0.30, overdriveSec: 2.6, blastRatio: 0.16, skill: "cryoHeal"
   },
   "gadget-disco-lamp": {
-    id: "gadget-disco-lamp", color: "#f472b6", banner: "迪斯科星云灯 · 彩球激光乱弹清场！",
+    id: "gadget-disco-lamp", type: "magnetic", color: "#f472b6", banner: "迪斯科星云灯 · 彩球激光乱弹清场！",
     freezeSec: 2.2, shieldGain: 44, healRatio: 0.14, overdriveSec: 3.4, blastRatio: 0.24, skill: "disco"
   },
   "gadget-hot-mic": {
-    id: "gadget-hot-mic", color: "#f97316", banner: "热麦喷火麦 · 烈焰声波震碎敌盾！",
+    id: "gadget-hot-mic", type: "thermal", color: "#f97316", banner: "热麦喷火麦 · 烈焰声波震碎敌盾！",
     freezeSec: 2.0, shieldGain: 36, healRatio: 0.12, overdriveSec: 3.6, blastRatio: 0.26, skill: "hotMic"
   },
   default: {
-    id: "default", color: "#38bdf8", banner: "战舰超载 · 全弹幕脉冲清场！",
+    id: "default", type: "pulse", color: "#38bdf8", banner: "战舰超载 · 全弹幕脉冲清场！",
     freezeSec: 1.8, shieldGain: 32, healRatio: 0.12, overdriveSec: 3.4, blastRatio: 0.18
   }
 };
@@ -157,7 +165,7 @@ export function fireWeaponVolley(weapon, state) {
   const px = state.player.x;
   const py = state.player.y - 24;
   const elemType = weapon?.type || "pulse";
-  const basePower = Math.max(7, ((weapon?.damage || 10) + (state.bonusDamage || 0)) * 0.75);
+  const basePower = Math.max(7, ((weapon?.damage || 10) + (state.bonusDamage || 0)) * 0.75) * (state.weaponDmgMult || 1);
   const boostMult = (state.hasFlameBuff ? 1.25 : 1) * (state.overdriveLeft > 0 ? 1.32 : 1);
   const firstCrit = !!state.firstCritReady;
   if (firstCrit) state.firstCritReady = false;
@@ -274,7 +282,7 @@ export function fireWeaponVolley(weapon, state) {
     });
   }
 
-  return prof.cadence / (state.overdriveLeft > 0 ? 1.55 : 1);
+  return prof.cadence / ((state.overdriveLeft > 0 ? 1.55 : 1) * (state.weaponRateMult || 1));
 }
 
 export function drawPlayerBullet(ctx, b) {
@@ -1007,22 +1015,28 @@ export function drawTacticalSystems(ctx, state, elapsed) {
   });
 }
 
-export function drawBattleMisc(ctx, viewH, state) {
+export function drawBattleMisc(ctx, viewH, state, viewW = 390) {
   state.telegraphs.forEach((tl) => {
     if (tl.age < tl.warnDuration) {
       const pulse = 0.35 + 0.35 * Math.sin(tl.age * 24);
       ctx.fillStyle = `rgba(244, 63, 94, ${pulse * 0.25})`;
-      ctx.fillRect(tl.x - tl.width * 0.5, tl.y0, tl.width, viewH - tl.y0);
+      if (tl.horiz) ctx.fillRect(0, tl.y - tl.width * 0.5, viewW, tl.width);
+      else ctx.fillRect(tl.x - tl.width * 0.5, tl.y0, tl.width, viewH - tl.y0);
       ctx.strokeStyle = `rgba(253, 164, 175, ${0.5 + pulse * 0.5})`;
       ctx.setLineDash([7, 7]);
-      ctx.beginPath(); ctx.moveTo(tl.x, tl.y0); ctx.lineTo(tl.x, viewH); ctx.stroke();
+      ctx.beginPath();
+      if (tl.horiz) { ctx.moveTo(0, tl.y); ctx.lineTo(viewW, tl.y); }
+      else { ctx.moveTo(tl.x, tl.y0); ctx.lineTo(tl.x, viewH); }
+      ctx.stroke();
       ctx.setLineDash([]);
     } else {
       const alpha = Math.max(0, 1 - (tl.age - tl.warnDuration) / tl.fireDuration);
       ctx.fillStyle = `rgba(251, 113, 133, ${alpha * 0.85})`;
-      ctx.fillRect(tl.x - tl.width * 0.5, tl.y0, tl.width, viewH - tl.y0);
+      if (tl.horiz) ctx.fillRect(0, tl.y - tl.width * 0.5, viewW, tl.width);
+      else ctx.fillRect(tl.x - tl.width * 0.5, tl.y0, tl.width, viewH - tl.y0);
       ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
-      ctx.fillRect(tl.x - tl.width * 0.2, tl.y0, tl.width * 0.4, viewH - tl.y0);
+      if (tl.horiz) ctx.fillRect(0, tl.y - tl.width * 0.2, viewW, tl.width * 0.4);
+      else ctx.fillRect(tl.x - tl.width * 0.2, tl.y0, tl.width * 0.4, viewH - tl.y0);
     }
   });
   state.pickups.forEach((pk) => {

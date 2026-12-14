@@ -45,26 +45,28 @@
   };
 
   const SHIP_MODULES = [
-    { id: "hull-basic", slot: "船体", name: "木甲船壳", emoji: "🛡️", hp: 26, armor: 2, cost: null },
-    { id: "hull-reinforced", slot: "船体", name: "齿轮强化船壳", emoji: "🧱", hp: 34, armor: 4, cost: { 木料: 2, 齿轮: 1 } },
+    { id: "hull-basic", slot: "船体", name: "木甲船壳", emoji: "🛡️", hp: 26, armor: 2, isBioWood: true, cost: null },
+    { id: "hull-reinforced", slot: "船体", name: "齿轮强化船壳", emoji: "🧱", hp: 34, armor: 4, isMetal: true, cost: { 木料: 2, 齿轮: 1 } },
     { id: "hull-titanium", slot: "船体", name: "回收钛金盾", emoji: "💠", hp: 46, armor: 6, cost: { titaniumPlate: 1, alloyBeam: 1 } },
     { id: "engine-basic", slot: "引擎", name: "旧式推进器", emoji: "🚀", speed: 2, cost: null },
-    { id: "engine-turbo", slot: "引擎", name: "导线涡轮引擎", emoji: "⚡", speed: 4, cost: { 导线: 2, 齿轮: 1 } },
+    { id: "engine-turbo", slot: "引擎", name: "导线涡轮引擎", emoji: "⚡", speed: 4, isMetal: true, cost: { 导线: 2, 齿轮: 1 } },
     { id: "engine-warp", slot: "引擎", name: "曲速推进器", emoji: "🌌", speed: 6, cost: { warpCoil: 1, titaniumPlate: 1 } },
     { id: "weapon-basic", slot: "武器", name: "脉冲发射器", emoji: "🔫", damage: 10, type: "pulse", cost: null },
-    { id: "weapon-bio-vine", slot: "武器", name: "孢子藤蔓炮", emoji: "🌱", damage: 14, type: "bio", cost: { 木料: 2, 齿轮: 1 }, hint: "森林砍伐或击退星舰收集 · 专克引力舰" },
-    { id: "weapon-cryo-beam", slot: "武器", name: "极地霜冻炮", emoji: "❄️", damage: 16, type: "cryo", cost: { 导线: 2, warpCoil: 1 }, hint: "海岸寻宝与拆解飞船收集 · 专克热能舰" },
-    { id: "weapon-arc", slot: "武器", name: "磁暴炮", emoji: "🧲", damage: 14, type: "magnetic", cost: { 导线: 2, 齿轮: 1 }, hint: "海岸与遗迹探险获取 · 专克生物舰" },
-    { id: "weapon-plasma", slot: "武器", name: "拆解离子炮", emoji: "💥", damage: 19, type: "thermal", cost: { plasmaCore: 1, warpCoil: 1 }, hint: "拆解废弃飞船核心打造 · 专克磁能舰" },
+    { id: "weapon-bio-vine", slot: "武器", name: "孢子藤蔓炮", emoji: "🌱", damage: 14, type: "bio", isBioWood: true, cost: { 木料: 2, 齿轮: 1 }, hint: "森林砍伐或击退星舰收集 · 专克岩石精怪" },
+    { id: "weapon-meteor-hammer", slot: "武器", name: "陨石重锤炮", emoji: "🪨", damage: 15, type: "gravity", cost: { 齿轮: 2, alloyBeam: 1 }, hint: "遗迹与工坊打造 · 专克极寒冰山巨兽" },
+    { id: "weapon-cryo-beam", slot: "武器", name: "极地霜冻炮", emoji: "❄️", damage: 16, type: "cryo", cost: { 导线: 2, warpCoil: 1 }, hint: "海岸寻宝与拆解飞船收集 · 专克熔核火山巨兽" },
+    { id: "weapon-arc", slot: "武器", name: "磁暴炮", emoji: "🧲", damage: 14, type: "magnetic", cost: { 导线: 2, 齿轮: 1 }, hint: "海岸与遗迹探险获取 · 专克异形噬星虫母" },
+    { id: "weapon-plasma", slot: "武器", name: "拆解离子炮", emoji: "💥", damage: 19, type: "thermal", cost: { plasmaCore: 1, warpCoil: 1 }, hint: "拆解废弃飞船核心打造 · 专克磁极金刚机甲" },
     { id: "weapon-flamethrower-fan", slot: "武器", name: "喷火扇", emoji: "🔥🌀", damage: 16, type: "thermal", mashupId: "flamethrower-fan", mashupHint: "工坊混搭：电风扇 + 辣椒核心（扇飞敌雷与小弹）", cost: { 木料: 2, plasmaCore: 1 } },
     { id: "weapon-icbm-toast", slot: "武器", name: "吐司导弹炮", emoji: "🍞🚀", damage: 18, type: "gravity", mashupId: "icbm-toast", mashupHint: "工坊混搭：烤面包机 + 火箭喷嘴（绕盾追踪轰炸）", cost: { alloyBeam: 1, 齿轮: 2 } },
     { id: "weapon-ufo-vacuum", slot: "武器", name: "信号吸尘炮", emoji: "📻🧲", damage: 15, type: "magnetic", mashupId: "ufo-vacuum", mashupHint: "工坊混搭：复古收音机 + 强磁线圈（全屏吸取缴获物）", cost: { 导线: 2, titaniumPlate: 1 } },
-    { id: "weapon-pogo-toaster", slot: "武器", name: "弹射吐司塔", emoji: "🍞🦘", damage: 17, type: "bio", mashupId: "pogo-toaster", mashupHint: "工坊混搭：烤面包机 + 弹簧腿（吐司敌间弹跳 3 次）", cost: { 木料: 3, alloyBeam: 1 } },
-    { id: "gadget-blizzard-ac", slot: "外挂", name: "暴风雪空调", emoji: "🌀❄️", gadgetSkill: "blizzard", gadgetDesc: "绝技：冻结敌舰+10盾+6冷凝伤", mashupId: "blizzard-ac", mashupHint: "工坊混搭：电风扇 + 液氮胶囊", cost: { warpCoil: 1, 导线: 2 } },
-    { id: "gadget-runaway-clock", slot: "外挂", name: "逃跑闹钟", emoji: "⏰🦘", gadgetSkill: "overclock", gadgetDesc: "绝技：瞬间+35能量+8护盾", mashupId: "runaway-clock", mashupHint: "工坊混搭：闹钟 + 弹簧腿", cost: { 齿轮: 3, alloyBeam: 1 } },
-    { id: "gadget-fridge-lamp", slot: "外挂", name: "深夜冰箱灯", emoji: "💡🧊", gadgetSkill: "cryoHeal", gadgetDesc: "绝技：修复10船体+6护盾", mashupId: "fridge-lamp", mashupHint: "工坊混搭：桌面台灯 + 液氮胶囊", cost: { 导线: 2, titaniumPlate: 1 } },
-    { id: "gadget-disco-lamp", slot: "外挂", name: "迪斯科星云灯", emoji: "💡🪩", gadgetSkill: "disco", gadgetDesc: "绝技：彩球激光全屏乱弹清场+10护盾", mashupId: "disco-lamp", mashupHint: "工坊混搭：桌面台灯 + 霓虹灯球", cost: { 导线: 3, warpCoil: 1 } },
-    { id: "gadget-hot-mic", slot: "外挂", name: "热麦喷火麦", emoji: "📻🌶️", gadgetSkill: "hotMic", gadgetDesc: "绝技：烈焰摇滚震碎敌盾+高额火伤", mashupId: "hot-mic-radio", mashupHint: "工坊混搭：复古收音机 + 辣椒核心", cost: { 齿轮: 3, plasmaCore: 1 } }
+    { id: "weapon-pogo-toaster", slot: "武器", name: "弹射吐司塔", emoji: "🍞🦘", damage: 17, type: "bio", isBioWood: true, mashupId: "pogo-toaster", mashupHint: "工坊混搭：烤面包机 + 弹簧腿（吐司敌间弹跳 3 次）", cost: { 木料: 3, alloyBeam: 1 } },
+    { id: "gadget-spore-pod", slot: "外挂", name: "孢子再生舱", emoji: "🌿", type: "bio", isBioWood: true, gadgetSkill: "sporePod", gadgetDesc: "绝技：寄生藤蔓撑裂石甲+回血16%+8护盾", cost: { 木料: 3, alloyBeam: 1 }, hint: "森林与工坊打造 · 专克星陨岩石精怪" },
+    { id: "gadget-blizzard-ac", slot: "外挂", name: "暴风雪空调", emoji: "🌀❄️", type: "cryo", gadgetSkill: "blizzard", gadgetDesc: "绝技：冻结敌舰+浇灭火山岩浆+10盾", mashupId: "blizzard-ac", mashupHint: "工坊混搭：电风扇 + 液氮胶囊", cost: { warpCoil: 1, 导线: 2 } },
+    { id: "gadget-runaway-clock", slot: "外挂", name: "逃跑闹钟", emoji: "⏰🦘", type: "gravity", isMetal: true, gadgetSkill: "overclock", gadgetDesc: "绝技：高频震碎冰山锁+超频连射+8盾", mashupId: "runaway-clock", mashupHint: "工坊混搭：闹钟 + 弹簧腿", cost: { 齿轮: 3, alloyBeam: 1 } },
+    { id: "gadget-fridge-lamp", slot: "外挂", name: "深夜冰箱灯", emoji: "💡🧊", type: "cryo", gadgetSkill: "cryoHeal", gadgetDesc: "绝技：修复12船体+浇灭岩浆+10护盾", mashupId: "fridge-lamp", mashupHint: "工坊混搭：桌面台灯 + 液氮胶囊", cost: { 导线: 2, titaniumPlate: 1 } },
+    { id: "gadget-disco-lamp", slot: "外挂", name: "迪斯科星云灯", emoji: "💡🪩", type: "magnetic", gadgetSkill: "disco", gadgetDesc: "绝技：强磁彩球清剿虫群酸液+10护盾", mashupId: "disco-lamp", mashupHint: "工坊混搭：桌面台灯 + 霓虹灯球", cost: { 导线: 3, warpCoil: 1 } },
+    { id: "gadget-hot-mic", slot: "外挂", name: "热麦喷火麦", emoji: "📻🌶️", type: "thermal", gadgetSkill: "hotMic", gadgetDesc: "绝技：烈焰摇滚破磁吸+夺回瘫痪装+高火伤", mashupId: "hot-mic-radio", mashupHint: "工坊混搭：复古收音机 + 辣椒核心", cost: { 齿轮: 3, plasmaCore: 1 } }
   ];
 
   const RECIPE_CATALOG = [
@@ -74,10 +76,11 @@
   ];
 
   const FALLBACK_BOSSES = [
-    { wave: 1, name: "引力侦察舰", type: "gravity", weak: "bio", hp: 46, shield: 18, attack: 13, domeColor: "#a855f7", rewardStars: 4, rewardMat: "齿轮", rewardMatCount: 2, rewardPart: "alloyBeam", rewardCard: "overdrive" },
-    { wave: 2, name: "磁暴突击舰", type: "magnetic", weak: "thermal", hp: 58, shield: 24, attack: 15, domeColor: "#38bdf8", rewardStars: 5, rewardMat: "导线", rewardMatCount: 2, rewardPart: "titaniumPlate", rewardCard: "repair" },
-    { wave: 3, name: "烈焰重装母舰", type: "thermal", weak: "cryo", hp: 70, shield: 30, attack: 18, domeColor: "#f97316", rewardStars: 6, rewardMat: "木料", rewardMatCount: 2, rewardPart: "plasmaCore", rewardCard: "shield" },
-    { wave: 4, name: "极地霜核旗舰", type: "cryo", weak: "gravity", hp: 84, shield: 36, attack: 21, domeColor: "#7dd3fc", rewardStars: 8, rewardMat: "齿轮", rewardMatCount: 3, rewardPart: "warpCoil", rewardCard: "overdrive" }
+    { wave: 1, name: "异形噬星虫母", type: "bio", weak: "magnetic", hp: 52, shield: 18, attack: 14, domeColor: "#4ade80", rewardStars: 4, rewardMat: "木料", rewardMatCount: 2, rewardPart: "alloyBeam", rewardCard: "shield" },
+    { wave: 2, name: "磁极金刚机甲", type: "magnetic", weak: "thermal", hp: 58, shield: 26, attack: 15, domeColor: "#38bdf8", rewardStars: 5, rewardMat: "导线", rewardMatCount: 2, rewardPart: "titaniumPlate", rewardCard: "repair" },
+    { wave: 3, name: "星陨岩石精怪", type: "gravity", weak: "bio", hp: 62, shield: 22, attack: 14, domeColor: "#f59e0b", rewardStars: 5, rewardMat: "齿轮", rewardMatCount: 2, rewardPart: "alloyBeam", rewardCard: "overdrive" },
+    { wave: 4, name: "极寒冰山巨兽", type: "cryo", weak: "gravity", hp: 74, shield: 32, attack: 18, domeColor: "#7dd3fc", rewardStars: 8, rewardMat: "齿轮", rewardMatCount: 3, rewardPart: "warpCoil", rewardCard: "overdrive" },
+    { wave: 5, name: "熔核火山巨兽", type: "thermal", weak: "cryo", hp: 70, shield: 28, attack: 18, domeColor: "#f97316", rewardStars: 7, rewardMat: "木料", rewardMatCount: 2, rewardPart: "plasmaCore", rewardCard: "shield" }
   ];
 
   const ALIEN_PART_EFFECTS = {
