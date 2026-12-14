@@ -74,7 +74,7 @@ let journey = {
   conqueredPlanets: {},
   planetProgress: { 1: { highestFloor: 1, currentFloor: 1, focusFloor: 1, floorLevels: {}, clearedBossFloors: [], clearedFloors: [] } },
   baseBuildings: { forge: 0, hangar: 0, greenhouse: 0 },
-  exploreLevels: { 森林: 1, 海岸: 1, 遗迹: 1 },
+  exploreLevels: { 森林: 1, 海岸: 1, 遗迹: 1 }, starTech: { hpLv: 0, atkLv: 0 },
   highestFloor: 1,
   currentFloor: 1,
   focusFloor: 1,
@@ -365,9 +365,10 @@ function loadJourney() {
       });
     }
     if (data.baseBuildings && typeof data.baseBuildings === "object") {
-      ["forge", "hangar", "greenhouse"].forEach((k) => {
-        if (Number.isInteger(data.baseBuildings[k])) journey.baseBuildings[k] = Math.max(0, Math.min(3, data.baseBuildings[k]));
-      });
+      ["forge", "hangar", "greenhouse"].forEach((k) => { if (Number.isInteger(data.baseBuildings[k])) journey.baseBuildings[k] = Math.max(0, Math.min(3, data.baseBuildings[k])); });
+    }
+    if (data.starTech && typeof data.starTech === "object") {
+      journey.starTech = { hpLv: Math.max(0, Number(data.starTech.hpLv) || 0), atkLv: Math.max(0, Number(data.starTech.atkLv) || 0) };
     }
     if (data.exploreLevels && typeof data.exploreLevels === "object") {
       ["森林", "海岸", "遗迹"].forEach((z) => {
@@ -557,9 +558,10 @@ function getHomePerks() {
   const f = new Set(journey.furniture || []);
   const fac = getBaseFacilityBonus();
   const gal = getGalaxyBonuses();
+  const st = journey.starTech || { hpLv: 0, atkLv: 0 };
   return {
-    bonusHp: (lv >= 5 ? 18 : lv >= 4 ? 14 : lv >= 3 ? 10 : lv >= 2 ? 6 : lv >= 1 ? 4 : 0) + fac.bonusHp,
-    bonusDamage: (lv >= 5 ? 8 : lv >= 4 ? 6 : lv >= 3 ? 4 : lv >= 2 ? 2 : 0) + fac.bonusDamage + gal.atk,
+    bonusHp: (lv >= 5 ? 18 : lv >= 4 ? 14 : lv >= 3 ? 10 : lv >= 2 ? 6 : lv >= 1 ? 4 : 0) + fac.bonusHp + (st.hpLv || 0) * 4,
+    bonusDamage: (lv >= 5 ? 8 : lv >= 4 ? 6 : lv >= 3 ? 4 : lv >= 2 ? 2 : 0) + fac.bonusDamage + gal.atk + (st.atkLv || 0) * 2,
     bonusShield: (lv >= 5 ? 8 : lv >= 4 ? 4 : 0) + (f.has("hull-sofa") ? 6 : 0) + fac.bonusShield + gal.shield,
     bonusEnergy: (lv >= 5 ? 20 : lv >= 3 ? 15 : 0) + (f.has("ship-lamp") ? 15 : 0) + fac.bonusEnergy,
     fastWake: f.has("cat-bed"),

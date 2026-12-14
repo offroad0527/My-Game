@@ -83,7 +83,7 @@
     };
     $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
     $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-    import("./solar-system.js?v=cg-v36").then((module) => {
+    import("./solar-system.js?v=cg-v37").then((module) => {
       if (!host.isConnected || $("event-card").hidden) return;
       scene = module.mount(host); setRestView(scene);
       host.querySelector(".rest-loading").hidden = true;
@@ -772,11 +772,18 @@
         diffCtrl = window.CHALLENGE_GAMES?.mountSpotDiff({
           container: $("event-content"),
           level,
+          getStars,
           getMagnifiers: () => tools.magnifier,
           onUseMagnifier: () => {
-            if (tools.magnifier <= 0) return false;
-            tools.magnifier--; setGuideUsedTool(true); renderInventory(); renderGuide();
-            return true;
+            if (tools.magnifier > 0) {
+              tools.magnifier--; setGuideUsedTool(true); renderInventory(); renderGuide();
+              return true;
+            }
+            if (getStars() >= 2) {
+              addStars(-2); renderInventory(); saveGame();
+              return true;
+            }
+            return false;
           },
           onWin: (rw) => win(rw),
           onFail: () => lockChallenge()
@@ -981,6 +988,7 @@
       container: c,
       level: journey.threat?.wave || getLap(),
       repairKitCount: tools.repairKit,
+      getStars,
       hasShield: !!journey.buffs.glitchGuard,
       hasFlame: !!journey.buffs.flameShield,
       onFixed: () => wireFixSuccess(),
@@ -998,10 +1006,17 @@
         return { key: "喷火扇烧穿短路点！浮岛 +10% 并将外星舰逼退 1 步。" };
       },
       onUseRepairKit: () => {
-        if (!tools.repairKit) return null;
-        tools.repairKit--; setGuideUsedTool(true); renderInventory(); renderGuide();
-        wireFixSuccess();
-        return { key: "维修包快速修复完成！浮岛 +10% 并将外星舰逼退 1 步。" };
+        if (tools.repairKit > 0) {
+          tools.repairKit--; setGuideUsedTool(true); renderInventory(); renderGuide();
+          wireFixSuccess();
+          return { key: "维修包快速修复完成！浮岛 +10% 并将外星舰逼退 1 步。" };
+        }
+        if (getStars() >= 2) {
+          addStars(-2); renderInventory();
+          wireFixSuccess();
+          return { key: "已消耗 2★ 星币应急抢修！浮岛 +10% 并将外星舰逼退 1 步。" };
+        }
+        return null;
       },
       onBypass: () => {
         sfx("error");
@@ -1094,10 +1109,10 @@
               '<span>4️⃣ ' + t("星际奇遇") + '</span><span>5️⃣ ' + t("猫咪太阳系") + '</span><span>6️⃣ ' + t("暴击大礼包") + '</span>' +
             '</div>' +
           '</div>' +
+          '<p class="progress-copy" style="text-align:center;margin:4px 0 8px">' + t("规则：每推进 3 层或击败首领 +1 次免费（上限 5 次）；用完后花 2★ 星币继续摇（不扣体力）· 当前星币：✦{stars}", { stars: getStars() }) + '</p>' +
           (lastOutcome ? '<div class="goal-card dice-arcade-outcome"><b>' + t(lastOutcome.titleKey, resolveParams(lastOutcome.params)) + '</b><p>' + t(lastOutcome.descKey, resolveParams(lastOutcome.params)) + '</p>' + (lastOutcome.launchFace ? '<button type="button" id="dice-enter-easter" class="primary-button" style="margin-top:8px">✨ ' + t("立即进入彩蛋场景") + '</button>' : '') + '</div>' : '') +
           '<div class="dice-arcade-actions">' +
             '<button type="button" id="dice-arcade-roll" class="primary-button" ' + (canRoll ? '' : 'disabled') + '>🎲 ' + t(freeRolls > 0 ? "免费摇幸运骰（剩 {rolls} 次）" : "花 2★ 摇幸运骰", { rolls: freeRolls }) + '</button>' +
-            '<button type="button" id="dice-back-home" class="item-choice">🏡 ' + t("返回家园") + '</button>' +
           '</div>' +
         '</div>';
 
@@ -1105,10 +1120,6 @@
       $("finish-event").disabled = false;
       $("finish-event").textContent = t(ctx.getReturnBaseTab?.() ? "返回基地" : "返回浮岛");
 
-      $("dice-back-home")?.addEventListener("click", () => {
-        sfx("click");
-        open("家园");
-      });
       $("dice-enter-easter")?.addEventListener("click", () => {
         if (!lastOutcome?.launchFace) return;
         sfx("click");

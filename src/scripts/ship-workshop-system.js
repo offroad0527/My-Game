@@ -5,29 +5,21 @@
       $, t, sfx, sdk, C, D, J, resolveParams,
       getJourney, getMaterials, getTools, getBag, getDiscoveries, getShipUnlocked, getShipLoadout,
       getStars, addStars, getResCount, spendResCost, formatMissingCost, setGuideCraftedTool, refreshDiscoveryText, setDiscoveryState,
-      getUnlockStage, formatCost, grantTacticalCard, renderInventory, renderCodex, renderGuide,
+      getUnlockStage, formatCost, grantTacticalCard, renderInventory, renderCodex, renderGuide, board,
       tickJourney, saveGame, finish, setActiveEventRefresh, runLeap, setMashupStage, getMashupStage,
       setBoardMessage, getIdleBoardHint, setPendingIslandEffect
     } = ctx;
 
     const journey = getJourney();
     const materials = getMaterials();
-    const tools = getTools();
     const bag = getBag();
     const discoveries = getDiscoveries();
     const shipUnlocked = getShipUnlocked();
     const shipLoadout = getShipLoadout();
     const shipModules = C.SHIP_MODULES;
-    const recipes = C.RECIPE_CATALOG;
 
     setDescState({ key: "从旅途背包选择配方，检查材料是否齐全；奇葩混搭可永久解锁飞船武器或外挂！" });
-    const toolRecipes = [
-      { id: "magnifier", name: "放大镜", emoji: "🔍", cost: { 导线: 1, 齿轮: 1 }, description: "找不同关中揭示一处差异" },
-      { id: "repairKit", name: "维修包", emoji: "🧰", cost: { 木料: 1, 齿轮: 1 }, description: "故障格中快速修复并获得 +1 星" }
-    ];
-    let toolStatusState = { key: "材料足够时即可制作；也可以保留材料。" };
-    let scrapState = { used: false, disabled: false, key: "翻找废料：找一个尚未收集的零件", params: null };
-    const craftedNow = new Set();
+    let shopFeedback = null;
     const M = window.MASHUP_DATA;
     M?.ensureStock?.(journey);
     const getPairStock = (iId = mashupItemId, pId = mashupPartId) => ({
@@ -195,10 +187,32 @@
       '</section>';
     }
 
-    function toolBench() {
-      return '<div class="goal-card"><b>🧰 ' + t("制作实用工具") + '</b><p>' + t("选好要制作的工具；制作时扣除材料，工具留在背包，遇到对应关卡再决定是否使用。") + '</p><small>' + t("冬季森林关获取木料；海岸和遗迹可采集导线与齿轮。") + '</small></div>' +
-        toolRecipes.map(item => '<div class="tool-recipe"><div><b>' + item.emoji + ' ' + t(item.name) + '　' + t("库存 ×{count}", { count: tools[item.id] }) + '</b><small>' + t(item.description) + ' · ' + t("配方：{cost}", { cost: formatCost(item.cost) }) + '</small></div><button class="item-choice" data-tool-craft="' + item.id + '">' + t("制作") + '</button></div>').join("") +
-        '<p id="tool-craft-status" class="tool-status">' + t(toolStatusState.key, resolveParams(toolStatusState.params)) + '</p>';
+    function starShopMarkup() {
+      if (!journey.starTech || typeof journey.starTech !== "object") journey.starTech = { hpLv: 0, atkLv: 0 };
+      const st = journey.starTech;
+      const curStars = getStars();
+      const hpCost = 6 + (st.hpLv || 0) * 4;
+      const atkCost = 8 + (st.atkLv || 0) * 5;
+      const cardsFull = ["shield", "overdrive", "repair"].every((k) => (journey.cards?.[k] || 0) >= 5);
+      const energyFull = J.normalizeEnergy(journey.energy).value >= J.CAP;
+      const items = [
+        { id: "mashup-box", emoji: "🧪", name: "混搭材料盲盒", desc: "随机获得日常基底 ×1 + 异星核心 ×1", cost: 10, disabled: curStars < 10 },
+        { id: "tac-card", emoji: "🃏", name: "战术卡补给包", desc: "随机获得未满 5 张的战术卡 ×1", cost: 6, disabled: curStars < 6 || cardsFull, note: cardsFull ? "策略卡已满" : "" },
+        { id: "warp-ticket", emoji: "🌀", name: "任意传送翼 ×1", desc: "战斗层双倍战利品直达道具", cost: 8, disabled: curStars < 8 },
+        { id: "energy-pack", emoji: "⚡", name: "探险体力 +5", desc: "立刻补充探险与副本所需体力", cost: 5, disabled: curStars < 5 || energyFull, note: energyFull ? "体力已满" : "" },
+        { id: "tech-hp", emoji: "🛡️", name: t("星核耐久微调 · Lv.{lv}", { lv: st.hpLv || 0 }), desc: t("永久提升飞船总血量 +4（当前 +{cur}）", { cur: (st.hpLv || 0) * 4 }), cost: hpCost, disabled: curStars < hpCost, rawTitle: true },
+        { id: "tech-atk", emoji: "🔥", name: t("星核火力微调 · Lv.{lv}", { lv: st.atkLv || 0 }), desc: t("永久提升飞船全武器火力 +2（当前 +{cur}）", { cur: (st.atkLv || 0) * 2 }), cost: atkCost, disabled: curStars < atkCost, rawTitle: true }
+      ];
+      return '<div class="goal-card"><b>🛒 ' + t("星币补给商店") + ' · ✦ ' + curStars + '</b>' +
+        '<p>' + t("将多余星币兑换为混搭材料、战术补给或永久星核微调强化！") + '</p>' +
+        (shopFeedback ? '<p class="tool-status">' + t(shopFeedback.key, resolveParams(shopFeedback.params)) + '</p>' : '') +
+      '</div>' +
+      items.map((it) =>
+        '<div class="tool-recipe">' +
+          '<div><b>' + it.emoji + ' ' + (it.rawTitle ? it.name : t(it.name)) + '</b><small>' + (it.rawTitle ? it.desc : t(it.desc)) + '</small></div>' +
+          '<button type="button" class="item-choice" data-star-buy="' + it.id + '" ' + (it.disabled ? "disabled" : "") + '>✦ ' + (it.note ? t(it.note) : it.cost) + '</button>' +
+        '</div>'
+      ).join("");
     }
 
     const card = $("event-card");
@@ -256,7 +270,7 @@
               '<button id="workshop-tab-mashup" class="workshop3d-tab">🧪 ' + t("混搭") + '</button>' +
               '<button id="workshop-tab-wreckage" class="workshop3d-tab">🛸 ' + t("残骸") + '</button>' +
               '<button id="workshop-tab-forge" class="workshop3d-tab">🔨 ' + t("锻造") + '</button>' +
-              '<button id="workshop-tab-tools" class="workshop3d-tab">🧰 ' + t("工具") + '</button>' +
+              '<button id="workshop-tab-tools" class="workshop3d-tab">🛒 ' + t("补给") + '</button>' +
             '</div>' +
             '<div style="display:flex;gap:5px;flex-shrink:0">' +
               '<button id="workshop-hangar-btn" class="hud3d-ghost-btn">🚀 ' + t("停机坪") + '</button>' +
@@ -394,7 +408,7 @@
       if (tabMashup) { tabMashup.textContent = "🧪 " + t("混搭"); tabMashup.classList.toggle("is-active", activeTab === "mashup"); }
       if (tabWreckage) { tabWreckage.textContent = "🛸 " + t("残骸") + (podsCount > 0 ? "(" + podsCount + ")" : ""); tabWreckage.classList.toggle("is-active", activeTab === "wreckage"); }
       if (tabForge) { tabForge.textContent = "🔨 " + t("锻造"); tabForge.classList.toggle("is-active", activeTab === "forge"); }
-      if (tabTools) { tabTools.textContent = "🧰 " + t("工具"); tabTools.classList.toggle("is-active", activeTab === "tools"); }
+      if (tabTools) { tabTools.textContent = "🛒 " + t("补给"); tabTools.classList.toggle("is-active", activeTab === "tools"); }
       if (hangarBtn) hangarBtn.textContent = "🚀 " + t("停机坪");
       if (closeBtn) closeBtn.textContent = "✕ " + t(ctx.getReturnBaseTab?.() ? "返回基地" : "返回");
 
@@ -456,21 +470,7 @@
       } else if (activeTab === "wreckage") {
         body.innerHTML = wreckageLabMarkup();
       } else {
-        body.innerHTML =
-          '<button id="scrap-search" class="item-choice" ' + (scrapState.disabled ? "disabled" : "") + '>' + t(scrapState.key, resolveParams(scrapState.params)) + '</button>' +
-          toolBench() +
-          '<div class="goal-card"><b>' + t("零件背包") + '</b><p>' + (bag.map(p => p.emoji + " " + t(p.name)).join("　") || t("暂时没有零件，先去探索或残骸拾荒收集。")) + '</p><small>' + t("配方材料消耗规则：发现作品会记录配方；材料暂不消耗，可继续尝试其他组合。") + '</small></div>' +
-          recipes.map(r => {
-            const missing = r.parts.filter(id => !bag.some(p => p.id === id));
-            const names = r.parts.map(id => { const p = D.items.flatMap(x => x.parts).find(q => q.id === id); return p ? p.emoji + t(p.name) : id; }).join(" + ");
-            const done = discoveries.has(r.id);
-            const statusText = craftedNow.has(r.id)
-              ? t("制作成功！作品已加入图鉴，奖励 +3 星。")
-              : done ? t("已收入图鉴")
-              : missing.length ? t("还缺：") + missing.map(id => { const p = D.items.flatMap(x => x.parts).find(q => q.id === id); return p ? t("{partName}（到{source}拆解）", { partName: t(p.name), source: t(p.id.startsWith("radio") ? "拾荒格" : "拾荒格") }) : id; }).join(t("、"))
-              : t("材料齐全，可以制作");
-            return '<div class="recipe-card" data-recipe-card="' + r.id + '"><b>' + r.emoji + ' ' + t(r.name) + (done ? " · " + t("已发现") : "") + '</b><p>' + t(r.desc) + '</p><small>' + t("配方：{names}", { names }) + '</small><p class="recipe-status">' + statusText + '</p><button class="item-choice" data-craft="' + r.id + '" ' + (missing.length || done ? "disabled" : "") + '>' + t(done ? "已发现" : "制作配方") + '</button></div>';
-          }).join("");
+        body.innerHTML = starShopMarkup();
       }
 
       body.querySelectorAll("[data-mashup-item]").forEach(btn => btn.onclick = () => {
@@ -526,45 +526,48 @@
         renderWorkshop();
       });
 
-      const scrapBtn = $("scrap-search");
-      if (scrapBtn) {
-        scrapBtn.onclick = () => {
-          const all = D.items.flatMap(x => x.parts), missing = all.filter(p => !bag.some(q => q.id === p.id));
-          if (!missing.length) { sfx("click"); scrapState = { used: true, disabled: true, key: "基础零件已收集齐，可继续尝试配方" }; renderWorkshop(); return; }
-          sfx("assemble");
-          const p = missing[Math.floor(Math.random() * missing.length)];
-          bag.push(p);
-          scrapState = { used: true, disabled: true, key: "找到：{emoji} {partName}！重新查看配方", params: { emoji: p.emoji, partName: p.name } };
-          renderWorkshop();
+      body.querySelectorAll("[data-star-buy]").forEach((btn) => {
+        btn.onclick = () => {
+          const id = btn.dataset.starBuy;
+          if (!journey.starTech || typeof journey.starTech !== "object") journey.starTech = { hpLv: 0, atkLv: 0 };
+          const st = journey.starTech;
+          const costMap = { "mashup-box": 10, "tac-card": 6, "warp-ticket": 8, "energy-pack": 5, "tech-hp": 6 + (st.hpLv || 0) * 4, "tech-atk": 8 + (st.atkLv || 0) * 5 };
+          const cost = costMap[id] ?? 999;
+          if (getStars() < cost) { sfx("error"); return; }
+          if (id === "mashup-box") {
+            addStars(-cost);
+            const bDrop = M?.grantDrop?.(journey, "scavenge-base");
+            const aDrop = M?.grantDrop?.(journey, "scavenge-attr");
+            shopFeedback = { key: "开启混搭盲盒！获得 {base} + {attr}！", params: { base: bDrop ? (bDrop.item.emoji + t(bDrop.item.name)) : "", attr: aDrop ? (aDrop.item.emoji + t(aDrop.item.name)) : "" } };
+          } else if (id === "tac-card") {
+            const avail = ["shield", "overdrive", "repair"].filter((k) => (journey.cards?.[k] || 0) < 5);
+            if (!avail.length) return;
+            addStars(-cost);
+            const c = grantTacticalCard(avail[Math.floor(Math.random() * avail.length)]);
+            shopFeedback = { key: "补给完成！获得战术卡「{card}」×1！", params: { card: t(c.name) } };
+          } else if (id === "warp-ticket") {
+            addStars(-cost);
+            journey.teleportTickets = (journey.teleportTickets || 0) + 1;
+            shopFeedback = { key: "兑换成功！任意传送翼 +1（现有 {n} 张）。", params: { n: journey.teleportTickets } };
+          } else if (id === "energy-pack") {
+            if (J.normalizeEnergy(journey.energy).value >= J.CAP) return;
+            addStars(-cost);
+            journey.energy = J.addEnergy(journey.energy, 5);
+            shopFeedback = { key: "能量已注入！体力恢复至 {cur}/{cap}。", params: { cur: journey.energy.value, cap: J.CAP } };
+          } else if (id === "tech-hp") {
+            addStars(-cost);
+            st.hpLv = (st.hpLv || 0) + 1;
+            shopFeedback = { key: "🛡️ 星核耐久微调升至 Lv.{lv}！总耐久永久 +{val}。", params: { lv: st.hpLv, val: st.hpLv * 4 } };
+          } else if (id === "tech-atk") {
+            addStars(-cost);
+            st.atkLv = (st.atkLv || 0) + 1;
+            shopFeedback = { key: "🔥 星核火力微调升至 Lv.{lv}！全武器火力永久 +{val}。", params: { lv: st.atkLv, val: st.atkLv * 2 } };
+          }
+          sfx("victory");
+          sdk?.happytime?.();
+          getMashupStage()?.updateStock?.(getPairStock());
+          renderInventory(); tickJourney(); board?.(); saveGame(); renderWorkshop();
         };
-      }
-      body.querySelectorAll("[data-craft]").forEach(btn => btn.onclick = () => {
-        const recipe = recipes.find(r => r.id === btn.dataset.craft);
-        if (discoveries.has(recipe.id)) return;
-        sfx("victory"); sdk?.happytime?.();
-        discoveries.add(recipe.id); craftedNow.add(recipe.id);
-        addStars(3); setDiscoveryState(null); refreshDiscoveryText(); renderCodex();
-        const rCard = body.querySelector('[data-recipe-card="' + recipe.id + '"]');
-        if (rCard) {
-          rCard.querySelector(".recipe-status").textContent = t("制作成功！作品已加入图鉴，奖励 +3 星。");
-          rCard.querySelector("button").disabled = true;
-          rCard.querySelector("button").textContent = t("已发现");
-        }
-      });
-      body.querySelectorAll("[data-tool-craft]").forEach(btn => btn.onclick = () => {
-        const item = toolRecipes.find(x => x.id === btn.dataset.toolCraft);
-        const missing = Object.entries(item.cost).filter(([n, v]) => materials[n] < v);
-        if (missing.length) {
-          sfx("error");
-          toolStatusState = { key: "材料不足：{missing}；请继续探索森林、海岸或遗迹。", params: { missing: formatMissingCost(item.cost) } };
-          $("tool-craft-status").textContent = t(toolStatusState.key, toolStatusState.params);
-          return;
-        }
-        sfx("assemble");
-        Object.entries(item.cost).forEach(([n, v]) => materials[n] -= v);
-        tools[item.id]++; setGuideCraftedTool(true);
-        toolStatusState = { key: "{toolName} 制作完成，已经放入库存。", params: { toolName: item.name } };
-        renderInventory(); renderWorkshop(); renderGuide();
       });
     }
     setActiveEventRefresh(renderWorkshop);
@@ -876,7 +879,7 @@
 
       c.innerHTML =
         '<div class="hangar25d-shell" style="--ship-aura:' + (eqWeaponElem.color || "#38bdf8") + '">' +
-          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v36" draggable="false" alt="">' +
+          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v37" draggable="false" alt="">' +
           '<div class="hangar25d-vignette"></div>' +
           '<header class="hangar25d-top">' +
             '<div class="hangar25d-boss-pill">' +
@@ -897,7 +900,7 @@
             '<div class="hangar25d-ship-center">' +
               '<div class="hangar25d-ship-aura"></div>' +
               '<button type="button" class="hangar25d-ship-btn" data-hangar-drawer="status" aria-label="' + t("查看飞船状态") + '">' +
-                '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v36" draggable="false" alt="">' +
+                '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v37" draggable="false" alt="">' +
               '</button>' +
               '<button type="button" class="hangar25d-status-pill' + (activeDrawer === "status" ? " is-selected" : "") + '" data-hangar-drawer="status">' +
                 '📊 ' + t("飞船状态") + ' · 🛡️' + totalHp + ' ⚡' + (eqEngine.speed || 2) + ' 🔥' + totalAtk +

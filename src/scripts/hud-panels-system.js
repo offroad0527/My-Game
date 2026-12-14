@@ -188,10 +188,12 @@
       const shipChips = Object.entries(shipPartsMeta).map(([k, meta]) =>
         journey.shipParts[k] ? '<span class="material-chip">' + meta.emoji + " " + t(meta.name) + ' × ' + journey.shipParts[k] + '</span>' : ""
       ).join("");
+      const st = journey.starTech || { hpLv: 0, atkLv: 0 };
+      const techLine = (st.hpLv || st.atkLv) ? '<div class="inventory-parts">⭐ ' + t("星核微调：+{hp} 耐久 · +{atk} 火力", { hp: (st.hpLv || 0) * 4, atk: (st.atkLv || 0) * 2 }) + '</div>' : "";
       el.innerHTML = Object.entries(materials).map(([n, v]) => '<span class="material-chip">' + t(n) + ' × ' + v + '</span>').join("") +
         shipChips +
-        '<div class="tool-inventory">🔍 ' + t("放大镜") + ' ×' + tools.magnifier + '　🧰 ' + t("维修包") + ' ×' + tools.repairKit + '</div>' +
-        '<div class="inventory-parts">' + t("零件：") + (bag.map((p) => p.emoji + t(p.name)).join(t("、")) || t("尚未收集")) + '</div>';
+        '<div class="tool-inventory">🌀 ' + t("传送翼") + ' ×' + (journey.teleportTickets || 0) + '　🎲 ' + t("免费骰") + ' ×' + (journey.freeDiceRolls || 0) + '</div>' +
+        techLine;
     }
     saveGame();
     syncHomeRipeBadge();

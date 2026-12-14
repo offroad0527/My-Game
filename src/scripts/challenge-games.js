@@ -215,7 +215,7 @@
     });
   }
 
-  function mountSpotDiff({ container, level = 1, getMagnifiers, onUseMagnifier, onWin, onFail }) {
+  function mountSpotDiff({ container, level = 1, getStars, getMagnifiers, onUseMagnifier, onWin, onFail }) {
     const theme = DIFF_THEMES[(level - 1) % DIFF_THEMES.length];
     const diffCount = Math.min(theme.items.length, 4 + Math.min(3, level));
     const activeItems = [...theme.items].sort(() => Math.random() - 0.5);
@@ -232,12 +232,21 @@
     bgImg.onload = () => { imgReady = true; redrawBoth(); };
     bgImg.src = theme.bg;
 
+    const magBtnLabel = () => {
+      const mc = getMagnifiers ? getMagnifiers() : 0;
+      return "🔍 " + (mc > 0 ? t("使用放大镜（剩余 {count}）", { count: mc }) : t("2★ 揭示一处差异"));
+    };
+    const canUseHint = () => {
+      const mc = getMagnifiers ? getMagnifiers() : 0;
+      const sc = getStars ? getStars() : 0;
+      return mc > 0 || sc >= 2;
+    };
+
     function renderUI() {
-      const magCount = getMagnifiers ? getMagnifiers() : 0;
       container.innerHTML =
         '<div class="goal-card"><b>🔍 ' + t(theme.title) + '</b><p>' + t("对比上下/左右两幅画面，直接点击图片中的 {diffs} 处不同（最多容错 {max} 次）。", { diffs: diffCount, max: maxMistakes }) + '</p></div>' +
         '<div class="diff-toolbar">' +
-          '<button id="diff-use-mag" class="item-choice" ' + (magCount <= 0 || ended ? "disabled" : "") + '>🔍 ' + t("使用放大镜（剩余 {count}）", { count: magCount }) + '</button>' +
+          '<button id="diff-use-mag" class="item-choice" ' + (!canUseHint() || ended ? "disabled" : "") + '>' + magBtnLabel() + '</button>' +
           '<span id="diff-progress-badge" class="perk-chip">' + t("已找出 {found}/{total} · 失误 {err}/{max}", { found: foundIds.size, total: diffCount, err: mistakes, max: maxMistakes }) + '</span>' +
         '</div>' +
         '<div class="diff-photo-grid">' +
@@ -283,7 +292,7 @@
       };
       [cA, cB].forEach(cv => cv.addEventListener("pointerup", (ev) => handleTap(cv, ev)));
       container.querySelector("#diff-use-mag")?.addEventListener("click", () => {
-        if (ended || (getMagnifiers && getMagnifiers() <= 0)) return;
+        if (ended || !canUseHint()) return;
         const nextTarget = activeItems.find(it => diffTargets.has(it.id) && !foundIds.has(it.id));
         if (!nextTarget) return;
         if (!onUseMagnifier?.()) return;
@@ -291,12 +300,11 @@
         magPulseId = nextTarget.id;
         foundIds.add(nextTarget.id);
         updateBadge();
-        container.querySelector("#diff-status").textContent = t("放大镜已圈出差异处（{found}/{total}）！", { found: foundIds.size, total: diffCount });
+        container.querySelector("#diff-status").textContent = t("已圈出差异处（{found}/{total}）！", { found: foundIds.size, total: diffCount });
         const magBtn = container.querySelector("#diff-use-mag");
-        const left = getMagnifiers ? getMagnifiers() : 0;
         if (magBtn) {
-          magBtn.textContent = "🔍 " + t("使用放大镜（剩余 {count}）", { count: left });
-          magBtn.disabled = left <= 0;
+          magBtn.textContent = magBtnLabel();
+          magBtn.disabled = !canUseHint();
         }
         redrawBoth();
         if (foundIds.size >= diffCount) {
@@ -613,6 +621,7 @@
     container,
     level = 1,
     repairKitCount = 0,
+    getStars,
     hasShield = false,
     hasFlame = false,
     onFixed,
@@ -687,6 +696,9 @@
       }
     };
 
+    const canRepairNow = () => repairKitCount > 0 || (getStars ? getStars() >= 2 : false);
+    const repairLabel = () => "🧰 " + (repairKitCount > 0 ? t("使用维修包（剩余 {count}）", { count: repairKitCount }) : t("2★ 应急一键抢修"));
+
     function updateDOM() {
       const doneCount = colorIds.filter(isColorComplete).length;
       const voltPct = resolved ? 100 : Math.round((doneCount / colorIds.length) * 100);
@@ -697,7 +709,7 @@
       if (fillEl) fillEl.style.width = `${voltPct}%`;
       if (msgEl) msgEl.textContent = t(statusState.key, statusState.params);
       container.querySelectorAll(".fault-action-btn").forEach((b) => {
-        b.disabled = resolved || (b.id === "use-repair-kit" && !repairKitCount) || (b.id === "flow-ad-hint" && hintUsed);
+        b.disabled = resolved || (b.id === "use-repair-kit" && !canRepairNow()) || (b.id === "flow-ad-hint" && hintUsed);
       });
     }
 
@@ -728,7 +740,7 @@
       '<div class="diff-toolbar">' +
         (hasShield ? '<button id="use-shield-guard" class="item-choice fault-action-btn">🛡️ ' + t("护盾卡免疫故障 (+10%护岛 退敌1步)") + '</button>' : '') +
         (hasFlame ? '<button id="use-flame-fan" class="item-choice fault-action-btn">🔥 ' + t("喷火扇烧穿故障 (+10%护岛 退敌1步)") + '</button>' : '') +
-        '<button id="use-repair-kit" class="item-choice fault-action-btn" ' + (repairKitCount ? '' : 'disabled') + '>🧰 ' + t("使用维修包（剩余 {count}）", { count: repairKitCount }) + '</button>' +
+        '<button id="use-repair-kit" class="item-choice fault-action-btn" ' + (canRepairNow() ? '' : 'disabled') + '>' + repairLabel() + '</button>' +
         '<button id="bypass" class="item-choice fault-action-btn">' + t("绕过：拿零件（外星舰提前逼近 1 步）") + '</button>' +
       '</div>';
 
@@ -883,7 +895,7 @@
       if (!resolved) forceResolveAll(onUseFlame?.());
     });
     container.querySelector("#use-repair-kit")?.addEventListener("click", () => {
-      if (!resolved && repairKitCount) forceResolveAll(onUseRepairKit?.());
+      if (!resolved && canRepairNow()) forceResolveAll(onUseRepairKit?.());
     });
     container.querySelector("#bypass")?.addEventListener("click", () => {
       if (resolved) return;
@@ -1011,7 +1023,7 @@
         const fBtn = container.querySelector("#use-flame-fan");
         if (fBtn) fBtn.textContent = "🔥 " + t("喷火扇烧穿故障 (+10%护岛 退敌1步)");
         const rBtn = container.querySelector("#use-repair-kit");
-        if (rBtn) rBtn.textContent = "🧰 " + t("使用维修包（剩余 {count}）", { count: repairKitCount });
+        if (rBtn) rBtn.textContent = repairLabel();
         const bBtn = container.querySelector("#bypass");
         if (bBtn) bBtn.textContent = t("绕过：拿零件（外星舰提前逼近 1 步）");
         updateDOM();
