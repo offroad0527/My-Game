@@ -6,37 +6,38 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { t, onLangChange } from "./i18n.js?v=cg-v41";
+import { applyDioramaEnv, createGlowSprite, createPopupSprite } from "./scene3d-shared.js?v=cg-v41";
+import { createSakura25DMap } from "./island-scene-25d.js?v=cg-v41";
 
-const ROUTE = Array.from({ length: window.GAME_DATA.boardKinds.length }, (_, index) => {
-  const angle = (-Math.PI / 2) + (index / window.GAME_DATA.boardKinds.length) * Math.PI * 2;
-  const heights = [2.5, 3.55, 2.7, 3.45, 2.55, 3.5, 2.65, 3.6, 2.55, 3.45, 2.7, 3.55];
-  return {
-    x: Math.cos(angle) * 5.15,
-    y: heights[index % heights.length],
-    z: Math.sin(angle) * 4.35,
-  };
-});
+import {
+  TILE_COLORS,
+  SEASON_THEMES,
+  buildHomePlazaGroup,
+  buildFloorUpgradeDecor,
+  getMountainFloorPos,
+  createSkyDome,
+  updateSkyDome,
+  buildSkyMountainGroup,
+  buildStaircaseSpan,
+  buildSummitShrine
+} from "./island-models-3d.js?v=cg-v41";
 
-const TILE_COLORS = {
-  "森林关": "#4d9b6f",
-  "物品关": "#58a677",
-  "奇遇格": "#e5ad55",
-  "工坊关": "#6b8dc3",
-  "挑战关": "#b17fc0",
-  "解答关": "#6fa8b0",
-  "故障格": "#df7b62",
-  "悠闲格": "#9d88c1",
-  "回退格": "#b57492",
-  "建筑格": "#639fad",
-  "终点": "#e9c766",
-};
+function getFloorPos(floor) {
+  return getMountainFloorPos(floor, currentMaxFloors, Math.max(0, currentSeason));
+}
 
 let scene;
 let camera;
 let renderer;
 let controls;
 let mapHost;
-let tileNodes = [];
+let floorMap = new Map();
+let bridgeMap = new Map();
+let towerGroup = null;
+let bridgeGroup = null;
+let popupGroup = null;
+let burstPopups = [];
 let player;
 let targetPlayer = new THREE.Vector3();
 let playerStart = new THREE.Vector3();
@@ -46,50 +47,89 @@ let resizeObserver;
 let mobileCameraMode = null;
 let homeGroup;
 let renderedHomeState = '';
+let redrawExplorerTag = null;
+let redrawHomeTag = null;
+let homeDamageSmoke = [];
+let unsubscribeLang = null;
+let paused = false;
+let view25D = null;
+let using25D = false;
+let currentSeason = -1;
+let alienThreat = null;
+let skyDome = null;
+let mountainGroup = null;
+let renderedMountainKey = "";
+let mountainAnimRefs = { spinGears: [], waterfalls: [], mistSprites: [], auroraHalo: null, clouds: [], floatingRocks: [] };
+let currentPlanetId = 1;
+let currentMaxFloors = 15;
+let currentHighestFloor = 1;
+let currentFloorNum = 1;
+let currentFocusFloor = 1;
+let camTargetGoalY = 1.6;
+let teleportModeActive = false;
+let activeEffects = [];
+let cameraShakeUntil = 0;
+let alienPushBoost = 0;
+const threatState = { wave: 1, bossFloor: 5, ratio: 0, alert: false, color: "#a855f7" };
+const seasonRefs = {
+  hemi: null,
+  sun: null,
+  rim: null,
+  grassMat: null,
+  topEdgeMat: null,
+  waterMat: null,
+  cloudMat: null,
+  peakMats: [],
+  snowCapMats: [],
+  treeCrownMats: [],
+  waterfalls: [],
+  mistSprites: [],
+  lagoonLight: null,
+  particles: null,
+  particleMat: null,
+  particleSpeedY: -0.5,
+  sailMats: []
+};
 
-function updateHome(level, style = 'teal', furniture = [], gardenTrees = 0) {
-  const state = [level, style, [...furniture].sort().join(','), gardenTrees].join('|');
+function drawFittedText(context, text, x, y, maxWidth, baseSize, minSize, stroke = false) {
+  let size = baseSize;
+  context.font = `700 ${size}px sans-serif`;
+  while (size > minSize && context.measureText(text).width > maxWidth) {
+    size -= 1;
+    context.font = `700 ${size}px sans-serif`;
+  }
+  let output = text;
+  if (context.measureText(output).width > maxWidth) {
+    while (output.length > 1 && context.measureText(`${output}…`).width > maxWidth) {
+      output = output.slice(0, -1);
+    }
+    output = `${output}…`;
+  }
+  if (stroke) {
+    context.strokeText(output, x, y);
+  }
+  context.fillText(output, x, y);
+}
+
+function updateHome(level, style = "teal", furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0, yardDecors = [], yardPlacements = null) {
+  const uniqueDecors = [...new Set((yardDecors || []).filter(Boolean))].sort();
+  const decorSig = Array.isArray(yardPlacements)
+    ? yardPlacements.map((p) => `${p.id}@${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(";")
+    : uniqueDecors.join(",");
+  const seasonIdx = Math.max(0, currentSeason);
+  const state = [seasonIdx, level, style, [...furniture].sort().join(","), gardenTrees, islandIntegrity, matureTrees, decorSig].join("|");
   if (renderedHomeState === state) return;
   renderedHomeState = state;
   if (homeGroup) {
     scene.remove(homeGroup);
-    homeGroup.traverse(object => { if (object.isMesh) { object.geometry.dispose(); object.material.dispose(); } });
+    disposeObjectSubtree(homeGroup);
   }
-  homeGroup = new THREE.Group();
-  homeGroup.position.set(-1.5, 2.35, 1.3);
-  const part = (geometry, color, x, y, z) => {
-    const mesh = new THREE.Mesh(geometry, material(color));
-    mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; homeGroup.add(mesh); return mesh;
-  };
-  part(new THREE.CylinderGeometry(0.85, 0.88, 0.08, 8), '#c4c793', 0, 0, 0);
-  for(let index=0;index<Math.min(gardenTrees,5);index++){
-    const angle=index*Math.PI*2/5, x=Math.cos(angle)*.97,z=Math.sin(angle)*.82;
-    part(new THREE.CylinderGeometry(.035,.05,.25,6),'#8e694a',x,.15,z);
-    part(new THREE.ConeGeometry(.18,.40,7),'#70ae79',x,.46,z);
-  }
-  if (level > 0) {
-    part(new THREE.BoxGeometry(1.05, 0.9, 0.85), ['','#f4dfb7','#d6e4bc','#d5c9eb'][level], 0, 0.48, 0);
-    part(new THREE.ConeGeometry(0.9, 0.52, 4), {teal:'#619aa1',rose:'#d68e81',violet:'#796b9d'}[style] || '#619aa1', 0, 1.15, 0).rotation.y = Math.PI / 4;
-    part(new THREE.BoxGeometry(0.22, 0.48, 0.04), '#9d7858', 0, 0.28, 0.45);
-    [-0.32,0.32].forEach(x => part(new THREE.BoxGeometry(0.2, 0.22, 0.04), '#ffe6a0', x, 0.6, 0.45));
-    if (level >= 2) [-0.72,0.72].forEach(x => {
-      part(new THREE.BoxGeometry(0.22, 0.2, 0.8), '#9f7653', x, 0.12, 0.2);
-      [0,0.3,0.6].forEach(z => part(new THREE.SphereGeometry(0.14, 6, 5), '#84b885', x, 0.33, z));
-    });
-    if (level === 3) {
-      const telescope = part(new THREE.CylinderGeometry(0.12, 0.09, 0.7, 8), '#e6c97f', 0, 1.6, 0);
-      telescope.rotation.z = -0.9;
-      part(new THREE.SphereGeometry(0.14, 8, 6), '#89c8de', 0.3, 1.83, 0);
-    }
-    if (furniture.includes('cat-bed')) {
-      part(new THREE.CylinderGeometry(0.22, 0.24, 0.08, 12), '#e5b894', -0.7, 0.11, 0.62);
-      part(new THREE.SphereGeometry(0.13, 8, 6), '#f7d8a6', -0.7, 0.2, 0.62);
-    }
-    if (furniture.includes('reading-chair')) {
-      part(new THREE.BoxGeometry(0.25, 0.08, 0.25), '#b88e67', 0.72, 0.2, 0.63);
-      part(new THREE.BoxGeometry(0.25, 0.26, 0.07), '#b88e67', 0.72, 0.35, 0.74);
-    }
-  }
+  const built = buildHomePlazaGroup({
+    level, style, furniture, gardenTrees, islandIntegrity, matureTrees, yardDecors, yardPlacements, drawFittedText, t, season: seasonIdx
+  });
+  homeGroup = built.homeGroup;
+  homeDamageSmoke = built.homeDamageSmoke;
+  redrawHomeTag = built.redrawHomeTag;
   scene.add(homeGroup);
 }
 
@@ -108,278 +148,375 @@ function addMesh(geometry, color, position, options = {}) {
   return mesh;
 }
 
-function addBeam(start, end, radius, color) {
-  const from = new THREE.Vector3(...start);
-  const to = new THREE.Vector3(...end);
-  const direction = new THREE.Vector3().subVectors(to, from);
-  const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius, direction.length(), 6),
-    material(color),
-  );
-  beam.position.copy(from).add(to).multiplyScalar(0.5);
-  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
-  beam.castShadow = true;
-  scene.add(beam);
-  return beam;
+function syncMountain(seasonIdx = 0, maxFloors = 15) {
+  if (!scene) return;
+  const key = `${seasonIdx}|${maxFloors}`;
+  if (key === renderedMountainKey && mountainGroup) return;
+  renderedMountainKey = key;
+  if (mountainGroup) {
+    scene.remove(mountainGroup);
+    disposeObjectSubtree(mountainGroup);
+  }
+  const built = buildSkyMountainGroup(seasonIdx, maxFloors, createGlowSprite);
+  mountainGroup = built.group;
+  mountainAnimRefs = built.animatedRefs;
+  scene.add(mountainGroup);
 }
 
-function addTriangle(points, color, z) {
-  const shape = new THREE.Shape();
-  shape.moveTo(points[0][0], points[0][1]);
-  points.slice(1).forEach(([x, y]) => shape.lineTo(x, y));
-  shape.closePath();
-  const mesh = new THREE.Mesh(
-    new THREE.ShapeGeometry(shape),
-    new THREE.MeshStandardMaterial({
-      color,
-      side: THREE.DoubleSide,
-      roughness: 0.76,
-      flatShading: true,
-    }),
-  );
-  mesh.position.z = z;
-  mesh.castShadow = true;
-  scene.add(mesh);
-  return mesh;
-}
-
-function addTree(x, z, scale = 1) {
-  addMesh(new THREE.CylinderGeometry(0.07, 0.1, 0.38, 5), "#8b6548", [x, 2.43, z], {
-    scale: [scale, scale, scale],
-  });
-  const crown = addMesh(new THREE.ConeGeometry(0.38, 0.92, 6), "#397e66", [x, 2.93, z]);
-  crown.scale.set(scale, scale, scale);
-}
-
-function addIsland() {
-  // Broad top, stepped strata, and an inverted point form one visible floating body.
-  const grass = addMesh(
-    new THREE.CylinderGeometry(4.72, 4.48, 0.42, 12, 1),
-    "#91c983",
-    [0, 2.03, 0],
-    { scale: [1, 1, 0.82] },
-  );
-  grass.material.color.set("#91c983");
-
-  addMesh(
-    new THREE.CylinderGeometry(4.55, 3.95, 0.8, 10, 1),
-    "#67749c",
-    [0, 1.38, 0],
-    { scale: [1, 1, 0.82] },
-  );
-  addMesh(
-    new THREE.CylinderGeometry(3.98, 2.9, 1.05, 9, 1),
-    "#4e608c",
-    [0, 0.46, 0],
-    { scale: [1, 1, 0.82] },
-  );
-  const underside = addMesh(new THREE.ConeGeometry(3.0, 3.7, 9, 1), "#374b78", [0, -1.75, 0], {
-    rotation: [Math.PI, 0.17, 0],
-    scale: [1, 1, 0.84],
-  });
-  underside.material.flatShading = true;
-
-  // Faceted cliff crystals hang below the island rim.
-  const crystals = [
-    [-2.9, -0.4, -1.8, "#60729e"], [-1.7, -1.3, -2.4, "#3d5688"],
-    [0.2, -1.5, -2.35, "#566b98"], [2.0, -1.0, -1.9, "#415783"],
-    [3.0, -0.2, -1.1, "#64729a"], [-3.4, -0.1, -0.4, "#4b5e8c"],
-    [3.2, -0.3, 0.3, "#394d7a"], [-2.2, -1.2, 1.5, "#65739c"],
-    [1.3, -1.2, 2.0, "#435986"],
-  ];
-  crystals.forEach(([x, y, z, color], index) => {
-    addMesh(
-      new THREE.ConeGeometry(0.66 + (index % 3) * 0.12, 1.65 + (index % 2) * 0.48, 5),
-      color,
-      [x, y, z],
-      { rotation: [Math.PI, 0, (index % 4) * 0.24] },
-    );
-  });
-
-  // The island top is a separate walkable plateau with cliff edge highlights.
-  addMesh(new THREE.CylinderGeometry(4.72, 4.62, 0.16, 12), "#b2dc8f", [0, 2.25, 0], {
-    scale: [1, 1, 0.82],
-  });
-
-  // Back ridge and snow-cut peaks.
-  const peaks = [
-    [-1.5, 3.08, -1.65, 1.05, "#758e83"],
-    [-0.35, 3.35, -2.05, 1.45, "#8da293"],
-    [0.85, 3.08, -1.78, 1.1, "#688779"],
-    [1.85, 2.93, -1.25, 0.8, "#779286"],
-  ];
-  peaks.forEach(([x, y, z, size, color]) => {
-    addMesh(new THREE.ConeGeometry(size * 0.62, size * 1.8, 6), color, [x, y, z]);
-    addMesh(new THREE.ConeGeometry(size * 0.28, size * 0.58, 6), "#e6efdd", [x - 0.08, y + size * 0.63, z + 0.03]);
-  });
-
-  // A small central workshop gives the island a recognizable landmark.
-  addMesh(new THREE.BoxGeometry(0.92, 0.95, 0.82), "#a87959", [0.12, 2.8, 0.08]);
-  addMesh(new THREE.ConeGeometry(0.78, 0.42, 4), "#e9bd6e", [0.12, 3.47, 0.08], {
-    rotation: [0, Math.PI / 4, 0],
-  });
-  addMesh(new THREE.BoxGeometry(0.14, 0.25, 0.04), "#bde6db", [-0.16, 2.78, 0.51]);
-  addMesh(new THREE.BoxGeometry(0.14, 0.25, 0.04), "#bde6db", [0.36, 2.78, 0.51]);
-
-  // Groves on the left and right terraces.
-  [[-3.25, -0.2], [-2.78, 0.55], [-3.45, 1.1], [3.05, -0.55], [3.35, 0.35], [2.8, 1.0]].forEach(([x, z], i) => {
-    addTree(x, z, i % 2 ? 0.9 : 1.15);
-  });
-
-  // Short falls below the rim make the island feel suspended above clouds.
-  const water = new THREE.MeshStandardMaterial({
-    color: "#75d2df",
-    roughness: 0.25,
+function addSeasonalParticles() {
+  const count = 140;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    positions[i * 3] = (Math.random() - 0.5) * 14;
+    positions[i * 3 + 1] = 1.6 + Math.random() * 16.5;
+    positions[i * 3 + 2] = (Math.random() - 0.5) * 12;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({
+    color: "#ffb8d9",
+    size: 0.14,
     transparent: true,
-    opacity: 0.76,
-    side: THREE.DoubleSide,
+    opacity: 0.88,
+    depthWrite: false
   });
-  [[-3.7, 0.2], [3.45, 0.1], [0.7, 1.7]].forEach(([x, z], index) => {
-    const fall = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 1.15 + index * 0.16), water);
-    fall.position.set(x, 1.58, z);
-    fall.rotation.x = -0.08;
-    scene.add(fall);
-  });
+  const pts = new THREE.Points(geo, mat);
+  scene.add(pts);
+  seasonRefs.particles = pts;
+  seasonRefs.particleMat = mat;
 }
 
-function addWingsAndSails() {
-  // Swept side wings attach to the rear half of the flying island.
-  addTriangle([[-3.2, 2.1], [-6.3, 1.0], [-4.1, 2.9], [-2.9, 2.7]], "#a7d8d0", -1.45);
-  addTriangle([[3.0, 2.2], [6.2, 1.05], [4.0, 3.0], [2.8, 2.75]], "#8fc6d0", -1.45);
-  addBeam([-5.9, 1.18, -1.38], [-3.0, 2.6, -1.38], 0.045, "#6c8e9d");
-  addBeam([5.8, 1.25, -1.38], [3.0, 2.58, -1.38], 0.045, "#6c8e9d");
-  [-0.4, 0.25, 0.9].forEach((offset) => {
-    addBeam([-5.25, 1.55 + offset * 0.17, -1.35], [-3.4, 2.43 + offset * 0.12, -1.35], 0.025, "#f0e8cb");
-    addBeam([5.25, 1.62 + offset * 0.16, -1.35], [3.4, 2.45 + offset * 0.12, -1.35], 0.025, "#f0e8cb");
-  });
-
-  // Two cloth sails stand behind the mountain ridge on visible masts.
-  addBeam([-2.7, 2.35, -2.75], [-2.7, 6.0, -2.75], 0.075, "#765f49");
-  addBeam([2.5, 2.4, -2.4], [2.5, 5.1, -2.4], 0.065, "#765f49");
-  addTriangle([[-2.62, 5.86], [-0.7, 4.12], [-2.62, 4.35]], "#f4e4b9", -2.7);
-  addTriangle([[-2.78, 5.25], [-4.25, 4.08], [-2.78, 4.0]], "#d5e9db", -2.7);
-  addTriangle([[2.57, 4.98], [4.12, 3.8], [2.57, 3.72]], "#f6d394", -2.4);
-  addBeam([-2.7, 4.05, -2.68], [-0.7, 4.12, -2.68], 0.035, "#765f49");
-  addBeam([2.5, 3.76, -2.38], [4.1, 3.8, -2.38], 0.032, "#765f49");
+function applySeasonTheme(seasonIdx = 0) {
+  const s = ((Number(seasonIdx) || 0) % 4 + 4) % 4;
+  if (!scene) return false;
+  const prevIsSakura = currentSeason === 0;
+  const theme = SEASON_THEMES[s];
+  if (currentSeason !== s) {
+    currentSeason = s;
+    scene.background?.set(theme.sky);
+    if (scene.fog) scene.fog.color.set(theme.fog || theme.sky);
+    renderer?.setClearColor?.(theme.sky, 1);
+    updateSkyDome(skyDome, theme);
+    if (seasonRefs.hemi) {
+      seasonRefs.hemi.color.set(s === 0 ? "#ddf4ff" : theme.hemiSky);
+      seasonRefs.hemi.groundColor.set(s === 0 ? "#ffccb8" : theme.hemiGround);
+      seasonRefs.hemi.intensity = s === 0 ? 1.55 : 1.65;
+    }
+    if (seasonRefs.sun) {
+      seasonRefs.sun.color.set(s === 0 ? "#fff4d6" : theme.sunColor);
+      seasonRefs.sun.intensity = s === 0 ? 2.85 : theme.sunIntensity;
+    }
+    if (seasonRefs.rim) {
+      seasonRefs.rim.color.set(s === 0 ? "#ffd0e6" : theme.rimColor);
+      seasonRefs.rim.intensity = s === 0 ? 1.35 : 1.15;
+    }
+    if (seasonRefs.particleMat) seasonRefs.particleMat.color.set(theme.particleColor);
+    seasonRefs.particleSpeedY = theme.particleSpeedY;
+  }
+  syncMountain(s, currentMaxFloors);
+  return prevIsSakura !== (s === 0);
 }
 
-function addClouds() {
-  const cloudMaterial = new THREE.MeshStandardMaterial({
-    color: "#f5f5eb",
-    roughness: 1,
-    transparent: true,
-    opacity: 0.72,
-  });
-  const cloudSpots = [
-    [-7.2, -1.6, -2.5], [-6.5, -1.8, -1.8], [-5.8, -1.55, -2.7],
-    [7.0, -1.7, -2.2], [7.7, -1.9, -1.6], [6.1, -1.55, -2.8],
-    [-6.0, -3.0, 2.4], [-5.0, -3.1, 2.1], [6.0, -3.0, 2.4], [5.0, -3.2, 2.1],
-  ];
-  cloudSpots.forEach(([x, y, z], index) => {
-    const cloud = new THREE.Mesh(
-      new THREE.SphereGeometry(0.72 + (index % 3) * 0.2, 8, 6),
-      cloudMaterial,
-    );
-    cloud.scale.set(1.55, 0.45, 0.8);
-    cloud.position.set(x, y, z);
-    scene.add(cloud);
-  });
-}
-
-function makeTileLabel(index, kind, icon, zone) {
-  // Canvas sprites are rendered inside the 3D depth buffer, so rear tiles hide naturally.
+function makeFloorLabel(floor, kind) {
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
+  canvas.width = 320;
   canvas.height = 64;
   const context = canvas.getContext("2d");
-  context.textAlign = "center";context.textBaseline="middle";context.font="700 29px sans-serif";
-  context.lineWidth=7;context.strokeStyle="#fffbea";context.strokeText((index+1)+' '+kind,128,32);
-  context.fillStyle="#294a42";context.fillText((index+1)+' '+kind,128,32);
-
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  let lastLocked = false;
+  let lastTileLevel = 1;
+
+  const redrawLabel = (locked = lastLocked, tileLevel = lastTileLevel) => {
+    lastLocked = !!locked;
+    lastTileLevel = Math.max(1, Number(tileLevel) || 1);
+    const starTag = !locked && lastTileLevel >= 2 ? (lastTileLevel >= 3 ? " ★★" : " ★") : "";
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.lineWidth = 7;
+    context.strokeStyle = locked ? "#1e293b" : lastTileLevel >= 3 ? "#fef08a" : "#fffbea";
+    context.fillStyle = locked ? "#94a3b8" : lastTileLevel >= 3 ? "#92400e" : "#294a42";
+    drawFittedText(context, locked ? `F${floor} 🔒` : `F${floor} ${t(kind)}${starTag}`, 160, 32, 294, 27, 15, true);
+    texture.needsUpdate = true;
+  };
+  redrawLabel(false, 1);
+
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
     map: texture,
     transparent: true,
     depthTest: true,
     depthWrite: false,
   }));
-  sprite.scale.set(1.13, 0.28, 1);
+  sprite.scale.set(1.42, 0.29, 1);
   sprite.position.y = 1.18;
-  return sprite;
+  return { sprite, redrawLabel };
 }
 
-function tileShape(group,kind){
-  const shape=new THREE.Group();shape.position.set(0,.28,0);group.add(shape);
-  if(kind==='故障格')group.userData.floatingShape=shape;
-  const part=(geometry,color,x,y,z)=>{const mesh=new THREE.Mesh(geometry,material(color));mesh.position.set(x,y,z);mesh.castShadow=true;shape.add(mesh);return mesh;};
-  if(kind==='森林关'){
-    for(const x of [-.23,.25]){part(new THREE.CylinderGeometry(.055,.08,.3,6),'#895e3e',x,.14,0);part(new THREE.ConeGeometry(.27,.55,7),x<0?'#438e68':'#6aad70',x,.50,0)}
-  }else if(kind==='故障格'){
-    const left=part(new THREE.DodecahedronGeometry(.4,0),'#776d7c',-.21,.36,0);left.scale.set(.75,1,.8);left.rotation.z=.20;
-    const right=part(new THREE.DodecahedronGeometry(.38,0),'#625e73',.23,.50,0);right.scale.set(.75,.95,.8);right.rotation.z=-.25;
-    part(new THREE.OctahedronGeometry(.075,0),'#ed9c74',.02,.42,.12);
-  }else if(kind==='物品关'){
-    part(new THREE.BoxGeometry(.62,.38,.48),'#bb8b57',0,.22,0);part(new THREE.BoxGeometry(.64,.07,.5),'#ead0a1',0,.44,0);part(new THREE.SphereGeometry(.09,8,6),'#799dad',-.18,.52,.05);part(new THREE.BoxGeometry(.15,.17,.15),'#d6a962',.15,.55,.06);
-  }else if(kind==='工坊关'){
-    const gear=part(new THREE.CylinderGeometry(.33,.33,.12,10),'#7592b9',0,.43,0);gear.rotation.x=Math.PI/2;
-    for(let i=0;i<8;i++){const angle=i*Math.PI/4;part(new THREE.BoxGeometry(.11,.15,.12),'#7592b9',Math.cos(angle)*.35,.43+Math.sin(angle)*.35,0).rotation.z=angle;}
-    part(new THREE.SphereGeometry(.10,10,8),'#e3d8bc',0,.43,.09);
-  }else if(kind==='建筑格'){
-    part(new THREE.BoxGeometry(.48,.4,.38),'#f1d5ae',0,.22,0);const roof=part(new THREE.ConeGeometry(.43,.3,4),'#729da0',0,.58,0);roof.rotation.y=Math.PI/4;part(new THREE.BoxGeometry(.12,.23,.03),'#8e6954',0,.16,.2);
-  }else if(kind==='解答关'){
-    const book=part(new THREE.BoxGeometry(.58,.38,.13),'#80b8bd',0,.38,0);book.rotation.z=-.15;part(new THREE.BoxGeometry(.47,.05,.14),'#fff3d7',0,.38,.08);
-  }else if(kind==='挑战关'){
-    const dial=part(new THREE.CylinderGeometry(.29,.29,.10,18),'#b28bc1',0,.42,0);dial.rotation.x=Math.PI/2;const hand=part(new THREE.BoxGeometry(.04,.18,.04),'#fff4d6',0,.47,.08);hand.rotation.z=-.6;
-  }else if(kind==='奇遇格'){
-    part(new THREE.BoxGeometry(.45,.4,.4),'#e5b25c',0,.23,0);part(new THREE.BoxGeometry(.08,.43,.42),'#f8e4b1',0,.23,0);part(new THREE.BoxGeometry(.48,.09,.43),'#eebd70',0,.46,0);
-  }else if(kind==='悠闲格'){
-    part(new THREE.SphereGeometry(.29,12,8),'#ead5af',0,.40,0);part(new THREE.SphereGeometry(.11,8,6),'#edc493',.22,.31,.18);part(new THREE.ConeGeometry(.09,.18,5),'#edc493',.16,.43,.17);part(new THREE.ConeGeometry(.09,.18,5),'#edc493',.27,.43,.17);
-  }else if(kind==='回退格'){
-    const ring=part(new THREE.TorusGeometry(.27,.07,6,18,Math.PI*1.65),'#be8bac',0,.43,0);ring.rotation.z=.3;const arrow=part(new THREE.ConeGeometry(.13,.2,4),'#be8bac',-.29,.42,0);arrow.rotation.z=-Math.PI/2;
-  }else{
-    part(new THREE.CylinderGeometry(.025,.025,.65,6),'#b18d57',-.2,.36,0);part(new THREE.BoxGeometry(.42,.22,.04),'#f1cf69',.02,.60,0);
+function tileShape(group, kind) {
+  const shape = new THREE.Group();
+  shape.position.set(0, 0.28, 0);
+  group.add(shape);
+  if (kind === "故障格" || kind === "补给岛" || kind === "星舰首领") group.userData.floatingShape = shape;
+  const part = (geometry, color, x, y, z) => {
+    const mesh = new THREE.Mesh(geometry, material(color));
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    shape.add(mesh);
+    return mesh;
+  };
+  if (kind === "森林关") {
+    for (const x of [-0.23, 0.25]) {
+      part(new THREE.CylinderGeometry(0.055, 0.08, 0.3, 6), "#895e3e", x, 0.14, 0);
+      part(new THREE.ConeGeometry(0.27, 0.55, 7), x < 0 ? "#438e68" : "#6aad70", x, 0.50, 0);
+    }
+  } else if (kind === "补给岛") {
+    part(new THREE.BoxGeometry(0.5, 0.32, 0.38), "#b45309", 0, 0.2, 0);
+    part(new THREE.BoxGeometry(0.54, 0.12, 0.42), "#facc15", 0, 0.39, 0);
+    part(new THREE.OctahedronGeometry(0.14, 0), "#fde047", 0, 0.62, 0);
+  } else if (kind === "炮台岛") {
+    part(new THREE.CylinderGeometry(0.28, 0.36, 0.24, 8), "#334155", 0, 0.14, 0);
+    const cannon = part(new THREE.CylinderGeometry(0.08, 0.11, 0.54, 8), "#38bdf8", 0.08, 0.36, 0);
+    cannon.rotation.z = -0.75;
+    part(new THREE.SphereGeometry(0.14, 8, 6), "#7dd3fc", -0.06, 0.3, 0);
+  } else if (kind === "星门机关") {
+    part(new THREE.TorusGeometry(0.32, 0.075, 8, 18), "#a855f7", 0, 0.42, 0);
+    part(new THREE.OctahedronGeometry(0.14, 0), "#e9d5ff", 0, 0.42, 0);
+  } else if (kind === "星舰首领") {
+    part(new THREE.CylinderGeometry(0.4, 0.52, 0.16, 12), "#64748b", 0, 0.36, 0);
+    part(new THREE.SphereGeometry(0.24, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), "#f43f5e", 0, 0.44, 0);
+    part(new THREE.OctahedronGeometry(0.11, 0), "#fda4af", 0, 0.72, 0);
+  } else if (kind === "故障格") {
+    const left = part(new THREE.DodecahedronGeometry(0.4, 0), "#776d7c", -0.21, 0.36, 0);
+    left.scale.set(0.75, 1, 0.8); left.rotation.z = 0.20;
+    const right = part(new THREE.DodecahedronGeometry(0.38, 0), "#625e73", 0.23, 0.50, 0);
+    right.scale.set(0.75, 0.95, 0.8); right.rotation.z = -0.25;
+    part(new THREE.OctahedronGeometry(0.075, 0), "#ed9c74", 0.02, 0.42, 0.12);
+  } else if (kind === "物品关") {
+    part(new THREE.BoxGeometry(0.62, 0.38, 0.48), "#bb8b57", 0, 0.22, 0);
+    part(new THREE.BoxGeometry(0.64, 0.07, 0.5), "#ead0a1", 0, 0.44, 0);
+    part(new THREE.SphereGeometry(0.09, 8, 6), "#799dad", -0.18, 0.52, 0.05);
+    part(new THREE.BoxGeometry(0.15, 0.17, 0.15), "#d6a962", 0.15, 0.55, 0.06);
+  } else if (kind === "工坊关") {
+    const gear = part(new THREE.CylinderGeometry(0.33, 0.33, 0.12, 10), "#7592b9", 0, 0.43, 0);
+    gear.rotation.x = Math.PI / 2;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      part(new THREE.BoxGeometry(0.11, 0.15, 0.12), "#7592b9", Math.cos(a) * 0.35, 0.43 + Math.sin(a) * 0.35, 0).rotation.z = a;
+    }
+    part(new THREE.SphereGeometry(0.10, 10, 8), "#e3d8bc", 0, 0.43, 0.09);
+  } else if (kind === "探险格") {
+    part(new THREE.CylinderGeometry(0.32, 0.36, 0.1, 8), "#eed495", 0, 0.08, 0);
+    part(new THREE.CylinderGeometry(0.04, 0.06, 0.45, 6), "#8a5f3b", -0.1, 0.32, 0);
+    part(new THREE.ConeGeometry(0.24, 0.22, 6), "#56ab68", -0.1, 0.62, 0);
+    part(new THREE.OctahedronGeometry(0.14, 0), "#4dc3e0", 0.16, 0.34, 0.06);
+  } else {
+    part(new THREE.BoxGeometry(0.45, 0.4, 0.4), "#e5b25c", 0, 0.23, 0);
+    part(new THREE.BoxGeometry(0.48, 0.09, 0.43), "#eebd70", 0, 0.46, 0);
   }
 }
 
-function createPlatform(index, kind, icon, zoneAt) {
-  const point = ROUTE[index];
+function createFloorPlatform(floor, spec) {
+  const point = getFloorPos(floor);
   const group = new THREE.Group();
   group.position.set(point.x, point.y, point.z);
-  const accent = TILE_COLORS[kind] || "#7396b4";
+  group.userData.floor = floor;
+  const accent = TILE_COLORS[spec.kind] || "#7396b4";
+  const isSakura = Math.max(0, currentSeason) === 0;
+  const theme = SEASON_THEMES[Math.max(0, currentSeason)] || SEASON_THEMES[0];
+  const deckRadius = point.isSummit ? (isSakura ? 1.22 : 1.12) : (isSakura ? 0.86 : 0.84);
 
-  const base = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.76, 0.88, 0.28, 8),
-    material("#665e7d"),
+  // Mountain cliff buttress anchoring the terrace directly into the central mountain slope
+  const buttress = new THREE.Mesh(
+    new THREE.CylinderGeometry(deckRadius * 0.96, deckRadius * 0.62, isSakura ? 0.86 : 0.72, 8),
+    material(isSakura ? "#1a995d" : (theme.mountainPalette?.[1] || "#4e7a6d"), 0.88)
   );
-  base.position.y = -0.08;
-  base.castShadow = true;
-  base.receiveShadow = true;
-  group.add(base);
+  buttress.position.y = isSakura ? -0.38 : -0.32;
+  buttress.castShadow = true;
+  group.add(buttress);
+
+  if (!point.isSummit) {
+    const anchor = new THREE.Mesh(
+      new THREE.BoxGeometry(isSakura ? 1.15 : 0.95, 0.62, isSakura ? 1.05 : 0.95),
+      material(isSakura ? "#158050" : (theme.mountainPalette?.[0] || "#3c6858"), 0.9)
+    );
+    const inDir = new THREE.Vector3(-point.x, 0, -point.z).normalize().multiplyScalar(isSakura ? 0.62 : 0.55);
+    anchor.position.set(inDir.x, -0.24, inDir.z);
+    anchor.rotation.y = -point.angle;
+    group.add(anchor);
+  }
 
   const top = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.74, 0.76, 0.16, 8),
-    material("#f4edd5"),
+    new THREE.CylinderGeometry(deckRadius, deckRadius * 1.04, 0.22, 8),
+    material(isSakura ? "#82df3c" : "#f4edd5")
   );
-  top.position.y = 0.12;
+  top.position.y = 0.08;
   top.castShadow = true;
   top.receiveShadow = true;
   group.add(top);
 
+  let medallion = null;
+  if (isSakura) {
+    medallion = new THREE.Mesh(
+      new THREE.CylinderGeometry(deckRadius * 0.72, deckRadius * 0.76, 0.06, 8),
+      material("#f3ebd4")
+    );
+    medallion.position.y = 0.19;
+    medallion.receiveShadow = true;
+    group.add(medallion);
+  }
+
   const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.62, 0.055, 5, 18),
-    new THREE.MeshStandardMaterial({ color: accent, roughness: 0.48 }),
+    new THREE.TorusGeometry(deckRadius * (isSakura ? 0.74 : 0.88), 0.052, 5, 18),
+    new THREE.MeshStandardMaterial({ color: accent, roughness: 0.42 })
   );
   rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.22;
+  rim.position.y = isSakura ? 0.22 : 0.2;
   group.add(rim);
 
-  tileShape(group,kind);
-  const label = makeTileLabel(index, kind, icon, zoneAt(index));
-  group.add(label);
-  scene.add(group);
+  const levelRing = new THREE.Mesh(
+    new THREE.TorusGeometry(deckRadius * 0.98, 0.045, 6, 20),
+    new THREE.MeshStandardMaterial({ color: "#fbbf24", emissive: "#f59e0b", emissiveIntensity: 0.65, roughness: 0.25 })
+  );
+  levelRing.rotation.x = Math.PI / 2;
+  levelRing.position.y = 0.22;
+  levelRing.visible = false;
+  group.add(levelRing);
 
-  return { group, rim, label, accent };
+  const frontierBeacon = new THREE.Mesh(
+    new THREE.TorusGeometry(deckRadius * 1.12, 0.048, 6, 24),
+    new THREE.MeshBasicMaterial({ color: "#fb923c", transparent: true, opacity: 0.92 })
+  );
+  frontierBeacon.rotation.x = Math.PI / 2;
+  frontierBeacon.position.y = 0.26;
+  frontierBeacon.visible = false;
+  group.add(frontierBeacon);
+
+  const starCrown = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.14, 0),
+    new THREE.MeshStandardMaterial({ color: "#fde047", emissive: "#f59e0b", emissiveIntensity: 0.95, roughness: 0.2 })
+  );
+  starCrown.position.set(0, 1.5, 0);
+  starCrown.visible = false;
+  group.add(starCrown);
+
+  if (spec.isPlanetFinale || point.isSummit) {
+    group.add(buildSummitShrine(theme));
+  } else {
+    tileShape(group, spec.kind);
+  }
+  const shapeGroup = group.children[group.children.length - 1];
+  const { sprite: label, redrawLabel } = makeFloorLabel(floor, spec.kind);
+  group.add(label);
+  towerGroup.add(group);
+
+  return { group, floor, spec, baseY: point.y, top, medallion, isSakura, rim, levelRing, frontierBeacon, starCrown, shapeGroup, label, accent, redrawLabel, locked: false, tileLevel: 1 };
+}
+
+function disposeObjectSubtree(root) {
+  root.traverse?.((obj) => {
+    if (obj.geometry?.dispose) obj.geometry.dispose();
+    const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+    mats.forEach((m) => {
+      if (m.map?.dispose) m.map.dispose();
+      m.dispose?.();
+    });
+  });
+}
+
+function createBridgeSpan(floor) {
+  const pA = getFloorPos(floor);
+  const pB = getFloorPos(floor + 1);
+  const theme = SEASON_THEMES[Math.max(0, currentSeason)] || SEASON_THEMES[0];
+  const g = buildStaircaseSpan(pA, pB, theme);
+  bridgeGroup.add(g);
+  return g;
+}
+
+function syncVisibleFloors(focusFloor, highestFloor, floorLevels, getSpec, maxFloors = 15) {
+  if (!towerGroup || !bridgeGroup) return;
+  const cap = Math.max(1, Number(maxFloors) || 15);
+  const clampedHighest = Math.min(cap, Math.max(1, highestFloor));
+  const minF = cap <= 18 ? 1 : Math.max(1, Math.min(focusFloor, clampedHighest) - 6);
+  const maxF = cap <= 18 ? cap : Math.min(cap, Math.max(clampedHighest + 5, focusFloor + 7));
+  const want = new Set();
+  for (let f = minF; f <= maxF; f++) want.add(f);
+
+  for (const [f, node] of floorMap.entries()) {
+    if (!want.has(f)) {
+      towerGroup.remove(node.group);
+      disposeObjectSubtree(node.group);
+      floorMap.delete(f);
+    }
+  }
+  for (const [f, br] of bridgeMap.entries()) {
+    if (!want.has(f) || !want.has(f + 1)) {
+      bridgeGroup.remove(br);
+      disposeObjectSubtree(br);
+      bridgeMap.delete(f);
+    }
+  }
+  for (let f = minF; f <= maxF; f++) {
+    if (!floorMap.has(f)) {
+      const spec = getSpec ? getSpec(f) : window.GAME_CATALOG?.getFloorSpec?.(f, currentPlanetId) || { kind: "补给岛" };
+      floorMap.set(f, createFloorPlatform(f, spec));
+    }
+    if (f < maxF && f < cap && !bridgeMap.has(f)) {
+      bridgeMap.set(f, createBridgeSpan(f));
+    }
+  }
+
+  floorMap.forEach((node, f) => {
+    const isLocked = f > clampedHighest;
+    const isFrontier = f === clampedHighest;
+    const isCurrent = f === currentFloorNum;
+    const tLv = isLocked ? 1 : Math.max(1, Math.min(3, Number(floorLevels?.[f]) || 1));
+    if (node.locked !== isLocked || node.tileLevel !== tLv) {
+      node.locked = isLocked;
+      node.tileLevel = tLv;
+      node.redrawLabel?.(isLocked, tLv);
+    }
+    if (node.renderedUpgradeLv !== tLv) {
+      if (node.upgradeGroup) {
+        node.group.remove(node.upgradeGroup);
+        disposeObjectSubtree(node.upgradeGroup);
+      }
+      node.upgradeGroup = buildFloorUpgradeDecor(tLv, node.accent);
+      node.group.add(node.upgradeGroup);
+      node.renderedUpgradeLv = tLv;
+    }
+    node.group.position.y = node.baseY + (tLv >= 3 ? 0.24 : tLv === 2 ? 0.12 : 0);
+    if (node.levelRing) {
+      node.levelRing.visible = !isLocked && tLv >= 2;
+      node.levelRing.material.color.set(tLv >= 3 ? "#fbbf24" : "#bae6fd");
+      node.levelRing.material.emissive.set(tLv >= 3 ? "#f59e0b" : "#38bdf8");
+    }
+    if (node.frontierBeacon) {
+      node.frontierBeacon.visible = isFrontier || teleportModeActive || !!node.spec?.isBoss;
+      const bossTint = node.spec?.bossTier === "extreme" ? "#f43f5e" : node.spec?.bossTier === "hard" ? "#f97316" : "#22c55e";
+      node.frontierBeacon.material.color.set(teleportModeActive ? "#38bdf8" : node.spec?.isBoss ? bossTint : "#fb923c");
+    }
+    if (node.starCrown) node.starCrown.visible = !isLocked && tLv >= 3;
+    if (node.isSakura) {
+      node.top?.material?.color.set(isLocked ? "#4f8d4e" : "#82df3c");
+      node.medallion?.material?.color.set(isLocked ? "#4b5c78" : tLv >= 3 ? "#fef3c7" : tLv === 2 ? "#e0f2fe" : "#f3ebd4");
+    } else {
+      node.top?.material?.color.set(isLocked ? "#3c4a64" : tLv >= 3 ? "#fef3c7" : tLv === 2 ? "#e0f2fe" : "#f4edd5");
+    }
+    if (node.shapeGroup) {
+      node.shapeGroup.scale.setScalar(isLocked ? 0.72 : tLv >= 3 ? 1.24 : tLv === 2 ? 1.12 : 1.0);
+      node.shapeGroup.visible = true;
+    }
+    const bossRim = node.spec?.bossTier === "extreme" ? "#f43f5e" : node.spec?.bossTier === "hard" ? "#f97316" : node.spec?.bossTier === "normal" ? "#22c55e" : node.accent;
+    node.rim.material.color.set(
+      teleportModeActive ? "#38bdf8"
+      : isFrontier ? "#fb923c"
+      : isLocked ? "#526382"
+      : isCurrent ? "#22c55e"
+      : tLv >= 3 ? "#f59e0b"
+      : bossRim
+    );
+  });
 }
 
 function createExplorer() {
@@ -414,20 +551,24 @@ function createExplorer() {
   tagCanvas.width = 180;
   tagCanvas.height = 72;
   const ctx = tagCanvas.getContext("2d");
-  ctx.fillStyle = "#fffde9";
-  ctx.strokeStyle = "#d4dfc4";
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.roundRect(4, 4, 172, 64, 22);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#315e49";
-  ctx.font = "700 38px sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("小修", 90, 37);
   const tagTexture = new THREE.CanvasTexture(tagCanvas);
   tagTexture.colorSpace = THREE.SRGBColorSpace;
+  redrawExplorerTag = () => {
+    ctx.clearRect(0, 0, tagCanvas.width, tagCanvas.height);
+    ctx.fillStyle = "#fffde9";
+    ctx.strokeStyle = "#d4dfc4";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(4, 4, 172, 64, 22);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#315e49";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    drawFittedText(ctx, t("小修"), 90, 37, 152, 36, 20, false);
+    tagTexture.needsUpdate = true;
+  };
+  redrawExplorerTag();
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({
     map: tagTexture,
     transparent: true,
@@ -442,34 +583,332 @@ function createExplorer() {
   return group;
 }
 
-function createRoute(kinds, icons, zoneAt) {
-  tileNodes = kinds.map((kind, index) => createPlatform(index, kind, icons[kind], zoneAt));
-  const curvePoints = ROUTE.map((point) => new THREE.Vector3(point.x, point.y + 0.12, point.z));
-  curvePoints.push(curvePoints[0].clone());
-  const route = new THREE.CatmullRomCurve3(curvePoints, true, "catmullrom", 0.18);
-  const tube = new THREE.Mesh(
-    new THREE.TubeGeometry(route, 180, 0.035, 5, true),
-    new THREE.MeshStandardMaterial({ color: "#f4dda1", roughness: 0.45 }),
-  );
-  tube.castShadow = false;
-  scene.add(tube);
-
-  return tileNodes;
-}
-
-function moveExplorer(position, animate) {
-  const point = ROUTE[position];
+function moveExplorer(floorNum, animate) {
+  const point = getFloorPos(floorNum);
   if (!point || !player) return;
+  const node = floorMap.get(floorNum);
+  const lvlBoost = node && node.tileLevel >= 3 ? 0.22 : node && node.tileLevel >= 2 ? 0.11 : 0;
   playerStart.copy(player.position);
-  targetPlayer.set(point.x, point.y + 0.32, point.z);
+  targetPlayer.set(point.x, point.y + 0.28 + lvlBoost, point.z);
   playerTween = animate ? 0 : 1;
   if (!animate) player.position.copy(targetPlayer);
 }
 
+function createAlienThreat() {
+  const group = new THREE.Group();
+  const saucer = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.56, 0.78, 0.22, 16),
+    new THREE.MeshStandardMaterial({ color: "#e6b84c", metalness: 0.45, roughness: 0.28, flatShading: true })
+  );
+  saucer.castShadow = true;
+  group.add(saucer);
+
+  const rimBand = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.79, 0.64, 0.08, 16),
+    new THREE.MeshStandardMaterial({ color: "#f7d472", metalness: 0.42, roughness: 0.24, flatShading: true })
+  );
+  rimBand.position.y = -0.04;
+  group.add(rimBand);
+
+  const underGlow = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.44, 0.06, 12),
+    new THREE.MeshStandardMaterial({ color: "#ffe066", emissive: "#ffd24c", emissiveIntensity: 1.25, roughness: 0.2 })
+  );
+  underGlow.position.y = -0.11;
+  group.add(underGlow);
+
+  const domeMat = new THREE.MeshStandardMaterial({
+    color: "#fbbf24",
+    emissive: "#f59e0b",
+    emissiveIntensity: 0.65,
+    roughness: 0.18,
+    transparent: true,
+    opacity: 0.9
+  });
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(0.38, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    domeMat
+  );
+  dome.position.y = 0.09;
+  group.add(dome);
+
+  const bulbMats = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const bMat = new THREE.MeshStandardMaterial({
+      color: "#fff3b0",
+      emissive: "#ffd166",
+      emissiveIntensity: 1.05
+    });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.056, 8, 6), bMat);
+    bulb.position.set(Math.cos(a) * 0.64, 0.01, Math.sin(a) * 0.64);
+    group.add(bulb);
+    bulbMats.push(bMat);
+  }
+
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: "#f43f5e",
+    transparent: true,
+    opacity: 0.18,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const beamMesh = new THREE.Mesh(new THREE.ConeGeometry(0.85, 2.3, 14, 1, true), beamMat);
+  beamMesh.position.y = -1.25;
+  beamMesh.visible = false;
+  group.add(beamMesh);
+
+  group.position.set(5.4, 6.2, 0);
+  scene.add(group);
+  return { group, domeMat, bulbMats, beamMesh, beamMat };
+}
+
+function highlightTiles(floors = []) {
+  if (using25D && view25D) { view25D.highlightTiles(floors); return; }
+  if (!scene || !Array.isArray(floors) || !floors.length) return;
+  activeEffects = activeEffects.filter((fx) => {
+    if (fx.type === "tile-beacon") {
+      scene.remove(fx.mesh);
+      fx.mesh.geometry?.dispose?.();
+      fx.mat?.dispose?.();
+      return false;
+    }
+    return true;
+  });
+  const now = performance.now();
+  floors.forEach((fl) => {
+    const pt = getFloorPos(fl);
+    const mat = new THREE.MeshBasicMaterial({
+      color: "#facc15",
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const beacon = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.08, 8, 24), mat);
+    beacon.rotation.x = Math.PI / 2;
+    beacon.position.set(pt.x, pt.y + 0.45, pt.z);
+    scene.add(beacon);
+    activeEffects.push({ type: "tile-beacon", mesh: beacon, mat, baseY: pt.y + 0.45, start: now, duration: 6500 });
+  });
+}
+
+function playFloorBurst(floorNum, label, color = "#fde047") {
+  if (using25D && view25D) { view25D.playFloorBurst(floorNum, label, color); return; }
+  if (!scene || !popupGroup) return;
+  const pt = getFloorPos(floorNum);
+  const p = createPopupSprite(label, color);
+  p.sprite.position.set(pt.x, pt.y + 1.45, pt.z);
+  popupGroup.add(p.sprite);
+  burstPopups.push({ ...p, life: 1.25 });
+}
+
+function playEffect(type, meta = null) {
+  if (using25D && view25D) { view25D.playEffect(type, meta); return; }
+  if (!scene || !renderer) return;
+  const now = performance.now();
+  if (type === "shield-push") {
+    alienPushBoost = 2.4;
+    const mat = new THREE.MeshBasicMaterial({
+      color: "#38bdf8",
+      transparent: true,
+      opacity: 0.42,
+      wireframe: true,
+      depthWrite: false
+    });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(4.5, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), mat);
+    dome.position.set(0, 1.4, 0);
+    scene.add(dome);
+    activeEffects.push({ type, mesh: dome, mat, start: now, duration: 1550 });
+  } else if (type === "siege-laser" && alienThreat) {
+    cameraShakeUntil = now + 700;
+    const from = alienThreat.group.position.clone();
+    const to = new THREE.Vector3(0.05, 3.1, 0.15);
+    const dir = new THREE.Vector3().subVectors(to, from);
+    const mat = new THREE.MeshBasicMaterial({
+      color: "#fb7185",
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false
+    });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.18, Math.max(0.5, dir.length()), 8), mat);
+    beam.position.copy(from).add(to).multiplyScalar(0.5);
+    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    scene.add(beam);
+    activeEffects.push({ type, mesh: beam, mat, start: now, duration: 850 });
+  } else if (type === "upgrade-glow") {
+    const mat = new THREE.MeshBasicMaterial({
+      color: "#fde047",
+      transparent: true,
+      opacity: 0.48,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.35, 4.2, 20, 1, true), mat);
+    pillar.position.set(0.05, 4.6, 0.15);
+    scene.add(pillar);
+    activeEffects.push({ type, mesh: pillar, mat, start: now, duration: 1500 });
+  }
+}
+
 function animate() {
   rafId = requestAnimationFrame(animate);
+  if (using25D || paused || window.SDK_MANAGER?.isPaused?.()) return;
+  if (camera && controls) {
+    const dy = (camTargetGoalY - controls.target.y) * 0.08;
+    if (Math.abs(dy) > 0.002) {
+      controls.target.y += dy;
+      camera.position.y += dy;
+    }
+  }
   controls.update();
-  for(const node of tileNodes){const shape=node.group.userData.floatingShape;if(shape)shape.position.y=.28+Math.sin(performance.now()*.002+node.group.position.x)*.06;}
+  const nowMs = performance.now();
+  if (nowMs < cameraShakeUntil && camera) {
+    camera.position.x += (Math.random() - 0.5) * 0.08;
+    camera.position.y += (Math.random() - 0.5) * 0.08;
+  }
+  for (const node of floorMap.values()) {
+    const shape = node.group.userData.floatingShape;
+    if (shape) shape.position.y = 0.28 + Math.sin(nowMs * 0.002 + node.group.position.x) * 0.06;
+    if (node.starCrown?.visible) {
+      node.starCrown.rotation.y = nowMs * 0.0022;
+      node.starCrown.position.y = 1.48 + Math.sin(nowMs * 0.003 + node.group.position.x) * 0.08;
+    }
+    if (node.frontierBeacon?.visible) {
+      const s = 1 + Math.sin(nowMs * 0.006) * 0.1;
+      node.frontierBeacon.scale.set(s, s, 1);
+    }
+    if (node.upgradeGroup?.userData?.orbitHalo) {
+      node.upgradeGroup.userData.orbitHalo.rotation.z = nowMs * 0.0014;
+    }
+    node.shapeGroup?.traverse?.((obj) => {
+      if (obj.userData.floatingGem) {
+        obj.rotation.y = nowMs * 0.0018;
+        obj.position.y = 1.05 + Math.sin(nowMs * 0.003) * 0.08;
+      }
+    });
+  }
+  const nowSec = nowMs * 0.001;
+  if (skyDome && camera) {
+    skyDome.position.set(0, camera.position.y * 0.45, 0);
+  }
+  for (const gear of mountainAnimRefs.spinGears) {
+    gear.mesh.rotation.z = nowSec * gear.speed;
+  }
+  for (const wf of mountainAnimRefs.waterfalls) {
+    if (wf.tex) {
+      wf.tex.offset.y = (wf.tex.offset.y + (wf.speed || 0.018)) % 1;
+    } else {
+      wf.mesh.position.y = wf.baseY + Math.sin(nowSec * 3.2 + wf.phase) * 0.06;
+    }
+  }
+  for (const fr of (mountainAnimRefs.floatingRocks || [])) {
+    fr.mesh.position.y = fr.baseY + Math.sin(nowSec * 0.9 + fr.phase) * 0.22;
+    fr.mesh.rotation.y += 0.002;
+  }
+  for (const m of mountainAnimRefs.mistSprites) {
+    const p = 0.85 + Math.sin(nowSec * 2.6 + m.phase) * 0.16;
+    m.sprite.scale.set(p, p * 0.72, 1);
+  }
+  for (const cl of mountainAnimRefs.clouds) {
+    cl.mesh.position.x = cl.baseX + Math.sin(nowSec * 0.25 + cl.phase) * 0.42;
+  }
+  if (mountainAnimRefs.auroraHalo) {
+    mountainAnimRefs.auroraHalo.rotation.z = nowSec * 0.18;
+  }
+  if (alienPushBoost > 0) alienPushBoost = Math.max(0, alienPushBoost - 0.025);
+  if (alienThreat) {
+    const isSummitPatrol = currentSeason === 0 && !threatState.alert && threatState.bossFloor === currentMaxFloors;
+    if (isSummitPatrol) {
+      const theta = nowSec * 0.35;
+      const orbitR = 0.65 + alienPushBoost;
+      alienThreat.group.position.set(
+        Math.cos(theta) * orbitR,
+        12.15 + Math.sin(nowSec * 1.8) * 0.18,
+        -0.35 + Math.sin(theta) * orbitR * 0.7
+      );
+    } else {
+      const bossPt = getFloorPos(threatState.bossFloor || 5);
+      const orbitR = 2.4 + alienPushBoost;
+      const speed = threatState.alert ? 0.85 : 0.42;
+      const theta = nowSec * speed;
+      alienThreat.group.position.set(
+        bossPt.x + Math.cos(theta) * orbitR,
+        bossPt.y + 2.35 + Math.sin(nowSec * 2.1) * 0.16,
+        bossPt.z + Math.sin(theta) * orbitR * 0.85
+      );
+    }
+    alienThreat.group.rotation.y = nowSec * (threatState.alert ? 2.4 : 0.9);
+    const pulse = 0.55 + Math.sin(nowSec * 5.2) * 0.45;
+    alienThreat.bulbMats.forEach((m) => { m.emissiveIntensity = threatState.alert ? 0.8 + pulse * 1.1 : 0.95; });
+    alienThreat.beamMesh.visible = !!threatState.alert;
+    if (threatState.alert) alienThreat.beamMat.opacity = 0.12 + pulse * 0.15;
+  }
+  for (let i = burstPopups.length - 1; i >= 0; i--) {
+    const bp = burstPopups[i];
+    bp.life -= 0.018;
+    bp.sprite.position.y += 0.025;
+    bp.sprite.material.opacity = Math.max(0, Math.min(1, bp.life * 1.2));
+    if (bp.life <= 0) {
+      popupGroup?.remove(bp.sprite);
+      bp.dispose?.();
+      burstPopups.splice(i, 1);
+    }
+  }
+  if (activeEffects.length) {
+    activeEffects = activeEffects.filter((fx) => {
+      const u = (nowMs - fx.start) / fx.duration;
+      if (u >= 1) {
+        scene.remove(fx.mesh);
+        fx.mesh.geometry?.dispose?.();
+        fx.mat?.dispose?.();
+        return false;
+      }
+      if (fx.type === "shield-push") {
+        const sc = 0.72 + u * 0.45;
+        fx.mesh.scale.set(sc, sc, sc);
+        fx.mesh.rotation.y += 0.02;
+        fx.mat.opacity = 0.48 * (1 - u);
+      } else if (fx.type === "siege-laser") {
+        fx.mat.opacity = 0.9 * (1 - u);
+      } else if (fx.type === "upgrade-glow") {
+        const sc = 0.8 + u * 0.6;
+        fx.mesh.scale.set(sc, 1 + u * 0.4, sc);
+        fx.mesh.position.y = 4.2 + u * 1.2;
+        fx.mat.opacity = 0.5 * (1 - u);
+      } else if (fx.type === "tile-beacon") {
+        const pulse = 1 + Math.sin(nowMs * 0.008) * 0.14;
+        fx.mesh.scale.set(pulse, pulse, 1);
+        fx.mesh.position.y = fx.baseY + Math.sin(nowMs * 0.006) * 0.18;
+        fx.mat.opacity = (u > 0.8 ? (1 - u) * 5 : 1) * 0.9;
+      }
+      return true;
+    });
+  }
+  for (const s of homeDamageSmoke) {
+    s.mesh.position.y = s.baseY + ((nowSec * 0.45 + s.phase) % 0.8);
+    s.mesh.rotation.y += 0.02;
+  }
+  if (seasonRefs.waterMat) {
+    seasonRefs.waterMat.emissiveIntensity = 0.65 + Math.sin(nowSec * 2.2) * 0.14;
+  }
+  for (const m of seasonRefs.mistSprites) {
+    const pulse = 0.85 + Math.sin(nowSec * 2.6 + m.phase) * 0.18;
+    m.sprite.scale.set(pulse, pulse * 0.75, 1);
+  }
+  if (seasonRefs.particles) {
+    const pos = seasonRefs.particles.geometry.attributes.position;
+    const arr = pos.array;
+    const vy = seasonRefs.particleSpeedY * 0.018;
+    const topCap = 12.0 + currentMaxFloors * 0.42;
+    for (let i = 0; i < arr.length; i += 3) {
+      arr[i + 1] += vy;
+      arr[i] += Math.sin(nowSec + i) * 0.004;
+      if (arr[i + 1] < 1.3) arr[i + 1] = topCap;
+      if (arr[i + 1] > topCap + 0.5) arr[i + 1] = 1.8;
+    }
+    pos.needsUpdate = true;
+  }
   if (playerTween < 1) {
     playerTween = Math.min(1, playerTween + 0.075);
     const eased = playerTween * playerTween * (3 - (2 * playerTween));
@@ -479,23 +918,35 @@ function animate() {
   renderer.render(scene, camera);
 }
 
+function getGoalTargetY(focusFloor, isMobile) {
+  if (currentSeason <= 0) {
+    const cap = Math.max(5, Number(currentMaxFloors) || 15);
+    const prog = (Math.min(cap, Math.max(1, Number(focusFloor) || 1)) - 1) / Math.max(1, cap - 1);
+    return 3.95 + prog * 2.15;
+  }
+  return focusFloor <= 2 ? (isMobile ? 3.4 : 3.2) : getFloorPos(focusFloor).y - 0.4;
+}
+
 function setCameraPreset(isMobile) {
   if (!camera || !controls) return;
   mobileCameraMode = isMobile;
-  camera.fov = isMobile ? 49 : 34;
-  controls.target.set(0, 0.65, 0);
-  // Fit the island, route labels and sails in the narrower field of view.
-  // A tall phone viewport has a much smaller horizontal field of view.
+  const isSakura = currentSeason <= 0;
+  camera.fov = isMobile ? (isSakura ? 44 : 48) : 34;
+  camTargetGoalY = getGoalTargetY(currentFocusFloor, isMobile);
+  controls.target.set(0, camTargetGoalY, 0);
   const verticalFov = THREE.MathUtils.degToRad(camera.fov);
   const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect);
-  const distance = 8.6 / Math.sin(Math.min(verticalFov, horizontalFov) / 2);
-  const direction = new THREE.Vector3(isMobile ? 11.5 : 10.8, isMobile ? 11.55 : 9.55, isMobile ? 17.5 : 15.5).normalize();
+  const fitRadius = isSakura ? (isMobile ? 7.15 : 6.6) : (isMobile ? 7.1 : 6.3);
+  const distance = fitRadius / Math.sin(Math.min(verticalFov, horizontalFov) / 2);
+  const direction = isSakura
+    ? new THREE.Vector3(isMobile ? 8.2 : 9.4, isMobile ? 5.6 : 5.2, isMobile ? 18.6 : 17.8).normalize()
+    : new THREE.Vector3(isMobile ? 9.8 : 10.6, isMobile ? 10.6 : 8.8, isMobile ? 16.5 : 15.2).normalize();
   camera.position.copy(controls.target).addScaledVector(direction, distance);
-  controls.minDistance = distance * 0.75;
-  controls.maxDistance = distance * 1.35;
-  camera.far = Math.max(70, distance * 2);
-  scene.fog.near = distance + 8.6;
-  scene.fog.far = distance + 35;
+  controls.minDistance = distance * (isSakura ? 0.55 : 0.65);
+  controls.maxDistance = distance * 1.9;
+  camera.far = Math.max(145, distance * 3.2);
+  scene.fog.near = isSakura ? Math.max(62, distance * 2.2) : (distance + 12.0);
+  scene.fog.far = isSakura ? Math.max(135, distance * 4.5) : (distance + 54);
   camera.updateProjectionMatrix();
   controls.update();
 }
@@ -515,7 +966,7 @@ function resize() {
 function initialize(container, kinds, icons, zoneAt) {
   mapHost = container;
   container.classList.add("island-3d-host");
-  container.innerHTML = "";
+  container.querySelectorAll(".scene-fallback, canvas.island-webgl").forEach((el) => el.remove());
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color("#a9d0ed");
@@ -530,11 +981,18 @@ function initialize(container, kinds, icons, zoneAt) {
       alpha: false,
       antialias: true,
       powerPreference: "low-power",
+      preserveDrawingBuffer: true
     });
   } catch (error) {
     console.error("WebGL is unavailable:", error);
     container.classList.add("scene-fallback");
-    container.textContent = "当前浏览器未开启 WebGL，暂时无法显示 3D 飞行岛。";
+    container.textContent = t("当前浏览器未开启 WebGL，暂时无法显示浮空岛。");
+    unsubscribeLang?.();
+    unsubscribeLang = onLangChange(() => {
+      if (container.classList.contains("scene-fallback")) {
+        container.textContent = t("当前浏览器未开启 WebGL，暂时无法显示浮空岛。");
+      }
+    });
     return false;
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -542,42 +1000,80 @@ function initialize(container, kinds, icons, zoneAt) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.12;
   renderer.domElement.className = "island-webgl";
+  renderer.domElement.style.touchAction = "none";
   container.appendChild(renderer.domElement);
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let pressed=null;
   renderer.domElement.addEventListener('pointerdown',event=>{pressed={x:event.clientX,y:event.clientY};});
-  renderer.domElement.addEventListener('pointerup',event=>{
-    if(!pressed||Math.hypot(event.clientX-pressed.x,event.clientY-pressed.y)>8){pressed=null;return}
-    pressed=null;const rect=renderer.domElement.getBoundingClientRect();pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);
-    const hits=raycaster.intersectObjects(tileNodes.map(node=>node.group),true);if(!hits.length)return;
-    let target=hits[0].object;while(target.parent&&!tileNodes.some(node=>node.group===target))target=target.parent;
-    const index=tileNodes.findIndex(node=>node.group===target);if(index>=0)window.dispatchEvent(new CustomEvent('map-tile-selected',{detail:{index}}));
+  renderer.domElement.addEventListener('pointerup', event => {
+    if (!pressed || Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 8) { pressed = null; return; }
+    pressed = null;
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    if (homeGroup) {
+      const homeHits = raycaster.intersectObject(homeGroup, true);
+      if (homeHits.length) { window.dispatchEvent(new CustomEvent('island-home-selected')); return; }
+    }
+    if (alienThreat) {
+      const threatHits = raycaster.intersectObject(alienThreat.group, true);
+      if (threatHits.length) { window.dispatchEvent(new CustomEvent('island-threat-selected')); return; }
+    }
+    const floorGroups = [...floorMap.values()].map(node => node.group);
+    const hits = raycaster.intersectObjects(floorGroups, true);
+    if (!hits.length) return;
+    let target = hits[0].object;
+    while (target.parent && !target.userData.floor) target = target.parent;
+    const floor = target.userData.floor;
+    if (floor) window.dispatchEvent(new CustomEvent('map-tile-selected', { detail: { floor, index: floor - 1 } }));
   });
   renderer.domElement.addEventListener('pointercancel',()=>{pressed=null});
 
-  scene.add(new THREE.HemisphereLight("#f8fbff", "#58746a", 2.15));
-  const sun = new THREE.DirectionalLight("#fff2cf", 3.2);
-  sun.position.set(-7, 13, 8);
+  applyDioramaEnv(renderer, scene, { intensity: 0.78 });
+
+  const hemi = new THREE.HemisphereLight("#eef7ff", "#3b6b57", 1.65);
+  scene.add(hemi);
+  seasonRefs.hemi = hemi;
+
+  const sun = new THREE.DirectionalLight("#fff1d0", 3.1);
+  sun.position.set(-7, 15, 9);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   scene.add(sun);
+  seasonRefs.sun = sun;
 
-  addIsland();
-  addWingsAndSails();
-  addClouds();
-  createRoute(kinds, icons, zoneAt);
+  const rim = new THREE.DirectionalLight("#ffcae1", 1.15);
+  rim.position.set(8, 6, -9);
+  scene.add(rim);
+  seasonRefs.rim = rim;
+
+  skyDome = createSkyDome(SEASON_THEMES[0]);
+  scene.add(skyDome);
+  syncMountain(0, currentMaxFloors);
+  addSeasonalParticles();
+  bridgeGroup = new THREE.Group();
+  towerGroup = new THREE.Group();
+  popupGroup = new THREE.Group();
+  scene.add(bridgeGroup, towerGroup, popupGroup);
   player = createExplorer();
+  alienThreat = createAlienThreat();
+  unsubscribeLang?.();
+  unsubscribeLang = onLangChange(() => {
+    floorMap.forEach((node) => node.redrawLabel?.());
+    redrawExplorerTag?.();
+    redrawHomeTag?.();
+  });
 
   controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, 0.65, 0);
+  controls.target.set(0, 3.2, 0);
   controls.enableDamping = true;
   controls.dampingFactor = 0.07;
   controls.enablePan = false;
   controls.autoRotate = true;
-  controls.autoRotateSpeed = 0.32;
-  controls.minPolarAngle = 0.54;
-  controls.maxPolarAngle = 1.45;
+  controls.autoRotateSpeed = 0.30;
+  controls.minPolarAngle = 0.48;
+  controls.maxPolarAngle = 1.46;
   setCameraPreset(mapHost.clientWidth < 600);
 
   resizeObserver = new ResizeObserver(resize);
@@ -592,39 +1088,144 @@ function initialize(container, kinds, icons, zoneAt) {
  * Create the scene lazily on the first game render call.
  * This keeps the module load independent from the page's game data boot order.
  */
-function render(container, { kinds, icons, zoneAt, position, animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal', furniture = [], gardenTrees = 0 }) {
+function render(container, opts = {}) {
+  const {
+    kinds = [], icons = {}, zoneAt = () => "森林",
+    planetId = 1, maxFloors = 15,
+    currentFloor = 1, highestFloor = 1, focusFloor = currentFloor,
+    floorLevels = {}, getFloorSpec = null, teleportMode = false,
+    animate: shouldAnimate = false, homeLevel = 0, homeStyle = 'teal',
+    furniture = [], gardenTrees = 0, islandIntegrity = 100, matureTrees = 0,
+    yardDecors = [], yardPlacements = null, season = 0,
+    threatWave = 1, threatRatio = 0, threatAlert = false, threatColor = "#a855f7"
+  } = opts;
+  mapHost = container;
+  container.classList.add("island-3d-host");
+  const nextPid = Math.max(1, Number(planetId) || 1);
+  const nextMax = Math.max(5, Number(maxFloors) || 15);
+  const seasonNorm = ((Number(season) || 0) % 4 + 4) % 4;
+  const want25D = true;
+  currentHighestFloor = Math.min(nextMax, Math.max(1, Number(highestFloor) || 1));
+  currentFloorNum = Math.min(nextMax, Math.max(1, Number(currentFloor) || 1));
+  currentFocusFloor = Math.min(nextMax, Math.max(0, Number(focusFloor) || 0));
+
+  if (want25D) {
+    using25D = true;
+    currentPlanetId = nextPid;
+    currentMaxFloors = nextMax;
+    currentSeason = seasonNorm;
+    if (renderer?.domElement) renderer.domElement.style.display = "none";
+    if (!view25D) view25D = createSakura25DMap(container);
+    view25D.setVisible(true);
+    view25D.setPaused(paused);
+    view25D.render(opts);
+    container.dataset.ready = "1";
+    container.dataset.planetId = String(currentPlanetId);
+    container.dataset.position = String(currentFloorNum);
+    container.dataset.highestFloor = String(currentHighestFloor);
+    container.dataset.homeLevel = String(homeLevel);
+    container.dataset.season = String(currentSeason);
+    container.dataset.threatWave = String(threatWave);
+    container.dataset.threatAlert = threatAlert ? "1" : "0";
+    return;
+  }
+
+  using25D = false;
+  view25D?.setVisible(false);
   if (!renderer) {
     const ready = initialize(container, kinds, icons, zoneAt);
     if (ready === false) return;
+  } else {
+    renderer.domElement.style.display = "";
   }
-  tileNodes.forEach((node, index) => {
-    node.rim.material.color.set(index === position ? "#f28c55" : node.accent);
-  });
-  moveExplorer(position, shouldAnimate);
-  updateHome(homeLevel, homeStyle, furniture, gardenTrees);
+  const planetChanged = nextPid !== currentPlanetId || nextMax !== currentMaxFloors;
+  if (planetChanged) {
+    currentPlanetId = nextPid;
+    currentMaxFloors = nextMax;
+  }
+  const modeChanged = applySeasonTheme(season);
+  if (planetChanged || modeChanged) {
+    floorMap.forEach((node) => { towerGroup?.remove(node.group); disposeObjectSubtree(node.group); });
+    floorMap.clear();
+    bridgeMap.forEach((br) => { bridgeGroup?.remove(br); disposeObjectSubtree(br); });
+    bridgeMap.clear();
+  }
+  teleportModeActive = !!teleportMode;
+  if (planetChanged || modeChanged) setCameraPreset(mapHost.clientWidth < 600);
+  camTargetGoalY = getGoalTargetY(currentFocusFloor, mapHost.clientWidth < 600);
+
+  threatState.wave = threatWave;
+  threatState.bossFloor = Math.min(currentMaxFloors, Math.ceil(currentHighestFloor / 5) * 5);
+  threatState.ratio = Math.max(0, Math.min(1, threatRatio));
+  threatState.alert = !!threatAlert;
+  threatState.color = threatColor || "#a855f7";
+  if (alienThreat?.domeMat) {
+    const domeCol = currentSeason === 0 && !threatAlert ? "#fbbf24" : threatState.color;
+    alienThreat.domeMat.color.set(domeCol);
+    alienThreat.domeMat.emissive.set(domeCol);
+  }
+  syncVisibleFloors(currentFocusFloor || 1, currentHighestFloor, floorLevels, getFloorSpec, currentMaxFloors);
+  moveExplorer(currentFloorNum, shouldAnimate);
+  updateHome(homeLevel, homeStyle, furniture, gardenTrees, islandIntegrity, matureTrees, yardDecors, yardPlacements);
   container.dataset.ready = "1";
-  container.dataset.position = String(position);
-  container.dataset.nodeCount = String(kinds.length);
+  container.dataset.planetId = String(currentPlanetId);
+  container.dataset.position = String(currentFloorNum);
+  container.dataset.highestFloor = String(currentHighestFloor);
   container.dataset.homeLevel = String(homeLevel);
+  container.dataset.season = String(currentSeason);
+  container.dataset.threatWave = String(threatWave);
+  container.dataset.threatAlert = threatAlert ? "1" : "0";
 }
 
 window.ISLAND_MAP = Object.freeze({
   render,
-  stepDuration: 360,
+  playEffect,
+  playFloorBurst,
+  highlightTiles,
+  focusFloor(floorNum) {
+    if (using25D && view25D) { view25D.focusFloor(floorNum); return; }
+    currentFocusFloor = Math.max(0, Number(floorNum) || 0);
+    camTargetGoalY = getGoalTargetY(currentFocusFloor, (mapHost?.clientWidth || 800) < 600);
+  },
+  stepDuration: 320,
   resetCamera() {
+    if (using25D && view25D) { view25D.resetCamera(); return; }
     if (!controls || !camera) return;
     setCameraPreset(mapHost.clientWidth < 600);
   },
   toggleRotate() {
+    if (using25D && view25D) return view25D.toggleRotate();
     if (!controls) return false;
     controls.autoRotate = !controls.autoRotate;
     return controls.autoRotate;
   },
+  setPaused(flag) {
+    paused = !!flag;
+    view25D?.setPaused(paused);
+  },
+  getDebugBounds() {
+    if (using25D && view25D) return view25D.getDebugBounds();
+    if (!renderer || !camera) return null;
+    const rect = renderer.domElement.getBoundingClientRect();
+    const tiles = [...floorMap.values()].map((node) => {
+      const pt = getFloorPos(node.floor);
+      const v = new THREE.Vector3(pt.x, pt.y + 0.15, pt.z).project(camera);
+      return {
+        floor: node.floor,
+        index: node.floor - 1,
+        x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
+        y: rect.top + (-v.y * 0.5 + 0.5) * rect.height
+      };
+    });
+    return { camPos: camera.position.toArray(), tiles };
+  }
 });
 
 window.addEventListener("pagehide", () => {
   cancelAnimationFrame(rafId);
   resizeObserver?.disconnect();
+  unsubscribeLang?.();
+  view25D?.dispose?.();
   controls?.dispose();
   renderer?.dispose();
 });

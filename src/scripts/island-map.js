@@ -5,6 +5,7 @@
  * The route tiles stay interactive HTML elements above a responsive SVG scene.
  */
 (() => {
+  const t = (...args) => (window.t ? window.t(...args) : args[0]);
   const ROUTE_POINTS = [
     [18, 28], [39, 26], [61, 25], [82, 28],
     [84, 42], [64, 64], [82, 72], [61, 75],
@@ -66,8 +67,8 @@
           elevation + 'px;--tile-depth:' + depth + 'px;--tile-layer:' + layer + '">' +
           '<b>' + String(index + 1).padStart(2, "0") + '</b>' +
           '<span>' + icons[kind] + '</span>' +
-          '<small>' + kind + '</small>' +
-          '<em>' + zoneAt(index) + '</em>' +
+          '<small>' + t(kind) + '</small>' +
+          '<em>' + t(zoneAt(index)) + '</em>' +
           '</div>';
       }).join("");
 
@@ -77,13 +78,13 @@
           '<path class="island-route-shadow" d="' + routePath + '"/>' +
           '<path class="island-route-line" d="' + routePath + '"/>' +
         '</svg>' +
-        '<div class="island-center"><strong>漂流工坊岛</strong><span>中央工坊</span></div>' +
-        '<div class="island-zone zone-forest">🌲 森林</div>' +
-        '<div class="island-zone zone-coast">🌊 海岸</div>' +
-        '<div class="island-zone zone-ruins">🪨 遗迹</div>' +
+        '<div class="island-center"><strong>' + t('漂流工坊岛') + '</strong><span>' + t('中央工坊') + '</span></div>' +
+        '<div class="island-zone zone-forest">🌲 ' + t('森林') + '</div>' +
+        '<div class="island-zone zone-coast">🌊 ' + t('海岸') + '</div>' +
+        '<div class="island-zone zone-ruins">🪨 ' + t('遗迹') + '</div>' +
         tiles +
-        '<div id="player-piece" class="player-piece" role="img" aria-label="维修探险员小修">' +
-          '<span class="player-name">小修</span><img src="assets/repair-explorer.svg" alt="">' +
+        '<div id="player-piece" class="player-piece" role="img" aria-label="' + t('维修探险员小修') + '">' +
+          '<span class="player-name">' + t('小修') + '</span><img src="assets/repair-explorer.svg" alt="">' +
         '</div>';
       container.dataset.ready = "1";
     }
