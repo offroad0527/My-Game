@@ -74,7 +74,7 @@ let journey = {
   conqueredPlanets: {},
   planetProgress: { 1: { highestFloor: 1, currentFloor: 1, focusFloor: 1, floorLevels: {}, clearedBossFloors: [], clearedFloors: [] } },
   baseBuildings: { forge: 0, hangar: 0, greenhouse: 0 },
-  exploreLevels: { 森林: 1, 海岸: 1, 遗迹: 1 }, starTech: { hpLv: 0, atkLv: 0 },
+  exploreLevels: { 森林: 1, 海岸: 1, 遗迹: 1 }, starTech: { hpLv: 0, atkLv: 0 }, shipDamaged: false, tempMashup: null,
   highestFloor: 1,
   currentFloor: 1,
   focusFloor: 1,
@@ -367,17 +367,11 @@ function loadJourney() {
     if (data.baseBuildings && typeof data.baseBuildings === "object") {
       ["forge", "hangar", "greenhouse"].forEach((k) => { if (Number.isInteger(data.baseBuildings[k])) journey.baseBuildings[k] = Math.max(0, Math.min(3, data.baseBuildings[k])); });
     }
-    if (data.starTech && typeof data.starTech === "object") {
-      journey.starTech = { hpLv: Math.max(0, Number(data.starTech.hpLv) || 0), atkLv: Math.max(0, Number(data.starTech.atkLv) || 0) };
-    }
-    if (data.exploreLevels && typeof data.exploreLevels === "object") {
-      ["森林", "海岸", "遗迹"].forEach((z) => {
-        if (Number.isFinite(data.exploreLevels[z])) journey.exploreLevels[z] = Math.max(1, Math.min(3, Math.floor(data.exploreLevels[z])));
-      });
-    }
-    if (data.conqueredPlanets && typeof data.conqueredPlanets === "object") {
-      journey.conqueredPlanets = { ...data.conqueredPlanets };
-    }
+    if (data.starTech && typeof data.starTech === "object") journey.starTech = { hpLv: Math.max(0, Number(data.starTech.hpLv) || 0), atkLv: Math.max(0, Number(data.starTech.atkLv) || 0) };
+    if (data.exploreLevels && typeof data.exploreLevels === "object") ["森林", "海岸", "遗迹"].forEach((z) => { if (Number.isFinite(data.exploreLevels[z])) journey.exploreLevels[z] = Math.max(1, Math.min(3, Math.floor(data.exploreLevels[z]))); });
+    if (data.conqueredPlanets && typeof data.conqueredPlanets === "object") journey.conqueredPlanets = { ...data.conqueredPlanets };
+    journey.shipDamaged = !!data.shipDamaged;
+    journey.tempMashup = data.tempMashup?.baseId ? data.tempMashup : null;
     if (data.pavilionClaims && typeof data.pavilionClaims === "object") journey.pavilionClaims = { ...data.pavilionClaims };
     if (Array.isArray(data.unlockedPlanets) && data.unlockedPlanets.length) {
       journey.unlockedPlanets = [...new Set(data.unlockedPlanets.map(Number).filter((n) => Number.isInteger(n) && n >= 1))];

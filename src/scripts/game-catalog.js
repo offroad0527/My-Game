@@ -56,12 +56,15 @@
     { id: "weapon-cryo-beam", slot: "武器", name: "极地霜冻炮", emoji: "❄️", damage: 16, type: "cryo", cost: { 导线: 2, warpCoil: 1 }, hint: "海岸寻宝与拆解飞船收集 · 专克热能舰" },
     { id: "weapon-arc", slot: "武器", name: "磁暴炮", emoji: "🧲", damage: 14, type: "magnetic", cost: { 导线: 2, 齿轮: 1 }, hint: "海岸与遗迹探险获取 · 专克生物舰" },
     { id: "weapon-plasma", slot: "武器", name: "拆解离子炮", emoji: "💥", damage: 19, type: "thermal", cost: { plasmaCore: 1, warpCoil: 1 }, hint: "拆解废弃飞船核心打造 · 专克磁能舰" },
-    { id: "weapon-flamethrower-fan", slot: "武器", name: "喷火扇", emoji: "🔥🌀", damage: 16, type: "thermal", mashupId: "flamethrower-fan", mashupHint: "工坊混搭：小风扇 + 打火机（或用材料直造）", cost: { 木料: 2, plasmaCore: 1 } },
-    { id: "weapon-icbm-toast", slot: "武器", name: "吐司导弹炮", emoji: "🍞🚀", damage: 18, type: "gravity", mashupId: "icbm-toast", mashupHint: "工坊混搭：烤吐司 + 火箭模型（专克冷凝舰）", cost: { alloyBeam: 1, 齿轮: 2 } },
-    { id: "weapon-ufo-vacuum", slot: "武器", name: "信号吸尘炮", emoji: "📻🧲", damage: 15, type: "magnetic", mashupId: "ufo-vacuum", mashupHint: "工坊混搭：老式收音机 + 吸尘器（专克生物舰）", cost: { 导线: 2, titaniumPlate: 1 } },
-    { id: "gadget-blizzard-ac", slot: "外挂", name: "暴风雪空调", emoji: "🌀❄️", gadgetSkill: "blizzard", gadgetDesc: "每战1次：冻结敌舰+10盾+6冷凝伤", mashupId: "blizzard-ac", mashupHint: "工坊混搭：小风扇 + 迷你冰箱", cost: { warpCoil: 1, 导线: 2 } },
-    { id: "gadget-runaway-clock", slot: "外挂", name: "逃跑闹钟", emoji: "⏰🦘", gadgetSkill: "overclock", gadgetDesc: "每战1次：瞬间+35能量+8护盾", mashupId: "runaway-clock", mashupHint: "工坊混搭：旧闹钟 + 弹跳弹簧", cost: { 齿轮: 3, alloyBeam: 1 } },
-    { id: "gadget-fridge-lamp", slot: "外挂", name: "深夜冰箱灯", emoji: "💡🧊", gadgetSkill: "cryoHeal", gadgetDesc: "每战1次：修复10船体+6护盾", mashupId: "fridge-lamp", mashupHint: "工坊混搭：护眼台灯 + 迷你冰箱", cost: { 导线: 2, titaniumPlate: 1 } }
+    { id: "weapon-flamethrower-fan", slot: "武器", name: "喷火扇", emoji: "🔥🌀", damage: 16, type: "thermal", mashupId: "flamethrower-fan", mashupHint: "工坊混搭：电风扇 + 辣椒核心（扇飞敌雷与小弹）", cost: { 木料: 2, plasmaCore: 1 } },
+    { id: "weapon-icbm-toast", slot: "武器", name: "吐司导弹炮", emoji: "🍞🚀", damage: 18, type: "gravity", mashupId: "icbm-toast", mashupHint: "工坊混搭：烤面包机 + 火箭喷嘴（绕盾追踪轰炸）", cost: { alloyBeam: 1, 齿轮: 2 } },
+    { id: "weapon-ufo-vacuum", slot: "武器", name: "信号吸尘炮", emoji: "📻🧲", damage: 15, type: "magnetic", mashupId: "ufo-vacuum", mashupHint: "工坊混搭：复古收音机 + 强磁线圈（全屏吸取缴获物）", cost: { 导线: 2, titaniumPlate: 1 } },
+    { id: "weapon-pogo-toaster", slot: "武器", name: "弹射吐司塔", emoji: "🍞🦘", damage: 17, type: "bio", mashupId: "pogo-toaster", mashupHint: "工坊混搭：烤面包机 + 弹簧腿（吐司敌间弹跳 3 次）", cost: { 木料: 3, alloyBeam: 1 } },
+    { id: "gadget-blizzard-ac", slot: "外挂", name: "暴风雪空调", emoji: "🌀❄️", gadgetSkill: "blizzard", gadgetDesc: "绝技：冻结敌舰+10盾+6冷凝伤", mashupId: "blizzard-ac", mashupHint: "工坊混搭：电风扇 + 液氮胶囊", cost: { warpCoil: 1, 导线: 2 } },
+    { id: "gadget-runaway-clock", slot: "外挂", name: "逃跑闹钟", emoji: "⏰🦘", gadgetSkill: "overclock", gadgetDesc: "绝技：瞬间+35能量+8护盾", mashupId: "runaway-clock", mashupHint: "工坊混搭：闹钟 + 弹簧腿", cost: { 齿轮: 3, alloyBeam: 1 } },
+    { id: "gadget-fridge-lamp", slot: "外挂", name: "深夜冰箱灯", emoji: "💡🧊", gadgetSkill: "cryoHeal", gadgetDesc: "绝技：修复10船体+6护盾", mashupId: "fridge-lamp", mashupHint: "工坊混搭：桌面台灯 + 液氮胶囊", cost: { 导线: 2, titaniumPlate: 1 } },
+    { id: "gadget-disco-lamp", slot: "外挂", name: "迪斯科星云灯", emoji: "💡🪩", gadgetSkill: "disco", gadgetDesc: "绝技：彩球激光全屏乱弹清场+10护盾", mashupId: "disco-lamp", mashupHint: "工坊混搭：桌面台灯 + 霓虹灯球", cost: { 导线: 3, warpCoil: 1 } },
+    { id: "gadget-hot-mic", slot: "外挂", name: "热麦喷火麦", emoji: "📻🌶️", gadgetSkill: "hotMic", gadgetDesc: "绝技：烈焰摇滚震碎敌盾+高额火伤", mashupId: "hot-mic-radio", mashupHint: "工坊混搭：复古收音机 + 辣椒核心", cost: { 齿轮: 3, plasmaCore: 1 } }
   ];
 
   const RECIPE_CATALOG = [

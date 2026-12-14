@@ -76,36 +76,54 @@ export const WEAPON_PROFILES = {
     pattern: "heavyTwin", splash: 38, magnetBonus: 0
   },
   "weapon-flamethrower-fan": {
-    cadence: 0.14, speed: 540, color: "#f97316", trail: "#facc15", shape: "flame",
-    pattern: "fan5", maxRange: 340, magnetBonus: 0
+    cadence: 0.14, speed: 540, color: "#f97316", trail: "#facc15", shape: "flameFan",
+    pattern: "fan5", maxRange: 350, pushBack: true, magnetBonus: 0
   },
   "weapon-icbm-toast": {
-    cadence: 0.25, speed: 570, color: "#c084fc", trail: "#f59e0b", shape: "missile",
-    pattern: "missileBarrage", homing: 5.6, splash: 42, magnetBonus: 0
+    cadence: 0.25, speed: 570, color: "#c084fc", trail: "#f59e0b", shape: "toastMissile",
+    pattern: "missileBarrage", homing: 5.8, splash: 44, magnetBonus: 0
   },
   "weapon-ufo-vacuum": {
     cadence: 0.16, speed: 670, color: "#38bdf8", trail: "#a78bfa", shape: "ring",
-    pattern: "twinRing", homing: 2.2, magnetBonus: 72
+    pattern: "twinRing", homing: 2.2, magnetBonus: 145
+  },
+  "weapon-pogo-toaster": {
+    cadence: 0.24, speed: 600, color: "#4ade80", trail: "#fde047", shape: "toast",
+    pattern: "pogoToast", bounces: 2, magnetBonus: 12
   }
 };
 
 export const GADGET_PROFILES = {
   "gadget-blizzard-ac": {
     id: "gadget-blizzard-ac", color: "#7dd3fc", banner: "暴风雪空调 · 绝对零度清场！",
-    freezeSec: 4.5, shieldGain: 55, healRatio: 0.12, overdriveSec: 2.5, blastRatio: 0.24
+    freezeSec: 4.5, shieldGain: 45, healRatio: 0.12, overdriveSec: 2.5, blastRatio: 0.22
   },
   "gadget-runaway-clock": {
     id: "gadget-runaway-clock", color: "#fbbf24", banner: "逃跑闹钟 · 时停超频连射！",
-    freezeSec: 3.6, shieldGain: 48, healRatio: 0.08, overdriveSec: 4.8, blastRatio: 0.18
+    freezeSec: 3.6, shieldGain: 40, healRatio: 0.08, overdriveSec: 4.8, blastRatio: 0.18
   },
   "gadget-fridge-lamp": {
     id: "gadget-fridge-lamp", color: "#4ade80", banner: "深夜冰箱灯 · 护盾紧急修复！",
-    freezeSec: 2.2, shieldGain: 52, healRatio: 0.34, overdriveSec: 2.6, blastRatio: 0.16
+    freezeSec: 2.2, shieldGain: 46, healRatio: 0.30, overdriveSec: 2.6, blastRatio: 0.16
+  },
+  "gadget-disco-lamp": {
+    id: "gadget-disco-lamp", color: "#f472b6", banner: "迪斯科星云灯 · 彩球激光乱弹清场！",
+    freezeSec: 2.2, shieldGain: 44, healRatio: 0.14, overdriveSec: 3.4, blastRatio: 0.24, skill: "disco"
+  },
+  "gadget-hot-mic": {
+    id: "gadget-hot-mic", color: "#f97316", banner: "热麦喷火麦 · 烈焰声波震碎敌盾！",
+    freezeSec: 2.0, shieldGain: 36, healRatio: 0.12, overdriveSec: 3.6, blastRatio: 0.26, skill: "hotMic"
   },
   default: {
     id: "default", color: "#38bdf8", banner: "战舰超载 · 全弹幕脉冲清场！",
-    freezeSec: 1.8, shieldGain: 38, healRatio: 0.14, overdriveSec: 3.6, blastRatio: 0.20
+    freezeSec: 1.8, shieldGain: 32, healRatio: 0.12, overdriveSec: 3.4, blastRatio: 0.18
   }
+};
+
+export const STEAL_PICKUP_META = {
+  steal_shield: { id: "steal_shield", icon: "🔵", color: "#38bdf8", glow: "rgba(56,189,248,0.52)", label: "缴获蓝盾墙！" },
+  steal_bomb: { id: "steal_bomb", icon: "🔷", color: "#67e8f9", glow: "rgba(103,232,249,0.52)", label: "缴获脉冲雷！" },
+  steal_boomerang: { id: "steal_boomerang", icon: "🟡", color: "#fde047", glow: "rgba(250,204,21,0.55)", label: "缴获回旋刃！" }
 };
 
 function spawnShot(list, cfg) {
@@ -125,8 +143,10 @@ function spawnShot(list, cfg) {
     wavePhase: cfg.wavePhase || 0,
     chillSec: cfg.chillSec || 0,
     splash: cfg.splash || 0,
+    bouncesLeft: cfg.bouncesLeft || 0,
+    pushBack: !!cfg.pushBack,
     age: 0,
-    maxAge: cfg.maxRange ? cfg.maxRange / Math.hypot(cfg.vx, cfg.vy || 1) : 1.8,
+    maxAge: cfg.maxRange ? cfg.maxRange / Math.hypot(cfg.vx, cfg.vy || 1) : 1.9,
     crit: !!cfg.crit
   });
 }
@@ -136,7 +156,7 @@ export function fireWeaponVolley(weapon, state) {
   const px = state.player.x;
   const py = state.player.y - 24;
   const elemType = weapon?.type || "pulse";
-  const basePower = Math.max(8, (weapon?.damage || 10) + (state.bonusDamage || 0));
+  const basePower = Math.max(7, ((weapon?.damage || 10) + (state.bonusDamage || 0)) * 0.78);
   const boostMult = (state.hasFlameBuff ? 1.25 : 1) * (state.overdriveLeft > 0 ? 1.32 : 1);
   const firstCrit = !!state.firstCritReady;
   if (firstCrit) state.firstCritReady = false;
@@ -195,9 +215,9 @@ export function fireWeaponVolley(weapon, state) {
   } else if (prof.pattern === "fan5") {
     [-0.36, -0.18, 0, 0.18, 0.36].forEach((a) => {
       spawnShot(bullets, {
-        x: px + a * 26, y: py, vx: Math.sin(a) * spd, vy: -Math.cos(a) * spd, r: 7.5,
+        x: px + a * 26, y: py, vx: Math.sin(a) * spd, vy: -Math.cos(a) * spd, r: 8.5,
         damage: volleyDmg * 0.29, type: elemType, color: prof.color, trail: prof.trail,
-        shape: prof.shape, maxRange: prof.maxRange, crit: firstCrit
+        shape: prof.shape, maxRange: prof.maxRange, pushBack: true, crit: firstCrit
       });
     });
   } else if (prof.pattern === "missileBarrage") {
@@ -206,6 +226,14 @@ export function fireWeaponVolley(weapon, state) {
         x: px + ox, y: py + 6, vx: ox * 4.8, vy: -spd * (idx === 1 ? 1.05 : 0.85), r: idx === 1 ? 7.5 : 8.5,
         damage: volleyDmg * (idx === 1 ? 0.46 : 0.52), type: elemType, color: prof.color, trail: prof.trail,
         shape: prof.shape, homing: prof.homing, splash: prof.splash, crit: firstCrit
+      });
+    });
+  } else if (prof.pattern === "pogoToast") {
+    [-14, 14].forEach((ox) => {
+      spawnShot(bullets, {
+        x: px + ox, y: py, vx: ox * 2.2, vy: -spd, r: 8, damage: volleyDmg * 0.54,
+        type: elemType, color: prof.color, trail: prof.trail, shape: prof.shape,
+        bouncesLeft: prof.bounces || 2, crit: firstCrit
       });
     });
   } else {
@@ -257,35 +285,35 @@ export function drawPlayerBullet(ctx, b) {
   ctx.fillStyle = b.color;
   ctx.shadowColor = b.color;
   ctx.shadowBlur = b.crit ? 14 : 8;
-  if (b.shape === "flame") {
+  if (b.shape === "flameFan" || b.shape === "flame") {
+    ctx.rotate(b.age * 16);
+    for (let i = 0; i < 3; i++) {
+      ctx.rotate((Math.PI * 2) / 3);
+      ctx.fillStyle = i % 2 === 0 ? "#fb923c" : "#fde047";
+      ctx.beginPath();
+      ctx.ellipse(b.r * 0.55, 0, b.r * 0.72, b.r * 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (b.shape === "toastMissile" || b.shape === "missile" || b.shape === "toast") {
     const ang = Math.atan2(b.vy, b.vx) + Math.PI * 0.5;
     ctx.rotate(ang);
-    const flicker = 0.85 + Math.sin(b.age * 35) * 0.18;
-    const grd = ctx.createRadialGradient(0, -2, 1, 0, 2, b.r * 1.9);
-    grd.addColorStop(0, "#fffbeb");
-    grd.addColorStop(0.42, "#facc15");
-    grd.addColorStop(0.78, "#f97316");
-    grd.addColorStop(1, "rgba(239,68,68,0)");
-    ctx.fillStyle = grd;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, b.r * 0.95 * flicker, b.r * 1.85, 0, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (b.shape === "missile") {
-    const ang = Math.atan2(b.vy, b.vx) + Math.PI * 0.5;
-    ctx.rotate(ang);
-    // Rocket flame plume
-    ctx.fillStyle = "#f97316";
-    ctx.beginPath();
-    ctx.moveTo(-4, 7);
-    ctx.lineTo(4, 7);
-    ctx.lineTo(0, 15 + Math.sin(b.age * 40) * 3);
-    ctx.closePath();
-    ctx.fill();
-    // Golden toast slice body
-    ctx.fillStyle = "#eab308";
-    ctx.fillRect(-6, -7, 12, 14);
+    if (b.shape !== "toast") {
+      ctx.fillStyle = "#f97316";
+      ctx.beginPath();
+      ctx.moveTo(-4, 7); ctx.lineTo(4, 7); ctx.lineTo(0, 15 + Math.sin(b.age * 40) * 3);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = b.shape === "toast" ? "#d97706" : "#eab308";
+    ctx.fillRect(-6, -7, 12, 13);
     ctx.fillStyle = "#fef08a";
-    ctx.fillRect(-4, -5, 8, 10);
+    ctx.fillRect(-4, -5, 8, 9);
+    ctx.fillStyle = b.shape === "toast" ? "#4ade80" : "#ef4444";
+    ctx.fillRect(-2, -2, 4, 4);
+  } else if (b.shape === "disco") {
+    ctx.fillStyle = ["#f472b6", "#38bdf8", "#fde047", "#4ade80"][Math.floor(b.age * 14) % 4];
+    ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(0, 0, b.r * 0.55, 0, Math.PI * 2); ctx.stroke();
   } else if (b.shape === "ring") {
     ctx.strokeStyle = b.color;
     ctx.lineWidth = 2.6;
@@ -545,4 +573,400 @@ export function spawnBossPattern(boss, state, patternIdx) {
       });
     });
   }
+  if (patternIdx % 2 === 1) {
+    // Boss weaves in timed red mines & returning boomerang blades
+    state.enemyMines.push({
+      x: Math.max(46, Math.min(340, px + (Math.random() - 0.5) * 90)),
+      y: by + 16, vy: 112, vx: 0, hp: 38, maxHp: 38, timer: 2.9, radius: 16, damage: Math.round(dmg * 1.35)
+    });
+    if (boss.enraged) {
+      [-1, 1].forEach((s) => {
+        state.enemyBoomerangs.push({
+          x: bx + s * 34, y: by + 10, vx: s * 115, vy: 215, phase: "out",
+          turnY: Math.max(240, py - 75), hoverLeft: 0.35, radius: 13, damage: Math.round(dmg * 1.1), age: 0
+        });
+      });
+    }
+  }
+}
+
+export function spawnTacticalEnemy(state, kind, x, y, wScale, enemyType, enemyAtk) {
+  if (kind === "shielder") {
+    state.enemies.push({
+      kind: "shielder", sprite: "cruiser", hp: Math.round(165 * wScale), maxHp: Math.round(165 * wScale),
+      shield: 0, wallHp: Math.round(150 * wScale), wallMaxHp: Math.round(150 * wScale),
+      x, y: -75, homeX: x, homeY: y, radius: 30, type: enemyType,
+      shootCd: 2.1, blinkState: "idle", phase: Math.random() * 3, hitFlash: 0,
+      damage: Math.round(enemyAtk * 1.6)
+    });
+  } else if (kind === "bomber") {
+    state.enemies.push({
+      kind: "bomber", sprite: "drone", hp: Math.round(115 * wScale), maxHp: Math.round(115 * wScale),
+      shield: 0, x, y: -60, homeX: x, homeY: y, radius: 24, type: enemyType,
+      shootCd: 1.8, blinkState: "idle", phase: Math.random() * 3, hitFlash: 0,
+      damage: Math.round(enemyAtk * 1.75)
+    });
+  } else if (kind === "boomer") {
+    state.enemies.push({
+      kind: "boomer", sprite: "drone", hp: Math.round(122 * wScale), maxHp: Math.round(122 * wScale),
+      shield: 0, x, y: -60, homeX: x, homeY: y, radius: 24, type: enemyType,
+      shootCd: 2.0, blinkState: "idle", phase: Math.random() * 3, hitFlash: 0,
+      damage: Math.round(enemyAtk * 1.65)
+    });
+  }
+}
+
+export function fireTempMashupAttack(state, viewW) {
+  const tm = state.tempMashup;
+  if (!tm) return;
+  const px = state.player.x, py = state.player.y - 22;
+  const partMap = {
+    chili: { col: "#fb923c", type: "thermal", splash: 32 },
+    rocket: { col: "#38bdf8", type: "gravity", homing: 4.2 },
+    spring: { col: "#4ade80", type: "bio", bounces: 2 },
+    magnet: { col: "#a855f7", type: "magnetic", homing: 5.0 },
+    ice: { col: "#67e8f9", type: "cryo", chillSec: 0.7 },
+    disco: { col: "#f472b6", type: "pulse", splash: 26 }
+  };
+  const pt = partMap[tm.partId] || partMap.chili;
+  const dmg = 14 + (state.bonusDamage || 0) * 0.45;
+  if (tm.baseId === "toaster") {
+    [-18, 18].forEach((ox) => spawnShot(state.playerBullets, {
+      x: px + ox, y: py, vx: ox * 3, vy: -540, r: 7.5, damage: dmg, type: pt.type,
+      color: pt.col, trail: "#fde047", shape: "toast", bouncesLeft: pt.bounces || 1, homing: pt.homing || 0, chillSec: pt.chillSec || 0, splash: pt.splash || 0
+    }));
+  } else if (tm.baseId === "fan") {
+    [-0.25, 0, 0.25].forEach((a) => spawnShot(state.playerBullets, {
+      x: px, y: py, vx: Math.sin(a) * 520, vy: -Math.cos(a) * 520, r: 8, damage: dmg * 0.72,
+      type: pt.type, color: pt.col, trail: "#fff", shape: "flameFan", pushBack: true, maxRange: 300, chillSec: pt.chillSec || 0
+    }));
+  } else {
+    [-12, 12].forEach((ox) => spawnShot(state.playerBullets, {
+      x: px + ox, y: py, vx: ox * 1.8, vy: -580, r: 7, damage: dmg * 0.9,
+      type: pt.type, color: pt.col, trail: "#fff", shape: "disco", homing: pt.homing || 3.4, splash: pt.splash || 24, chillSec: pt.chillSec || 0
+    }));
+  }
+}
+
+export function updateTacticalSystems(state, dt, viewW, viewH, foeTimeScale, api) {
+  const p = state.player;
+  const { damageTarget, hitPlayer, addExplosion, addFloater, sfx } = api;
+
+  // Player captured inverted blue-gold wall duration & enemy bullet blocking
+  if (state.playerWall) {
+    state.playerWall.life -= dt;
+    state.playerWall.x = p.x;
+    state.playerWall.y = Math.max(110, p.y - 40);
+    if (state.playerWall.hp <= 0 || state.playerWall.life <= 0) {
+      addExplosion(state.playerWall.x, state.playerWall.y, "#38bdf8", 12, true);
+      state.playerWall = null;
+    } else {
+      for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
+        const eb = state.enemyBullets[i];
+        if (Math.abs(eb.x - state.playerWall.x) <= state.playerWall.halfW && Math.abs(eb.y - state.playerWall.y) <= 14) {
+          state.playerWall.hp = Math.max(0, state.playerWall.hp - Math.max(8, Math.round(eb.damage * 0.65)));
+          state.enemyBullets.splice(i, 1);
+          addExplosion(eb.x, eb.y, "#67e8f9", 5, false);
+        }
+      }
+    }
+  }
+
+  // Player bullets interacting with Enemy Shield Walls & Red Timed Mines
+  const walls = state.enemies.filter((e) => e.kind === "shielder" && e.wallHp > 0 && e.blinkState !== "warping");
+  for (let i = state.playerBullets.length - 1; i >= 0; i--) {
+    const b = state.playerBullets[i];
+    let consumed = false;
+    // Check hitting enemy timed mines
+    for (let m = state.enemyMines.length - 1; m >= 0; m--) {
+      const mn = state.enemyMines[m];
+      if (Math.hypot(mn.x - b.x, mn.y - b.y) <= mn.radius + b.r) {
+        if (b.pushBack) {
+          mn.vx = (mn.x - b.x) * 3.5;
+          mn.y -= 36;
+          addFloater(mn.x, mn.y - 10, "💨", "#fde047");
+        } else {
+          mn.hp -= b.damage;
+          if (mn.hp <= 0) {
+            addExplosion(mn.x, mn.y, "#f43f5e", 16, true);
+            state.enemies.forEach((foe) => {
+              if (Math.hypot(foe.x - mn.x, foe.y - mn.y) <= 95) damageTarget(foe, 48, "thermal", false);
+            });
+            state.enemyMines.splice(m, 1);
+            sfx("dismantle");
+          }
+        }
+        if (!b.bouncesLeft) { state.playerBullets.splice(i, 1); consumed = true; }
+        break;
+      }
+    }
+    if (consumed) continue;
+    // Straight bullets get blocked by crimson-purple Nut Shield Walls (homing/bouncing bypass!)
+    if (!b.homing && !b.bouncesLeft) {
+      for (const sh of walls) {
+        const wy = sh.y + 30;
+        if (Math.abs(b.x - sh.x) <= 46 && Math.abs(b.y - wy) <= 13) {
+          sh.wallHp = Math.max(0, sh.wallHp - b.damage);
+          sh.hitFlash = 0.08;
+          addExplosion(b.x, wy, "#fb7185", 5, false);
+          if (sh.wallHp <= 0) addFloater(sh.x, wy, "💥 破盾!", "#fde047");
+          state.playerBullets.splice(i, 1);
+          break;
+        }
+      }
+    }
+  }
+
+  // Enemy Red Timed Mines countdown & detonation
+  for (let i = state.enemyMines.length - 1; i >= 0; i--) {
+    const mn = state.enemyMines[i];
+    mn.timer -= dt * foeTimeScale;
+    mn.x = Math.max(24, Math.min(viewW - 24, mn.x + (mn.vx || 0) * dt));
+    mn.y += Math.min(18, mn.vy * dt) * (mn.timer > 1.2 ? 1 : 0.25);
+    mn.vx *= 0.92;
+    if (mn.timer <= 0) {
+      addExplosion(mn.x, mn.y, "#f43f5e", 22, true);
+      if (Math.hypot(mn.x - p.x, mn.y - p.y) <= 88) hitPlayer(mn.damage || 18);
+      state.enemyMines.splice(i, 1);
+    }
+  }
+
+  // Enemy Red Returning Boomerangs (fly down -> brake -> lock onto player & return)
+  for (let i = state.enemyBoomerangs.length - 1; i >= 0; i--) {
+    const bm = state.enemyBoomerangs[i];
+    bm.age += dt;
+    if (bm.phase === "out") {
+      bm.x += bm.vx * dt * foeTimeScale;
+      bm.y += bm.vy * dt * foeTimeScale;
+      if (bm.x < 24 || bm.x > viewW - 24) bm.vx *= -1;
+      if (bm.y >= bm.turnY) { bm.phase = "lock"; bm.hoverLeft = 0.36; }
+    } else if (bm.phase === "lock") {
+      bm.hoverLeft -= dt * foeTimeScale;
+      if (bm.hoverLeft <= 0) {
+        bm.phase = "back";
+        const a = Math.atan2(p.y - bm.y, p.x - bm.x);
+        bm.vx = Math.cos(a) * 265;
+        bm.vy = Math.sin(a) * 265;
+      }
+    } else {
+      bm.x += bm.vx * dt * foeTimeScale;
+      bm.y += bm.vy * dt * foeTimeScale;
+    }
+    if (state.playerWall && Math.abs(bm.x - state.playerWall.x) <= state.playerWall.halfW && Math.abs(bm.y - state.playerWall.y) <= 16) {
+      state.playerWall.hp = Math.max(0, state.playerWall.hp - Math.round((bm.damage || 14) * 0.7));
+      addExplosion(bm.x, bm.y, "#38bdf8", 10, true);
+      state.enemyBoomerangs.splice(i, 1);
+      continue;
+    }
+    if (Math.hypot(bm.x - p.x, bm.y - p.y) <= bm.radius + 18) {
+      hitPlayer(bm.damage || 16);
+      state.enemyBoomerangs.splice(i, 1);
+      continue;
+    }
+    if (bm.y > viewH + 40 || bm.y < -60 || bm.x < -40 || bm.x > viewW + 40) state.enemyBoomerangs.splice(i, 1);
+  }
+
+  // Player Captured Cyan Timed Pulse Mines
+  for (let i = state.playerMines.length - 1; i >= 0; i--) {
+    const pm = state.playerMines[i];
+    pm.timer -= dt;
+    pm.y += pm.vy * dt;
+    const hitFoe = state.enemies.some((f) => Math.hypot(f.x - pm.x, f.y - pm.y) < f.radius + 16) ||
+      (state.boss && Math.hypot(state.boss.x - pm.x, state.boss.y - pm.y) < state.boss.radius + 16);
+    if (pm.timer <= 0 || hitFoe) {
+      addExplosion(pm.x, pm.y, "#38bdf8", 24, true);
+      sfx("victory");
+      state.enemies.forEach((f) => {
+        if (Math.hypot(f.x - pm.x, f.y - pm.y) <= 135) {
+          if (f.wallHp) f.wallHp = Math.max(0, f.wallHp - 95);
+          damageTarget(f, pm.damage, "magnetic", false);
+        }
+      });
+      if (state.boss && Math.hypot(state.boss.x - pm.x, state.boss.y - pm.y) <= 145) {
+        damageTarget(state.boss, pm.damage * 1.15, "magnetic", true);
+      }
+      state.playerMines.splice(i, 1);
+    }
+  }
+
+  // Player Captured Gold-Cyan Homing Boomerangs
+  const tgList = [...state.enemies.filter((e) => e.blinkState !== "warping"), ...(state.boss && state.boss.blinkState !== "warping" ? [state.boss] : [])];
+  for (let i = state.playerBoomerangs.length - 1; i >= 0; i--) {
+    const pb = state.playerBoomerangs[i];
+    pb.age += dt;
+    if (tgList.length) {
+      const tg = tgList[i % tgList.length];
+      const ang = Math.atan2(tg.y - pb.y, tg.x - pb.x);
+      pb.vx += (Math.cos(ang) * 340 - pb.vx) * Math.min(1, dt * 6);
+      pb.vy += (Math.sin(ang) * 340 - pb.vy) * Math.min(1, dt * 6);
+      if (Math.hypot(tg.x - pb.x, tg.y - pb.y) <= tg.radius + 16 && pb.hitCd <= 0) {
+        pb.hitCd = 0.28;
+        pb.hitsLeft--;
+        damageTarget(tg, pb.damage, "gravity", tg === state.boss);
+        addExplosion(pb.x, pb.y, "#fde047", 8, false);
+      }
+    }
+    if (pb.hitCd > 0) pb.hitCd -= dt;
+    pb.x += pb.vx * dt;
+    pb.y += pb.vy * dt;
+    if (pb.hitsLeft <= 0 || pb.age > 4.2) state.playerBoomerangs.splice(i, 1);
+  }
+}
+
+function drawNutWall(ctx, x, y, halfW, ratio, isPlayer) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, halfW, 11, 0, Math.PI, 0, isPlayer);
+  ctx.fillStyle = isPlayer ? "rgba(56, 189, 248, 0.34)" : "rgba(244, 63, 94, 0.34)";
+  ctx.fill();
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = isPlayer ? (ratio > 0.35 ? "#38bdf8" : "#fde047") : (ratio > 0.35 ? "#f43f5e" : "#fb923c");
+  ctx.stroke();
+  if (ratio < 0.68) {
+    ctx.strokeStyle = "#fef08a";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-halfW * 0.45, -2); ctx.lineTo(-halfW * 0.25, 4); ctx.lineTo(-halfW * 0.1, -3);
+    if (ratio < 0.35) { ctx.moveTo(halfW * 0.15, -3); ctx.lineTo(halfW * 0.35, 4); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function drawTacticalSystems(ctx, state, elapsed) {
+  // Enemy crimson-purple front nut shield walls
+  state.enemies.forEach((foe) => {
+    if (foe.kind === "shielder" && foe.wallHp > 0 && foe.blinkState !== "warping") {
+      drawNutWall(ctx, foe.x, foe.y + 30, 46, foe.wallHp / Math.max(1, foe.wallMaxHp), false);
+    }
+  });
+  // Player captured inverted blue-gold front shield wall
+  if (state.playerWall && state.playerWall.hp > 0) {
+    drawNutWall(ctx, state.playerWall.x, state.playerWall.y, state.playerWall.halfW, state.playerWall.hp / Math.max(1, state.playerWall.maxHp), true);
+  }
+  // Red enemy timed mines
+  state.enemyMines.forEach((mn) => {
+    ctx.save();
+    ctx.translate(mn.x, mn.y);
+    ctx.fillStyle = "rgba(244, 63, 94, 0.18)";
+    ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#fb7185"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 15, -Math.PI * 0.5, -Math.PI * 0.5 + (mn.timer / 3) * Math.PI * 2); ctx.stroke();
+    ctx.font = "16px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("💣", 0, 1);
+    ctx.restore();
+  });
+  // Cyan player pulse mines
+  state.playerMines.forEach((pm) => {
+    ctx.save();
+    ctx.translate(pm.x, pm.y);
+    ctx.fillStyle = "rgba(56, 189, 248, 0.24)";
+    ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#67e8f9"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.stroke();
+    ctx.font = "15px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("💠", 0, 1);
+    ctx.restore();
+  });
+  // Red returning enemy boomerangs
+  state.enemyBoomerangs.forEach((bm) => {
+    ctx.save();
+    ctx.translate(bm.x, bm.y);
+    ctx.rotate(elapsed * 14);
+    ctx.strokeStyle = bm.phase === "lock" ? "#fde047" : "#f43f5e";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 1.2); ctx.stroke();
+    ctx.restore();
+  });
+  // Gold-cyan captured homing boomerangs
+  state.playerBoomerangs.forEach((pb) => {
+    ctx.save();
+    ctx.translate(pb.x, pb.y);
+    ctx.rotate(-elapsed * 16);
+    ctx.strokeStyle = "#fde047";
+    ctx.shadowColor = "#38bdf8"; ctx.shadowBlur = 8;
+    ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 1.3); ctx.stroke();
+    ctx.restore();
+  });
+}
+
+export function drawBattleMisc(ctx, viewH, state) {
+  state.telegraphs.forEach((tl) => {
+    if (tl.age < tl.warnDuration) {
+      const pulse = 0.35 + 0.35 * Math.sin(tl.age * 24);
+      ctx.fillStyle = `rgba(244, 63, 94, ${pulse * 0.25})`;
+      ctx.fillRect(tl.x - tl.width * 0.5, tl.y0, tl.width, viewH - tl.y0);
+      ctx.strokeStyle = `rgba(253, 164, 175, ${0.5 + pulse * 0.5})`;
+      ctx.setLineDash([7, 7]);
+      ctx.beginPath(); ctx.moveTo(tl.x, tl.y0); ctx.lineTo(tl.x, viewH); ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      const alpha = Math.max(0, 1 - (tl.age - tl.warnDuration) / tl.fireDuration);
+      ctx.fillStyle = `rgba(251, 113, 133, ${alpha * 0.85})`;
+      ctx.fillRect(tl.x - tl.width * 0.5, tl.y0, tl.width, viewH - tl.y0);
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+      ctx.fillRect(tl.x - tl.width * 0.2, tl.y0, tl.width * 0.4, viewH - tl.y0);
+    }
+  });
+  state.pickups.forEach((pk) => {
+    ctx.save();
+    ctx.translate(pk.x, pk.y);
+    const pulse = 1 + Math.sin(pk.age * 8) * 0.14;
+    ctx.scale(pulse, pulse);
+    if (pk.isPowerUp || pk.isSteal) {
+      const meta = (pk.isSteal ? STEAL_PICKUP_META[pk.kind] : POWERUP_TYPES[pk.kind]) || POWERUP_TYPES.overdrive;
+      ctx.fillStyle = meta.glow;
+      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#0f172a"; ctx.strokeStyle = meta.color; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.font = "900 13px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#fff"; ctx.fillText(meta.icon, 0, 1);
+    } else {
+      ctx.fillStyle = pk.kind === "energy" ? "rgba(56, 189, 248, 0.35)" : "rgba(250, 204, 21, 0.35)";
+      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = pk.kind === "energy" ? "#7dd3fc" : "#fde047";
+      ctx.font = "900 13px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(pk.kind === "energy" ? "⚡" : "★", 0, 1);
+    }
+    ctx.restore();
+  });
+  state.playerBullets.forEach((b) => drawPlayerBullet(ctx, b));
+  state.asteroids.forEach((ast) => {
+    ctx.save();
+    ctx.translate(ast.x, ast.y); ctx.rotate(ast.rot);
+    ctx.fillStyle = ast.hitFlash > 0 ? "#cbd5e1" : "#64748b";
+    ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2, rr = ast.radius * (i % 2 === 0 ? 1.0 : 0.78);
+      if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  });
+}
+
+export function drawParticlesAndFloaters(ctx, state) {
+  state.particles.forEach((pt) => {
+    const k = 1 - pt.age / pt.life;
+    ctx.globalAlpha = k;
+    if (pt.kind === "ring") {
+      ctx.strokeStyle = pt.col; ctx.lineWidth = 3 * k;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r + (pt.maxR - pt.r) * (pt.age / pt.life), 0, Math.PI * 2); ctx.stroke();
+    } else {
+      ctx.fillStyle = pt.col;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * k, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+  ctx.globalAlpha = 1;
+  ctx.textAlign = "center"; ctx.font = "900 13px sans-serif";
+  state.floaters.forEach((fl) => {
+    ctx.globalAlpha = Math.max(0, 1 - fl.age / fl.life);
+    ctx.fillStyle = fl.color; ctx.strokeStyle = "rgba(4, 12, 24, 0.85)"; ctx.lineWidth = 3;
+    ctx.strokeText(fl.text, fl.x, fl.y);
+    ctx.fillText(fl.text, fl.x, fl.y);
+  });
+  ctx.globalAlpha = 1;
 }
