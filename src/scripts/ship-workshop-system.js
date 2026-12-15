@@ -635,6 +635,7 @@
     const pendingEncounterMode = openKind === "敌机巡逻" ? "skirmish" : openKind === "精英护航" ? "elite" : null;
 
     const closeHangar = () => {
+      window.TUTORIAL_SPOTLIGHT?.dismiss?.();
       sfx("click");
       card?.classList.remove("is-fullscreen-3d", "is-hangar-3d");
       if (ctx.returnToOrigin) ctx.returnToOrigin();
@@ -1298,7 +1299,8 @@
         prepFeedback = { key: "✅ 已修复基地完好度至 {pct}%！", params: { pct: journey.islandIntegrity } };
         board(); saveGame(); drawShip();
       });
-      $("start-battle").onclick = () => { if (!canFightNow) return; sfx("click"); if (pendingEncounterMode) fightEncounter(pendingEncounterMode); else fight(); };
+      $("start-battle").onclick = () => { if (!canFightNow) return; window.TUTORIAL_SPOTLIGHT?.advanceTo?.(4); window.TUTORIAL_SPOTLIGHT?.dismiss?.(); sfx("click"); if (pendingEncounterMode) fightEncounter(pendingEncounterMode); else fight(); };
+      window.TUTORIAL_SPOTLIGHT?.onHangarDraw?.({ activeDrawer, hasStartBtn: !!canFightNow, onCloseDrawer: () => { activeDrawer = null; prepFeedback = null; drawShip(); }, onRefresh: drawShip });
     }
 
     function fight() {

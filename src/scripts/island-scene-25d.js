@@ -1,10 +1,11 @@
 /* 2.5D illustrated floating-mountain diorama for Planets 1-4 with unified props & color revival. */
-import { t, onLangChange } from "./i18n.js?v=cg-v53";
+import { t, onLangChange } from "./i18n.js?v=cg-v54";
 import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v48";
 
 const ART_WIDTH = 768;
 const ART_HEIGHT = 1376;
 const ART_RATIO = ART_WIDTH / ART_HEIGHT;
+const WIDE_RATIO = 16 / 9;
 
 const HOME_COORD = [0.220, 0.722];
 const PAD_COORD = [0.758, 0.720];
@@ -12,10 +13,10 @@ const UFO_COORD = [0.505, 0.132];
 const PAVILION_COORD = [0.822, 0.452];
 
 const PLANET_THEMES = {
-  0: { bg: "assets/planet-sakura-mountain.jpg", particleCol: "rgba(255,175,216,0.84)", mistCol: "rgba(190,255,205,", shape: "petal" },
-  1: { bg: "assets/planet-azure-tide.jpg", particleCol: "rgba(165,243,252,0.86)", mistCol: "rgba(103,232,249,", shape: "bubble" },
-  2: { bg: "assets/planet-autumn-gear.jpg", particleCol: "rgba(251,146,60,0.88)", mistCol: "rgba(253,224,71,", shape: "leaf" },
-  3: { bg: "assets/planet-polar-frost.jpg", particleCol: "rgba(240,249,255,0.92)", mistCol: "rgba(125,211,252,", shape: "snow" }
+  0: { bg: "assets/planet-sakura-mountain.jpg", bgWide: "assets/planet-sakura-mountain-wide.jpg", wideSpan: 0.355, particleCol: "rgba(255,175,216,0.84)", mistCol: "rgba(190,255,205,", shape: "petal" },
+  1: { bg: "assets/planet-azure-tide.jpg", bgWide: "assets/planet-azure-tide-wide.jpg", wideSpan: 0.355, particleCol: "rgba(165,243,252,0.86)", mistCol: "rgba(103,232,249,", shape: "bubble" },
+  2: { bg: "assets/planet-autumn-gear.jpg", bgWide: "assets/planet-autumn-gear-wide.jpg", wideSpan: 0.36, particleCol: "rgba(251,146,60,0.88)", mistCol: "rgba(253,224,71,", shape: "leaf" },
+  3: { bg: "assets/planet-polar-frost.jpg", bgWide: "assets/planet-polar-frost-wide.jpg", wideSpan: 0.355, particleCol: "rgba(240,249,255,0.92)", mistCol: "rgba(125,211,252,", shape: "snow" }
 };
 
 const FLOOR_COORDS = [
@@ -134,10 +135,9 @@ export function createSakura25DMap(container) {
   const host = document.createElement("div");
   host.className = "island-25d-host";
   host.innerHTML =
-    '<img class="island-25d-ambient" src="assets/planet-sakura-mountain.jpg?v=cg-v48" draggable="false" alt="">' +
     '<div class="island-25d-stage">' +
-      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v48" draggable="false" alt="">' +
-      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v48" draggable="false" alt="">' +
+      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v54" draggable="false" alt="">' +
+      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v54" draggable="false" alt="">' +
       '<canvas class="island-25d-fx"></canvas>' +
       '<div class="island-25d-nodes"></div>' +
       '<div class="map25d-popups"></div>' +
@@ -145,7 +145,6 @@ export function createSakura25DMap(container) {
   container.appendChild(host);
 
   const stage = host.querySelector(".island-25d-stage");
-  const ambientArt = host.querySelector(".island-25d-ambient");
   const dormantArt = host.querySelector(".island-25d-art.is-dormant");
   const vividArt = host.querySelector(".island-25d-art.is-vivid");
   const canvas = host.querySelector(".island-25d-fx");
@@ -156,6 +155,10 @@ export function createSakura25DMap(container) {
   let activeSeason = 0;
   let activeCoords = FLOOR_COORDS;
   let renderedPlanetSig = "";
+  let isWide = (container.clientWidth || 390) / Math.max(180, container.clientHeight || 844) >= 0.78;
+
+  const spanScale = () => (isWide ? (PLANET_THEMES[activeSeason]?.wideSpan || 0.355) : 1);
+  const mapStageX = (nx) => (isWide ? 0.5 + (nx - 0.5) * spanScale() : nx);
 
   let stageW = 392;
   let stageH = 702;
@@ -230,21 +233,51 @@ export function createSakura25DMap(container) {
   function clampPan(px, py, z = zoomGoal) {
     const vw = host.clientWidth || 390;
     const vh = host.clientHeight || 844;
-    const maxX = z <= 1.01 ? 0 : Math.max(0, (stageW * z - vw) * 0.5);
+    const maxX = z <= 1.01
+      ? (isWide ? Math.max(0, (stageW - vw) * 0.42) : 0)
+      : Math.max(0, (stageW * z - vw) * 0.5);
     const maxY = Math.max(24, Math.abs(stageH * z - vh) * 0.5 + 36);
     return [Math.max(-maxX, Math.min(maxX, px)), Math.max(-maxY, Math.min(maxY, py))];
+  }
+
+  function syncThemeArt() {
+    const theme = PLANET_THEMES[activeSeason] || PLANET_THEMES[0];
+    const srcPath = isWide && theme.bgWide ? theme.bgWide : theme.bg;
+    const imgUrl = `${srcPath}?v=cg-v54`;
+    if (dormantArt && !dormantArt.src.endsWith(imgUrl)) dormantArt.src = imgUrl;
+    if (vividArt && !vividArt.src.endsWith(imgUrl)) vividArt.src = imgUrl;
+  }
+
+  function repositionNodes() {
+    if (homeBtn) homeBtn.style.left = `${(mapStageX(HOME_COORD[0]) * 100).toFixed(2)}%`;
+    if (padBtn) padBtn.style.left = `${(mapStageX(PAD_COORD[0]) * 100).toFixed(2)}%`;
+    if (ufoBtn) ufoBtn.style.left = `${(mapStageX(UFO_COORD[0]) * 100).toFixed(2)}%`;
+    if (pavilionBtn) pavilionBtn.style.left = `${(mapStageX(PAVILION_COORD[0]) * 100).toFixed(2)}%`;
+    floorPieces.forEach(({ btn }, f) => {
+      const [fx, fy] = getFloorCoord(f);
+      btn.style.left = `${(mapStageX(fx) * 100).toFixed(2)}%`;
+      btn.style.top = `${(fy * 100).toFixed(2)}%`;
+    });
+    if (explorerEl) {
+      explorerEl.style.left = `${(mapStageX(explorerX) * 100).toFixed(2)}%`;
+    }
   }
 
   function layoutStage() {
     const w = Math.max(240, host.clientWidth || container.clientWidth || 390);
     const h = Math.max(180, host.clientHeight || container.clientHeight || 844);
+    const prevWide = isWide;
+    isWide = (w / h) >= 0.78;
     const firstLayout = Math.abs(panY) < 0.1 && Math.abs(panGoalY) < 0.1 && zoomGoal <= 1.01;
-    if (w / h < 0.72) {
+    if (!isWide) {
       stageW = Math.ceil(w + 2);
       stageH = Math.round(stageW / ART_RATIO);
+    } else if (w / h > WIDE_RATIO) {
+      stageW = Math.ceil(w + 2);
+      stageH = Math.round(stageW / WIDE_RATIO);
     } else {
-      stageH = Math.round(h * 0.98);
-      stageW = Math.round(stageH * ART_RATIO);
+      stageH = Math.ceil(h + 2);
+      stageW = Math.round(stageH * WIDE_RATIO);
     }
     stage.style.width = `${stageW}px`;
     stage.style.height = `${stageH}px`;
@@ -252,6 +285,12 @@ export function createSakura25DMap(container) {
     canvas.width = Math.max(1, Math.round(stageW * dpr));
     canvas.height = Math.max(1, Math.round(stageH * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    syncThemeArt();
+    if (prevWide !== isWide) {
+      repositionNodes();
+      panGoalX = 0;
+      panX = 0;
+    }
     if (firstLayout) {
       const defY = getDefaultPanY();
       panGoalY = defY;
@@ -277,7 +316,7 @@ export function createSakura25DMap(container) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `map25d-landmark-piece is-${type}`;
-    btn.style.left = `${(coord[0] * 100).toFixed(2)}%`;
+    btn.style.left = `${(mapStageX(coord[0]) * 100).toFixed(2)}%`;
     btn.style.top = `${(coord[1] * 100).toFixed(2)}%`;
     btn.style.zIndex = String(zIdx);
     btn.addEventListener("click", (e) => {
@@ -337,7 +376,7 @@ export function createSakura25DMap(container) {
       btn.type = "button";
       btn.className = "map25d-piece";
       btn.dataset.floor = String(f);
-      btn.style.left = `${(fx * 100).toFixed(2)}%`;
+      btn.style.left = `${(mapStageX(fx) * 100).toFixed(2)}%`;
       btn.style.top = `${(fy * 100).toFixed(2)}%`;
       btn.style.zIndex = String(Math.round(fy * 100));
       btn.style.setProperty("--piece-scale", depthScale.toFixed(3));
@@ -414,10 +453,8 @@ export function createSakura25DMap(container) {
       activeSeason = seasonNorm;
       activeCoords = buildMountainCoords(maxFloors, seasonNorm);
       host.className = `island-25d-host is-season-${seasonNorm}`;
-      const imgUrl = `${theme.bg}?v=cg-v48`;
-      if (ambientArt && !ambientArt.src.endsWith(imgUrl)) ambientArt.src = imgUrl;
-      if (dormantArt && !dormantArt.src.endsWith(imgUrl)) dormantArt.src = imgUrl;
-      if (vividArt && !vividArt.src.endsWith(imgUrl)) vividArt.src = imgUrl;
+      syncThemeArt();
+      repositionNodes();
       floorPieces.forEach(({ btn }) => btn.remove());
       floorPieces.clear();
       reviveProgress = 0;
@@ -488,7 +525,7 @@ export function createSakura25DMap(container) {
       explorerX = tx;
       explorerY = ty;
       if (explorerEl) {
-        explorerEl.style.left = `${(tx * 100).toFixed(2)}%`;
+        explorerEl.style.left = `${(mapStageX(tx) * 100).toFixed(2)}%`;
         explorerEl.style.top = `${(ty * 100).toFixed(2)}%`;
         explorerEl.style.zIndex = String(Math.round(ty * 100) + 2);
       }
@@ -523,7 +560,7 @@ export function createSakura25DMap(container) {
     const el = document.createElement("div");
     el.className = "map25d-popup";
     el.textContent = label;
-    el.style.left = `${(fx * 100).toFixed(2)}%`;
+    el.style.left = `${(mapStageX(fx) * 100).toFixed(2)}%`;
     el.style.top = `${(fy * 100).toFixed(2)}%`;
     el.style.color = color;
     popupsLayer.appendChild(el);
@@ -572,7 +609,7 @@ export function createSakura25DMap(container) {
       explorerX = explorerFromX + (explorerToX - explorerFromX) * ease;
       const hop = Math.sin(explorerTween * Math.PI) * 0.032;
       explorerY = explorerFromY + (explorerToY - explorerFromY) * ease - hop;
-      explorerEl.style.left = `${(explorerX * 100).toFixed(2)}%`;
+      explorerEl.style.left = `${(mapStageX(explorerX) * 100).toFixed(2)}%`;
       explorerEl.style.top = `${(explorerY * 100).toFixed(2)}%`;
       explorerEl.style.zIndex = String(Math.round(explorerY * 100) + 2);
     }
@@ -581,10 +618,10 @@ export function createSakura25DMap(container) {
 
     // 1. Animated scrolling waterfalls + splash mist
     for (const wf of WATERFALLS) {
-      const wx = wf.x * stageW;
+      const wx = mapStageX(wf.x) * stageW;
       const wy0 = wf.y0 * stageH;
       const wy1 = wf.y1 * stageH;
-      const ww = wf.w * stageW;
+      const ww = wf.w * spanScale() * stageW;
       const wh = wy1 - wy0;
       ctx.save();
       const grad = ctx.createLinearGradient(wx, wy0, wx, wy1);
@@ -667,7 +704,7 @@ export function createSakura25DMap(container) {
     if (lastRenderOpts?.threatAlert) {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
-      const ux = UFO_COORD[0] * stageW;
+      const ux = mapStageX(UFO_COORD[0]) * stageW;
       const uy = (UFO_COORD[1] + 0.025) * stageH;
       const pulse = 0.2 + Math.sin(nowSec * 5.2) * 0.12;
       const beam = ctx.createLinearGradient(ux, uy, ux, 0.28 * stageH);
@@ -675,10 +712,10 @@ export function createSakura25DMap(container) {
       beam.addColorStop(1, "rgba(244,63,94,0)");
       ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.moveTo(ux - stageW * 0.03, uy);
-      ctx.lineTo(ux + stageW * 0.03, uy);
-      ctx.lineTo(ux + stageW * 0.11, 0.28 * stageH);
-      ctx.lineTo(ux - stageW * 0.11, 0.28 * stageH);
+      ctx.moveTo(ux - stageW * 0.03 * spanScale(), uy);
+      ctx.lineTo(ux + stageW * 0.03 * spanScale(), uy);
+      ctx.lineTo(ux + stageW * 0.11 * spanScale(), 0.28 * stageH);
+      ctx.lineTo(ux - stageW * 0.11 * spanScale(), 0.28 * stageH);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
@@ -740,7 +777,7 @@ export function createSakura25DMap(container) {
       ctx.strokeStyle = "rgba(250,204,21,0.92)";
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(fx * stageW, fy * stageH, pulseR, 0, Math.PI * 2);
+      ctx.arc(mapStageX(fx) * stageW, fy * stageH, pulseR, 0, Math.PI * 2);
       ctx.stroke();
     });
 
@@ -749,7 +786,7 @@ export function createSakura25DMap(container) {
       if (u >= 1) return false;
       ctx.save();
       if (fx.type === "shield-push") {
-        const r = stageW * (0.28 + u * 0.26);
+        const r = stageW * spanScale() * (0.28 + u * 0.26);
         ctx.strokeStyle = `rgba(56,189,248,${(0.85 * (1 - u)).toFixed(2)})`;
         ctx.lineWidth = 4;
         ctx.beginPath();
@@ -757,8 +794,8 @@ export function createSakura25DMap(container) {
         ctx.stroke();
       } else if (fx.type === "turret-beam") {
         const [tx, ty] = getFloorCoord(fx.floor || 1);
-        const x0 = tx * stageW, y0 = (ty - 0.018) * stageH;
-        const x1 = UFO_COORD[0] * stageW, y1 = (UFO_COORD[1] + 0.01) * stageH;
+        const x0 = mapStageX(tx) * stageW, y0 = (ty - 0.018) * stageH;
+        const x1 = mapStageX(UFO_COORD[0]) * stageW, y1 = (UFO_COORD[1] + 0.01) * stageH;
         const fade = Math.max(0, 1 - u * 0.45);
         ctx.lineCap = "round";
         ctx.strokeStyle = `rgba(56,189,248,${(0.45 * fade).toFixed(2)})`;
@@ -774,11 +811,11 @@ export function createSakura25DMap(container) {
         ctx.strokeStyle = `rgba(251,113,133,${(0.92 * (1 - u)).toFixed(2)})`;
         ctx.lineWidth = 5 * (1 - u * 0.5);
         ctx.beginPath();
-        ctx.moveTo(UFO_COORD[0] * stageW, (UFO_COORD[1] + 0.02) * stageH);
-        ctx.lineTo(HOME_COORD[0] * stageW, HOME_COORD[1] * stageH);
+        ctx.moveTo(mapStageX(UFO_COORD[0]) * stageW, (UFO_COORD[1] + 0.02) * stageH);
+        ctx.lineTo(mapStageX(HOME_COORD[0]) * stageW, HOME_COORD[1] * stageH);
         ctx.stroke();
       } else if (fx.type === "upgrade-glow") {
-        const gx = HOME_COORD[0] * stageW;
+        const gx = mapStageX(HOME_COORD[0]) * stageW;
         const gy = HOME_COORD[1] * stageH;
         const colGrad = ctx.createLinearGradient(gx, gy - stageH * 0.25, gx, gy);
         colGrad.addColorStop(0, "rgba(253,224,71,0)");

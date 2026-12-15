@@ -5,7 +5,7 @@ import {
   fireWeaponVolley, spawnBossPattern, spawnTacticalEnemy, fireTempMashupAttack,
   updateTacticalSystems, drawTacticalSystems, drawBattleMisc, drawParticlesAndFloaters,
   drawSkyBackdrop, drawWarpPortals, pickSafeWarpPoint, fireBossStolenWeapon, drawBossStolenPods
-} from "./shooter-weapons.js?v=cg-v53";
+} from "./shooter-weapons.js?v=cg-v54";
 import {
   SPECIES_BOSSES,
   SPECIES_SHIELDS,
@@ -251,6 +251,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   let active = true;
   let ended = false;
   let resultSent = false;
+  let tutorialPaused = false;
   let rafId = 0;
 
   // Game simulation state
@@ -1438,7 +1439,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     const dt = Math.min(0.05, Math.max(0.001, (now - prevMs) / 1000));
     prevMs = now;
     try {
-      if (!ended && !window.SDK_MANAGER?.isPaused?.()) { updateSim(dt); renderHudDynamic(); }
+      if (!ended && !tutorialPaused && !window.SDK_MANAGER?.isPaused?.()) { updateSim(dt); renderHudDynamic(); }
       drawFrame();
     } catch (err) { console.error("Battle frame error:", err); }
   }
@@ -1446,6 +1447,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   function exit() {
     if (!active) return;
     active = false;
+    window.TUTORIAL_SPOTLIGHT?.dismiss?.();
     cancelAnimationFrame(rafId);
     ro.disconnect();
     canvas.removeEventListener("pointerdown", onPointerDown);
@@ -1475,6 +1477,14 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
 
   renderHudStatic();
   renderHudDynamic();
+  if (window.TUTORIAL_SPOTLIGHT?.shouldRunBattle?.()) {
+    tutorialPaused = true; if (ftueEl) ftueEl.hidden = true;
+    requestAnimationFrame(() => {
+      if (!active) return;
+      resize(); renderHudDynamic(); drawFrame();
+      window.TUTORIAL_SPOTLIGHT?.onBattleStart?.({ canvasEl: canvas, getPlayerPos: () => ({ x: state.player.x, y: state.player.y }), isTouchUi, onComplete: () => { tutorialPaused = false; prevMs = performance.now(); } });
+    });
+  }
   rafId = requestAnimationFrame(loop);
 
   return { exit };

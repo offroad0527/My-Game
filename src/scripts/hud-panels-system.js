@@ -433,6 +433,8 @@
       }
       $("pill-home-shortcut").onclick = () => {
         if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+        window.TUTORIAL_SPOTLIGHT?.advanceTo?.(7);
+        window.TUTORIAL_SPOTLIGHT?.dismiss?.();
         sfx("click");
         open("家园");
       };
@@ -831,8 +833,8 @@
       '</div>';
     document.body.appendChild(wrap);
     wrap.querySelector("#claim-welcome-gift").onclick = () => {
-      ctx.claimWelcomeGift?.();
       wrap.remove();
+      ctx.claimWelcomeGift?.();
     };
   }
 

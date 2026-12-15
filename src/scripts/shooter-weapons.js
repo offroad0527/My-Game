@@ -387,11 +387,12 @@ export function drawSkyBackdrop(ctx, viewW, viewH, theme, state, starsFar, stars
   ctx.beginPath();
   ctx.ellipse(viewW * 0.5, viewH * 1.16, viewW * 0.95, viewH * 0.38, 0, Math.PI, Math.PI * 2);
   ctx.stroke();
-  const hGrad = ctx.createRadialGradient(viewW * 0.5, viewH * 1.08, 20, viewW * 0.5, viewH * 1.08, viewW * 0.85);
+  const hRad = Math.min(viewW * 0.68, viewH * 0.52);
+  const hGrad = ctx.createRadialGradient(viewW * 0.5, viewH * 1.12, 16, viewW * 0.5, viewH * 1.12, hRad);
   hGrad.addColorStop(0, sky.horizonCol || "rgba(56,189,248,0.18)");
   hGrad.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = hGrad;
-  ctx.fillRect(0, viewH * 0.65, viewW, viewH * 0.35);
+  ctx.fillRect(0, 0, viewW, viewH);
 
   if (sky.aurora) {
     for (let i = 0; i < 3; i++) {

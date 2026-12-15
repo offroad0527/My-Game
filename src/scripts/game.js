@@ -87,6 +87,7 @@ let journey = {
   decorStock: { flowerbed: 0, sakura: 1 },
   yardPlacements: createDefaultPlacements(),
   cards: { shield: 1, overdrive: 1, repair: 1 },
+  tutStep: 0, tutDone: false,
   mashupBadges: [], buffs: { rollBonus: 0, flameShield: false, glitchGuard: false, frostArmor: false, fruitPower: false, bossShieldBreak: 0, challengeShield: 0, firstStrikeCrit: false, starOvercharge: false, overchargeAtk: 0, pendingLeap: 0, doubleLootOnce: false, activeSpeciesShield: null }
 };
 let restView = null, forestView = null, regionView = null, mashupStage = null, salvageView = null, faultView = null, decorView = null, baseHubView = null;
@@ -362,6 +363,8 @@ function loadJourney() {
     if (data.exploreLevels && typeof data.exploreLevels === "object") ["森林", "海岸", "遗迹"].forEach((z) => { if (Number.isFinite(data.exploreLevels[z])) journey.exploreLevels[z] = Math.max(1, Math.min(3, Math.floor(data.exploreLevels[z]))); });
     if (data.conqueredPlanets && typeof data.conqueredPlanets === "object") journey.conqueredPlanets = { ...data.conqueredPlanets };
     journey.shipDamaged = !!data.shipDamaged; journey.welcomeClaimed = !!data.welcomeClaimed;
+    journey.tutStep = Number.isInteger(data.tutStep) ? data.tutStep : 0;
+    journey.tutDone = typeof data.tutDone === "boolean" ? data.tutDone : (battleCount > 0 || (journey.highestFloor || 1) > 1 || !!journey.welcomeClaimed);
     journey.tempMashup = data.tempMashup?.baseId ? data.tempMashup : null;
     if (data.pavilionClaims && typeof data.pavilionClaims === "object") journey.pavilionClaims = { ...data.pavilionClaims };
     if (Array.isArray(data.unlockedPlanets) && data.unlockedPlanets.length) {
@@ -761,6 +764,7 @@ function closeEventOverlay() {
     pendingIslandEffect = null;
     window.ISLAND_MAP?.playEffect?.(fx);
   }
+  window.TUTORIAL_SPOTLIGHT?.onIslandState?.({ highestFloor: journey.highestFloor || 1, eventOpen: false });
 }
 
 function returnToOrigin() {
@@ -1184,16 +1188,14 @@ function board() {
   renderTacticalCards();
   renderFtueCoach();
   syncHomeRipeBadge();
+  window.TUTORIAL_SPOTLIGHT?.onIslandState?.({ highestFloor: journey.highestFloor || 1, eventOpen: !$("event-card").hidden });
 }
 
 function renderFtueCoach() {
-  const dock = document.querySelector(".board-dock"); if (!dock) return;
-  let el = $("ftue-coach");
-  if (!el) { el = document.createElement("div"); el.id = "ftue-coach"; el.className = "ftue-coach"; dock.insertBefore(el, dock.querySelector(".board-controls") || null); }
-  const hf = Math.max(1, journey.highestFloor || 1);
-  if (hf === 1 && battleCount === 0 && !journey.ftueClimbDismissed) { el.textContent = "👆 " + t("拖动旋转浮岛 · 点击右侧按钮开启第 1 关首航！"); el.hidden = false; }
-  else if (hf >= 3 && (journey.homeLevel || 0) === 0 && !journey.ftueBaseSeen) { el.textContent = "🏛️ " + t("星际基地已解锁！点击下方「🏛️」打造武器与升级设施"); el.hidden = false; }
-  else el.hidden = true;
+  const el = $("ftue-coach");
+  if (!el) return;
+  if (!journey.tutDone || window.TUTORIAL_SPOTLIGHT?.isActive?.()) { el.hidden = true; return; }
+  el.hidden = true;
 }
 
 function formatTileUpgradeCost(u) {
@@ -1340,12 +1342,14 @@ function open(k, floorOverride = null, openOpts = {}) {
 $("ship-button").onclick = () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; returnBaseTab = null; sfx("click"); open("飞船工坊"); };
 $("roll-button").onclick = async () => {
   if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+  window.TUTORIAL_SPOTLIGHT?.advanceTo?.((journey.highestFloor || 1) === 1 ? 1 : 3);
+  window.TUTORIAL_SPOTLIGHT?.dismiss?.();
   journey.ftueClimbDismissed = true; $("ftue-coach") && ($("ftue-coach").hidden = true);
   await climbFloor(journey.highestFloor || 1, { useTeleport: false });
 };
 $("tower-up-btn")?.addEventListener("click", () => { if (isMoving) return; sfx("click"); panTower(3); });
 $("tower-down-btn")?.addEventListener("click", () => { if (isMoving) return; sfx("click"); panTower(-3); });
-$("tower-home-btn")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); open("家园"); });
+$("tower-home-btn")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; window.TUTORIAL_SPOTLIGHT?.advanceTo?.(7); window.TUTORIAL_SPOTLIGHT?.dismiss?.(); sfx("click"); open("家园"); });
 $("home-button")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); open("家园"); });
 $("explore-button")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return; returnBaseTab = null; sfx("click"); sdk?.gameplayStart?.(); exploreRegion(); });
 
@@ -1425,6 +1429,7 @@ $("finish-event").onclick = () => {
 };
 
 loadGame(); loadJourney();
+window.TUTORIAL_SPOTLIGHT?.bind?.({ getJourney: () => journey, saveGame, isPreview: () => previewMode });
 $("star-count").textContent = stars;
 renderInventory(); board(); renderGuide(); setDie(journey.lastDie);
 {

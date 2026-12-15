@@ -127,7 +127,7 @@ function mount({ container, run, save, onResult, onEscape, returnLabel = "返回
   const bottomHud = wrap.querySelector("#forest-bottom-hud");
   const overlaySlot = wrap.querySelector("#forest-overlay-slot");
 
-  const player = { x: 50, y: 54, tx: 50, ty: 54, facing: 1, stunUntil: 0, targetNodeId: null, targetTreeId: null, targetDropId: null };
+  const player = { x: 50, y: 59, tx: 50, ty: 59, facing: 1, stunUntil: 0, targetNodeId: null, targetTreeId: null, targetDropId: null };
   let trees = [];
   let nodes = [];
   let drops = [];
@@ -322,6 +322,7 @@ function mount({ container, run, save, onResult, onEscape, returnLabel = "返回
     }
     persist();
     updateHudDom();
+    if (run.loot >= 1) window.TUTORIAL_SPOTLIGHT?.onForestLooted?.();
   }
 
   function pickDrop(drop, isAuto = false) {
@@ -339,6 +340,7 @@ function mount({ container, run, save, onResult, onEscape, returnLabel = "返回
     renderEntitiesDom();
     persist();
     updateHudDom();
+    if (run.loot >= 1) window.TUTORIAL_SPOTLIGHT?.onForestLooted?.();
   }
 
   function interactTree(tr, now) {
@@ -385,6 +387,7 @@ function mount({ container, run, save, onResult, onEscape, returnLabel = "返回
       renderEntitiesDom();
       persist();
       updateHudDom();
+      if (run.loot >= 1) window.TUTORIAL_SPOTLIGHT?.onForestLooted?.();
     }
   }
 
@@ -476,6 +479,7 @@ function mount({ container, run, save, onResult, onEscape, returnLabel = "返回
 
     overlaySlot.querySelector("#forest-cancel").onclick = () => { sfx("click"); dispose(); onEscape?.(); };
     overlaySlot.querySelector("#forest-start").onclick = () => {
+      window.TUTORIAL_SPOTLIGHT?.dismiss?.();
       sfx("click");
       run.phase = "active";
       run.warmth = 100;
@@ -483,6 +487,7 @@ function mount({ container, run, save, onResult, onEscape, returnLabel = "返回
       persist();
       enterActivePlay();
     };
+    window.TUTORIAL_SPOTLIGHT?.onForestPrep?.();
   }
 
   function enterActivePlay() {
@@ -495,13 +500,17 @@ function mount({ container, run, save, onResult, onEscape, returnLabel = "返回
     updateHudDom();
     wrap.querySelector("#forest-use-gear").onclick = triggerActiveGear;
     wrap.querySelector("#forest-leave").onclick = () => {
+      window.TUTORIAL_SPOTLIGHT?.advanceTo?.(2);
+      window.TUTORIAL_SPOTLIGHT?.dismiss?.();
       sfx("click");
       complete(true, run.season === 3 ? "成功砍伐木料并安全撤离！" : "收获已妥善装进背包，安全返回浮岛！");
     };
+    window.TUTORIAL_SPOTLIGHT?.onForestActive?.();
   }
 
   const onStageClick = (e) => {
     if (closed || run.phase !== "active" || run.frozen || performance.now() < player.stunUntil) return;
+    window.TUTORIAL_SPOTLIGHT?.dismiss?.();
     const nodeBtn = e.target.closest?.("[data-f-node]");
     if (nodeBtn) {
       const n = nodes.find((x) => x.id === Number(nodeBtn.dataset.fNode));
@@ -728,6 +737,7 @@ function mount({ container, run, save, onResult, onEscape, returnLabel = "返回
   function dispose() {
     if (closed) return;
     closed = true;
+    window.TUTORIAL_SPOTLIGHT?.dismiss?.();
     cancelAnimationFrame(rafId);
     clearTimeout(freezeTimer);
     ro.disconnect();
