@@ -26,6 +26,10 @@ canvas,.island-3d-host,.island-webgl,.rest-3d{touch-action:none}
   .app-shell{padding-bottom:8px}
   .game-stage{height:auto;min-height:0;padding:0}
   .side-hud{overflow:visible}
+  .hud-card,.threat-bar,.board-controls,.tactical-card-btn,.tile-tip{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .hud-card{background:#eef4e7f2}
+  .threat-bar{background:rgba(13,26,48,.92)}
+  .board-controls,.tactical-card-btn{background:rgba(255,253,245,.94)}
 }
 @media(max-width:480px){
   .top-note{display:none}
@@ -39,13 +43,15 @@ canvas,.island-3d-host,.island-webgl,.rest-3d{touch-action:none}
   .game-stage{padding:0}
   .map-panel .board{max-width:none;width:100%;height:100%;min-height:0}
   .side-hud{overflow:visible;width:48px}
-  .threat-bar{top:5px;left:58px;right:58px;width:auto;max-width:none;transform:none;padding:3px 8px;gap:2px}
+  .hud-card,.threat-bar,.board-controls,.tactical-card-btn,.tile-tip{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .hud-card{background:#eef4e7f2}
+  .threat-bar{top:5px;left:58px;right:58px;width:auto;max-width:none;transform:none;padding:3px 8px;gap:2px;background:rgba(13,26,48,.92)}
   .threat-head{font-size:9.5px;gap:4px}
   .island-hp-row{padding:2px 6px;font-size:9px}
   .board-dock{left:58px;right:58px;bottom:5px;width:auto;max-width:none;transform:none;gap:3px}
   .tactical-cards{gap:4px;padding:0}
-  .tactical-card-btn{padding:2px 6px;font-size:9.5px;min-height:22px}
-  .board-dock .board-controls{position:static;min-height:36px;padding:3px 7px;gap:6px;border-radius:10px;font-size:10px}
+  .tactical-card-btn{padding:2px 6px;font-size:9.5px;min-height:22px;background:rgba(255,253,245,.94)}
+  .board-dock .board-controls{position:static;min-height:36px;padding:3px 7px;gap:6px;border-radius:10px;font-size:10px;background:rgba(255,253,245,.94)}
   .roll-copy #board-message{font-size:10.5px}
   .roll-copy #dice-result{font-size:9px}
   .tower-nav-btns{gap:4px}

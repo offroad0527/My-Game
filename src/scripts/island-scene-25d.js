@@ -235,7 +235,7 @@ export function createSakura25DMap(container) {
 
   function layoutStage() {
     const w = Math.max(240, host.clientWidth || container.clientWidth || 390);
-    const h = Math.max(320, host.clientHeight || container.clientHeight || 844);
+    const h = Math.max(180, host.clientHeight || container.clientHeight || 844);
     const firstLayout = Math.abs(panY) < 0.1 && Math.abs(panGoalY) < 0.1 && zoomGoal <= 1.01;
     if (w / h < 0.72) {
       stageW = Math.ceil(w + 2);
@@ -246,7 +246,7 @@ export function createSakura25DMap(container) {
     }
     stage.style.width = `${stageW}px`;
     stage.style.height = `${stageH}px`;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, (w <= 900 || h <= 540) ? 1.5 : 2);
     canvas.width = Math.max(1, Math.round(stageW * dpr));
     canvas.height = Math.max(1, Math.round(stageH * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

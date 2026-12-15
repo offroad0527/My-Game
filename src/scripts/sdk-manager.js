@@ -2,6 +2,9 @@ const pauseListeners = new Set();
 const accountListeners = new Set();
 let sdkMode = "mock";
 let initialized = false;
+let initPromise = null;
+let sdkHooked = false;
+let bootFinished = false;
 let gameplayActive = false;
 let paused = false;
 let adInFlight = false;
@@ -12,6 +15,10 @@ let cachedUser = null;
 
 function getCrazyGamesSdk() {
   return window.CrazyGames?.SDK || null;
+}
+
+export function markBootFinished() {
+  bootFinished = true;
 }
 
 function notifyPauseChange() {
@@ -38,28 +45,47 @@ function notifyAccountChange() {
 
 export async function initSdk() {
   if (initialized) return sdkMode;
-  initialized = true;
+  if (initPromise) return initPromise;
   const sdk = getCrazyGamesSdk();
   if (sdk && typeof sdk.init === "function") {
-    try {
-      await sdk.init();
-      sdkMode = "live";
-      if (sdk.user?.getUser) {
-        sdk.user.getUser().then((u) => {
-          cachedUser = u || null;
-          notifyAccountChange();
-        }).catch(() => {});
+    initPromise = (async () => {
+      try {
+        await Promise.race([
+          sdk.init(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("SDK init timeout")), 1500))
+        ]);
+        initialized = true;
+        sdkMode = "live";
+        if (sdk.user?.getUser) {
+          sdk.user.getUser().then((u) => {
+            cachedUser = u || null;
+            notifyAccountChange();
+          }).catch(() => {});
+        }
+        if (sdk.user?.addAuthListener) {
+          sdk.user.addAuthListener((u) => {
+            cachedUser = u || null;
+            notifyAccountChange();
+          });
+        }
+        if (bootFinished) loadingStop();
+        return sdkMode;
+      } catch (error) {
+        console.warn("CrazyGames SDK init failed, falling back to mock:", error);
+        initialized = true;
+      } finally {
+        initPromise = null;
       }
-      if (sdk.user?.addAuthListener) {
-        sdk.user.addAuthListener((u) => {
-          cachedUser = u || null;
-          notifyAccountChange();
-        });
-      }
+      sdkMode = "mock";
       return sdkMode;
-    } catch (error) {
-      console.warn("CrazyGames SDK init failed, falling back to mock:", error);
-    }
+    })();
+    return initPromise;
+  }
+  if (!sdkHooked && typeof document !== "undefined") {
+    sdkHooked = true;
+    document.getElementById("cg-sdk-script")?.addEventListener("load", () => {
+      initSdk();
+    }, { once: true });
   }
   sdkMode = "mock";
   return sdkMode;

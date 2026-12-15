@@ -9,7 +9,8 @@
     <link rel="stylesheet" href="src/styles/main.css?v=cg-v48">
     <link rel="stylesheet" href="src/styles/journey.css?v=cg-v48">
     <link rel="stylesheet" href="src/styles/rest-scenes.css?v=cg-v48">
-    <link rel="stylesheet" href="src/styles/i18n.css?v=cg-v49">
+    <link rel="stylesheet" href="src/styles/i18n.css?v=cg-v50">
+    <link rel="preload" href="locales/en.json?v=cg-v48" as="fetch" crossorigin>
     <script type="importmap">
       {
         "imports": {
@@ -20,14 +21,16 @@
     </script>
     <link rel="modulepreload" href="src/scripts/i18n.js?v=cg-v48">
     <link rel="modulepreload" href="src/scripts/map25d-structures.js?v=cg-v48">
-    <link rel="modulepreload" href="src/scripts/island-scene-25d.js?v=cg-v48">
+    <link rel="modulepreload" href="src/scripts/island-scene-25d.js?v=cg-v50">
+    <link rel="modulepreload" href="src/scripts/hud-panels-system.js?v=cg-v48">
+    <link rel="modulepreload" href="src/scripts/home-system.js?v=cg-v48">
     <link rel="modulepreload" href="src/scripts/game-catalog.js?v=cg-v48">
     <link rel="modulepreload" href="src/scripts/ship-visuals.js?v=cg-v48">
     <link rel="modulepreload" href="src/scripts/boss-species.js?v=cg-v48">
     <link rel="modulepreload" href="src/scripts/shooter-weapons.js?v=cg-v48">
     <link rel="modulepreload" href="src/scripts/game.js?v=cg-v48">
-    <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" defer></script>
-    <script type="module" src="src/scripts/bootstrap.js?v=cg-v48"></script>
+    <script id="cg-sdk-script" src="https://sdk.crazygames.com/crazygames-sdk-v3.js" async></script>
+    <script type="module" src="src/scripts/bootstrap.js?v=cg-v50"></script>
   </head>
   <body>
     <main class="app-shell">
