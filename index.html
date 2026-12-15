@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#142239">
     <title data-i18n>飞船工坊：拆装奇遇</title>
     <link rel="icon" type="image/svg+xml" href="assets/flying-workshop-icon-clean.svg">
-    <link rel="stylesheet" href="src/styles/main.css?v=cg-v44">
-    <link rel="stylesheet" href="src/styles/journey.css?v=cg-v44">
-    <link rel="stylesheet" href="src/styles/rest-scenes.css?v=cg-v44">
-    <link rel="stylesheet" href="src/styles/i18n.css?v=cg-v44">
+    <link rel="stylesheet" href="src/styles/main.css?v=cg-v45">
+    <link rel="stylesheet" href="src/styles/journey.css?v=cg-v45">
+    <link rel="stylesheet" href="src/styles/rest-scenes.css?v=cg-v45">
+    <link rel="stylesheet" href="src/styles/i18n.css?v=cg-v45">
     <script type="importmap">
       {
         "imports": {
@@ -20,20 +20,20 @@
     </script>
     <link rel="modulepreload" href="./vendor/three/build/three.module.js">
     <link rel="modulepreload" href="./vendor/three/examples/jsm/controls/OrbitControls.js">
-    <link rel="modulepreload" href="src/scripts/i18n.js?v=cg-v44">
-    <link rel="modulepreload" href="src/scripts/scene3d-shared.js?v=cg-v44">
-    <link rel="modulepreload" href="src/scripts/island-models-3d.js?v=cg-v44">
-    <link rel="modulepreload" href="src/scripts/sakura-mountain-3d.js?v=cg-v44">
-    <link rel="modulepreload" href="src/scripts/map25d-structures.js?v=cg-v44">
-    <link rel="modulepreload" href="src/scripts/island-scene-25d.js?v=cg-v44">
-    <link rel="modulepreload" href="src/scripts/island-scene-3d.js?v=cg-v44">
-    <link rel="modulepreload" href="src/scripts/game-catalog.js?v=cg-v44">
-    <link rel="modulepreload" href="src/scripts/ship-visuals.js?v=cg-v44">
-    <link rel="modulepreload" href="src/scripts/boss-species.js?v=cg-v44">
-    <link rel="modulepreload" href="src/scripts/shooter-weapons.js?v=cg-v44">
-    <link rel="modulepreload" href="src/scripts/game.js?v=cg-v44">
+    <link rel="modulepreload" href="src/scripts/i18n.js?v=cg-v45">
+    <link rel="modulepreload" href="src/scripts/scene3d-shared.js?v=cg-v45">
+    <link rel="modulepreload" href="src/scripts/island-models-3d.js?v=cg-v45">
+    <link rel="modulepreload" href="src/scripts/sakura-mountain-3d.js?v=cg-v45">
+    <link rel="modulepreload" href="src/scripts/map25d-structures.js?v=cg-v45">
+    <link rel="modulepreload" href="src/scripts/island-scene-25d.js?v=cg-v45">
+    <link rel="modulepreload" href="src/scripts/island-scene-3d.js?v=cg-v45">
+    <link rel="modulepreload" href="src/scripts/game-catalog.js?v=cg-v45">
+    <link rel="modulepreload" href="src/scripts/ship-visuals.js?v=cg-v45">
+    <link rel="modulepreload" href="src/scripts/boss-species.js?v=cg-v45">
+    <link rel="modulepreload" href="src/scripts/shooter-weapons.js?v=cg-v45">
+    <link rel="modulepreload" href="src/scripts/game.js?v=cg-v45">
     <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" defer></script>
-    <script type="module" src="src/scripts/bootstrap.js?v=cg-v44"></script>
+    <script type="module" src="src/scripts/bootstrap.js?v=cg-v45"></script>
   </head>
   <body>
     <main class="app-shell">
@@ -52,7 +52,9 @@
           <details class="hud-card hud-settings">
             <summary><span class="hud-icon">⚙️</span><span class="hud-label" data-i18n>设置</span></summary>
             <div class="hud-actions">
+              <div class="player-details settings-account-box"></div>
               <button id="camera-reset" class="hud-button" data-i18n>◎ 重置视角</button>
+              <button id="reset-button" class="hud-reset">↻ <span data-i18n>重置本机进度</span></button>
             </div>
           </details>
           <details class="hud-card hud-guide">
@@ -82,29 +84,13 @@
           </div>
         </section>
 
-        <aside class="side-hud hud-right" aria-label="探险员信息与背包" data-i18n-aria>
-          <details class="hud-card goal-pin" aria-label="短期目标" data-i18n-aria><summary><span class="hud-icon">🎯</span><span class="hud-label" data-i18n>当前目标</span></summary><div class="goal-pin-content"><label for="goal-select" data-i18n>选择目标</label><select id="goal-select" aria-label="选择短期目标" data-i18n-aria></select><div id="goal-progress"></div></div></details>
-          <details class="hud-card player-card hud-profile">
-            <summary aria-label="探险员信息" data-i18n-aria>
-              <img src="assets/repair-explorer.svg" alt="">
-              <span class="hud-label" data-i18n>探险员</span>
-            </summary>
-            <div class="player-details"><small data-i18n>岛屿探险员</small><b data-i18n>小修 · Lv.1</b><span data-i18n>飞船状态：待命</span></div>
-          </details>
-
+        <aside class="side-hud hud-right" aria-label="背包与停机坪" data-i18n-aria>
           <details class="hud-card hud-inventory">
             <summary><span class="hud-icon">🎒</span><span class="hud-label" data-i18n>背包</span><span class="hud-stars">✦ <b id="star-count">0</b></span></summary>
             <div id="inventory"></div>
-            <p id="discovery-count" data-i18n>尚未发现隐藏配方</p>
-            <details class="codex-panel">
-              <summary>📖 <span data-i18n>航行图鉴</span> <span id="codex-count"></span></summary>
-              <div id="codex-tabs" class="codex-tabs"></div>
-              <div id="codex-content" class="codex-content"></div>
-            </details>
           </details>
 
-          <button id="ship-button" class="hud-ship-button"><span class="hud-icon">🚀</span><span class="hud-label" data-i18n>飞船工坊</span></button>
-          <button id="reset-button" class="hud-reset"><span class="hud-icon">↻</span><span class="hud-label" data-i18n>重置本机进度</span></button>
+          <button id="ship-button" class="hud-ship-button"><span class="hud-icon">🚀</span><span class="hud-label" data-i18n>停机坪</span></button>
         </aside>
       </section>
 

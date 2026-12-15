@@ -1,4 +1,4 @@
-/* Five-Species Alien Boss Roster, Protective Shields, Counter-Hazard Risks, Signature Attacks & Shaped Projectiles (cg-v44). */
+/* Five-Species Alien Boss Roster, Protective Shields, Counter-Hazard Risks, Signature Attacks & Shaped Projectiles (cg-v45). */
 const t = (...a) => (window.t ? window.t(...a) : a[0]);
 
 export const SPECIES_BOSSES = [
@@ -496,8 +496,64 @@ export function drawShapedEnemyBullet(ctx, eb, elapsed) {
   ctx.restore();
 }
 
+export const SHIELD_COLORS = { vineBuffer: "#4ade80", seaInsulator: "#38bdf8", runePurifier: "#f59e0b" };
+
+export function initBattleSpeciesShield({ enemyType, loadout, modules, speciesShields, activeSpeciesShield, onConsumeShield, startShield, gadget }) {
+  const spInfo = SPECIES_BOSSES.find((b) => b.type === enemyType) || SPECIES_BOSSES[2];
+  const initRisk = evaluateLoadoutRisk(enemyType, loadout, modules, speciesShields);
+  const wornMeta = activeSpeciesShield ? SPECIES_SHIELDS[activeSpeciesShield] : null;
+  let banner = t("⚠ 第一波护航敌机接近中 · 拖动战机闪避弹幕");
+  let bonusShield = 0, shieldCharges = 0, shieldReserve = Math.max(0, Number(speciesShields?.[initRisk.shieldMeta.id]) || 0);
+  let debuff = null, rateM = 1, dmgM = 1, gadBlocked = false, slow = 0;
+  let wornShieldColor = wornMeta ? SHIELD_COLORS[wornMeta.id] : null;
+
+  const applyGearHazard = () => {
+    if (enemyType === "magnetic") { debuff = "magDisable"; rateM = 0.72; bonusShield -= 18; }
+    else if (enemyType === "gravity") { debuff = "cryoShatter"; dmgM = 0.65; if (gadget?.type === "cryo") gadBlocked = true; }
+    else if (enemyType === "cryo") { debuff = "thermalFreeze"; rateM = 0.65; if (gadget?.type === "thermal") gadBlocked = true; }
+    else if (enemyType === "thermal") debuff = "flameBurn";
+    else if (enemyType === "bio") { debuff = "acidBurn"; slow = 2.0; }
+  };
+
+  if (wornMeta) {
+    if (wornMeta.id === initRisk.shieldMeta.id) {
+      bonusShield = 30;
+      shieldCharges = 2;
+      banner = "🛡️ " + t("已佩戴「{shield}」：+30护盾 · 免疫装备受克并挡下 2 次禁锢！", { shield: t(wornMeta.name) });
+    } else {
+      bonusShield = 25;
+      shieldCharges = 1;
+      if (initRisk.vulnerableSlots.length) applyGearHazard();
+      banner = "🛡️ " + t("「{shield}」护罩已展开：+25护盾 · 可抵挡 1 次任意禁锢！", { shield: t(wornMeta.name) });
+    }
+  } else if (initRisk.vulnerableSlots.length) {
+    if (shieldReserve > 0) {
+      shieldReserve--;
+      shieldCharges = 2;
+      wornShieldColor = SHIELD_COLORS[initRisk.shieldMeta.id];
+      onConsumeShield?.(initRisk.shieldMeta.id);
+      banner = "🛡️ " + t("已激活「{shield}」：免疫装备受克并可挡下 2 次首领禁锢！", { shield: t(initRisk.shieldMeta.name) });
+    } else {
+      applyGearHazard();
+      banner = "⚠️ " + t("警告：{trait}！部分装备威力受抑", { trait: t(spInfo.trait) });
+    }
+  } else if (shieldReserve > 0) {
+    banner = "🛡️ " + t("「{shield} ×{n}」待命中 · 命中首领大招时自动抵挡！", { shield: t(initRisk.shieldMeta.name), n: shieldReserve });
+  }
+  return { spInfo, initRisk, banner, shieldAdj: Math.max(0, startShield + bonusShield), maxShieldBonus: Math.max(0, bonusShield), shieldCharges, shieldReserve, wornShieldColor, debuff, rateM, dmgM, gadBlocked, slow };
+}
+
 export function drawPlayerSnare(ctx, state, elapsed) {
   const { x, y } = state.player;
+  if ((state.shieldCharges || 0) > 0 && state.wornShieldColor) {
+    ctx.save();
+    ctx.strokeStyle = state.wornShieldColor;
+    ctx.globalAlpha = 0.45 + 0.2 * Math.sin(elapsed * 5);
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath(); ctx.arc(x, y, 40, elapsed * 1.4, elapsed * 1.4 + Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]); ctx.restore();
+  }
   if (state.shieldBlockFlash > 0) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, state.shieldBlockFlash);
@@ -550,11 +606,15 @@ export function drawPlayerSnare(ctx, state, elapsed) {
   ctx.restore();
 }
 
-export function renderShieldSectionHtml(speciesShields = {}, selectedShieldId = null, tr = t) {
+export function renderShieldSectionHtml(speciesShields = {}, selectedShieldId = null, tr = t, activeShieldId = null) {
   const pills = Object.values(SPECIES_SHIELDS).map((s) => {
     const cnt = speciesShields?.[s.id] || 0;
-    const active = selectedShieldId === s.id;
-    return `<button type="button" class="hangar-prep-chip shield-pill-btn${cnt > 0 ? " is-active" : ""}${active ? " is-selected" : ""}" data-shield-info="${s.id}">${s.emoji} ${tr(s.name)} ×${cnt}<span class="shield-bang">❗</span></button>`;
+    const isWorn = activeShieldId === s.id;
+    const isSel = selectedShieldId === s.id;
+    return `<div class="shield-pill-wrap${isWorn ? " is-worn" : ""}${isSel ? " is-selected" : ""}">` +
+      `<button type="button" class="hangar-prep-chip shield-equip-btn${isWorn ? " is-active" : ""}" data-equip-shield="${s.id}" ${isWorn ? "disabled" : ""}>${s.emoji} ${tr(s.name)} ${isWorn ? "✓" + tr("已佩戴") : "×" + cnt}</button>` +
+      `<button type="button" class="shield-bang-btn" data-shield-info="${s.id}" aria-label="${tr("获取说明")}">❗</button>` +
+    `</div>`;
   }).join("");
   const sel = selectedShieldId ? SPECIES_SHIELDS[selectedShieldId] : null;
   const infoCard = sel ? `<div class="shield-info-card"><b>${sel.emoji} ${tr(sel.name)}（${tr("{zone}探险掉落", { zone: tr(sel.zone) })}）</b><p>${tr(sel.desc)}</p><button type="button" class="locate-chip" data-go-shield="${sel.zone}">🧭 ${tr("去{zone}获取", { zone: tr(sel.zone) })}</button></div>` : "";

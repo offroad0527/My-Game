@@ -830,7 +830,9 @@
         ? t("+{stars} 星 · {mat} ×{matCount} · {part} · {card}", { stars: boss.rewardStars, mat: t(boss.rewardMat), matCount: boss.rewardMatCount, part: t(getResName(boss.rewardPart)), card: t(tacticalCards.find(x => x.id === boss.rewardCard)?.name || "过载卡") })
         : t("+{stars} 星 · {mat} ×{matCount} · {card}", { stars: boss.rewardStars, mat: t(boss.rewardMat), matCount: boss.rewardMatCount, card: t(tacticalCards.find(x => x.id === boss.rewardCard)?.name || "护盾卡") });
 
+      const wornSh = journey.buffs.activeSpeciesShield ? window.BOSS_SPECIES?.SPECIES_SHIELDS?.[journey.buffs.activeSpeciesShield] : null;
       const activeBuffChips = [
+        wornSh ? '<span class="perk-chip">' + wornSh.emoji + ' ' + t(wornSh.name) + ' ✓' + t("已佩戴") + '</span>' : "",
         journey.buffs.glitchGuard ? '<span class="perk-chip">🛡️ ' + t("护盾 +15") + '</span>' : "",
         journey.buffs.bossShieldBreak ? '<span class="perk-chip">📡 ' + t("敌盾 -{pct}%", { pct: Math.round(journey.buffs.bossShieldBreak * 100) }) + '</span>' : "",
         journey.buffs.challengeShield ? '<span class="perk-chip">⏱️ ' + t("校准盾 +{n}", { n: journey.buffs.challengeShield }) + '</span>' : "",
@@ -915,7 +917,7 @@
               '<button type="button" id="ship-star-overcharge" class="hangar-prep-chip ' + (journey.buffs.overchargeAtk ? "is-active" : "") + '" ' + (getStars() < 4 || journey.buffs.overchargeAtk ? "disabled" : "") + '>✨ ' + t(journey.buffs.overchargeAtk ? "过载+4已开" : "4★火力+4") + '</button>' +
               (journey.islandIntegrity < 100 ? '<button type="button" id="ship-star-repair" class="hangar-prep-chip" ' + (getStars() < 4 ? "disabled" : "") + '>🏛️ ' + t("4★修岛 ({pct}%)", { pct: journey.islandIntegrity }) + '</button>' : "") +
             '</div>' +
-            (window.BOSS_SPECIES?.renderShieldSectionHtml?.(journey.speciesShields || {}, selectedShieldInfo, t) || "") +
+            (window.BOSS_SPECIES?.renderShieldSectionHtml?.(journey.speciesShields || {}, selectedShieldInfo, t, journey.buffs.activeSpeciesShield || null) || "") +
             (activeBuffChips.length ? '<div class="ship-buff-row">' + activeBuffChips.join("") + '</div>' : "");
           drawerHtml =
             '<div class="hangar25d-drawer-backdrop" id="hangar-drawer-backdrop">' +
@@ -986,8 +988,8 @@
 
       const pendingMod = pendingInstallId ? shipModules.find(m => m.id === pendingInstallId) : null;
       const shipMarkup = window.SHIP_VISUALS?.renderHangarShipMarkup
-        ? window.SHIP_VISUALS.renderHangarShipMarkup({ loadout: shipLoadout, modules: shipModules, damaged: !!journey.shipDamaged, tempMashup: journey.tempMashup, highlightSlot: pendingMod?.slot || null })
-        : '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v44" draggable="false" alt="">';
+        ? window.SHIP_VISUALS.renderHangarShipMarkup({ loadout: shipLoadout, modules: shipModules, damaged: !!journey.shipDamaged, tempMashup: journey.tempMashup, highlightSlot: pendingMod?.slot || null, activeSpeciesShield: journey.buffs.activeSpeciesShield || null })
+        : '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v45" draggable="false" alt="">';
       const floatingPieceHtml = pendingMod && !activeDrawer
         ? '<div class="hangar-floating-piece" id="hangar-floating-piece" data-floating-equip="' + pendingMod.id + '" title="' + t(pendingMod.name) + '">' +
             '<span class="hangar-floating-icon">' + iconHtml(pendingMod, "lg") + '</span>' +
@@ -1010,7 +1012,7 @@
       const pLabel = activePlanet.nameParams ? t(activePlanet.name, activePlanet.nameParams) : t(activePlanet.name);
       c.innerHTML =
         '<div class="hangar25d-shell" style="--ship-aura:' + (eqWeaponElem.color || "#38bdf8") + '">' +
-          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v44" draggable="false" alt="">' +
+          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v45" draggable="false" alt="">' +
           '<div class="hangar25d-vignette"></div>' +
           '<header class="hangar25d-top">' +
             '<div class="hangar25d-boss-pill">' +
@@ -1079,11 +1081,26 @@
         slotElemFilter = btn.dataset.elemTab;
         drawShip();
       });
-      c.querySelectorAll("[data-shield-info]").forEach(btn => btn.onclick = () => {
+      c.querySelectorAll("[data-shield-info]").forEach(btn => btn.onclick = (e) => {
+        e.stopPropagation();
         sfx("click");
         const sid = btn.dataset.shieldInfo;
         selectedShieldInfo = selectedShieldInfo === sid ? null : sid;
         drawShip();
+      });
+      c.querySelectorAll("[data-equip-shield]").forEach(btn => btn.onclick = () => {
+        const sid = btn.dataset.equipShield;
+        const meta = window.BOSS_SPECIES?.SPECIES_SHIELDS?.[sid];
+        if (!meta || journey.buffs.activeSpeciesShield === sid) return;
+        const cnt = journey.speciesShields?.[sid] || 0;
+        if (cnt <= 0) { sfx("click"); selectedShieldInfo = sid; drawShip(); return; }
+        const prev = journey.buffs.activeSpeciesShield;
+        if (prev) journey.speciesShields[prev] = Math.min(5, (journey.speciesShields[prev] || 0) + 1);
+        journey.speciesShields[sid] = cnt - 1;
+        journey.buffs.activeSpeciesShield = sid;
+        selectedShieldInfo = null;
+        prepFeedback = { key: "✅ 已佩戴「{name}」：下战开局护罩展开，专克物种免疫受克并挡 2 次禁锢！", params: { name: t(meta.name) } };
+        sfx("victory"); renderInventory(); saveGame(); drawShip();
       });
       c.querySelectorAll("[data-power-go]").forEach(btn => btn.onclick = () => {
         sfx("click");

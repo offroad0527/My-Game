@@ -87,7 +87,7 @@ let journey = {
   decorStock: { flowerbed: 0, sakura: 1 },
   yardPlacements: createDefaultPlacements(),
   cards: { shield: 1, overdrive: 1, repair: 1 },
-  mashupBadges: [], buffs: { rollBonus: 0, flameShield: false, glitchGuard: false, frostArmor: false, fruitPower: false, bossShieldBreak: 0, challengeShield: 0, firstStrikeCrit: false, overchargeAtk: 0, pendingLeap: 0, doubleLootOnce: false }
+  mashupBadges: [], buffs: { rollBonus: 0, flameShield: false, glitchGuard: false, frostArmor: false, fruitPower: false, bossShieldBreak: 0, challengeShield: 0, firstStrikeCrit: false, overchargeAtk: 0, pendingLeap: 0, doubleLootOnce: false, activeSpeciesShield: null }
 };
 let restView = null, forestView = null, regionView = null, mashupStage = null, salvageView = null, faultView = null, decorView = null, baseHubView = null;
 let remotePickerOpen = false;
@@ -249,6 +249,7 @@ function loadJourney() {
       journey.buffs.overchargeAtk = Number.isInteger(data.buffs.overchargeAtk) ? Math.max(0, data.buffs.overchargeAtk) : 0;
       journey.buffs.pendingLeap = Number.isInteger(data.buffs.pendingLeap) ? Math.max(0, data.buffs.pendingLeap) : 0;
       journey.buffs.doubleLootOnce = !!data.buffs.doubleLootOnce;
+      journey.buffs.activeSpeciesShield = ["vineBuffer", "seaInsulator", "runePurifier"].includes(data.buffs.activeSpeciesShield) ? data.buffs.activeSpeciesShield : null;
     }
     if (data.threat && typeof data.threat === "object") {
       const w = Number.isInteger(data.threat.wave) && data.threat.wave >= 1 ? data.threat.wave : 1;
@@ -1370,7 +1371,8 @@ if (previewMode) {
   document.querySelector(".hud-settings .hud-actions").append(previewPanelEl);
 }
 
-$("goal-select").onchange = event => { journey.goalId = event.target.value; renderGoal(); saveGame(); };
+const goalSel = $("goal-select");
+if (goalSel) goalSel.onchange = event => { journey.goalId = event.target.value; renderGoal(); saveGame(); };
 $("energy-button").onclick = () => { if (sdk?.isPaused?.() || isMoving) return; sfx("click"); sdk?.gameplayStop?.(); energyPanel(); $("energy-dialog").showModal(); tickJourney(); };
 $("close-energy").onclick = () => { sfx("click"); $("energy-dialog").close(); };
 $("finish-event").onclick = () => {

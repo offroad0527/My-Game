@@ -160,7 +160,7 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v44" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v45" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';
@@ -477,53 +477,86 @@
 
       if (tab === "codex") {
         let subTab = drawerEl.dataset.codexSubTab || "planets";
+        let selectedPid = Number(drawerEl.dataset.codexPid) || journey.activePlanetId || 1;
+        const PLANET_BGS = ["assets/planet-sakura-mountain.jpg", "assets/planet-azure-tide.jpg", "assets/planet-autumn-gear.jpg", "assets/planet-polar-frost.jpg"];
         const renderCodexDrawer = () => {
           const conqueredMap = journey.conqueredPlanets || {};
           const unlockedSet = new Set(journey.unlockedPlanets || [1]);
           const activePid = journey.activePlanetId || 1;
           const maxShowPid = Math.max(4, ...[...unlockedSet], activePid + 1);
-          const cardsHtml = [];
+          const speciesList = window.BOSS_SPECIES?.SPECIES_BOSSES || [];
+          const planetNodes = [];
+          const ptCoords = [];
           for (let pid = 1; pid <= maxShowPid; pid++) {
-            const pSpec = C.getPlanetSpec ? C.getPlanetSpec(pid) : { id: pid, name: "漂流樱云母星", floors: 15, emoji: "🌸", color: "#f472b6", desc: "", bonusDesc: "" };
-            const pName = pSpec.nameParams ? t(pSpec.name, pSpec.nameParams) : t(pSpec.name);
+            const pSpec = C.getPlanetSpec ? C.getPlanetSpec(pid) : { id: pid, name: "漂流樱云母星", floors: 15, season: 0, emoji: "🌸", color: "#f472b6", desc: "", bonusDesc: "" };
             const prog = journey.planetProgress?.[pid] || { highestFloor: 1, floorLevels: {}, clearedBossFloors: [] };
             const isConquered = !!conqueredMap[pid];
             const isUnlocked = unlockedSet.has(pid) || isConquered;
             const isActive = pid === activePid;
-            const goldCount = Object.values(prog.floorLevels || {}).filter((v) => v >= 3).length;
-            const clearedBoss = prog.clearedBossFloors || [];
-            const hasNormal = clearedBoss.some((f) => f % 5 === 0 && f % 15 !== 0);
-            const hasHard = clearedBoss.some((f) => f % 15 === 0 && f % 30 !== 0);
-            const hasExtreme = clearedBoss.some((f) => f % 30 === 0);
+            const bgArt = PLANET_BGS[((pSpec.season ?? (pid - 1)) % 4 + 4) % 4];
+            const u = maxShowPid > 1 ? (pid - 1) / (maxShowPid - 1) : 0.5;
+            const xPct = 13 + u * 74;
+            const yPct = 50 + Math.sin(pid * 1.45) * 23;
+            ptCoords.push({ xPct, yPct, unlocked: isUnlocked });
             const statusCls = isConquered ? "is-conquered" : isActive ? "is-active" : isUnlocked ? "is-open" : "is-locked";
-            let actionBtn = '<span class="perk-chip">🔒 ' + t("解放上一颗星球后解锁") + '</span>';
-            if (isActive) {
-              actionBtn = '<button type="button" class="item-choice" data-jump-planet="' + pid + '">🚀 ' + t("继续拓荒此星") + '</button>';
-            } else if (isConquered) {
-              actionBtn = '<button type="button" class="primary-button" data-jump-planet="' + pid + '">🔭 ' + t("传送回顾此星") + '</button>';
-            } else if (isUnlocked) {
-              actionBtn = '<button type="button" class="primary-button" data-jump-planet="' + pid + '">🛸 ' + t("启航登陆此星") + '</button>';
-            }
-            cardsHtml.push(
-              '<div class="planet-codex-card ' + statusCls + '">' +
-                '<div class="planet-codex-head">' +
-                  '<span class="planet-orb-badge" style="background:' + (pSpec.color || "#38bdf8") + '">' + pSpec.emoji + '</span>' +
-                  '<div><b>' + pName + ' · ' + t("共 {n} 关", { n: pSpec.floors }) + '</b>' +
-                    '<small>' + t(pSpec.desc) + '</small></div>' +
-                  '<span class="home-tier-badge">' + t(isConquered ? "已解放" : isActive ? "拓荒中" : isUnlocked ? "可启航" : "未解锁") + '</span>' +
-                '</div>' +
-                '<div class="perk-chip-row">' +
-                  '<span class="perk-chip">📍 ' + t("进度 {cur}/{max}", { cur: Math.min(prog.highestFloor || 1, pSpec.floors), max: pSpec.floors }) + '</span>' +
-                  '<span class="perk-chip">👑 ' + t("奇观 {n}", { n: goldCount }) + '</span>' +
-                  (hasNormal ? '<span class="perk-chip">🟢 ' + t("普通胜") + '</span>' : '') +
-                  (hasHard ? '<span class="perk-chip">🟠 ' + t("困难胜") + '</span>' : '') +
-                  (hasExtreme ? '<span class="perk-chip">🔴 ' + t("超难胜") + '</span>' : '') +
-                  '<span class="perk-chip">✨ ' + t(pSpec.bonusDesc) + (isConquered ? ' ✓' : '') + '</span>' +
-                '</div>' +
-                '<div style="margin-top:8px">' + actionBtn + '</div>' +
-              '</div>'
+            const pName = pSpec.nameParams ? t(pSpec.name, pSpec.nameParams) : t(pSpec.name);
+            planetNodes.push(
+              `<button type="button" class="galaxy-planet-node ${statusCls}${selectedPid === pid ? " is-selected" : ""}" data-select-planet="${pid}" style="left:${xPct.toFixed(1)}%;top:${yPct.toFixed(1)}%;--p-col:${pSpec.color || "#38bdf8"}">` +
+                `<span class="planet-ring"></span>` +
+                `<span class="planet-orb-art">${isUnlocked ? `<img src="${bgArt}?v=cg-v45" alt="">` : "🔒"}</span>` +
+                (isConquered ? `<em class="planet-badge-crown">👑</em>` : isActive ? `<em class="planet-orbit-ship">🚀</em>` : "") +
+                `<small>${pSpec.emoji} ${pName}</small>` +
+              `</button>`
             );
           }
+          const routePaths = ptCoords.slice(1).map((pt, idx) => {
+            const prev = ptCoords[idx];
+            const mx = (prev.xPct + pt.xPct) * 0.5;
+            const my = (prev.yPct + pt.yPct) * 0.5 - 8;
+            return `<path class="galaxy-warp-line${pt.unlocked ? " is-open" : ""}" d="M${prev.xPct} ${prev.yPct} Q${mx} ${my} ${pt.xPct} ${pt.yPct}"/>`;
+          }).join("");
+
+          const sp = C.getPlanetSpec ? C.getPlanetSpec(selectedPid) : { id: selectedPid, name: "漂流樱云母星", floors: 15, season: 0, emoji: "🌸", color: "#f472b6", desc: "", bonusDesc: "" };
+          const sName = sp.nameParams ? t(sp.name, sp.nameParams) : t(sp.name);
+          const sProg = journey.planetProgress?.[selectedPid] || { highestFloor: 1, floorLevels: {}, clearedBossFloors: [] };
+          const sConq = !!conqueredMap[selectedPid];
+          const sOpen = unlockedSet.has(selectedPid) || sConq;
+          const sActive = selectedPid === activePid;
+          const sCurFloor = Math.min(sProg.highestFloor || 1, sp.floors);
+          const sPct = Math.round((sCurFloor / Math.max(1, sp.floors)) * 100);
+          const sGold = Object.values(sProg.floorLevels || {}).filter((v) => v >= 3).length;
+          const sCleared = sProg.clearedBossFloors || [];
+          const sBg = PLANET_BGS[((sp.season ?? (selectedPid - 1)) % 4 + 4) % 4];
+          const bossSp = speciesList[(selectedPid - 1) % Math.max(1, speciesList.length)] || { sprite: "boss_gravity", name: "星陨岩石精怪" };
+          let sActionBtn = '<span class="perk-chip">🔒 ' + t("解放上一颗星球后解锁") + '</span>';
+          if (sActive) sActionBtn = '<button type="button" class="item-choice" data-jump-planet="' + selectedPid + '">🚀 ' + t("继续拓荒此星") + '</button>';
+          else if (sConq) sActionBtn = '<button type="button" class="primary-button" data-jump-planet="' + selectedPid + '">🔭 ' + t("传送回顾此星") + '</button>';
+          else if (sOpen) sActionBtn = '<button type="button" class="primary-button" data-jump-planet="' + selectedPid + '">🛸 ' + t("启航登陆此星") + '</button>';
+
+          const galaxyHtml =
+            `<div class="galaxy-chart-stage">` +
+              `<svg class="galaxy-warp-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${routePaths}</svg>` +
+              planetNodes.join("") +
+            `</div>` +
+            `<div class="galaxy-dossier-card" style="--p-col:${sp.color || "#38bdf8"}">` +
+              `<div class="galaxy-dossier-banner">` +
+                `<img class="galaxy-banner-art" src="${sBg}?v=cg-v45" alt="">` +
+                `<div class="galaxy-banner-scrim"></div>` +
+                `<img class="galaxy-boss-thumb" src="assets/shooter/${bossSp.sprite || "boss_gravity"}.png?v=cg-v45" alt="">` +
+                `<div class="galaxy-banner-copy"><b>${sp.emoji} ${sName} · ${t("共 {n} 关", { n: sp.floors })}</b><small>${t(sp.desc)}</small></div>` +
+                `<span class="home-tier-badge">${t(sConq ? "已解放" : sActive ? "拓荒中" : sOpen ? "可启航" : "未解锁")}</span>` +
+              `</div>` +
+              `<div class="galaxy-dossier-prog"><div class="galaxy-prog-track"><i style="width:${sPct}%"></i></div><span>📍 ${t("进度 {cur}/{max}", { cur: sCurFloor, max: sp.floors })}</span></div>` +
+              `<div class="perk-chip-row">` +
+                `<span class="perk-chip">👑 ${t("奇观 {n}", { n: sGold })}</span>` +
+                (sCleared.some((f) => f % 5 === 0 && f % 15 !== 0) ? `<span class="perk-chip">🟢 ${t("普通胜")}</span>` : "") +
+                (sCleared.some((f) => f % 15 === 0 && f % 30 !== 0) ? `<span class="perk-chip">🟠 ${t("困难胜")}</span>` : "") +
+                (sCleared.some((f) => f % 30 === 0) ? `<span class="perk-chip">🔴 ${t("超难胜")}</span>` : "") +
+                `<span class="perk-chip">✨ ${t(sp.bonusDesc)}${sConq ? " ✓" : ""}</span>` +
+              `</div>` +
+              `<div class="galaxy-dossier-actions">${sActionBtn}</div>` +
+            `</div>`;
+
           const M = window.MASHUP_DATA;
           const eggs = M?.easterEggs || [];
           const ownedBadges = journey.mashupBadges || [];
@@ -531,9 +564,13 @@
             const yes = ownedBadges.includes(e.id);
             const bItem = M?.baseItems?.find((x) => x.id === e.itemId);
             const aPart = M?.attrParts?.find((x) => x.id === e.partId);
+            const modMatch = (C.SHIP_MODULES || []).find((m) => m.mashupId === e.id);
+            const badgeIcon = yes && modMatch && window.SHIP_VISUALS?.renderModuleIcon
+              ? window.SHIP_VISUALS.renderModuleIcon(modMatch, "sm")
+              : (yes ? e.emoji : "❓");
             const combo = bItem && aPart ? (bItem.emoji + " " + t(bItem.name) + " + " + aPart.emoji + " " + t(aPart.name)) : "";
             return '<div class="badge-wall-card ' + (yes ? "is-unlocked" : "is-locked") + '">' +
-              '<div class="badge-wall-head"><span>' + (yes ? e.emoji : "❓") + '</span><b>' + t(yes ? e.badge : "神秘彩蛋勋章") + '</b></div>' +
+              '<div class="badge-wall-head"><span>' + badgeIcon + '</span><b>' + t(yes ? e.badge : "神秘彩蛋勋章") + '</b></div>' +
               '<small>' + (yes ? t(e.name) : t("在工坊混搭台尝试新组合解锁")) + '</small>' +
               (yes ? '<div class="badge-wall-recipe">' + combo + '</div><p>' + t(e.desc) + '</p>' : '<div class="badge-wall-recipe">🔒 ' + (bItem ? bItem.emoji + " " + t(bItem.name) + " + ?" : "?") + '</div>') +
             '</div>';
@@ -545,9 +582,17 @@
             '</div>' +
             (subTab === "badges"
               ? '<h3>🏅 ' + t("奇葩混搭彩蛋勋章墙") + '</h3><p class="progress-copy">' + t("在制造工坊「混搭」投入日常基底与异星核心，命中 9 组隐藏公式即可点亮限定勋章与神器！") + '</p><div class="badge-wall-grid">' + badgesHtml + '</div>'
-              : '<h3>🌌 ' + t("星球帝国 · 星球图鉴") + '</h3><p class="progress-copy">' + t("解放一颗星球的全部关底星舰即可收入图鉴并激活永久星系加成；点击任意已解锁星球可随时跳转或回顾。") + '</p><div class="planet-codex-list">' + cardsHtml.join("") + '</div>');
+              : '<h3>🌌 ' + t("全息银河星轨 · 星球图鉴") + '</h3><p class="progress-copy">' + t("点击星轨上的星球节点查看风景档案与镇守巨兽；解放星球激活永久星系加成。") + '</p>' + galaxyHtml);
 
           drawerEl.querySelector("#base-drawer-close").onclick = () => onCloseDrawer?.();
+          drawerEl.querySelectorAll("[data-select-planet]").forEach((btn) => {
+            btn.onclick = () => {
+              sfx("click");
+              selectedPid = Number(btn.dataset.selectPlanet);
+              drawerEl.dataset.codexPid = String(selectedPid);
+              renderCodexDrawer();
+            };
+          });
           drawerEl.querySelectorAll("[data-codex-sub]").forEach((btn) => {
             btn.onclick = () => {
               sfx("click");
@@ -593,7 +638,7 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v44" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v45" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';

@@ -221,27 +221,32 @@
   }
 
   function renderInventory(ctx) {
-    const { $, t, C, getJourney, getMaterials, getTools, getBag, saveGame, syncHomeRipeBadge } = ctx;
+    const { $, t, C, getJourney, getMaterials, saveGame, syncHomeRipeBadge } = ctx;
     const journey = getJourney();
     const materials = getMaterials();
-    const tools = getTools();
-    const bag = getBag();
     const shipPartsMeta = C.SHIP_PARTS_META;
     const el = $("inventory");
     if (el) {
       const shipChips = Object.entries(shipPartsMeta).map(([k, meta]) =>
         journey.shipParts[k] ? '<span class="material-chip">' + meta.emoji + " " + t(meta.name) + ' × ' + journey.shipParts[k] + '</span>' : ""
       ).join("");
+      const shieldChips = Object.values(window.BOSS_SPECIES?.SPECIES_SHIELDS || {}).map((s) => {
+        const cnt = journey.speciesShields?.[s.id] || 0;
+        const worn = journey.buffs?.activeSpeciesShield === s.id;
+        return (cnt > 0 || worn) ? '<span class="material-chip">' + s.emoji + ' ' + t(s.name) + (worn ? ' ✓' : ' ×' + cnt) + '</span>' : "";
+      }).join("");
+      const mashupCount = Object.values(journey.mashupStock?.base || {}).reduce((a, b) => a + (Number(b) || 0), 0)
+        + Object.values(journey.mashupStock?.attr || {}).reduce((a, b) => a + (Number(b) || 0), 0);
       const st = journey.starTech || { hpLv: 0, atkLv: 0 };
       const techLine = (st.hpLv || st.atkLv) ? '<div class="inventory-parts">⭐ ' + t("星核微调：+{hp} 耐久 · +{atk} 火力", { hp: (st.hpLv || 0) * 4, atk: (st.atkLv || 0) * 2 }) + '</div>' : "";
       el.innerHTML = Object.entries(materials).map(([n, v]) => '<span class="material-chip">' + t(n) + ' × ' + v + '</span>').join("") +
         shipChips +
-        '<div class="tool-inventory">🌀 ' + t("传送翼") + ' ×' + (journey.teleportTickets || 0) + '　🎲 ' + t("免费骰") + ' ×' + (journey.freeDiceRolls || 0) + '</div>' +
+        (shieldChips ? '<div class="inventory-parts">' + shieldChips + '</div>' : "") +
+        '<div class="tool-inventory">🌀 ' + t("传送翼") + ' ×' + (journey.teleportTickets || 0) + '　🎲 ' + t("免费骰") + ' ×' + (journey.freeDiceRolls || 0) + (mashupCount ? '　🧪 ×' + mashupCount : '') + '</div>' +
         techLine;
     }
     saveGame();
     syncHomeRipeBadge();
-    renderCodex(ctx);
   }
 
   function renderGoal(ctx) {
@@ -312,18 +317,12 @@
           '<div class="threat-head"><span class="chapter-pill">' + chLabel + '</span><span>' + elemIcon + '</span><b>' + diffIcon + t(boss.name) + ' · F' + bossFloor + '</b>' + (alienPartCount > 0 ? '<span class="alien-loot-pill" title="' + t("外星舰已缴获配件强化中，击退可夺回") + '">🛸+' + alienPartCount + '</span>' : '') + '<span class="threat-pwr ' + pwrCls + '">⚔️' + myPwr + '/' + bossPwr + '</span><span class="threat-steps">' + (floorsToBoss === 0 ? t("🎯 首领关") : t("差{n}层", { n: floorsToBoss })) + '</span></div>' +
           '<div class="threat-meter"><span style="width:' + pct + '%"></span></div>' +
         '</div>' +
-        '<button type="button" id="threat-fight-btn" class="threat-fight-btn">⚔️ ' + t(floorsToBoss === 0 ? "迎战" : "停机坪") + '</button>' +
       '</div>' +
       '<button type="button" id="island-hp-row" class="island-hp-row" title="' + t("点击进入星际基地总控台") + '">' +
         '<span class="island-hp-label">🏛️ Lv.' + (journey.homeLevel || 0) + ' ' + curHp + '/' + maxHp + '</span>' +
         '<span class="island-hp-track"><span class="island-hp-fill ' + hpCls + '" style="width:' + hpPct + '%"></span></span>' +
         (ripeCount > 0 ? '<span class="island-ripe-pill">🍎 ' + ripeCount + '</span>' : '<span class="island-hp-fix">🔧</span>') +
       '</button>';
-    $("threat-fight-btn").onclick = () => {
-      if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden) return;
-      sfx("click");
-      open("飞船工坊");
-    };
     $("island-hp-row").onclick = () => {
       if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden) return;
       sfx("click");
@@ -765,10 +764,12 @@
     const bossTag = spec.isBoss && bossTierObj
       ? ' <span class="boss-tier-pill is-' + bossTierObj.id + '">' + bossTierObj.icon + ' ' + t(bossTierObj.label) + '</span>'
       : '';
+    const flSp = (spec.combatMode === "skirmish" || spec.combatMode === "elite") ? C.getFloorEnemySpecies?.(spec.planetId, f) : null;
+    const spBadge = flSp ? ' · ' + flSp.elemIcon + t(flSp.elemName) + ' (⭐' + t("弱点：{weak}", { weak: t(C.ELEMENT_META?.[flSp.weak]?.name || "生物能") }) + ')' : '';
 
     tip.innerHTML = '<button class="tile-tip-close" aria-label="' + t("关闭说明") + '">×</button>' +
       '<b>' + spec.icon + ' ' + t("第 {floor} 层 · {kind}", { floor: f, kind: t(spec.kind) }) + '</b>' + bossTag +
-      '<small style="display:block;margin-top:2px;color:#475569">☁️ ' + t(spec.skyName) + ' · ' + t("区域：{zone}", { zone: t(spec.zone || "森林") }) + '</small>' +
+      '<small style="display:block;margin-top:2px;color:#475569">☁️ ' + t(spec.skyName) + ' · ' + t("区域：{zone}", { zone: t(spec.zone || "森林") }) + spBadge + '</small>' +
       '<p>' + bodyDesc + '</p>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' + actionBtns.join("") + '</div>' +
       (getPreviewMode() ? '<button class="item-choice" data-preview-tile="' + (f - 1) + '">' + t("进入此格试玩") + '</button>' : "");

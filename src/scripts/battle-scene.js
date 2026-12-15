@@ -21,12 +21,13 @@ import {
   pickSafeWarpPoint,
   fireBossStolenWeapon,
   drawBossStolenPods
-} from "./shooter-weapons.js?v=cg-v44";
+} from "./shooter-weapons.js?v=cg-v45";
 import {
   SPECIES_BOSSES,
   SPECIES_SHIELDS,
   SPECIES_SNARES,
   evaluateLoadoutRisk,
+  initBattleSpeciesShield,
   spawnSpeciesBossAttack,
   updateSpeciesHazards,
   clearSpeciesHazardsByGadget,
@@ -36,7 +37,7 @@ import {
   shakeBreakSnare,
   shieldBreakSnare,
   drawPlayerSnare
-} from "./boss-species.js?v=cg-v44";
+} from "./boss-species.js?v=cg-v45";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
@@ -104,18 +105,18 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
 
 function loadShooterSprites() {
   const manifest = {
-    player: "assets/shooter/player_ship.png?v=cg-v44",
-    drone: "assets/shooter/enemy_drone.png?v=cg-v44",
-    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v44",
-    boss_bio: "assets/shooter/boss_bio.png?v=cg-v44",
-    boss_magnetic: "assets/shooter/boss_magnetic.png?v=cg-v44",
-    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v44",
-    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v44",
-    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v44",
-    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v44",
-    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v44",
-    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v44",
-    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v44"
+    player: "assets/shooter/player_ship.png?v=cg-v45",
+    drone: "assets/shooter/enemy_drone.png?v=cg-v45",
+    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v45",
+    boss_bio: "assets/shooter/boss_bio.png?v=cg-v45",
+    boss_magnetic: "assets/shooter/boss_magnetic.png?v=cg-v45",
+    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v45",
+    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v45",
+    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v45",
+    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v45",
+    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v45",
+    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v45",
+    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v45"
   };
   const sprites = {};
   Object.entries(manifest).forEach(([key, src]) => {
@@ -165,6 +166,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   const flameShield = !!buffs?.flameShield;
   if (buffs?.flameShield) buffs.flameShield = false;
 
+  const activeSpeciesShield = buffs?.activeSpeciesShield || null;
+  if (buffs?.activeSpeciesShield) buffs.activeSpeciesShield = null;
   const HP_SCALE = 2.75;
   const SHIELD_SCALE = 2.3;
   const maxPlayerHp = Math.max(70, Math.round((hull.hp + bonusHp) * HP_SCALE * (shipDamaged ? 0.8 : 1)));
@@ -183,30 +186,14 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   const sprites = loadShooterSprites();
   const combatMode = enemy.combatMode || "boss";
   const skyTheme = PLANET_SKY_THEMES[enemy.planetId || 1] || PLANET_SKY_THEMES[1];
-  const spInfo = SPECIES_BOSSES.find((b) => b.type === enemy.type) || SPECIES_BOSSES[2];
-  const initRisk = evaluateLoadoutRisk(enemy.type, loadout, modules, speciesShields);
-  let startBannerText = t("⚠ 第一波护航敌机接近中 · 拖动战机闪避弹幕");
-  let initShieldAdj = startShield;
-  let initShieldReserve = Math.max(0, Number(speciesShields?.[initRisk.shieldMeta.id]) || 0);
-  let initShieldCharges = 0;
-  let initDebuff = null, initRateM = 1, initDmgM = 1, initGadBlocked = false, initSlow = 0;
-  if (initRisk.vulnerableSlots.length) {
-    if (initShieldReserve > 0) {
-      initShieldReserve--;
-      initShieldCharges = 2;
-      onConsumeShield?.(initRisk.shieldMeta.id);
-      startBannerText = "🛡️ " + t("已激活「{shield}」：免疫装备受克并可挡下 2 次首领禁锢！", { shield: t(initRisk.shieldMeta.name) });
-    } else {
-      startBannerText = "⚠️ " + t("警告：{trait}！部分装备威力受抑", { trait: t(spInfo.trait) });
-      if (enemy.type === "magnetic") { initDebuff = "magDisable"; initRateM = 0.72; initShieldAdj = Math.max(0, startShield - 18); }
-      else if (enemy.type === "gravity") { initDebuff = "cryoShatter"; initDmgM = 0.65; if (gadget?.type === "cryo") initGadBlocked = true; }
-      else if (enemy.type === "cryo") { initDebuff = "thermalFreeze"; initRateM = 0.65; if (gadget?.type === "thermal") initGadBlocked = true; }
-      else if (enemy.type === "thermal") initDebuff = "flameBurn";
-      else if (enemy.type === "bio") { initDebuff = "acidBurn"; initSlow = 2.0; }
-    }
-  } else if (initShieldReserve > 0) {
-    startBannerText = "🛡️ " + t("「{shield} ×{n}」待命中 · 命中首领大招时自动抵挡！", { shield: t(initRisk.shieldMeta.name), n: initShieldReserve });
-  }
+  const shInit = initBattleSpeciesShield({ enemyType: enemy.type, loadout, modules, speciesShields, activeSpeciesShield, onConsumeShield, startShield, gadget });
+  const { spInfo, initRisk } = shInit;
+  const maxPlayerShieldEff = maxPlayerShield + shInit.maxShieldBonus;
+  const startBannerText = shInit.banner;
+  const initShieldAdj = shInit.shieldAdj;
+  const initShieldReserve = shInit.shieldReserve;
+  const initShieldCharges = shInit.shieldCharges;
+  const initDebuff = shInit.debuff, initRateM = shInit.rateM, initDmgM = shInit.dmgM, initGadBlocked = shInit.gadBlocked, initSlow = shInit.slow;
 
   const hpFactor = combatMode === "elite" ? 14.0 : 23.5;
   const bossMaxHp = Math.max(460, Math.round(enemy.hp * hpFactor));
@@ -301,14 +288,14 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     gadgetFreeCharge: false,
     tempMashup, tempMashupCd: 2.2, enemyMines: [], enemyBoomerangs: [], playerWall: null, playerMines: [], playerBoomerangs: [],
     hazardPools: [], electricTethers: [], gravityRings: [], icicleLocks: [], lavaDrops: [], magPullLeft: 0,
-    shieldReserve: initShieldReserve, shieldCharges: initShieldCharges, shieldBlockFlash: 0, snare: null, snareCd: 0,
+    shieldReserve: initShieldReserve, shieldCharges: initShieldCharges, wornShieldColor: shInit.wornShieldColor, shieldBlockFlash: 0, snare: null, snareCd: 0,
     player: {
       x: 195,
       y: 640,
       hp: maxPlayerHp,
       maxHp: maxPlayerHp,
       shield: initShieldAdj,
-      maxShield: maxPlayerShield,
+      maxShield: maxPlayerShieldEff,
       energy: Math.min(45, 25 + Math.round(bonusEnergy * 0.4)),
       invulnLeft: 0.55,
       hitFlash: 0,
