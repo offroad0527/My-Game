@@ -74,7 +74,7 @@ loadingStop();
 const langButton = document.getElementById("lang-toggle");
 const sideDetails = [...document.querySelectorAll(".hud-settings, .hud-guide, .hud-inventory")];
 
-if (window.matchMedia("(min-width: 761px)").matches) {
+if (window.matchMedia("(min-width: 761px) and (min-height: 560px)").matches) {
   sideDetails.forEach((details) => { details.open = true; });
 }
 

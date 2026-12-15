@@ -1128,3 +1128,35 @@ body:has(.event-panel:not([hidden])) { overflow: hidden; }
   .hud-card[open] .guide-step b { font-size: 8px; }
   .hud-card[open] .guide-step small { display: block; font-size: 8px; }
 }
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .app-shell { padding: 0 6px 4px; }
+  .topbar { height: 34px; min-height: 34px; padding: 0 4px; gap: 6px; }
+  .brand { font-size: 12px; gap: 5px; }
+  .brand-icon { width: 20px; height: 20px; }
+  .top-note { display: none; }
+  .energy-button { height: 26px; padding: 0 8px; font-size: 11px; }
+  .game-stage { position: relative; display: block; height: auto; min-height: 0; padding: 0; }
+  .map-panel { position: absolute; inset: 0; }
+  .map-panel .board { width: 100%; height: 100%; min-height: 0; border-radius: 14px; }
+  .side-hud { position: absolute; top: 6px; max-height: calc(100% - 76px); width: 48px; overflow: visible; gap: 5px; z-index: 24; }
+  .hud-left { left: 6px; }
+  .hud-right { right: 6px; align-items: flex-end; }
+  .hud-card { width: 44px; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 12px #0c1b2d47; transition: width 160ms ease; }
+  .hud-card:not([open]) { min-height: 0; padding: 0; }
+  .hud-card > summary { width: 44px; min-height: 36px; justify-content: center; gap: 0; padding: 4px; font-size: 9px; }
+  .hud-icon { font-size: 17px; line-height: 1; }
+  .hud-label { display: none; }
+  .hud-stars { font-size: 8px !important; }
+  .hud-card[open] { width: min(210px, 34vw); max-height: calc(100svh - 90px); overflow-y: auto; }
+  .hud-right .hud-card[open] { margin-left: auto; }
+  .hud-card[open] > summary { width: 100%; min-height: 30px; justify-content: flex-start; gap: 6px; padding: 5px 8px; }
+  .hud-card[open] > summary .hud-label { display: inline; }
+  .hud-card[open] > summary .hud-stars { margin-left: auto; }
+  .hud-ship-button { width: 44px; min-height: 36px; padding: 4px; border: 1px solid #b9cbb8; border-radius: 10px; background: #eef3e5ed; box-shadow: 0 4px 12px #0c1b2d47; color: #315e49; justify-content: center; }
+  .hud-ship-button .hud-icon { font-size: 17px; }
+  .hud-ship-button .hud-label { display: none; }
+  .hud-actions { gap: 4px; padding: 5px; }
+  .hud-button, .hud-actions .hud-reset { width: 100%; min-height: auto; padding: 5px 6px; font-size: 9px; }
+  .event-panel:not([hidden]) { inset: 1vh 8px; max-height: 98vh; padding: 10px 12px; }
+}

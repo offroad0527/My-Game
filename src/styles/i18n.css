@@ -32,3 +32,22 @@ canvas,.island-3d-host,.island-webgl,.rest-3d{touch-action:none}
   .top-icon-button{max-width:80px;padding:0 7px;font-size:11px}
   .board-controls .primary-button{max-width:108px;padding:9px 8px;font-size:10px}
 }
+@media(max-height:540px) and (orientation:landscape){
+  .app-shell{padding-bottom:4px}
+  .topbar{gap:6px}
+  .top-icon-button{height:26px;min-width:26px;padding:0 7px;font-size:11px}
+  .game-stage{padding:0}
+  .side-hud{overflow:visible;width:48px}
+  .threat-bar{top:5px;left:58px;right:58px;width:auto;max-width:none;transform:none;padding:3px 8px;gap:2px}
+  .threat-head{font-size:9.5px;gap:4px}
+  .island-hp-row{padding:2px 6px;font-size:9px}
+  .board-dock{left:58px;right:58px;bottom:5px;width:auto;max-width:none;transform:none;gap:3px}
+  .tactical-cards{gap:4px;padding:0}
+  .tactical-card-btn{padding:2px 6px;font-size:9.5px;min-height:22px}
+  .board-controls{position:static;padding:4px 7px;gap:6px;border-radius:10px;font-size:10px}
+  .roll-copy #board-message{font-size:10.5px}
+  .roll-copy #dice-result{font-size:9px}
+  .tower-nav-btns{gap:4px}
+  .tower-nav-btn{width:26px;height:26px;font-size:12px;padding:0}
+  .board-controls .primary-button{padding:5px 10px;font-size:10.5px;max-width:none;white-space:nowrap;overflow:visible;text-overflow:clip;flex-shrink:0}
+}

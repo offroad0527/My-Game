@@ -4,7 +4,7 @@ const FALLBACK_LANG = 'en';
 const LANG_LABELS = { zh: '中文', en: 'EN' };
 
 const state = (globalThis.__I18N_STATE__ ||= {
-  currentLang: 'zh',
+  currentLang: 'en',
   dictionary: {},
   listeners: new Set(),
   initialized: false,
@@ -41,7 +41,7 @@ function saveLang(lang) {
 }
 
 function detectLang() {
-  return readQueryLang() || readSavedLang() || normalizeLang(navigator.language) || FALLBACK_LANG;
+  return readQueryLang() || readSavedLang() || FALLBACK_LANG;
 }
 
 async function loadDictionary(lang) {
