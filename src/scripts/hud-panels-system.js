@@ -139,86 +139,7 @@
     el.innerHTML = steps.map((x, i) => '<div class="guide-step ' + (x.done ? "is-done" : "") + '"><span>' + (x.done ? "✓" : (i + 1)) + '</span><div><b>' + t(x.title) + '</b><small>' + t(x.detail) + '</small></div></div>').join("");
   }
 
-  function renderCodex(ctx) {
-    const { $, t, sfx, D, C, getJourney, getBag, getDiscoveries, getShipUnlocked, getCodexTab, setCodexTab, formatCost } = ctx;
-    const tabs = $("codex-tabs");
-    const body = $("codex-content");
-    const count = $("codex-count");
-    if (!tabs || !body) return;
-    const journey = getJourney();
-    const bag = getBag();
-    const discoveries = getDiscoveries();
-    const shipUnlocked = getShipUnlocked();
-    const recipeCatalog = C.RECIPE_CATALOG;
-    const shipModules = C.SHIP_MODULES;
-    const codexTab = getCodexTab();
-    const parts = D.items.flatMap((x) => x.parts);
-    const partCount = parts.filter((p) => bag.some((q) => q.id === p.id)).length;
-    const mashupEggs = window.MASHUP_DATA?.easterEggs || [];
-    const conqueredCount = Object.keys(journey.conqueredPlanets || {}).length;
-    const unlockedCount = Math.max(1, (journey.unlockedPlanets || [1]).length);
-    const title = { works: "作品配方", parts: "零件收藏", modules: "飞船模块", badges: "彩蛋勋章", planets: "星球图鉴" };
-    const counts = {
-      works: discoveries.size + "/" + recipeCatalog.length,
-      parts: partCount + "/" + parts.length,
-      modules: shipUnlocked.size + "/" + shipModules.length,
-      badges: journey.mashupBadges.length + "/" + mashupEggs.length,
-      planets: conqueredCount + "/" + Math.max(4, unlockedCount)
-    };
-    if (count) count.textContent = Object.values(counts).join(" · ");
-    tabs.innerHTML = Object.keys(title).map((k) => '<button class="codex-tab ' + (codexTab === k ? "is-active" : "") + '" data-codex-tab="' + k + '">' + t(title[k]) + ' <small>' + counts[k] + '</small></button>').join("");
-    tabs.querySelectorAll("[data-codex-tab]").forEach((btn) => btn.onclick = () => {
-      ctx.sfx("click");
-      setCodexTab(btn.dataset.codexTab);
-      renderCodex(ctx);
-    });
-    if (codexTab === "planets") {
-      const unlockedSet = new Set(journey.unlockedPlanets || [1]);
-      const maxP = Math.max(4, ...unlockedSet);
-      const list = [];
-      for (let pid = 1; pid <= maxP; pid++) {
-        const pSpec = C.getPlanetSpec ? C.getPlanetSpec(pid) : { id: pid, name: "漂流樱云母星", floors: 15, emoji: "🌸", bonusDesc: "" };
-        const pName = pSpec.nameParams ? t(pSpec.name, pSpec.nameParams) : t(pSpec.name);
-        const done = !!journey.conqueredPlanets?.[pid];
-        const openP = unlockedSet.has(pid) || done;
-        const cur = journey.planetProgress?.[pid]?.highestFloor || 1;
-        list.push('<article class="codex-item ' + (done ? "is-found" : "") + '"><span class="codex-art">' + (openP ? pSpec.emoji : "🔒") + '</span><div><b>' + pName + ' (' + Math.min(cur, pSpec.floors) + '/' + pSpec.floors + ')</b><small>' + t(pSpec.bonusDesc || "") + '</small></div>' + (openP ? '<button type="button" class="item-choice" data-codex-planet="' + pid + '">' + t(pid === (journey.activePlanetId || 1) ? "当前" : "启航") + '</button>' : '<em>' + t("未解锁") + '</em>') + '</article>');
-      }
-      body.innerHTML = list.join("");
-      body.querySelectorAll("[data-codex-planet]").forEach((b) => {
-        b.onclick = () => {
-          ctx.sfx("click");
-          ctx.switchPlanet?.(Number(b.dataset.codexPlanet));
-        };
-      });
-    } else if (codexTab === "works") {
-      body.innerHTML = recipeCatalog.map((x) => {
-        const yes = discoveries.has(x.id);
-        return '<article class="codex-item ' + (yes ? "is-found" : "") + '"><span class="codex-art">' + (yes ? x.emoji : "🔒") + '</span><div><b>' + t(x.name) + '</b><small>' + (yes ? t(x.desc) : t("尚未发现 · 到工坊尝试零件配方")) + '</small></div><em>' + t(yes ? "已发现" : "未发现") + '</em></article>';
-      }).join("");
-    } else if (codexTab === "parts") {
-      body.innerHTML = parts.map((p) => {
-        const yes = bag.some((q) => q.id === p.id);
-        const source = p.id.startsWith("radio") ? "收音机物品关" : "台灯物品关";
-        return '<article class="codex-item ' + (yes ? "is-found" : "") + '"><span class="codex-art">' + (yes ? p.emoji : "🔒") + '</span><div><b>' + (yes ? t(p.name) : t("未收集零件")) + '</b><small>' + (yes ? t("已收入零件背包") : t("获取线索：{source} · 拆解收集", { source: t(source) })) + '</small></div><em>' + t(yes ? "已收集" : "未收集") + '</em></article>';
-      }).join("");
-    } else if (codexTab === "badges") {
-      body.innerHTML = mashupEggs.map((e) => {
-        const yes = journey.mashupBadges.includes(e.id);
-        const bItem = window.MASHUP_DATA?.baseItems?.find((x) => x.id === e.itemId);
-        const aPart = window.MASHUP_DATA?.attrParts?.find((x) => x.id === e.partId);
-        const combo = bItem && aPart ? (bItem.emoji + " " + t(bItem.name) + " + " + aPart.emoji + " " + t(aPart.name)) : "";
-        return '<article class="codex-item ' + (yes ? "is-found" : "") + '"><span class="codex-art">' + (yes ? e.emoji : "🔒") + '</span><div><b>' + t(yes ? e.badge : "神秘勋章") + '</b><small>' + (yes ? (t(e.name) + (combo ? " (" + combo + ")" : "") + " · " + t(e.desc)) : t("工坊混搭隐藏配方解锁")) + '</small></div><em>' + t(yes ? "已解锁" : "未解锁") + '</em></article>';
-      }).join("");
-    } else {
-      body.innerHTML = shipModules.map((m) => {
-        const yes = shipUnlocked.has(m.id);
-        const stat = m.hp ? t("耐久 {hp} · 护甲 {armor}", { hp: m.hp, armor: m.armor }) : m.speed ? t("机动 {speed}", { speed: m.speed }) : t("火力 {damage}", { damage: m.damage });
-        const cost = m.cost ? formatCost(m.cost) : t("初始模块");
-        return '<article class="codex-item ' + (yes ? "is-found" : "") + '"><span class="codex-art">' + (yes ? m.emoji : "🔒") + '</span><div><b>' + t(m.name) + '</b><small>' + stat + ' · ' + (yes ? t("已解锁") : t("{cost} · 飞船工坊制作", { cost })) + '</small></div><em>' + t(yes ? "已解锁" : "未解锁") + '</em></article>';
-      }).join("");
-    }
-  }
+  function renderCodex() {}
 
   function renderInventory(ctx) {
     const { $, t, C, getJourney, getMaterials, saveGame, syncHomeRipeBadge } = ctx;
@@ -249,31 +170,7 @@
     syncHomeRipeBadge();
   }
 
-  function renderGoal(ctx) {
-    const { $, t, C, getJourney, getShipUnlocked, getStars, getResName, getResCount } = ctx;
-    const journey = getJourney();
-    const homes = C.HOMES;
-    const shipModules = C.SHIP_MODULES;
-    const shipUnlocked = getShipUnlocked();
-    const stars = getStars();
-    const choices = [
-      ...(journey.homeLevel < homes.length - 1 ? [{ id: "home", name: t("升级家园：{name}", { name: t(homes[journey.homeLevel + 1].name) }), cost: homes[journey.homeLevel + 1].cost, stars: homes[journey.homeLevel + 1].stars, where: "小修的家" }] : []),
-      ...shipModules.filter((m) => m.cost && !shipUnlocked.has(m.id)).map((m) => ({ id: m.id, name: t("制作{name}", { name: t(m.name) }), cost: m.cost, stars: 0, where: "飞船工坊" }))
-    ];
-    const box = $("goal-progress");
-    const select = $("goal-select");
-    if (!box || !select) return;
-    if (!choices.some((x) => x.id === journey.goalId)) journey.goalId = choices[0]?.id || "";
-    const options = choices.map((x) => '<option value="' + x.id + '">' + x.name + '</option>').join("");
-    if (select.innerHTML !== options) { select.innerHTML = options; select.value = journey.goalId; }
-    if (select.value !== journey.goalId) select.value = journey.goalId;
-    const goal = choices.find((x) => x.id === journey.goalId);
-    const markup = goal
-      ? '<b>' + goal.name + '</b><small>' + t("到{where}完成", { where: t(goal.where) }) + '</small><div class="goal-needs">' + Object.entries(goal.cost).map(([name, count]) => '<span class="' + (getResCount(name) >= count ? "enough" : "missing") + '">' + t(getResName(name)) + ' ' + getResCount(name) + '/' + count + '</span>').join("") + (goal.stars ? '<span class="' + (stars >= goal.stars ? "enough" : "missing") + '">' + t("星币") + ' ' + stars + '/' + goal.stars + '</span>' : "") + '</div>'
-      : '<p>' + t("家园和飞船模块目标都已完成。") + '</p>';
-    if (box.innerHTML !== markup) box.innerHTML = markup;
-    select.disabled = !choices.length;
-  }
+  function renderGoal() {}
 
   function renderThreatBar(ctx) {
     const {
@@ -546,14 +443,12 @@
   function showIslandCrash(ctx) {
     const {
       $, t, sfx, sdk, getJourney, getMaterials, getStars, addStars,
-      getTileLevel, getWaveMaxSteps, getResName, grantAlienVictoryPart,
+      getWaveMaxSteps, getResName, grantAlienVictoryPart,
       renderInventory, board, tickJourney, saveGame, setActiveEventRefresh
     } = ctx;
     const journey = getJourney();
     const materials = getMaterials();
     const stars = getStars();
-    const upgradedFloors = Object.keys(journey.floorLevels || {}).map(Number).filter((f) => f >= 1 && getTileLevel(f) > 1);
-    const targetFloor = upgradedFloors.length ? upgradedFloors[Math.floor(Math.random() * upgradedFloors.length)] : 0;
     const oldHomeLv = journey.homeLevel || 0;
     const lostMats = {};
     Object.keys(materials).forEach((k) => {
@@ -588,11 +483,10 @@
         rescueResult = {
           rescued: true,
           titleKey: "🛡️ 紧急护盾抢救成功！",
-          bodyKey: "成功保住家园等级与已建地块，仅损耗一半基础建材，浮岛恢复至 55% 完好度！"
+          bodyKey: "成功保住家园等级，仅损耗一半基础建材，浮岛恢复至 55% 完好度！"
         };
       } else {
         if (journey.homeLevel > 0) journey.homeLevel--;
-        if (targetFloor > 0) journey.floorLevels[targetFloor] = Math.max(1, getTileLevel(targetFloor) - 1);
         Object.entries(lostMats).forEach(([k, v]) => {
           materials[k] = Math.max(0, materials[k] - v);
         });
@@ -602,7 +496,6 @@
         journey.threat.stepsLeft = getWaveMaxSteps(journey.threat.wave || 1);
         const lossDetails = [];
         if (oldHomeLv > 0) lossDetails.push(t("家园降级 Lv.{from}→Lv.{to}", { from: oldHomeLv, to: journey.homeLevel }));
-        if (targetFloor > 0) lossDetails.push(t("第 {floor} 层降级", { floor: targetFloor }));
         const matStr = Object.entries(lostMats).filter(([, v]) => v > 0).map(([k, v]) => t("{item} ×{count}", { item: t(k), count: v })).join("、");
         if (matStr) lossDetails.push(t("被掠夺 {items}", { items: matStr }));
         if (lostStars > 0) lossDetails.push(t("星币 -{n}", { n: lostStars }));
@@ -624,7 +517,6 @@
         $("event-description").textContent = t("长期放任围攻导致浮岛防线崩溃！可观看紧急补给广告保住家园等级，或承担降级与物资掠夺。");
         const previewItems = [
           oldHomeLv > 0 ? "<li>🏚️ " + t("家园建筑降级：Lv.{from} → Lv.{to}", { from: oldHomeLv, to: oldHomeLv - 1 }) + "</li>" : "",
-          targetFloor > 0 ? "<li>⬇️ " + t("随机云层降级：第 {floor} 层降至 Lv.{to}", { floor: targetFloor, to: getTileLevel(targetFloor) - 1 }) + "</li>" : "",
           Object.values(lostMats).some((v) => v > 0) || lostStars > 0
             ? "<li>💰 " + t("被掠夺 30% 基础材料与 {stars} 星币", { stars: lostStars }) + "</li>" : "",
           "<li>🛸 " + t("外星舰夺取 1 件飞船配件自我强化，后续需击退夺回！") + "</li>"

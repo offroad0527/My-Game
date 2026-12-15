@@ -1,4 +1,4 @@
-import { t, onLangChange } from "./i18n.js?v=cg-v46";
+import { t, onLangChange } from "./i18n.js?v=cg-v47";
 
 const MUTE_STORAGE_KEY = "disassemble_adventure_muted";
 
@@ -8,6 +8,7 @@ let unlocked = false;
 let initialized = false;
 let userMuted = readSavedMute();
 let tempMuted = false;
+let pageHidden = typeof document !== "undefined" ? !!document.hidden : false;
 
 function readSavedMute() {
   try {
@@ -26,7 +27,7 @@ function saveMute(muted) {
 }
 
 function effectiveMuted() {
-  return userMuted || tempMuted;
+  return userMuted || tempMuted || pageHidden;
 }
 
 function syncMasterGain() {
@@ -248,6 +249,23 @@ export function initAudio() {
 
   onLangChange(() => {
     updateMuteButtonUI();
+  });
+
+  const syncVisibilityAudio = () => {
+    pageHidden = !!document.hidden;
+    syncMasterGain();
+    if (!audioCtx) return;
+    if (pageHidden && audioCtx.state === "running") {
+      audioCtx.suspend().catch(() => {});
+    } else if (!pageHidden && unlocked && !effectiveMuted() && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+  };
+  document.addEventListener("visibilitychange", syncVisibilityAudio);
+  window.addEventListener("pagehide", () => {
+    pageHidden = true;
+    syncMasterGain();
+    if (audioCtx && audioCtx.state === "running") audioCtx.suspend().catch(() => {});
   });
 
   updateMuteButtonUI();

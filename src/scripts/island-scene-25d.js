@@ -1,6 +1,6 @@
 /* 2.5D illustrated floating-mountain diorama for Planets 1-4 with unified props & color revival. */
-import { t, onLangChange } from "./i18n.js?v=cg-v46";
-import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v46";
+import { t, onLangChange } from "./i18n.js?v=cg-v47";
+import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v47";
 
 const ART_WIDTH = 768;
 const ART_HEIGHT = 1376;
@@ -135,8 +135,8 @@ export function createSakura25DMap(container) {
   host.className = "island-25d-host";
   host.innerHTML =
     '<div class="island-25d-stage">' +
-      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v46" draggable="false" alt="">' +
-      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v46" draggable="false" alt="">' +
+      '<img class="island-25d-art is-dormant" src="assets/planet-sakura-mountain.jpg?v=cg-v47" draggable="false" alt="">' +
+      '<img class="island-25d-art is-vivid" src="assets/planet-sakura-mountain.jpg?v=cg-v47" draggable="false" alt="">' +
       '<canvas class="island-25d-fx"></canvas>' +
       '<div class="island-25d-nodes"></div>' +
       '<div class="map25d-popups"></div>' +
@@ -412,7 +412,7 @@ export function createSakura25DMap(container) {
       activeSeason = seasonNorm;
       activeCoords = buildMountainCoords(maxFloors, seasonNorm);
       host.className = `island-25d-host is-season-${seasonNorm}`;
-      const imgUrl = `${theme.bg}?v=cg-v46`;
+      const imgUrl = `${theme.bg}?v=cg-v47`;
       if (dormantArt && !dormantArt.src.endsWith(imgUrl)) dormantArt.src = imgUrl;
       if (vividArt && !vividArt.src.endsWith(imgUrl)) vividArt.src = imgUrl;
       floorPieces.forEach(({ btn }) => btn.remove());
@@ -884,3 +884,46 @@ export function createSakura25DMap(container) {
     }
   };
 }
+
+let standaloneView = null;
+let standalonePaused = false;
+
+window.ISLAND_MAP = Object.freeze({
+  stepDuration: 320,
+  render(container, opts = {}) {
+    if (!container) return;
+    container.classList.add("island-3d-host");
+    const nextPid = Math.max(1, Number(opts.planetId) || 1);
+    const nextMax = Math.max(5, Number(opts.maxFloors) || 15);
+    const seasonNorm = ((Number(opts.season) || 0) % 4 + 4) % 4;
+    const curFloor = Math.min(nextMax, Math.max(1, Number(opts.currentFloor) || 1));
+    const hiFloor = Math.min(nextMax, Math.max(1, Number(opts.highestFloor) || 1));
+    if (!standaloneView) standaloneView = createSakura25DMap(container);
+    standaloneView.setVisible(true);
+    standaloneView.setPaused(standalonePaused);
+    standaloneView.render(opts);
+    container.dataset.ready = "1";
+    container.dataset.planetId = String(nextPid);
+    container.dataset.position = String(curFloor);
+    container.dataset.highestFloor = String(hiFloor);
+    container.dataset.homeLevel = String(opts.homeLevel || 0);
+    container.dataset.season = String(seasonNorm);
+    container.dataset.threatWave = String(opts.threatWave || 1);
+    container.dataset.threatAlert = opts.threatAlert ? "1" : "0";
+  },
+  playEffect(kind) { standaloneView?.playEffect?.(kind); },
+  playFloorBurst(floorNum, text, color) { standaloneView?.playFloorBurst?.(floorNum, text, color); },
+  highlightTiles(indices) { standaloneView?.highlightTiles?.(indices); },
+  focusFloor(floorNum) { standaloneView?.focusFloor?.(floorNum); },
+  resetCamera() { standaloneView?.resetCamera?.(); },
+  toggleRotate() { return standaloneView ? standaloneView.toggleRotate() : false; },
+  setPaused(flag) {
+    standalonePaused = !!flag;
+    standaloneView?.setPaused?.(standalonePaused);
+  },
+  getDebugBounds() { return standaloneView ? standaloneView.getDebugBounds() : null; }
+});
+
+window.addEventListener("pagehide", () => {
+  standaloneView?.dispose?.();
+});

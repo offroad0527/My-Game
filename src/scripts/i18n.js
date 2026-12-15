@@ -49,7 +49,7 @@ async function loadDictionary(lang) {
     return {};
   }
   try {
-    const url = new URL(`../../locales/${lang}.json?v=cg-v46`, import.meta.url);
+    const url = new URL(`../../locales/${lang}.json?v=cg-v47`, import.meta.url);
     const response = await fetch(url);
     return response.ok ? await response.json() : {};
   } catch {
@@ -74,6 +74,10 @@ function applyStaticText() {
   document.querySelectorAll('[data-i18n-aria]').forEach((element) => {
     element.dataset.zhAria ??= element.getAttribute('aria-label');
     element.setAttribute('aria-label', t(element.dataset.zhAria));
+  });
+  document.querySelectorAll('[data-i18n-title]').forEach((element) => {
+    element.dataset.zhTitle ??= element.getAttribute('title');
+    element.setAttribute('title', t(element.dataset.zhTitle));
   });
   const langLabel = document.querySelector('#lang-label');
   if (langLabel) {

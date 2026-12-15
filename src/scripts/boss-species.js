@@ -1,4 +1,4 @@
-/* Five-Species Alien Boss Roster, Protective Shields, Counter-Hazard Risks, Signature Attacks & Shaped Projectiles (cg-v46). */
+/* Five-Species Alien Boss Roster, Protective Shields, Counter-Hazard Risks, Signature Attacks & Shaped Projectiles (cg-v47). */
 const t = (...a) => (window.t ? window.t(...a) : a[0]);
 
 export const SPECIES_BOSSES = [

@@ -1402,8 +1402,16 @@ if (journey.forestRun) showForest(true);
 else if (journey.restUntil) showRest();
 tickJourney(); setInterval(tickJourney, 1000);
 window.addEventListener("focus", tickJourney);
+let resumeGameplayOnVisible = false;
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) sdk?.gameplayStop?.();
+  if (document.hidden) {
+    const activeKind = !$("event-card").hidden ? $("event-card").dataset.kind : "";
+    resumeGameplayOnVisible = Boolean(activeKind && activeKind !== "悠闲格" && activeKind !== "家园");
+    sdk?.gameplayStop?.();
+  } else if (resumeGameplayOnVisible && !sdk?.isPaused?.() && !$("event-card").hidden) {
+    resumeGameplayOnVisible = false;
+    sdk?.gameplayStart?.();
+  }
   tickJourney();
 });
 sdk?.onPauseChange?.(paused => {

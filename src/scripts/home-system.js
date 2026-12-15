@@ -160,7 +160,7 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v46" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v47" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';
@@ -526,7 +526,7 @@
             planetNodes.push(
               `<button type="button" class="galaxy-planet-node ${statusCls}${selectedPid === pid ? " is-selected" : ""}" data-select-planet="${pid}" style="left:${xPct.toFixed(1)}%;top:${yPct.toFixed(1)}%;--p-col:${pSpec.color || "#38bdf8"}">` +
                 `<span class="planet-ring"></span>` +
-                `<span class="planet-orb-art">${isUnlocked ? `<img src="${bgArt}?v=cg-v46" alt="">` : "🔒"}</span>` +
+                `<span class="planet-orb-art">${isUnlocked ? `<img src="${bgArt}?v=cg-v47" alt="">` : "🔒"}</span>` +
                 (isConquered ? `<em class="planet-badge-crown">👑</em>` : isActive ? `<em class="planet-orbit-ship">🚀</em>` : "") +
                 `<small>${pSpec.emoji} ${pName}</small>` +
               `</button>`
@@ -574,8 +574,8 @@
             wonderInspectorHtml =
               `<div class="galaxy-wonder-inspector">` +
                 `<div class="wonder-inspector-frame">` +
-                  `<img class="wonder-ins-bg${scenicUnlocked ? "" : " is-locked"}" src="${wSpec.scenic.bg}?v=cg-v46" alt="">` +
-                  `<img class="wonder-ins-prop${scenicUnlocked ? "" : " is-locked"}" src="${wSpec.scenic.prop}?v=cg-v46" alt="">` +
+                  `<img class="wonder-ins-bg${scenicUnlocked ? "" : " is-locked"}" src="${wSpec.scenic.bg}?v=cg-v47" alt="">` +
+                  `<img class="wonder-ins-prop${scenicUnlocked ? "" : " is-locked"}" src="${wSpec.scenic.prop}?v=cg-v47" alt="">` +
                 `</div>` +
                 `<div class="wonder-inspector-copy">` +
                   `<div class="wonder-inspector-head"><b>🏞️ ${t(wSpec.scenic.name)}</b><span class="perk-chip">${scenicUnlocked ? "✅ " + t("已发现") : "🔒 " + t("到达此星解锁")}</span></div>` +
@@ -589,8 +589,8 @@
             wonderInspectorHtml =
               `<div class="galaxy-wonder-inspector">` +
                 `<div class="wonder-inspector-frame is-boss-frame">` +
-                  `<img class="wonder-ins-bg" src="${sBg}?v=cg-v46" alt="">` +
-                  `<img class="wonder-ins-boss${bossUnlocked ? "" : " is-silhouette"}" src="assets/shooter/${summitBoss.sprite || "boss_gravity"}.png?v=cg-v46" alt="">` +
+                  `<img class="wonder-ins-bg" src="${sBg}?v=cg-v47" alt="">` +
+                  `<img class="wonder-ins-boss${bossUnlocked ? "" : " is-silhouette"}" src="assets/shooter/${summitBoss.sprite || "boss_gravity"}.png?v=cg-v47" alt="">` +
                 `</div>` +
                 `<div class="wonder-inspector-copy">` +
                   `<div class="wonder-inspector-head"><b>👾 ${t(summitBoss.name)}</b><span class="perk-chip">${bossDefeated ? "🏆 " + t("已击破") : bossUnlocked ? "🔎 " + t("已交锋") : "🔒 " + t("待迎战")}</span></div>` +
@@ -617,15 +617,15 @@
             `<div class="galaxy-wonder-grid">` +
               `<button type="button" class="galaxy-wonder-card${scenicUnlocked ? "" : " is-locked"}${selectedWonderKey === "scenic" ? " is-selected" : ""}" data-wonder-card="scenic">` +
                 `<div class="galaxy-wonder-thumb">` +
-                  `<img class="gw-scenic-bg" src="${wSpec.scenic.bg}?v=cg-v46" alt="">` +
-                  `<img class="gw-scenic-prop" src="${wSpec.scenic.prop}?v=cg-v46" alt="">` +
+                  `<img class="gw-scenic-bg" src="${wSpec.scenic.bg}?v=cg-v47" alt="">` +
+                  `<img class="gw-scenic-prop" src="${wSpec.scenic.prop}?v=cg-v47" alt="">` +
                 `</div>` +
                 `<small>🏞️ ${t("奇特景观")}</small>` +
                 `<b>${t(wSpec.scenic.name)}</b>` +
               `</button>` +
               `<button type="button" class="galaxy-wonder-card${bossUnlocked ? "" : " is-locked"}${selectedWonderKey === "boss" ? " is-selected" : ""}" data-wonder-card="boss">` +
                 `<div class="galaxy-wonder-thumb is-boss-thumb">` +
-                  `<img class="gw-boss-img${bossUnlocked ? "" : " is-silhouette"}" src="assets/shooter/${summitBoss.sprite || "boss_gravity"}.png?v=cg-v46" alt="">` +
+                  `<img class="gw-boss-img${bossUnlocked ? "" : " is-silhouette"}" src="assets/shooter/${summitBoss.sprite || "boss_gravity"}.png?v=cg-v47" alt="">` +
                 `</div>` +
                 `<small>👾 ${t("镇守巨兽")}</small>` +
                 `<b>${t(summitBoss.name)}</b>` +
@@ -650,9 +650,9 @@
             `</div>` +
             `<div class="galaxy-dossier-card" style="--p-col:${sp.color || "#38bdf8"}">` +
               `<div class="galaxy-dossier-banner">` +
-                `<img class="galaxy-banner-art" src="${sBg}?v=cg-v46" alt="">` +
+                `<img class="galaxy-banner-art" src="${sBg}?v=cg-v47" alt="">` +
                 `<div class="galaxy-banner-scrim"></div>` +
-                `<img class="galaxy-boss-thumb" src="assets/shooter/${summitBoss.sprite || "boss_gravity"}.png?v=cg-v46" alt="">` +
+                `<img class="galaxy-boss-thumb" src="assets/shooter/${summitBoss.sprite || "boss_gravity"}.png?v=cg-v47" alt="">` +
                 `<div class="galaxy-banner-copy"><b>${sp.emoji} ${sName} · ${t("共 {n} 关", { n: sp.floors })}</b><small>${t(sp.desc)}</small></div>` +
                 `<span class="home-tier-badge">${t(sConq ? "已解放" : sActive ? "拓荒中" : sOpen ? "可启航" : "未解锁")}</span>` +
               `</div>` +
@@ -760,7 +760,7 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v46" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v47" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';

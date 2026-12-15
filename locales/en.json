@@ -2630,5 +2630,6 @@
   "探索未知深空星域的远征纪念：拆解离子炮与深空核心战利品。": "Deep-space expedition relic: Salvaged Plasma Cannon & core keepsake.",
   "已佩戴「{name}」：下战开局护罩展开，专克物种免疫受克并挡 2 次禁锢！": "Equipped \"{name}\": Opens battle shield, blocks matching weakness & 2 snares!",
   "🛡️ 已佩戴「{shield}」：+30护盾 · 免疫装备受克并挡下 2 次禁锢！": "🛡️ Wearing \"{shield}\": +30 Shield · Immune to counter & blocks 2 snares!",
-  "🛡️ 「{shield}」护罩已展开：+25护盾 · 可抵挡 1 次任意禁锢！": "🛡️ \"{shield}\" Shield active: +25 Shield · Blocks 1 any snare!"
+  "🛡️ 「{shield}」护罩已展开：+25护盾 · 可抵挡 1 次任意禁锢！": "🛡️ \"{shield}\" Shield active: +25 Shield · Blocks 1 any snare!",
+  "成功保住家园等级，仅损耗一半基础建材，浮岛恢复至 55% 完好度！": "Preserved Home level, lost only half the basic materials, and restored island to 55% integrity!"
 }

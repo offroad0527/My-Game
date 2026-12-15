@@ -1,5 +1,5 @@
 /**
- * Region Exploration Modules (cg-v46):
+ * Region Exploration Modules (cg-v47):
  * - mountCoast: fallback grid coast collector (kept for compatibility; active coast uses 2.5D coast-exploration.js)
  * - mountRuins: Fullscreen 2.5D 2-Act Ancient Star-Temple Adventure:
  *   Act 1 (Seal Gate): 5 coupled bronze cog gears + 3 glowing energy circuits + sliding stone sanctuary doors.
@@ -228,7 +228,7 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, re
   container.innerHTML =
     '<div class="scene3d-shell exp25d-shell ruins25d-wrap">' +
       '<div class="exp25d-stage" id="ruins-stage">' +
-        '<img class="exp25d-bg" id="ruins-bg" src="assets/explore/ruins-gate-bg.jpg?v=cg-v46" draggable="false" alt="">' +
+        '<img class="exp25d-bg" id="ruins-bg" src="assets/explore/ruins-gate-bg.jpg?v=cg-v47" draggable="false" alt="">' +
         '<div class="ruins25d-gate-layer" id="ruins-gate-layer">' +
           '<div class="ruins25d-portal-glow" id="ruins-portal-glow"></div>' +
           '<div class="ruins25d-door-mask"><div class="ruins25d-door is-left" id="ruins-door-l"></div><div class="ruins25d-door is-right" id="ruins-door-r"></div></div>' +
@@ -239,7 +239,7 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, re
         '<div class="ruins25d-chamber-layer" id="ruins-chamber-layer" hidden>' +
           '<div class="exp25d-entities" id="ruins-chamber-nodes"></div>' +
           '<div class="exp25d-entities ruins25d-guards" id="ruins-guards"></div>' +
-          '<div class="exp25d-explorer" id="ruins-player"><img src="assets/props/explorer.png?v=cg-v46" draggable="false" alt=""></div>' +
+          '<div class="exp25d-explorer" id="ruins-player"><img src="assets/props/explorer.png?v=cg-v47" draggable="false" alt=""></div>' +
         '</div>' +
         '<canvas class="exp25d-fx" id="ruins-fx"></canvas>' +
       '</div>' +
@@ -434,7 +434,7 @@ function mountRuins({ container, energy = 29, energyCap = 30, energyCost = 1, re
     phase = "chamber";
     gateLayer.hidden = true;
     chamberLayer.hidden = false;
-    bgEl.src = "assets/explore/ruins-chamber-bg.jpg?v=cg-v46";
+    bgEl.src = "assets/explore/ruins-chamber-bg.jpg?v=cg-v47";
     playerEl.style.left = "50%";
     playerEl.style.top = "82%";
     statusState = { key: "点击旋转 3 座「星光棱镜」将金光折射到圣坛！守卫闪🔵蓝核时可连点拆解！" };

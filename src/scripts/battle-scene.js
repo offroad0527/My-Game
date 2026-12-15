@@ -21,7 +21,7 @@ import {
   pickSafeWarpPoint,
   fireBossStolenWeapon,
   drawBossStolenPods
-} from "./shooter-weapons.js?v=cg-v46";
+} from "./shooter-weapons.js?v=cg-v47";
 import {
   SPECIES_BOSSES,
   SPECIES_SHIELDS,
@@ -37,7 +37,7 @@ import {
   shakeBreakSnare,
   shieldBreakSnare,
   drawPlayerSnare
-} from "./boss-species.js?v=cg-v46";
+} from "./boss-species.js?v=cg-v47";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
@@ -105,18 +105,18 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
 
 function loadShooterSprites() {
   const manifest = {
-    player: "assets/shooter/player_ship.png?v=cg-v46",
-    drone: "assets/shooter/enemy_drone.png?v=cg-v46",
-    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v46",
-    boss_bio: "assets/shooter/boss_bio.png?v=cg-v46",
-    boss_magnetic: "assets/shooter/boss_magnetic.png?v=cg-v46",
-    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v46",
-    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v46",
-    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v46",
-    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v46",
-    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v46",
-    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v46",
-    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v46"
+    player: "assets/shooter/player_ship.png?v=cg-v47",
+    drone: "assets/shooter/enemy_drone.png?v=cg-v47",
+    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v47",
+    boss_bio: "assets/shooter/boss_bio.png?v=cg-v47",
+    boss_magnetic: "assets/shooter/boss_magnetic.png?v=cg-v47",
+    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v47",
+    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v47",
+    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v47",
+    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v47",
+    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v47",
+    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v47",
+    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v47"
   };
   const sprites = {};
   Object.entries(manifest).forEach(([key, src]) => {
