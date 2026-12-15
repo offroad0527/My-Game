@@ -5,6 +5,8 @@ let initialized = false;
 let initPromise = null;
 let sdkHooked = false;
 let bootFinished = false;
+let loadingStarted = false;
+let loadingStopped = false;
 let gameplayActive = false;
 let paused = false;
 let adInFlight = false;
@@ -68,7 +70,16 @@ export async function initSdk() {
             notifyAccountChange();
           });
         }
-        if (bootFinished) loadingStop();
+        if (bootFinished) {
+          if (!loadingStarted) {
+            try { sdk.game?.loadingStart?.(); } catch {}
+            loadingStarted = true;
+          }
+          if (!loadingStopped) {
+            try { sdk.game?.loadingStop?.(); } catch {}
+            loadingStopped = true;
+          }
+        }
         return sdkMode;
       } catch (error) {
         console.warn("CrazyGames SDK init failed, falling back to mock:", error);
@@ -92,6 +103,8 @@ export async function initSdk() {
 }
 
 export function loadingStart() {
+  if (sdkMode !== "live" || loadingStarted || loadingStopped) return;
+  loadingStarted = true;
   try {
     getCrazyGamesSdk()?.game?.loadingStart?.();
   } catch (error) {
@@ -100,8 +113,17 @@ export function loadingStart() {
 }
 
 export function loadingStop() {
+  bootFinished = true;
+  if (loadingStopped) return;
+  loadingStopped = true;
   try {
-    getCrazyGamesSdk()?.game?.loadingStop?.();
+    if (sdkMode === "live") {
+      if (!loadingStarted) {
+        getCrazyGamesSdk()?.game?.loadingStart?.();
+        loadingStarted = true;
+      }
+      getCrazyGamesSdk()?.game?.loadingStop?.();
+    }
   } catch (error) {
     console.warn("loadingStop error:", error);
   }

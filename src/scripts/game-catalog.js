@@ -285,6 +285,12 @@
     if (f === planet.floors || f % 5 === 0) {
       kind = "星舰首领";
       zone = "遗迹";
+    } else if (planet.id === 1 && f === 1) {
+      kind = "森林关";
+      zone = "森林";
+    } else if (planet.id === 1 && f === 2) {
+      kind = "敌机巡逻";
+      zone = "森林";
     } else if (step === 1) {
       kind = "敌机巡逻";
     } else if (step === 2) {

@@ -26,7 +26,7 @@ const shipUnlocked = new Set(["hull-basic", "engine-basic", "weapon-basic"]);
 let shipLoadout = { 船体: "hull-basic", 引擎: "engine-basic", 武器: "weapon-basic", 外挂: null }, battleCount = 0;
 const previewMode = new URLSearchParams(location.search).get("preview") === "1";
 const SAVE_KEY = previewMode ? "拆拆奇遇试玩存档-v1" : "拆拆奇遇存档-v1";
-let guideRegions = new Set(), guideCraftedTool = false, guideUsedTool = false, isMoving = false, returnBaseTab = null;
+let guideRegions = new Set(), guideCraftedTool = false, guideUsedTool = false, isMoving = false, returnBaseTab = null, isResetting = false;
 const J = window.JOURNEY_RULES;
 const ORCHARD_CYCLE_MS = window.HOME_SYSTEM?.ORCHARD_CYCLE_MS || (10 * 60 * 1000);
 const getAlienPartBonus = () => {
@@ -142,7 +142,7 @@ function formatMissingItems(missingEntries, missingStars) {
   return list.join(t("、"));
 }
 function readSaveRaw() { return sdk?.loadCloudData ? sdk.loadCloudData(SAVE_KEY) : localStorage.getItem(SAVE_KEY); }
-function saveGame() { try { const r = JSON.stringify({ ...progressSnapshot(), journey }); sdk?.saveCloudData ? sdk.saveCloudData(SAVE_KEY, r) : localStorage.setItem(SAVE_KEY, r); } catch (e) {} }
+function saveGame() { if (isResetting) return; try { const r = JSON.stringify({ ...progressSnapshot(), journey }); sdk?.saveCloudData ? sdk.saveCloudData(SAVE_KEY, r) : localStorage.setItem(SAVE_KEY, r); } catch (e) {} }
 function loadGame() {
   try {
     const s = JSON.parse(readSaveRaw() || "null");
@@ -361,7 +361,7 @@ function loadJourney() {
     if (data.starTech && typeof data.starTech === "object") journey.starTech = { hpLv: Math.max(0, Number(data.starTech.hpLv) || 0), atkLv: Math.max(0, Number(data.starTech.atkLv) || 0) };
     if (data.exploreLevels && typeof data.exploreLevels === "object") ["森林", "海岸", "遗迹"].forEach((z) => { if (Number.isFinite(data.exploreLevels[z])) journey.exploreLevels[z] = Math.max(1, Math.min(3, Math.floor(data.exploreLevels[z]))); });
     if (data.conqueredPlanets && typeof data.conqueredPlanets === "object") journey.conqueredPlanets = { ...data.conqueredPlanets };
-    journey.shipDamaged = !!data.shipDamaged;
+    journey.shipDamaged = !!data.shipDamaged; journey.welcomeClaimed = !!data.welcomeClaimed;
     journey.tempMashup = data.tempMashup?.baseId ? data.tempMashup : null;
     if (data.pavilionClaims && typeof data.pavilionClaims === "object") journey.pavilionClaims = { ...data.pavilionClaims };
     if (Array.isArray(data.unlockedPlanets) && data.unlockedPlanets.length) {
@@ -819,7 +819,14 @@ function getSystemCtx() {
     getForestView: () => forestView, setForestView: (v) => { forestView = v; },
     getRegionView: () => regionView, setRegionView: (v) => { regionView = v; },
     getSalvageView: () => salvageView, setSalvageView: (v) => { salvageView = v; },
-    setFaultView: (v) => { faultView = v; }
+    setFaultView: (v) => { faultView = v; },
+    claimWelcomeGift: () => {
+      if (journey.welcomeClaimed) return;
+      journey.welcomeClaimed = true; stars += 12; materials.木料 += 4; materials.导线 += 3; materials.齿轮 += 3;
+      journey.cards.shield = Math.min(5, (journey.cards.shield || 0) + 1);
+      $("star-count").textContent = stars; sfx("victory"); renderInventory(); board(); saveGame();
+    },
+    performHardReset: () => { isResetting = true; sdk?.removeCloudData ? sdk.removeCloudData(SAVE_KEY) : localStorage.removeItem(SAVE_KEY); location.reload(); }
   };
 }
 
@@ -1431,6 +1438,7 @@ setDiceResult("{emoji} {sky} · 第 {highest}/{max} 关 · 首领第 {bossFloor}
 refreshDiscoveryText();
 if (journey.forestRun) showForest(true);
 else if (journey.restUntil) showRest();
+else if (!journey.welcomeClaimed && battleCount === 0 && Math.max(1, journey.highestFloor || 1) === 1 && !previewMode) window.HUD_PANELS?.showWelcomeGiftModal?.(getSystemCtx());
 tickJourney(); setInterval(tickJourney, 1000);
 window.addEventListener("focus", tickJourney);
 let resumeGameplayOnVisible = false;
@@ -1461,12 +1469,7 @@ sdk?.onPauseChange?.(paused => {
   tickJourney();
 });
 sdk?.onAccountChange?.(() => renderGuide());
-$("reset-button").onclick = () => {
-  if (confirm(t("确定清空本机保存的游戏进度吗？此操作无法撤销。"))) {
-    sdk?.removeCloudData ? sdk.removeCloudData(SAVE_KEY) : localStorage.removeItem(SAVE_KEY);
-    location.reload();
-  }
-};
+$("reset-button").onclick = () => { sfx("click"); window.HUD_PANELS?.showResetConfirmModal?.(getSystemCtx()); };
 window.addEventListener("pagehide", saveGame);
 
 window.I18N?.onLangChange(() => {

@@ -632,6 +632,7 @@
     let repairFeedback = null;
     let justInstalled = false;
     const card = $("event-card");
+    const pendingEncounterMode = openKind === "敌机巡逻" ? "skirmish" : openKind === "精英护航" ? "elite" : null;
 
     const closeHangar = () => {
       sfx("click");
@@ -752,7 +753,9 @@
         { slot: "武器", icon: "🔫", cls: "slot-weapon" },
         { slot: "外挂", icon: "🧪", cls: "slot-gadget" }
       ];
-      const boss = getCurrentBoss();
+      const activePlanet = ctx.getActivePlanet?.() || { id: 1, name: "漂流樱云母星", floors: 15 };
+      const activeF = ctx.getActiveFloorNum?.() || 0;
+      const boss = pendingEncounterMode ? buildEncounterConfig(pendingEncounterMode, activePlanet.id, Math.max(1, activeF)) : getCurrentBoss();
       const th = journey.threat;
       const perks = getHomePerks();
       const myPwr = getPlayerCombatPower();
@@ -858,13 +861,11 @@
         : "") +
         (stolenList.length ? '<div class="hangar-alien-alert">⚠️ ' + t("敌舰已挂载你被缴获的武器：{list}（战中反击 · 击败夺回）", { list: stolenNames }) + '</div>' : "");
 
-      const activePlanet = ctx.getActivePlanet?.() || { id: 1, name: "漂流樱云母星", floors: 15 };
       const pState = ctx.getPlanetState?.(activePlanet.id) || { highestFloor: journey.highestFloor || 1 };
-      const activeF = ctx.getActiveFloorNum?.() || 0;
       const activeFSpec = activeF > 0 ? ctx.getFloorSpec?.(activeF, activePlanet.id) : null;
       const bossFloor = boss.bossFloor || ctx.getNextBossFloorForPlanet?.(activePlanet.id) || 5;
       const floorsToBoss = Math.max(0, bossFloor - (pState.highestFloor || 1));
-      const canFightNow = floorsToBoss === 0 || (activeF > 0 && !!activeFSpec?.isBoss && activeF <= (pState.highestFloor || 1));
+      const canFightNow = !!pendingEncounterMode || floorsToBoss === 0 || (activeF > 0 && !!activeFSpec?.isBoss && activeF <= (pState.highestFloor || 1));
       const diffPill = '<span class="boss-tier-pill is-' + (boss.difficulty || "normal") + '">' + (boss.difficultyIcon || "🟢") + ' ' + t(boss.difficultyLabel || "普通星舰") + '</span>';
       const elemName = (k) => t(({ bio: "生物能", thermal: "热能", gravity: "引力", magnetic: "磁能", cryo: "冷凝" })[k] || "脉冲");
       const shieldCardCount = Math.max(0, journey.cards?.shield || 0);
@@ -1020,7 +1021,7 @@
                 '<b>' + (activePlanet.emoji || "🛸") + ' ' + pLabel + ' · F' + bossFloor + ' ' + t(boss.name) + '</b>' + diffPill +
                 '<button type="button" class="hangar-pwr-pill ' + (myPwr >= bossPwr ? "is-strong" : "is-warn") + '" data-hangar-drawer="power">⚔️ ' + myPwr + '/' + bossPwr + ' ⓘ</button>' +
               '</div>' +
-              '<small>' + (elemMeta[boss.type]?.icon || "🛸") + ' ' + elemName(boss.type) + ' · ⭐ ' + t("弱点：{weak}", { weak: elemName(boss.weak) }) + (risk?.species?.trait ? ' · ' + t(risk.species.trait) : '') + ' · ' + (floorsToBoss === 0 ? t("🎯 已抵近首领关") : t("距首领还差 {n} 层", { n: floorsToBoss })) + '</small>' +
+              '<small>' + (elemMeta[boss.type]?.icon || "🛸") + ' ' + elemName(boss.type) + ' · ⭐ ' + t("弱点：{weak}", { weak: elemName(boss.weak) }) + (risk?.species?.trait ? ' · ' + t(risk.species.trait) : '') + ' · ' + (pendingEncounterMode ? t("🎯 战前机库整备") : floorsToBoss === 0 ? t("🎯 已抵近首领关") : t("距首领还差 {n} 层", { n: floorsToBoss })) + '</small>' +
               ((() => {
                 if (!(window.HUD_PANELS?.getFeatureLocks?.(journey, ctx.getPreviewMode?.())?.base)) return '';
                 const wornMatch = !!(risk?.shieldMeta && journey.buffs.activeSpeciesShield === risk.shieldMeta.id);
@@ -1297,7 +1298,7 @@
         prepFeedback = { key: "✅ 已修复基地完好度至 {pct}%！", params: { pct: journey.islandIntegrity } };
         board(); saveGame(); drawShip();
       });
-      $("start-battle").onclick = () => { if (!canFightNow) return; sfx("click"); fight(); };
+      $("start-battle").onclick = () => { if (!canFightNow) return; sfx("click"); if (pendingEncounterMode) fightEncounter(pendingEncounterMode); else fight(); };
     }
 
     function fight() {
@@ -1460,14 +1461,6 @@
       if (inBattle) applyEventHeader();
       else drawShip();
     });
-    if (openKind === "敌机巡逻") {
-      fightEncounter("skirmish");
-      return;
-    }
-    if (openKind === "精英护航") {
-      fightEncounter("elite");
-      return;
-    }
     drawShip(); finish();
   }
 

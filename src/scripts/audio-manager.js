@@ -1,4 +1,4 @@
-import { t, onLangChange } from "./i18n.js?v=cg-v52";
+import { t, onLangChange } from "./i18n.js?v=cg-v53";
 
 const MUTE_STORAGE_KEY = "disassemble_adventure_muted";
 const BGM_STORAGE_KEY = "disassemble_adventure_bgm";
@@ -7,6 +7,8 @@ let audioCtx = null;
 let masterGain = null;
 let bgmGain = null;
 let bgmFilter = null;
+let bgmDelay = null;
+let bgmFeedback = null;
 let unlocked = false;
 let initialized = false;
 let userMuted = readSavedMute();
@@ -77,8 +79,16 @@ function ensureContext() {
       bgmFilter.frequency.value = 2100;
       bgmFilter.Q.value = 0.7;
       bgmGain = audioCtx.createGain();
-      bgmGain.gain.value = bgmEnabled ? 0.36 : 0;
+      bgmGain.gain.value = bgmEnabled ? 0.38 : 0;
+      bgmDelay = audioCtx.createDelay(0.6);
+      bgmDelay.delayTime.value = 0.24;
+      bgmFeedback = audioCtx.createGain();
+      bgmFeedback.gain.value = 0.22;
       bgmFilter.connect(bgmGain);
+      bgmFilter.connect(bgmDelay);
+      bgmDelay.connect(bgmFeedback);
+      bgmFeedback.connect(bgmDelay);
+      bgmDelay.connect(bgmGain);
       bgmGain.connect(masterGain);
     }
     if (audioCtx.state === "suspended") {
@@ -292,29 +302,29 @@ const BGM_THEMES = {
     leadGain: 0.12
   },
   battle: {
-    stepMs: 222,
-    filterFreq: 2500,
+    stepMs: 110,
+    filterFreq: 3100,
     chords: {
-      0: [52, 55, 59],
-      8: [48, 52, 55],
-      16: [50, 54, 57],
-      24: [47, 50, 54]
+      0: [52, 59, 64],
+      8: [48, 55, 60],
+      16: [50, 57, 62],
+      24: [47, 54, 59]
     },
     bass: {
       0: 40, 2: 52, 4: 40, 6: 52, 8: 36, 10: 48, 12: 36, 14: 48,
       16: 38, 18: 50, 20: 38, 22: 50, 24: 35, 26: 47, 28: 35, 30: 47
     },
     bassType: "sawtooth",
-    bassGain: 0.09,
+    bassGain: 0.105,
     lead: [
-      64, 67, 71, null, 74, 71, 67, null,
-      72, null, 71, 67, 64, null, 67, null,
-      66, 69, 74, null, 76, 74, 71, null,
-      71, null, 69, 66, 67, null, 71, null
+      64, 67, 71, 74, 76, null, 74, 71,
+      72, null, 71, 67, 64, 67, 71, null,
+      66, 69, 74, 76, 78, null, 74, 71,
+      71, null, 69, 66, 67, 71, 76, null
     ],
-    leadType: "triangle",
-    leadDur: 0.21,
-    leadGain: 0.15,
+    leadType: "sawtooth",
+    leadDur: 0.14,
+    leadGain: 0.11,
     drums: true
   }
 };
@@ -327,45 +337,59 @@ function bgmCanPlay() {
   return unlocked && bgmEnabled && !effectiveMuted() && audioCtx && audioCtx.state === "running" && bgmFilter;
 }
 
-function bgmPad(notes, dur = 1.9, gain = 0.042) {
+function bgmPad(notes, dur = 2.0, gain = 0.036) {
   if (!bgmCanPlay() || !notes?.length) return;
   try {
     const start = audioCtx.currentTime;
     const stop = start + dur;
     notes.forEach((m) => {
-      const osc = audioCtx.createOscillator();
-      const env = audioCtx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(midiToFreq(m), start);
-      env.gain.setValueAtTime(0.0001, start);
-      env.gain.linearRampToValueAtTime(gain, start + 0.18);
-      env.gain.exponentialRampToValueAtTime(0.0001, stop);
-      osc.connect(env);
-      env.connect(bgmFilter);
-      osc.start(start);
-      osc.stop(stop + 0.02);
+      const f = midiToFreq(m);
+      [-5, 5].forEach((detune) => {
+        const osc = audioCtx.createOscillator();
+        const env = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(f, start);
+        osc.detune.setValueAtTime(detune, start);
+        env.gain.setValueAtTime(0.0001, start);
+        env.gain.linearRampToValueAtTime(gain * 0.55, start + 0.22);
+        env.gain.exponentialRampToValueAtTime(0.0001, stop);
+        osc.connect(env);
+        env.connect(bgmFilter);
+        osc.start(start);
+        osc.stop(stop + 0.02);
+      });
     });
   } catch {
     return;
   }
 }
 
-function bgmLead(midi, dur = 0.32, gain = 0.14, type = "sine") {
+function bgmLead(midi, dur = 0.34, gain = 0.13, type = "sine") {
   if (!bgmCanPlay() || midi == null) return;
   try {
     const start = audioCtx.currentTime;
     const stop = start + dur;
+    const f = midiToFreq(midi);
     const osc = audioCtx.createOscillator();
+    const over = audioCtx.createOscillator();
     const env = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(midiToFreq(midi), start);
+    osc.type = type === "sine" ? "triangle" : type;
+    over.type = "sine";
+    osc.frequency.setValueAtTime(f, start);
+    over.frequency.setValueAtTime(f * 2, start);
+    const overGain = audioCtx.createGain();
+    overGain.gain.value = type === "sawtooth" ? 0.25 : 0.18;
     env.gain.setValueAtTime(0.0001, start);
-    env.gain.linearRampToValueAtTime(gain, start + 0.012);
+    env.gain.linearRampToValueAtTime(gain, start + 0.02);
     env.gain.exponentialRampToValueAtTime(0.0001, stop);
     osc.connect(env);
+    over.connect(overGain);
+    overGain.connect(env);
     env.connect(bgmFilter);
     osc.start(start);
+    over.start(start);
     osc.stop(stop + 0.02);
+    over.stop(stop + 0.02);
   } catch {
     return;
   }
@@ -400,15 +424,43 @@ function bgmDrum(kind) {
       const osc = audioCtx.createOscillator();
       const env = audioCtx.createGain();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(125, start);
+      osc.frequency.setValueAtTime(145, start);
       osc.frequency.exponentialRampToValueAtTime(42, start + 0.11);
       env.gain.setValueAtTime(0.001, start);
-      env.gain.linearRampToValueAtTime(0.18, start + 0.008);
+      env.gain.linearRampToValueAtTime(0.24, start + 0.006);
       env.gain.exponentialRampToValueAtTime(0.0001, start + 0.13);
       osc.connect(env);
       env.connect(bgmFilter);
       osc.start(start);
       osc.stop(start + 0.15);
+    } else if (kind === "snare") {
+      const len = Math.max(1, Math.floor(audioCtx.sampleRate * 0.11));
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.4);
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = 1850;
+      const env = audioCtx.createGain();
+      env.gain.setValueAtTime(0.14, start);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
+      src.connect(bp);
+      bp.connect(env);
+      env.connect(bgmFilter);
+      src.start(start);
+      const body = audioCtx.createOscillator();
+      const bEnv = audioCtx.createGain();
+      body.type = "triangle";
+      body.frequency.setValueAtTime(195, start);
+      body.frequency.exponentialRampToValueAtTime(110, start + 0.06);
+      bEnv.gain.setValueAtTime(0.12, start);
+      bEnv.gain.exponentialRampToValueAtTime(0.0001, start + 0.07);
+      body.connect(bEnv);
+      bEnv.connect(bgmFilter);
+      body.start(start);
+      body.stop(start + 0.08);
     } else {
       const len = Math.max(1, Math.floor(audioCtx.sampleRate * 0.028));
       const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
@@ -418,9 +470,9 @@ function bgmDrum(kind) {
       src.buffer = buf;
       const hp = audioCtx.createBiquadFilter();
       hp.type = "highpass";
-      hp.frequency.value = 5200;
+      hp.frequency.value = 5600;
       const env = audioCtx.createGain();
-      env.gain.setValueAtTime(0.05, start);
+      env.gain.setValueAtTime(0.045, start);
       env.gain.exponentialRampToValueAtTime(0.0001, start + 0.028);
       src.connect(hp);
       hp.connect(env);
@@ -441,14 +493,15 @@ function tickBgmStep() {
     try { bgmFilter.frequency.setTargetAtTime(theme.filterFreq, audioCtx.currentTime, 0.08); } catch {}
   }
   const chord = theme.chords[step];
-  if (chord) bgmPad(chord, (theme.stepMs * 7.4) / 1000, bgmScene === "battle" ? 0.032 : 0.042);
+  if (chord) bgmPad(chord, (theme.stepMs * 7.6) / 1000, bgmScene === "battle" ? 0.028 : 0.038);
   const bassNote = theme.bass?.[step];
-  if (bassNote != null) bgmBass(bassNote, (theme.stepMs * (bgmScene === "battle" ? 1.6 : 5.5)) / 1000, theme.bassGain || 0.11, theme.bassType || "triangle");
+  if (bassNote != null) bgmBass(bassNote, (theme.stepMs * (bgmScene === "battle" ? 1.7 : 5.5)) / 1000, theme.bassGain || 0.11, theme.bassType || "triangle");
   const leadNote = theme.lead?.[step];
   if (leadNote != null) bgmLead(leadNote, theme.leadDur, theme.leadGain, theme.leadType);
   if (theme.hatOff && step % 4 === 2) bgmDrum("hat");
   if (theme.drums) {
     if (step % 4 === 0 || step === 14 || step === 30) bgmDrum("kick");
+    if (step % 8 === 4) bgmDrum("snare");
     if (step % 2 === 1) bgmDrum("hat");
   }
 }

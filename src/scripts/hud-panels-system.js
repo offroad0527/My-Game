@@ -806,6 +806,55 @@
     renderModal();
   }
 
+  function showWelcomeGiftModal(ctx) {
+    document.getElementById("welcome-gift-modal")?.remove();
+    const wrap = document.createElement("div");
+    wrap.id = "welcome-gift-modal";
+    wrap.className = "cg-modal-backdrop";
+    wrap.innerHTML =
+      '<div class="cg-modal-card" role="dialog" aria-modal="true">' +
+        '<h3>🚀 ' + t("欢迎来到飞船工坊！") + '</h3>' +
+        '<p class="cg-modal-sub">' + t("外星舰队封锁了漂流浮岛！逐层攀登采集资源、在基地混搭克制武装，整备战机击退外星首领。") + '</p>' +
+        '<div class="cg-road-steps">' +
+          '<div><b>1. ' + t("第 1 关·森林启程") + '</b><small>' + t("先采集首批星核植物与基础材料，熟悉浮岛探索。") + '</small></div>' +
+          '<div><b>2. ' + t("第 2 关·停机坪整备与首战") + '</b><small>' + t("每次迎战前先在停机坪查看弱点与整备战机，再出击空战！") + '</small></div>' +
+          '<div><b>3. ' + t("第 3 关·解锁星际基地") + '</b><small>' + t("开放制造工坊与设施升级，混搭神器挑战每 5 层守门首领。") + '</small></div>' +
+        '</div>' +
+        '<div class="welcome-gift-box"><b>🎁 ' + t("新人首航补给礼包") + '</b><div class="welcome-gift-grid">' +
+          '<span class="welcome-gift-chip">✦ +12 ' + t("星币") + '</span>' +
+          '<span class="welcome-gift-chip">🪵 ' + t("木料") + ' ×4</span>' +
+          '<span class="welcome-gift-chip">🔌 ' + t("导线") + ' ×3</span>' +
+          '<span class="welcome-gift-chip">⚙️ ' + t("齿轮") + ' ×3</span>' +
+          '<span class="welcome-gift-chip">🛡️ ' + t("护盾卡") + ' ×1</span>' +
+        '</div></div>' +
+        '<button type="button" id="claim-welcome-gift" class="primary-button cg-modal-primary">🎁 ' + t("领取新人礼包 · 开启首航") + '</button>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    wrap.querySelector("#claim-welcome-gift").onclick = () => {
+      ctx.claimWelcomeGift?.();
+      wrap.remove();
+    };
+  }
+
+  function showResetConfirmModal(ctx) {
+    document.getElementById("reset-confirm-modal")?.remove();
+    const wrap = document.createElement("div");
+    wrap.id = "reset-confirm-modal";
+    wrap.className = "cg-modal-backdrop";
+    wrap.innerHTML =
+      '<div class="cg-modal-card is-danger" role="dialog" aria-modal="true">' +
+        '<h3>⚠️ ' + t("确认清空全部游戏进度？") + '</h3>' +
+        '<p class="cg-modal-sub">' + t("将清除本机与云端存档，所有已解锁关卡、装备与星币会重置为初始状态，此操作无法撤销。") + '</p>' +
+        '<div class="cg-modal-actions">' +
+          '<button type="button" id="reset-cancel-btn" class="item-choice">' + t("取消") + '</button>' +
+          '<button type="button" id="reset-confirm-btn" class="primary-button cg-btn-danger">' + t("确认重置") + '</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    wrap.querySelector("#reset-cancel-btn").onclick = () => { sfx("click"); wrap.remove(); };
+    wrap.querySelector("#reset-confirm-btn").onclick = () => { wrap.remove(); ctx.performHardReset?.(); };
+  }
+
   window.HUD_PANELS = Object.freeze({
     energyPanel,
     getFeatureLocks,
@@ -822,6 +871,8 @@
     renderTileUpgradeBar,
     renderTileTip,
     showPlanetConqueredModal,
-    openHiddenPavilion
+    openHiddenPavilion,
+    showWelcomeGiftModal,
+    showResetConfirmModal
   });
 })();

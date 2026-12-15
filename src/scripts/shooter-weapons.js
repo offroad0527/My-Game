@@ -355,11 +355,25 @@ export function drawSkyBackdrop(ctx, viewW, viewH, theme, state, starsFar, stars
     const imgW = viewW * 1.12;
     const imgH = Math.max(viewH, (imgW / bgImg.naturalWidth) * bgImg.naturalHeight);
     const dx = (viewW - imgW) * 0.5 - pShift * 0.55;
-    const scroll = (state.elapsed * 16) % imgH;
+    const cycle = imgH * 2;
+    const scroll = (state.elapsed * 16) % cycle;
     ctx.globalAlpha = 0.78;
-    // Draw vertically mirrored seamless loop
-    ctx.drawImage(bgImg, dx, scroll - imgH, imgW, imgH);
-    ctx.drawImage(bgImg, dx, scroll, imgW, imgH);
+    const drawTile = (yTop, flip) => {
+      if (yTop + imgH < -2 || yTop > viewH + 2) return;
+      ctx.save();
+      if (flip) {
+        ctx.translate(0, yTop + imgH);
+        ctx.scale(1, -1);
+        ctx.drawImage(bgImg, dx, 0, imgW, imgH);
+      } else {
+        ctx.drawImage(bgImg, dx, yTop, imgW, imgH);
+      }
+      ctx.restore();
+    };
+    drawTile(scroll - cycle, false);
+    drawTile(scroll - imgH, true);
+    drawTile(scroll, false);
+    drawTile(scroll + imgH, true);
     ctx.globalAlpha = 1;
     ctx.fillStyle = "rgba(4, 9, 20, 0.40)";
     ctx.fillRect(0, 0, viewW, viewH);

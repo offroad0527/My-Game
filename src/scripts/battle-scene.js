@@ -1,27 +1,11 @@
 /* 全屏竖版街机太空射击战斗场景：护航编队 + 多阶段星舰首领 + 实弹弹道与手势拖控。 */
 import {
-  PLANET_SKY_THEMES,
-  POWERUP_TYPES,
-  SHOOTER_ELEMENTS,
-  SHOOTER_COUNTERS,
-  WEAPON_PROFILES,
-  GADGET_PROFILES,
-  STEAL_PICKUP_META,
-  getElementMultiplier,
-  fireWeaponVolley,
-  spawnBossPattern,
-  spawnTacticalEnemy,
-  fireTempMashupAttack,
-  updateTacticalSystems,
-  drawTacticalSystems,
-  drawBattleMisc,
-  drawParticlesAndFloaters,
-  drawSkyBackdrop,
-  drawWarpPortals,
-  pickSafeWarpPoint,
-  fireBossStolenWeapon,
-  drawBossStolenPods
-} from "./shooter-weapons.js?v=cg-v48";
+  PLANET_SKY_THEMES, POWERUP_TYPES, SHOOTER_ELEMENTS, SHOOTER_COUNTERS,
+  WEAPON_PROFILES, GADGET_PROFILES, STEAL_PICKUP_META, getElementMultiplier,
+  fireWeaponVolley, spawnBossPattern, spawnTacticalEnemy, fireTempMashupAttack,
+  updateTacticalSystems, drawTacticalSystems, drawBattleMisc, drawParticlesAndFloaters,
+  drawSkyBackdrop, drawWarpPortals, pickSafeWarpPoint, fireBossStolenWeapon, drawBossStolenPods
+} from "./shooter-weapons.js?v=cg-v53";
 import {
   SPECIES_BOSSES,
   SPECIES_SHIELDS,
@@ -193,6 +177,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   const shInit = initBattleSpeciesShield({ enemyType: enemy.type, loadout, modules, speciesShields, activeSpeciesShield, onConsumeShield, startShield, gadget });
   const { spInfo, initRisk } = shInit;
   const maxPlayerShieldEff = maxPlayerShield + shInit.maxShieldBonus;
+  const isTouchUi = !!window.matchMedia?.("(pointer: coarse)")?.matches;
   const startBannerText = shInit.banner;
   const initShieldAdj = shInit.shieldAdj;
   const initShieldReserve = shInit.shieldReserve;
@@ -226,7 +211,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         '<button type="button" class="shooter-retreat-btn" id="shooter-retreat">' + t("撤退") + '</button>' +
       '</header>' +
       '<div class="shooter-banner" id="shooter-banner"></div>' +
-      (battleNumber <= 2 ? '<div class="shooter-ftue" id="shooter-ftue">👆 ' + t("拖动屏幕移动战机 · 自动射击 · 能量满点右下角放绝技") + '</div>' : "") +
+      (battleNumber <= 3 ? '<div class="shooter-ftue" id="shooter-ftue">' + (isTouchUi ? '👆 ' + t("拖动屏幕移动战机 · 自动射击 · 能量满点右下角放绝技") : '🖱️ ' + t("移动鼠标或 WASD 操控战机 · 自动射击 · 空格 [Space] 放绝技 · [1-4] 切武器")) + '</div>' : "") +
       '<div class="shooter-snare-alert" id="shooter-snare-alert" hidden>' +
         '<div class="snare-alert-title" id="snare-alert-title"></div><div class="snare-alert-sub" id="snare-alert-sub"></div>' +
         '<div class="snare-alert-actions"><button type="button" id="snare-tap-btn" class="snare-btn is-tap"></button><button type="button" id="snare-ult-btn" class="snare-btn is-ult" hidden></button><button type="button" id="snare-shield-btn" class="snare-btn is-shield" hidden></button></div>' +
@@ -335,7 +320,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     const rect = root.getBoundingClientRect();
     viewW = Math.max(300, rect.width || window.innerWidth || 390);
     viewH = Math.max(480, rect.height || window.innerHeight || 844);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, viewW > 900 ? 1.25 : 1.5);
     canvas.width = Math.round(viewW * dpr);
     canvas.height = Math.round(viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -543,16 +528,11 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   }
 
   function addExplosion(x, y, col = "#fb923c", count = 16, shock = true) {
-    if (shock) {
-      state.particles.push({ kind: "ring", x, y, r: 8, maxR: 54, col, age: 0, life: 0.36 });
-    }
+    if (state.particles.length > 120) state.particles.splice(0, state.particles.length - 96);
+    if (shock) state.particles.push({ kind: "ring", x, y, r: 8, maxR: 54, col, age: 0, life: 0.36 });
     for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = 55 + Math.random() * 195;
-      state.particles.push({
-        kind: "spark", x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-        r: 2 + Math.random() * 3.5, col, age: 0, life: 0.3 + Math.random() * 0.32
-      });
+      const a = Math.random() * Math.PI * 2, sp = 55 + Math.random() * 195;
+      state.particles.push({ kind: "spark", x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2 + Math.random() * 3.5, col, age: 0, life: 0.3 + Math.random() * 0.32 });
     }
   }
 
@@ -703,35 +683,35 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   }
 
   // Input handlers: 1-finger relative touch/mouse drag + keyboard
-  let activePointerId = null;
-  let lastPtrX = 0, lastPtrY = 0, ptrDownX = 0, ptrDownY = 0;
-  const keysDown = new Set();
-  const ftueEl = container.querySelector("#shooter-ftue");
+  let activePointerId = null, lastPtrX = 0, lastPtrY = 0, ptrDownX = 0, ptrDownY = 0, mouseGoal = null, mouseDist = 0, lastMousePt = null;
+  const keysDown = new Set(), ftueEl = container.querySelector("#shooter-ftue");
 
   function onPointerDown(e) {
-    if (ended || e.target.closest("button")) return;
-    activePointerId = e.pointerId;
-    lastPtrX = e.clientX;
-    lastPtrY = e.clientY;
-    ptrDownX = e.clientX;
-    ptrDownY = e.clientY;
+    if (ended || e.target.closest("button") || e.pointerType === "mouse") return;
+    activePointerId = e.pointerId; lastPtrX = e.clientX; lastPtrY = e.clientY; ptrDownX = e.clientX; ptrDownY = e.clientY;
     canvas.setPointerCapture?.(e.pointerId);
   }
   function onPointerMove(e) {
-    if (ended || e.pointerId !== activePointerId) return;
+    if (ended) return;
+    if (e.pointerType === "mouse") {
+      const rect = canvas.getBoundingClientRect();
+      mouseGoal = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      if (lastMousePt) mouseDist += Math.hypot(e.clientX - lastMousePt.x, e.clientY - lastMousePt.y);
+      lastMousePt = { x: e.clientX, y: e.clientY };
+      if (ftueEl && !ftueEl.hidden && mouseDist > 24) ftueEl.hidden = true;
+      return;
+    }
+    if (e.pointerId !== activePointerId) return;
     const sm = state.snare ? 0.34 : state.playerSlowLeft > 0 ? 0.68 : 1;
-    const dx = (e.clientX - lastPtrX) * 1.12 * sm;
-    const dy = (e.clientY - lastPtrY) * 1.12 * sm;
-    lastPtrX = e.clientX;
-    lastPtrY = e.clientY;
+    const dx = (e.clientX - lastPtrX) * 1.12 * sm, dy = (e.clientY - lastPtrY) * 1.12 * sm;
+    lastPtrX = e.clientX; lastPtrY = e.clientY;
     if (ftueEl && !ftueEl.hidden && Math.hypot(e.clientX - ptrDownX, e.clientY - ptrDownY) > 12) ftueEl.hidden = true;
     state.player.x = Math.max(26, Math.min(viewW - 26, state.player.x + dx));
     state.player.y = Math.max(106, Math.min(viewH - 138, state.player.y + dy));
     if (state.snare) shakeBreakSnare(state, dx, { hitPlayer, addExplosion, addFloater, sfx, onConsumeShield });
   }
-  function onPointerUp(e) {
-    if (e.pointerId === activePointerId) activePointerId = null;
-  }
+  function onPointerUp(e) { if (e.pointerId === activePointerId) activePointerId = null; }
+  function onPointerLeave() { mouseGoal = null; }
   function onKeyDown(e) {
     if (!active || ended) return;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault();
@@ -740,14 +720,13 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     const num = Number(e.key);
     if (num >= 1 && num <= unlockedWeapons.length) selectWeapon(unlockedWeapons[num - 1].id);
   }
-  function onKeyUp(e) {
-    keysDown.delete(e.key.toLowerCase());
-  }
+  function onKeyUp(e) { keysDown.delete(e.key.toLowerCase()); }
 
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerup", onPointerUp);
   canvas.addEventListener("pointercancel", onPointerUp);
+  canvas.addEventListener("pointerleave", onPointerLeave);
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
 
@@ -824,7 +803,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     ultBtn.disabled = !ready;
     ultBtn.classList.toggle("is-ready", !!ready);
     container.querySelector("#shooter-ult-cost").textContent =
-      (state.gadgetFreeCharge && gadget) ? t("免费绝技就绪") : p.energy >= 100 ? t("点击释放！") : `${Math.floor(p.energy)}/100 ⚡`;
+      (state.gadgetFreeCharge && gadget) ? t(isTouchUi ? "免费绝技就绪" : "免费就绪 [Space]") : p.energy >= 100 ? t(isTouchUi ? "点击释放！" : "空格[Space]释放") : `${Math.floor(p.energy)}/100 ⚡`;
 
     const bannerEl = container.querySelector("#shooter-banner");
     if (state.phaseBannerLeft > 0) {
@@ -878,11 +857,19 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     if (keysDown.has("arrowup") || keysDown.has("w")) ky -= 1;
     if (keysDown.has("arrowdown") || keysDown.has("s")) ky += 1;
     if (kx || ky) {
+      mouseGoal = null;
+      if (ftueEl && !ftueEl.hidden) ftueEl.hidden = true;
       const len = Math.hypot(kx, ky) || 1;
       const slowM = state.snare ? 0.34 : state.playerSlowLeft > 0 ? 0.62 : 1;
       p.x = Math.max(26, Math.min(viewW - 26, p.x + (kx / len) * p.speed * slowM * dt));
       p.y = Math.max(106, Math.min(viewH - 138, p.y + (ky / len) * p.speed * slowM * dt));
       if (state.snare && kx) shakeBreakSnare(state, kx * p.speed * slowM * dt, { hitPlayer, addExplosion, addFloater, sfx, onConsumeShield });
+    } else if (mouseGoal && !isTouchUi) {
+      const gx = Math.max(26, Math.min(viewW - 26, mouseGoal.x)), gy = Math.max(106, Math.min(viewH - 138, mouseGoal.y));
+      const k = (1 - Math.exp(-15 * dt)) * (state.snare ? 0.45 : state.playerSlowLeft > 0 ? 0.72 : 1);
+      const dx = (gx - p.x) * k, dy = (gy - p.y) * k;
+      p.x += dx; p.y += dy;
+      if (state.snare && Math.abs(dx) > 0.2) shakeBreakSnare(state, dx, { hitPlayer, addExplosion, addFloater, sfx, onConsumeShield });
     }
 
     // Parallax stars & clouds
@@ -1450,11 +1437,10 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     rafId = requestAnimationFrame(loop);
     const dt = Math.min(0.05, Math.max(0.001, (now - prevMs) / 1000));
     prevMs = now;
-    if (!ended && !window.SDK_MANAGER?.isPaused?.()) {
-      updateSim(dt);
-      renderHudDynamic();
-    }
-    drawFrame();
+    try {
+      if (!ended && !window.SDK_MANAGER?.isPaused?.()) { updateSim(dt); renderHudDynamic(); }
+      drawFrame();
+    } catch (err) { console.error("Battle frame error:", err); }
   }
 
   function exit() {
@@ -1466,6 +1452,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerup", onPointerUp);
     canvas.removeEventListener("pointercancel", onPointerUp);
+    canvas.removeEventListener("pointerleave", onPointerLeave);
     window.removeEventListener("keydown", onKeyDown);
     window.removeEventListener("keyup", onKeyUp);
     unsubscribeLang?.();

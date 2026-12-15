@@ -2657,5 +2657,22 @@
   "🔧 战机维修中心": "🔧 Ship Repair Bay",
   "战损会降低 20% 出战耐久，可消耗材料精修或直接免费应急整备恢复。": "Damage lowers combat HP by 20%. Repair with materials, ad, or free emergency patch.",
   "免费应急整备（恢复基础耐久）": "Free Emergency Patch (Restore Hull)",
-  "🛠️ 应急整备完成！战机已恢复可出战状态。": "🛠️ Emergency patch complete! Ship ready for flight."
+  "🛠️ 应急整备完成！战机已恢复可出战状态。": "🛠️ Emergency patch complete! Ship ready for flight.",
+  "🎯 战前机库整备": "🎯 Pre-Flight Hangar Prep",
+  "欢迎来到飞船工坊！": "Welcome to Flying Workshop!",
+  "外星舰队封锁了漂流浮岛！逐层攀登采集资源、在基地混搭克制武装，整备战机击退外星首领。": "Alien raiders have blockaded the floating island! Climb floors to gather resources, fuse countering weapons at your Base, and repel every sector Boss.",
+  "第 1 关·森林启程": "Floor 1 · Forest Gathering",
+  "先采集首批星核植物与基础材料，熟悉浮岛探索。": "Harvest star flora and starter materials to learn island exploration.",
+  "第 2 关·停机坪整备与首战": "Floor 2 · Hangar Prep & First Battle",
+  "每次迎战前先在停机坪查看弱点与整备战机，再出击空战！": "Inspect enemy weaknesses and equip your fighter in Hangar before every battle!",
+  "第 3 关·解锁星际基地": "Floor 3 · Unlock Star Base",
+  "开放制造工坊与设施升级，混搭神器挑战每 5 层守门首领。": "Unlock the Armory Forge and upgrades to craft artifacts for Boss battles every 5 floors.",
+  "新人首航补给礼包": "Starter Voyage Gift Pack",
+  "领取新人礼包 · 开启首航": "Claim Starter Gift · Launch Voyage",
+  "确认清空全部游戏进度？": "Reset All Game Progress?",
+  "将清除本机与云端存档，所有已解锁关卡、装备与星币会重置为初始状态，此操作无法撤销。": "This will erase both local and cloud save data, resetting floors, gear, and Stars. This action cannot be undone.",
+  "确认重置": "Reset Now",
+  "移动鼠标或 WASD 操控战机 · 自动射击 · 空格 [Space] 放绝技 · [1-4] 切武器": "Move mouse or WASD to steer · Auto-fire ON · [Space] Skill · [1-4] Weapon",
+  "免费就绪 [Space]": "Free [Space]",
+  "空格[Space]释放": "Press [Space]!"
 }
