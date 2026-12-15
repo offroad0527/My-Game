@@ -1,4 +1,4 @@
-html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{width:100%;height:100%;height:100dvh;min-height:0;max-height:100dvh;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 input,select,textarea{user-select:auto;-webkit-user-select:auto}
 canvas,.island-3d-host,.island-webgl,.rest-3d{touch-action:none}
 .app-shell{height:100%;overflow:hidden;display:flex;flex-direction:column;padding-bottom:12px}
@@ -33,10 +33,11 @@ canvas,.island-3d-host,.island-webgl,.rest-3d{touch-action:none}
   .board-controls .primary-button{max-width:108px;padding:9px 8px;font-size:10px}
 }
 @media(max-height:540px) and (orientation:landscape){
-  .app-shell{padding-bottom:4px}
+  .app-shell{padding:0 max(6px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));height:100%;height:100dvh;max-height:100dvh}
   .topbar{gap:6px}
   .top-icon-button{height:26px;min-width:26px;padding:0 7px;font-size:11px}
   .game-stage{padding:0}
+  .map-panel .board{max-width:none;width:100%;height:100%;min-height:0}
   .side-hud{overflow:visible;width:48px}
   .threat-bar{top:5px;left:58px;right:58px;width:auto;max-width:none;transform:none;padding:3px 8px;gap:2px}
   .threat-head{font-size:9.5px;gap:4px}
@@ -44,10 +45,55 @@ canvas,.island-3d-host,.island-webgl,.rest-3d{touch-action:none}
   .board-dock{left:58px;right:58px;bottom:5px;width:auto;max-width:none;transform:none;gap:3px}
   .tactical-cards{gap:4px;padding:0}
   .tactical-card-btn{padding:2px 6px;font-size:9.5px;min-height:22px}
-  .board-controls{position:static;padding:4px 7px;gap:6px;border-radius:10px;font-size:10px}
+  .board-dock .board-controls{position:static;min-height:36px;padding:3px 7px;gap:6px;border-radius:10px;font-size:10px}
   .roll-copy #board-message{font-size:10.5px}
   .roll-copy #dice-result{font-size:9px}
   .tower-nav-btns{gap:4px}
   .tower-nav-btn{width:26px;height:26px;font-size:12px;padding:0}
   .board-controls .primary-button{padding:5px 10px;font-size:10.5px;max-width:none;white-space:nowrap;overflow:visible;text-overflow:clip;flex-shrink:0}
+  .hangar25d-top{padding:max(4px,env(safe-area-inset-top)) 10px 3px}
+  .hangar25d-boss-pill{padding:4px 9px;gap:2px}
+  .hangar25d-boss-pill small{display:none}
+  .hangar25d-stage{min-height:0;width:min(100%,640px)}
+  .hangar25d-ship-center{gap:3px;margin-top:0}
+  .hangar25d-ship-img,.ship25d-rig{width:96px;height:96px}
+  .hangar25d-ship-aura{width:96px;height:96px}
+  .hangar25d-holo-pad{width:130px;height:38px}
+  .hangar25d-label{min-width:96px;max-width:145px;padding:4px 7px;gap:1px}
+  .hangar25d-label.slot-hull{left:10px;top:6%}
+  .hangar25d-label.slot-engine{right:10px;top:6%}
+  .hangar25d-label.slot-weapon{left:10px;bottom:6%}
+  .hangar25d-label.slot-gadget{right:10px;bottom:6%}
+  .hangar25d-dock{padding:4px 8px max(4px,env(safe-area-inset-bottom));gap:6px}
+  .hangar25d-dock-btn,.hangar25d-dock .primary-button{padding:6px 9px;font-size:10.5px}
+  .hangar25d-drawer{max-height:82dvh}
+  .hangar25d-popover{max-height:76dvh}
+  .base3d-top{top:max(4px,env(safe-area-inset-top));padding:5px 10px}
+  .base3d-dock{bottom:max(4px,env(safe-area-inset-bottom));padding:5px 8px}
+  .base3d-drawer{bottom:44px;max-height:calc(100dvh - 96px);padding:10px 12px}
+  .decor3d-top{top:max(4px,env(safe-area-inset-top));padding:5px 10px}
+  .decor3d-bottom{bottom:max(4px,env(safe-area-inset-bottom));padding:5px 8px}
+  .event-panel:not(.is-fullscreen-3d):not([hidden]){inset:4px 8px;max-height:calc(100dvh - 8px);padding:10px 12px}
+}
+@media(max-height:360px) and (orientation:landscape){
+  .topbar{height:28px;min-height:28px;gap:5px}
+  .brand{font-size:11px;gap:4px}
+  .brand-icon{width:18px;height:18px}
+  .energy-button{height:22px;padding:0 7px;font-size:10px}
+  .top-icon-button{height:22px;min-width:22px;padding:0 6px;font-size:10px}
+  .side-hud{top:4px;max-height:calc(100% - 44px);width:42px;gap:4px}
+  .hud-card,.hud-card>summary,.hud-ship-button{width:40px;min-height:30px}
+  .threat-bar{top:3px;left:50px;right:50px;padding:2px 7px;gap:1px;border-radius:10px}
+  .threat-meter{height:3px}
+  .island-hp-row{padding:1px 5px;font-size:8.5px}
+  .island-hp-track{height:4px}
+  .board-dock{left:50px;right:50px;bottom:3px;gap:2px}
+  .tactical-cards{gap:3px;justify-content:center}
+  .tactical-card-btn{flex:0 0 auto;padding:1px 6px;font-size:8.5px;min-height:19px}
+  .board-dock .board-controls{min-height:30px;padding:2px 6px;gap:5px}
+  .roll-copy #dice-result{display:none}
+  .tower-nav-btn{width:24px;height:24px;font-size:11px;border-radius:7px}
+  .board-controls .primary-button{padding:4px 9px;font-size:10px}
+  .hangar25d-ship-img,.ship25d-rig{width:76px;height:76px}
+  .hangar25d-status-pill{padding:2px 8px;font-size:9.5px}
 }
