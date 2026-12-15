@@ -293,10 +293,11 @@
     const ripeCount = (journey.garden?.plots || []).filter((p) => now - p.plantedAt >= (p.cycleMs || orchardCycle)).length;
     const alienPartCount = (th.alienParts || []).length;
     const lang = window.I18N?.getLang?.() || "zh";
-    const sig = `${lang}|${planet.id}|${th.wave}|${th.stepsLeft}|${th.maxSteps}|${th.alertActive ? 1 : 0}|${myPwr}|${bossPwr}|${curHp}|${maxHp}|${journey.homeLevel}|${highestFloor}|${bossFloor}|${ripeCount}|${alienPartCount}`;
+    const floorsToBoss = Math.max(0, bossFloor - highestFloor);
+    const sig = `${lang}|${planet.id}|${th.wave}|${floorsToBoss}|${myPwr}|${bossPwr}|${curHp}|${maxHp}|${journey.homeLevel}|${highestFloor}|${bossFloor}|${ripeCount}|${alienPartCount}`;
     if (sig === lastThreatRenderSig) return;
     lastThreatRenderSig = sig;
-    const ratio = th.alertActive ? 1 : Math.max(0, Math.min(1, (th.maxSteps - th.stepsLeft) / Math.max(1, th.maxSteps)));
+    const ratio = Math.max(0.08, Math.min(1, (5 - floorsToBoss) / 5));
     const pct = Math.round(ratio * 100);
     const elemIcon = { bio: "🌱", thermal: "🔥", gravity: "🪨", magnetic: "🧲", cryo: "❄️" }[boss.type] || "🛸";
     const pwrCls = myPwr >= bossPwr ? "is-strong" : "is-warn";
@@ -304,14 +305,14 @@
     const pName = planet.nameParams ? t(planet.name, planet.nameParams) : t(planet.name);
     const chLabel = '<span class="chapter-name">' + planet.emoji + " " + pName + '</span><span class="chapter-floor">' + highestFloor + "/" + planet.floors + '</span>';
     const diffIcon = boss.difficultyIcon || "🟢";
-    bar.classList.toggle("is-alert", !!th.alertActive);
+    bar.classList.toggle("is-alert", floorsToBoss === 0);
     bar.innerHTML =
       '<div class="threat-top">' +
         '<div class="threat-info">' +
-          '<div class="threat-head"><span class="chapter-pill">' + chLabel + '</span><span>' + elemIcon + '</span><b>' + diffIcon + t(boss.name) + ' · F' + bossFloor + '</b>' + (alienPartCount > 0 ? '<span class="alien-loot-pill" title="' + t("外星舰已缴获配件强化中，击退可夺回") + '">🛸+' + alienPartCount + '</span>' : '') + '<span class="threat-pwr ' + pwrCls + '">⚔️' + myPwr + '/' + bossPwr + '</span><span class="threat-steps">' + (th.alertActive ? t("🚨 围攻!") : t("剩{steps}步", { steps: th.stepsLeft })) + '</span></div>' +
+          '<div class="threat-head"><span class="chapter-pill">' + chLabel + '</span><span>' + elemIcon + '</span><b>' + diffIcon + t(boss.name) + ' · F' + bossFloor + '</b>' + (alienPartCount > 0 ? '<span class="alien-loot-pill" title="' + t("外星舰已缴获配件强化中，击退可夺回") + '">🛸+' + alienPartCount + '</span>' : '') + '<span class="threat-pwr ' + pwrCls + '">⚔️' + myPwr + '/' + bossPwr + '</span><span class="threat-steps">' + (floorsToBoss === 0 ? t("🎯 首领关") : t("差{n}层", { n: floorsToBoss })) + '</span></div>' +
           '<div class="threat-meter"><span style="width:' + pct + '%"></span></div>' +
         '</div>' +
-        '<button type="button" id="threat-fight-btn" class="threat-fight-btn">⚔️ ' + t(th.alertActive ? "迎战" : "停机坪") + '</button>' +
+        '<button type="button" id="threat-fight-btn" class="threat-fight-btn">⚔️ ' + t(floorsToBoss === 0 ? "迎战" : "停机坪") + '</button>' +
       '</div>' +
       '<button type="button" id="island-hp-row" class="island-hp-row" title="' + t("点击进入星际基地总控台") + '">' +
         '<span class="island-hp-label">🏛️ Lv.' + (journey.homeLevel || 0) + ' ' + curHp + '/' + maxHp + '</span>' +

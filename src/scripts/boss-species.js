@@ -1,4 +1,4 @@
-/* Five-Species Alien Boss Roster, Protective Shields, Counter-Hazard Risks, Signature Attacks & Shaped Projectiles (cg-v43). */
+/* Five-Species Alien Boss Roster, Protective Shields, Counter-Hazard Risks, Signature Attacks & Shaped Projectiles (cg-v44). */
 const t = (...a) => (window.t ? window.t(...a) : a[0]);
 
 export const SPECIES_BOSSES = [
@@ -70,7 +70,7 @@ export const SPECIES_SNARES = {
   thermal: { title: "糟糕！被熔岩火环引燃！", breakVerb: "扑灭烈焰", color: "#f97316", dot: 9, maxHits: 4 }
 };
 
-export function triggerSpeciesSnare(bossType, state, api) {
+export function triggerSpeciesSnare(bossType, state, api, isLight = false) {
   const sp = SPECIES_BOSSES.find((b) => b.type === bossType) || SPECIES_BOSSES[0];
   const shieldMeta = SPECIES_SHIELDS[sp.shieldKey] || SPECIES_SHIELDS.vineBuffer;
   const sn = SPECIES_SNARES[bossType] || SPECIES_SNARES.bio;
@@ -96,7 +96,8 @@ export function triggerSpeciesSnare(bossType, state, api) {
     state.phaseBannerLeft = 2.4;
     return false;
   }
-  state.snare = { type: bossType, hp: sn.maxHits, maxHp: sn.maxHits, life: 5.5, tickCd: 0.75, shakeAccum: 0, lastDir: 0 };
+  const hits = isLight ? 3 : sn.maxHits;
+  state.snare = { type: bossType, hp: hits, maxHp: hits, life: isLight ? 4.2 : 5.5, tickCd: 0.75, shakeAccum: 0, lastDir: 0 };
   api?.sfx?.("error");
   api?.addFloater?.(p.x, p.y - 36, "⚠️ " + t(sn.title), sn.color);
   return true;
@@ -158,9 +159,10 @@ export function spawnSpeciesBossAttack(boss, state, patternIdx, viewW, viewH, ap
   const speed = (196 + Math.min(80, (boss.wave || 1) * 12)) * tierMult;
   const dmg = Math.min(30, Math.max(14, boss.bulletDamage || 18));
   const mode = patternIdx % 3;
+  const isElite = boss.combatMode === "elite";
   if (mode === 1 && state.elapsed > 4.8 && (state.snareCd || 0) <= 0 && !state.snare) {
-    state.snareCd = 8.5;
-    triggerSpeciesSnare(boss.type, state, api);
+    state.snareCd = isElite ? 13 : 8.5;
+    triggerSpeciesSnare(boss.type, state, api, isElite);
   }
 
   if (boss.type === "bio") {
@@ -403,21 +405,6 @@ export function clearSpeciesHazardsByGadget(skill, bossType, state, { addFloater
 }
 
 export function drawSpeciesHazards(ctx, state, elapsed) {
-  if (state.snareCd > 0) state.snareCd = Math.max(0, state.snareCd - dt * foeTimeScale);
-  if (state.shieldBlockFlash > 0) state.shieldBlockFlash = Math.max(0, state.shieldBlockFlash - dt);
-  if (state.snare) {
-    const sn = state.snare;
-    const meta = SPECIES_SNARES[sn.type] || SPECIES_SNARES.bio;
-    sn.life -= dt * foeTimeScale;
-    sn.tickCd -= dt;
-    if (sn.tickCd <= 0) {
-      sn.tickCd = 0.95;
-      hitPlayer(meta.dot);
-      addFloater(p.x, p.y - 26, `-${meta.dot}`, meta.color);
-    }
-    if (sn.life <= 0) state.snare = null;
-  }
-
   if (state.magPullLeft > 0 && state.boss) {
     ctx.save();
     ctx.strokeStyle = `rgba(56, 189, 248, ${(0.25 + 0.25 * Math.sin(elapsed * 16)).toFixed(2)})`;

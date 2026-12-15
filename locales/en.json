@@ -2545,5 +2545,16 @@
   "寒霜侦察队": "Frost Recon",
   "极寒冰刃编队": "Glacier Blade Wing",
   "熔岩先锋": "Magma Vanguard",
-  "烈焰爆裂编队": "Inferno Burst Wing"
+  "烈焰爆裂编队": "Inferno Burst Wing",
+  "被缴": "Seized",
+  "重制新枪": "Recraft Gun",
+  "消耗材料重制": "Recraft w/ Mats",
+  "击败首领免费夺回，或直接重制新枪": "Defeat Boss to reclaim free, or recraft a new one",
+  "🎯 已抵近首领关": "🎯 At Boss Gate",
+  "距首领还差 {n} 层": "{n} floors to Boss",
+  "🎯 首领关": "🎯 Boss Gate",
+  "差{n}层": "{n} to Boss",
+  "下战开局 +15 护盾 · 战败基地减伤 70% · 免疫故障": "Next battle: +15 Shield · -70% base dmg on defeat · Fault immune",
+  "用不交叉的同色导线连通所有电路，即可修复浮岛 +10% 并领星币奖励！": "Connect matching terminals without crossing wires to restore +10% island integrity & earn Stars!",
+  "外星突袭造成浮岛完好度降至 {pct}%！回停机坪修复或改船再战！": "Raid dropped island integrity to {pct}%! Repair in Hangar or refit before retrying!"
 }

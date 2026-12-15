@@ -19,7 +19,7 @@ canvas,.island-3d-host,.island-webgl,.rest-3d{touch-action:none}
 .hud-button,.hud-ship-button{white-space:nowrap}
 .hud-card>summary,.goal-pin select,.combat-weapon b,.combat-action b{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .hud-card>summary .hud-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.roll-copy #board-message,.roll-copy #dice-result{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.roll-copy #board-message,.roll-copy #dice-result{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 .board-controls .primary-button{max-width:138px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .quiz-source-text{display:inline-block;margin-top:7px;color:#4e6b5c;font-size:10px;font-weight:600}
 @media(max-width:760px){

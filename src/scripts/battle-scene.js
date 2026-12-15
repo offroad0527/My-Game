@@ -21,7 +21,7 @@ import {
   pickSafeWarpPoint,
   fireBossStolenWeapon,
   drawBossStolenPods
-} from "./shooter-weapons.js?v=cg-v43";
+} from "./shooter-weapons.js?v=cg-v44";
 import {
   SPECIES_BOSSES,
   SPECIES_SHIELDS,
@@ -36,7 +36,7 @@ import {
   shakeBreakSnare,
   shieldBreakSnare,
   drawPlayerSnare
-} from "./boss-species.js?v=cg-v43";
+} from "./boss-species.js?v=cg-v44";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
@@ -104,18 +104,18 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
 
 function loadShooterSprites() {
   const manifest = {
-    player: "assets/shooter/player_ship.png?v=cg-v43",
-    drone: "assets/shooter/enemy_drone.png?v=cg-v43",
-    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v43",
-    boss_bio: "assets/shooter/boss_bio.png?v=cg-v43",
-    boss_magnetic: "assets/shooter/boss_magnetic.png?v=cg-v43",
-    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v43",
-    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v43",
-    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v43",
-    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v43",
-    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v43",
-    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v43",
-    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v43"
+    player: "assets/shooter/player_ship.png?v=cg-v44",
+    drone: "assets/shooter/enemy_drone.png?v=cg-v44",
+    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v44",
+    boss_bio: "assets/shooter/boss_bio.png?v=cg-v44",
+    boss_magnetic: "assets/shooter/boss_magnetic.png?v=cg-v44",
+    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v44",
+    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v44",
+    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v44",
+    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v44",
+    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v44",
+    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v44",
+    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v44"
   };
   const sprites = {};
   Object.entries(manifest).forEach(([key, src]) => {
@@ -175,6 +175,10 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   );
 
   const unlockedWeapons = modules.filter((m) => m.slot === "武器" && unlocked.includes(m.id));
+  const lockedSet = new Set(enemy.lockedWeapons || []);
+  if (lockedSet.has(weapon?.id)) {
+    weapon = unlockedWeapons.find((w) => !lockedSet.has(w.id)) || modules.find((m) => m.id === "weapon-basic") || weapon;
+  }
   const ultProfile = GADGET_PROFILES[gadget?.id] || GADGET_PROFILES.default;
   const sprites = loadShooterSprites();
   const combatMode = enemy.combatMode || "boss";
@@ -740,6 +744,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   window.addEventListener("keyup", onKeyUp);
 
   function selectWeapon(weaponId) {
+    if (lockedSet.has(weaponId)) { sfx("error"); return; }
     const nextW = unlockedWeapons.find((w) => w.id === weaponId);
     if (!nextW || nextW.id === weapon.id) return;
     weapon = nextW;
@@ -751,10 +756,12 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     const strip = container.querySelector("#shooter-weapons");
     if (!strip) return;
     strip.innerHTML = unlockedWeapons.map((w) => {
+      const isLocked = lockedSet.has(w.id);
       const mult = getElementMultiplier(w.type, enemy.type);
-      const badge = mult > 1.2 ? '<em class="is-super">+50%</em>' : mult < 0.8 ? '<em class="is-weak">-35%</em>' : "";
+      const badge = isLocked ? '<em class="is-weak">🔒' + t("被缴") + '</em>'
+        : mult > 1.2 ? '<em class="is-super">+50%</em>' : mult < 0.8 ? '<em class="is-weak">-35%</em>' : "";
       return (
-        '<button type="button" class="shooter-wpn-btn' + (w.id === weapon.id ? " is-active" : "") + '" data-wpn="' + w.id + '">' +
+        '<button type="button" class="shooter-wpn-btn' + (w.id === weapon.id ? " is-active" : "") + (isLocked ? " is-locked-stolen" : "") + '" data-wpn="' + w.id + '"' + (isLocked ? " disabled" : "") + '>' +
           '<span>' + (window.SHIP_VISUALS?.renderModuleIcon ? window.SHIP_VISUALS.renderModuleIcon(w, "sm") : w.emoji) + '</span>' +
           '<small>' + t(w.name) + '</small>' +
           badge +

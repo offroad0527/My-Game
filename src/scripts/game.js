@@ -258,14 +258,16 @@ function loadJourney() {
         wave: w,
         maxSteps: ms,
         stepsLeft: Number.isInteger(data.threat.stepsLeft) ? Math.max(0, Math.min(ms, data.threat.stepsLeft)) : ms,
-        alertActive: !!data.threat.alertActive,
+        alertActive: false,
         wins: Number.isInteger(data.threat.wins) ? Math.max(0, data.threat.wins) : 0,
         overdueRolls: Number.isInteger(data.threat.overdueRolls) ? Math.max(0, data.threat.overdueRolls) : 0,
         alienParts: Array.isArray(data.threat.alienParts) ? data.threat.alienParts.filter(k => validParts.has(k)).slice(0, 6) : [],
-        stolenWeapons: Array.isArray(data.threat.stolenWeapons) ? [...new Set(data.threat.stolenWeapons.filter(id => shipModules.some(m => m.id === id && m.slot === "武器" && m.id !== "weapon-basic")))].slice(0, 3) : []
+        stolenWeapons: Array.isArray(data.threat.stolenWeapons) ? [...new Set(data.threat.stolenWeapons.filter(id => shipModules.some(m => m.id === id && m.slot === "武器" && m.id !== "weapon-basic")))].slice(0, 3) : [],
+        recraftedWeapons: Array.isArray(data.threat.recraftedWeapons) ? [...new Set(data.threat.recraftedWeapons.filter(id => shipModules.some(m => m.id === id && m.slot === "武器")))] : []
       };
-      if (journey.threat.stolenWeapons.includes(shipLoadout.武器)) {
-        const alt = shipModules.find(m => m.slot === "武器" && shipUnlocked.has(m.id) && !journey.threat.stolenWeapons.includes(m.id));
+      const lockedSet = new Set(journey.threat.stolenWeapons.filter(id => !journey.threat.recraftedWeapons.includes(id)));
+      if (lockedSet.has(shipLoadout.武器)) {
+        const alt = shipModules.find(m => m.slot === "武器" && shipUnlocked.has(m.id) && !lockedSet.has(m.id));
         shipLoadout.武器 = alt ? alt.id : "weapon-basic";
       }
     }
@@ -718,12 +720,6 @@ function getIdleBoardHint() {
   if (teleportMode) {
     return { key: "🌀 传送模式：点击立体塔上任意一层（或下方楼层按钮）免体力直达！", params: {} };
   }
-  if (journey.threat.alertActive) {
-    const eff = getEffectiveSiegeDamage();
-    return eff.shielded
-      ? { key: "🛡️ 护盾已开启！继续攀登减伤 70%（仅扣 {dmg} 血），或直接迎战", params: { dmg: eff.dmg } }
-      : { key: "🚨 「{boss}」正在围攻！攀登将扣 {dmg} 血，可开护盾减伤或迎战", params: { boss: boss.name, dmg: eff.dmg } };
-  }
   if (fSpec.isBoss) {
     return { key: "🛸 已抵近第 {floor} 层守门母舰「{boss}」（战力 {myPwr}/{bossPwr}），准备好了就迎战！", params: { floor: h, boss: boss.name, myPwr, bossPwr } };
   }
@@ -738,36 +734,6 @@ function playTacticalCard(cardId) { return window.HUD_PANELS?.playTacticalCard?.
 function playShieldCard() { return playTacticalCard("shield"); }
 
 function advanceThreatAfterTurn() {
-  const th = journey.threat;
-  const boss = getCurrentBoss();
-  if (!th.alertActive) {
-    th.stepsLeft = Math.max(0, th.stepsLeft - 1);
-    if (th.stepsLeft === 0) {
-      th.alertActive = true;
-      th.overdueRolls = 0;
-      sfx("error");
-      setBoardMessage("🚨 第 {wave} 波「{boss}」已抵近浮岛！现在继续攀登将受围攻扣血，也可立即迎战！", { wave: th.wave, boss: boss.name });
-    }
-  } else {
-    th.overdueRolls = (th.overdueRolls || 0) + 1;
-    const { raw, dmg, shielded } = getEffectiveSiegeDamage();
-    const maxHp = getIslandMaxHp();
-    const lossPct = Math.max(shielded ? 2 : 5, Math.ceil((dmg / maxHp) * 100));
-    journey.islandIntegrity = Math.max(0, journey.islandIntegrity - lossPct);
-    const bar = $("threat-bar");
-    if (bar) { bar.classList.remove("is-hit"); void bar.offsetWidth; bar.classList.add("is-hit"); }
-    if (shielded) {
-      journey.buffs.glitchGuard = false;
-      window.ISLAND_MAP?.playEffect?.("shield-push");
-      sfx("shield");
-      renderTacticalCards();
-      setBoardMessage("🛡️ 护盾格挡外星轰击！伤害 {raw} → {dmg}（浮岛 {cur}/{max}）", { raw, dmg, cur: getIslandCurHp(), max: maxHp });
-    } else {
-      window.ISLAND_MAP?.playEffect?.("siege-laser");
-      sfx("error");
-      setBoardMessage("💥 「{boss}」登岛围攻！浮岛受损 -{dmg} 血（{cur}/{max}），可开护盾减伤或立即迎战！", { boss: boss.name, dmg, cur: getIslandCurHp(), max: maxHp });
-    }
-  }
   renderThreatBar();
 }
 
@@ -979,19 +945,15 @@ function tickJourney() {
   const rest = Math.max(0, journey.restUntil - Date.now());
   const rollBtn = $("roll-button");
   rollBtn.disabled = isMoving || rest > 0 || journey.energy.value === 0;
-  const inSiege = !!journey.threat?.alertActive && rest <= 0 && journey.energy.value > 0;
-  const effSiege = getEffectiveSiegeDamage();
   const p = getActivePlanet();
   const hFloor = journey.highestFloor || 1;
   const hSpec = getFloorSpec(hFloor, p.id);
-  rollBtn.classList.toggle("is-siege", inSiege && !effSiege.shielded);
-  rollBtn.classList.toggle("is-shielded", inSiege && effSiege.shielded);
+  rollBtn.classList.toggle("is-siege", false);
+  rollBtn.classList.toggle("is-shielded", false);
   const flSp = (hSpec.combatMode === "skirmish" || hSpec.combatMode === "elite") ? C.getFloorEnemySpecies?.(p.id, hFloor) : null;
   rollBtn.textContent = rest > 0
     ? t("休息 {time}", { time: timeLabel(rest) })
     : journey.energy.value === 0 ? t("体力不足")
-    : inSiege && effSiege.shielded ? t("攀登第{floor}层 · 🛡️-{dmg}血", { floor: hFloor, dmg: effSiege.dmg })
-    : inSiege ? t("攀登第{floor}层 · ⚠-{dmg}血", { floor: hFloor, dmg: effSiege.dmg })
     : hSpec.isBoss ? t("🛸 迎战第{floor}层首领", { floor: hFloor })
     : flSp ? t("🚀 攀登第 {floor} 层 · {icon}{label} · ⚡1", { floor: hFloor, icon: flSp.elemIcon, label: t(hSpec.combatMode === "elite" ? "精英" : "巡逻") })
     : t("🚀 攀登第 {floor} 层 · ⚡1", { floor: hFloor });
@@ -1103,7 +1065,6 @@ async function climbFloor(floorNum, { useTeleport = false } = {}) {
     board();
     await pause(window.ISLAND_MAP?.stepDuration || 320);
     if (useTeleport) window.ISLAND_MAP?.playFloorBurst?.(f, "🌀 " + t("传送直达!"), "#7dd3fc");
-    advanceThreatAfterTurn();
     board();
     if (journey.islandIntegrity <= 0) {
       showIslandCrash();

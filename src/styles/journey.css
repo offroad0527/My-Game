@@ -868,10 +868,10 @@
 .shield-info-card b{color:#fde68a}
 .shield-info-card p{margin:0;color:#cbd5e1;font-size:10.5px;line-height:1.4}
 .hangar-slot-upgrade-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:11px;background:linear-gradient(145deg,rgba(30,58,138,.45),rgba(15,23,42,.8));border:1px solid rgba(96,165,250,.45)}
-.hangar-slot-upgrade-bar div{display:grid;gap:2px}
+.hangar-slot-upgrade-bar>div{display:grid;gap:2px;min-width:0;flex:1}
 .hangar-slot-upgrade-bar b{font-size:11.5px;color:#fde68a}
 .hangar-slot-upgrade-bar small{font-size:10px;color:#93c5fd}
-.hangar-slot-upgrade-bar .primary-button{padding:6px 10px;font-size:11px;white-space:nowrap}
+.hangar-slot-upgrade-bar .primary-button{padding:6px 10px;font-size:11px;white-space:nowrap;flex-shrink:0;overflow:visible;text-overflow:clip}
 .hangar-power-guide{display:grid;gap:8px}
 .power-guide-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#fde68a;padding-bottom:4px;border-bottom:1px solid rgba(148,163,184,.22)}
 .power-guide-list{display:grid;gap:7px}
@@ -887,4 +887,5 @@
 .snare-btn.is-ult{background:#0284c7}
 .snare-btn.is-shield{background:#059669}
 .snare-btn[hidden]{display:none}
+.shooter-wpn-btn.is-locked-stolen{opacity:.48;filter:grayscale(.7);cursor:not-allowed}
 @keyframes snare-flash{0%,100%{box-shadow:0 0 12px rgba(244,63,94,.45);border-color:#fb7185}50%{box-shadow:0 0 28px rgba(253,224,71,.9);border-color:#fde047}}

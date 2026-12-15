@@ -83,7 +83,7 @@
     };
     $("watch-cat").onclick = () => { sfx("click"); changeView("cat"); };
     $("watch-space").onclick = () => { sfx("click"); changeView("solar"); };
-    import("./solar-system.js?v=cg-v43").then((module) => {
+    import("./solar-system.js?v=cg-v44").then((module) => {
       if (!host.isConnected || $("event-card").hidden) return;
       scene = module.mount(host); setRestView(scene);
       host.querySelector(".rest-loading").hidden = true;
@@ -977,15 +977,9 @@
     const c = $("event-content");
 
     setTitleState({ key: "浮岛电网危机" });
-    setDescState({ key: "用不交叉的同色导线连通所有电路，即可修复浮岛 +10% 并逼退外星舰 1 步；直接绕过则外星舰提前逼近 1 步！" });
+    setDescState({ key: "用不交叉的同色导线连通所有电路，即可修复浮岛 +10% 并领星币奖励！" });
     const pushBackAlien = () => {
       journey.islandIntegrity = Math.min(100, journey.islandIntegrity + 10);
-      if (journey.threat.alertActive) {
-        journey.threat.alertActive = false;
-        journey.threat.stepsLeft = 1;
-      } else {
-        journey.threat.stepsLeft = Math.min(journey.threat.maxSteps, journey.threat.stepsLeft + 1);
-      }
       setPendingIslandEffect("shield-push");
       board();
     };

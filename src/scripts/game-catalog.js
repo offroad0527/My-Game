@@ -91,7 +91,7 @@
   };
 
   const TACTICAL_CARDS = [
-    { id: "shield", icon: "🛡️", name: "护盾卡", desc: "下战开局 +15 护盾 · 围攻减伤 70% · 免疫故障" },
+    { id: "shield", icon: "🛡️", name: "护盾卡", desc: "下战开局 +15 护盾 · 战败基地减伤 70% · 免疫故障" },
     { id: "overdrive", icon: "⚡", name: "过载卡", desc: "下战火力 +5 且首击触发 1.5 倍暴击" },
     { id: "repair", icon: "🔧", name: "急修卡", desc: "立刻恢复基地完好度 +20%（满血时改为 +3 体力）" }
   ];
