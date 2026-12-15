@@ -750,6 +750,7 @@ function closeEventOverlay() {
   decorView?.dispose?.(); decorView = null;
   baseHubView?.dispose?.(); baseHubView = null;
   sdk?.gameplayStop?.();
+  window.AUDIO_MANAGER?.setBgmScene?.("island");
   $("event-card").hidden = true; $("event-card").dataset.kind = "";
   $("event-card").classList.remove("is-fullscreen-3d", "is-workshop-3d", "is-hangar-3d");
   $("event-content").innerHTML = "";
@@ -845,6 +846,7 @@ function openHomeDecor3D(returnToHome = true) {
   $("finish-event").hidden = true;
   document.querySelectorAll(".replay-levels,.challenge-skip,.tile-upgrade-bar").forEach(x => x.remove());
   sdk?.gameplayStart?.();
+  window.AUDIO_MANAGER?.setBgmScene?.("island");
   activeEventRefresh = () => decorView?.refreshLang?.();
   decorView = window.HOME_DECOR_3D?.mount({
     container: $("event-content"),
@@ -901,6 +903,7 @@ function openBaseHub3D(initialTab = "command") {
   $("finish-event").hidden = true;
   document.querySelectorAll(".replay-levels,.challenge-skip,.tile-upgrade-bar").forEach(x => x.remove());
   sdk?.gameplayStop?.();
+  window.AUDIO_MANAGER?.setBgmScene?.("island");
   activeEventRefresh = () => baseHubView?.refreshLang?.();
   baseHubView = window.BASE_HUB_3D.mount({
     container: $("event-content"),
@@ -1128,7 +1131,7 @@ function syncHomeRipeBadge() {
   }
 }
 
-function exploreRegion(forcedZone = null) { return window.TILE_EVENTS?.exploreRegion(getSystemCtx(), forcedZone); }
+function exploreRegion(forcedZone = null) { window.AUDIO_MANAGER?.setBgmScene?.("explore"); return window.TILE_EVENTS?.exploreRegion(getSystemCtx(), forcedZone); }
 
 // The map scene and its movement animation live in the dedicated island-map module.
 function board() {
@@ -1245,6 +1248,12 @@ function open(k, floorOverride = null, openOpts = {}) {
   $("finish-event").hidden = true; $("finish-event").disabled = false; $("finish-event").textContent = t("完成并返回浮岛");
   if (k === "悠闲格") sdk?.gameplayStop?.();
   else sdk?.gameplayStart?.();
+  const bgmMode = ["森林关", "探险格", "物品关", "挑战关", "星门机关", "解答关", "故障格"].includes(k)
+    ? "explore"
+    : ["工坊关", "飞船工坊", "星舰首领", "敌机巡逻", "精英护航"].includes(k)
+      ? "hangar"
+      : "island";
+  window.AUDIO_MANAGER?.setBgmScene?.(bgmMode);
   document.querySelectorAll(".replay-levels,.challenge-skip,.tile-upgrade-bar").forEach(x => x.remove());
   const zone = getFloorZone(activeFloorNum);
   const sysCtx = getSystemCtx();

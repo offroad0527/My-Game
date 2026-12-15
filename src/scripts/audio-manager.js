@@ -1,14 +1,21 @@
-import { t, onLangChange } from "./i18n.js?v=cg-v47";
+import { t, onLangChange } from "./i18n.js?v=cg-v48";
 
 const MUTE_STORAGE_KEY = "disassemble_adventure_muted";
+const BGM_STORAGE_KEY = "disassemble_adventure_bgm";
 
 let audioCtx = null;
 let masterGain = null;
+let bgmGain = null;
+let bgmFilter = null;
 let unlocked = false;
 let initialized = false;
 let userMuted = readSavedMute();
+let bgmEnabled = readSavedBgm();
 let tempMuted = false;
 let pageHidden = typeof document !== "undefined" ? !!document.hidden : false;
+let bgmScene = "island";
+let bgmTimer = 0;
+let bgmStep = 0;
 
 function readSavedMute() {
   try {
@@ -18,9 +25,25 @@ function readSavedMute() {
   }
 }
 
+function readSavedBgm() {
+  try {
+    return localStorage.getItem(BGM_STORAGE_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
 function saveMute(muted) {
   try {
     localStorage.setItem(MUTE_STORAGE_KEY, muted ? "1" : "0");
+  } catch {
+    return;
+  }
+}
+
+function saveBgm(enabled) {
+  try {
+    localStorage.setItem(BGM_STORAGE_KEY, enabled ? "1" : "0");
   } catch {
     return;
   }
@@ -49,6 +72,14 @@ function ensureContext() {
       masterGain = audioCtx.createGain();
       masterGain.gain.value = effectiveMuted() ? 0 : 0.25;
       masterGain.connect(audioCtx.destination);
+      bgmFilter = audioCtx.createBiquadFilter();
+      bgmFilter.type = "lowpass";
+      bgmFilter.frequency.value = 2100;
+      bgmFilter.Q.value = 0.7;
+      bgmGain = audioCtx.createGain();
+      bgmGain.gain.value = bgmEnabled ? 0.36 : 0;
+      bgmFilter.connect(bgmGain);
+      bgmGain.connect(masterGain);
     }
     if (audioCtx.state === "suspended") {
       audioCtx.resume().catch(() => {});
@@ -65,6 +96,7 @@ function unlockAudio() {
     unlocked = true;
   }
   ensureContext();
+  startBgmLoop();
 }
 
 function tone({ freq = 440, endFreq = null, type = "sine", duration = 0.08, gain = 0.22, delay = 0 } = {}) {
@@ -197,6 +229,284 @@ export function play(name) {
   SFX_MAP[name]?.();
 }
 
+const BGM_THEMES = {
+  island: {
+    stepMs: 340,
+    filterFreq: 1950,
+    chords: {
+      0: [60, 64, 67, 71],
+      8: [57, 60, 64, 67],
+      16: [53, 57, 60, 64],
+      24: [55, 59, 62, 67]
+    },
+    bass: { 0: 48, 8: 45, 16: 41, 24: 43 },
+    lead: [
+      72, null, 76, 79, null, 76, 74, null,
+      72, null, 76, null, 79, 81, 76, null,
+      77, null, 76, 72, null, 74, 72, null,
+      74, null, 79, 76, null, 74, 71, null
+    ],
+    leadType: "sine",
+    leadDur: 0.44,
+    leadGain: 0.14
+  },
+  explore: {
+    stepMs: 285,
+    filterFreq: 2150,
+    chords: {
+      0: [50, 57, 60, 64],
+      8: [48, 55, 59, 64],
+      16: [46, 53, 57, 62],
+      24: [45, 52, 55, 62]
+    },
+    bass: { 0: 38, 8: 36, 16: 34, 24: 33 },
+    lead: [
+      62, null, 69, null, 65, 67, 69, null,
+      64, null, 67, 72, null, 71, 67, null,
+      65, null, 70, null, 69, 65, 62, null,
+      64, null, 67, 69, null, 64, 62, null
+    ],
+    leadType: "triangle",
+    leadDur: 0.24,
+    leadGain: 0.13,
+    hatOff: true
+  },
+  hangar: {
+    stepMs: 310,
+    filterFreq: 1750,
+    chords: {
+      0: [57, 60, 64, 71],
+      8: [53, 57, 60, 64],
+      16: [52, 55, 59, 62],
+      24: [55, 59, 62, 67]
+    },
+    bass: { 0: 45, 4: 45, 8: 41, 12: 41, 16: 40, 20: 40, 24: 43, 28: 43 },
+    lead: [
+      76, null, null, 72, null, 74, null, null,
+      72, null, null, 69, null, 72, null, null,
+      71, null, null, 67, null, 71, null, null,
+      74, null, 79, null, 76, null, 74, null
+    ],
+    leadType: "sine",
+    leadDur: 0.34,
+    leadGain: 0.12
+  },
+  battle: {
+    stepMs: 222,
+    filterFreq: 2500,
+    chords: {
+      0: [52, 55, 59],
+      8: [48, 52, 55],
+      16: [50, 54, 57],
+      24: [47, 50, 54]
+    },
+    bass: {
+      0: 40, 2: 52, 4: 40, 6: 52, 8: 36, 10: 48, 12: 36, 14: 48,
+      16: 38, 18: 50, 20: 38, 22: 50, 24: 35, 26: 47, 28: 35, 30: 47
+    },
+    bassType: "sawtooth",
+    bassGain: 0.09,
+    lead: [
+      64, 67, 71, null, 74, 71, 67, null,
+      72, null, 71, 67, 64, null, 67, null,
+      66, 69, 74, null, 76, 74, 71, null,
+      71, null, 69, 66, 67, null, 71, null
+    ],
+    leadType: "triangle",
+    leadDur: 0.21,
+    leadGain: 0.15,
+    drums: true
+  }
+};
+
+function midiToFreq(midi) {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+function bgmCanPlay() {
+  return unlocked && bgmEnabled && !effectiveMuted() && audioCtx && audioCtx.state === "running" && bgmFilter;
+}
+
+function bgmPad(notes, dur = 1.9, gain = 0.042) {
+  if (!bgmCanPlay() || !notes?.length) return;
+  try {
+    const start = audioCtx.currentTime;
+    const stop = start + dur;
+    notes.forEach((m) => {
+      const osc = audioCtx.createOscillator();
+      const env = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(midiToFreq(m), start);
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.linearRampToValueAtTime(gain, start + 0.18);
+      env.gain.exponentialRampToValueAtTime(0.0001, stop);
+      osc.connect(env);
+      env.connect(bgmFilter);
+      osc.start(start);
+      osc.stop(stop + 0.02);
+    });
+  } catch {
+    return;
+  }
+}
+
+function bgmLead(midi, dur = 0.32, gain = 0.14, type = "sine") {
+  if (!bgmCanPlay() || midi == null) return;
+  try {
+    const start = audioCtx.currentTime;
+    const stop = start + dur;
+    const osc = audioCtx.createOscillator();
+    const env = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(midiToFreq(midi), start);
+    env.gain.setValueAtTime(0.0001, start);
+    env.gain.linearRampToValueAtTime(gain, start + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001, stop);
+    osc.connect(env);
+    env.connect(bgmFilter);
+    osc.start(start);
+    osc.stop(stop + 0.02);
+  } catch {
+    return;
+  }
+}
+
+function bgmBass(midi, dur = 0.26, gain = 0.11, type = "triangle") {
+  if (!bgmCanPlay() || midi == null) return;
+  try {
+    const start = audioCtx.currentTime;
+    const stop = start + dur;
+    const osc = audioCtx.createOscillator();
+    const env = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(midiToFreq(midi), start);
+    env.gain.setValueAtTime(0.0001, start);
+    env.gain.linearRampToValueAtTime(gain, start + 0.015);
+    env.gain.exponentialRampToValueAtTime(0.0001, stop);
+    osc.connect(env);
+    env.connect(bgmFilter);
+    osc.start(start);
+    osc.stop(stop + 0.02);
+  } catch {
+    return;
+  }
+}
+
+function bgmDrum(kind) {
+  if (!bgmCanPlay()) return;
+  try {
+    const start = audioCtx.currentTime;
+    if (kind === "kick") {
+      const osc = audioCtx.createOscillator();
+      const env = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(125, start);
+      osc.frequency.exponentialRampToValueAtTime(42, start + 0.11);
+      env.gain.setValueAtTime(0.001, start);
+      env.gain.linearRampToValueAtTime(0.18, start + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + 0.13);
+      osc.connect(env);
+      env.connect(bgmFilter);
+      osc.start(start);
+      osc.stop(start + 0.15);
+    } else {
+      const len = Math.max(1, Math.floor(audioCtx.sampleRate * 0.028));
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const hp = audioCtx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 5200;
+      const env = audioCtx.createGain();
+      env.gain.setValueAtTime(0.05, start);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + 0.028);
+      src.connect(hp);
+      hp.connect(env);
+      env.connect(bgmFilter);
+      src.start(start);
+    }
+  } catch {
+    return;
+  }
+}
+
+function tickBgmStep() {
+  if (!bgmCanPlay()) return;
+  const theme = BGM_THEMES[bgmScene] || BGM_THEMES.island;
+  const step = bgmStep % 32;
+  bgmStep = (bgmStep + 1) % 32;
+  if (bgmFilter) {
+    try { bgmFilter.frequency.setTargetAtTime(theme.filterFreq, audioCtx.currentTime, 0.08); } catch {}
+  }
+  const chord = theme.chords[step];
+  if (chord) bgmPad(chord, (theme.stepMs * 7.4) / 1000, bgmScene === "battle" ? 0.032 : 0.042);
+  const bassNote = theme.bass?.[step];
+  if (bassNote != null) bgmBass(bassNote, (theme.stepMs * (bgmScene === "battle" ? 1.6 : 5.5)) / 1000, theme.bassGain || 0.11, theme.bassType || "triangle");
+  const leadNote = theme.lead?.[step];
+  if (leadNote != null) bgmLead(leadNote, theme.leadDur, theme.leadGain, theme.leadType);
+  if (theme.hatOff && step % 4 === 2) bgmDrum("hat");
+  if (theme.drums) {
+    if (step % 4 === 0 || step === 14 || step === 30) bgmDrum("kick");
+    if (step % 2 === 1) bgmDrum("hat");
+  }
+}
+
+function stopBgmLoop() {
+  if (bgmTimer) {
+    clearInterval(bgmTimer);
+    bgmTimer = 0;
+  }
+}
+
+function startBgmLoop() {
+  stopBgmLoop();
+  if (!unlocked || !bgmEnabled || effectiveMuted()) return;
+  const theme = BGM_THEMES[bgmScene] || BGM_THEMES.island;
+  tickBgmStep();
+  bgmTimer = window.setInterval(tickBgmStep, theme.stepMs);
+}
+
+export function setBgmScene(sceneName = "island") {
+  const next = BGM_THEMES[sceneName] ? sceneName : "island";
+  if (next === bgmScene) return;
+  bgmScene = next;
+  bgmStep = 0;
+  if (bgmGain && audioCtx) {
+    try {
+      const now = audioCtx.currentTime;
+      bgmGain.gain.cancelScheduledValues(now);
+      bgmGain.gain.setTargetAtTime(bgmEnabled ? 0.04 : 0, now, 0.06);
+      bgmGain.gain.setTargetAtTime(bgmEnabled ? 0.36 : 0, now + 0.14, 0.14);
+    } catch {}
+  }
+  if (unlocked && bgmEnabled && !effectiveMuted()) startBgmLoop();
+}
+
+export function isBgmEnabled() {
+  return bgmEnabled;
+}
+
+export function updateBgmButtonUI() {
+  const btn = document.querySelector("#bgm-toggle");
+  if (!btn) return;
+  btn.setAttribute("aria-pressed", String(bgmEnabled));
+  const label = btn.querySelector("span[data-i18n], span:last-child");
+  if (label) label.textContent = t(bgmEnabled ? "背景音乐：开" : "背景音乐：关");
+}
+
+export function setBgmEnabled(enabled) {
+  bgmEnabled = Boolean(enabled);
+  saveBgm(bgmEnabled);
+  if (bgmGain && audioCtx) {
+    try { bgmGain.gain.setTargetAtTime(bgmEnabled ? 0.36 : 0, audioCtx.currentTime, 0.08); } catch {}
+  }
+  if (bgmEnabled) startBgmLoop();
+  else stopBgmLoop();
+  updateBgmButtonUI();
+}
+
 export function updateMuteButtonUI() {
   const muteButton = document.querySelector("#mute-toggle");
   if (!muteButton) return;
@@ -217,17 +527,22 @@ export function setMuted(muted) {
   userMuted = Boolean(muted);
   saveMute(userMuted);
   syncMasterGain();
+  if (effectiveMuted()) stopBgmLoop();
+  else startBgmLoop();
   updateMuteButtonUI();
 }
 
 export function setTempMuted(muted) {
   tempMuted = Boolean(muted);
   syncMasterGain();
+  if (effectiveMuted()) stopBgmLoop();
+  else startBgmLoop();
 }
 
 export function initAudio() {
   if (initialized) {
     updateMuteButtonUI();
+    updateBgmButtonUI();
     return;
   }
   initialized = true;
@@ -247,28 +562,40 @@ export function initAudio() {
     }
   });
 
+  const bgmButton = document.querySelector("#bgm-toggle");
+  bgmButton?.addEventListener("click", () => {
+    unlockAudio();
+    setBgmEnabled(!bgmEnabled);
+    playClick();
+  });
+
   onLangChange(() => {
     updateMuteButtonUI();
+    updateBgmButtonUI();
   });
 
   const syncVisibilityAudio = () => {
     pageHidden = !!document.hidden;
     syncMasterGain();
     if (!audioCtx) return;
-    if (pageHidden && audioCtx.state === "running") {
-      audioCtx.suspend().catch(() => {});
-    } else if (!pageHidden && unlocked && !effectiveMuted() && audioCtx.state === "suspended") {
-      audioCtx.resume().catch(() => {});
+    if (pageHidden) {
+      stopBgmLoop();
+      if (audioCtx.state === "running") audioCtx.suspend().catch(() => {});
+    } else if (unlocked && !effectiveMuted()) {
+      const resumeP = audioCtx.state === "suspended" ? audioCtx.resume() : Promise.resolve();
+      resumeP.then(() => startBgmLoop()).catch(() => {});
     }
   };
   document.addEventListener("visibilitychange", syncVisibilityAudio);
   window.addEventListener("pagehide", () => {
     pageHidden = true;
+    stopBgmLoop();
     syncMasterGain();
     if (audioCtx && audioCtx.state === "running") audioCtx.suspend().catch(() => {});
   });
 
   updateMuteButtonUI();
+  updateBgmButtonUI();
 }
 
 window.AUDIO_MANAGER = {
@@ -285,5 +612,8 @@ window.AUDIO_MANAGER = {
   playShield,
   isMuted,
   setMuted,
-  setTempMuted
+  setTempMuted,
+  setBgmScene,
+  isBgmEnabled,
+  setBgmEnabled
 };

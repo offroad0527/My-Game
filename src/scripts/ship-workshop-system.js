@@ -341,6 +341,7 @@
       getMashupStage()?.dispose?.(); setMashupStage(null);
       card.classList.remove("is-workshop-3d");
       card.classList.add("is-fullscreen-3d");
+      window.AUDIO_MANAGER?.setBgmScene?.("explore");
       $("finish-event").hidden = true;
       const shipPartsMeta = C.SHIP_PARTS_META || {};
       const sv = window.SHIP_SALVAGE_3D.mount({
@@ -740,6 +741,7 @@
 
     function drawShip() {
       inBattle = false;
+      window.AUDIO_MANAGER?.setBgmScene?.("hangar");
       applyEventHeader();
       card?.classList.add("is-fullscreen-3d", "is-hangar-3d");
       $("finish-event").hidden = true;
@@ -992,7 +994,7 @@
       const pendingMod = pendingInstallId ? shipModules.find(m => m.id === pendingInstallId) : null;
       const shipMarkup = window.SHIP_VISUALS?.renderHangarShipMarkup
         ? window.SHIP_VISUALS.renderHangarShipMarkup({ loadout: shipLoadout, modules: shipModules, damaged: !!journey.shipDamaged, tempMashup: journey.tempMashup, highlightSlot: pendingMod?.slot || null, activeSpeciesShield: journey.buffs.activeSpeciesShield || null })
-        : '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v47" draggable="false" alt="">';
+        : '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v48" draggable="false" alt="">';
       const floatingPieceHtml = pendingMod && !activeDrawer
         ? '<div class="hangar-floating-piece" id="hangar-floating-piece" data-floating-equip="' + pendingMod.id + '" title="' + t(pendingMod.name) + '">' +
             '<span class="hangar-floating-icon">' + iconHtml(pendingMod, "lg") + '</span>' +
@@ -1015,7 +1017,7 @@
       const pLabel = activePlanet.nameParams ? t(activePlanet.name, activePlanet.nameParams) : t(activePlanet.name);
       c.innerHTML =
         '<div class="hangar25d-shell" style="--ship-aura:' + (eqWeaponElem.color || "#38bdf8") + '">' +
-          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v47" draggable="false" alt="">' +
+          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v48" draggable="false" alt="">' +
           '<div class="hangar25d-vignette"></div>' +
           '<header class="hangar25d-top">' +
             '<div class="hangar25d-boss-pill">' +
