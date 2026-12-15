@@ -160,7 +160,7 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v45" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v46" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';
@@ -478,7 +478,30 @@
       if (tab === "codex") {
         let subTab = drawerEl.dataset.codexSubTab || "planets";
         let selectedPid = Number(drawerEl.dataset.codexPid) || journey.activePlanetId || 1;
+        let selectedWonderKey = drawerEl.dataset.codexWonder || "";
         const PLANET_BGS = ["assets/planet-sakura-mountain.jpg", "assets/planet-azure-tide.jpg", "assets/planet-autumn-gear.jpg", "assets/planet-polar-frost.jpg"];
+        const PLANET_WONDERS = {
+          1: {
+            scenic: { name: "浮空樱云古亭", bg: "assets/explore/forest-glade-bg.jpg", prop: "assets/props/summit_temple.png", lore: "云端樱林与星门古道交汇的春日浮岛奇观，藏着母星最初的记忆。" },
+            trophy: { modId: "weapon-bio-vine", shieldId: "vineBuffer", name: "母星藤蔓徽章", lore: "解放漂流樱云母星的象征：孢子藤蔓炮与森林韧藤护盾蓝图。" }
+          },
+          2: {
+            scenic: { name: "珊瑚磁潮灯塔", bg: "assets/explore/coast-bay-bg.jpg", prop: "assets/props/lighthouse.png", lore: "电磁浪潮与荧光贝壳映照的碧蓝浅湾，潮汐退去时浮现远古星航灯塔。" },
+            trophy: { modId: "weapon-arc", shieldId: "seaInsulator", name: "潮汐磁暴珍藏", lore: "征服碧蓝潮汐星的战利品：磁暴炮与深海绝缘护盾蓝图。" }
+          },
+          3: {
+            scenic: { name: "夕阳星光神殿", bg: "assets/explore/ruins-chamber-bg.jpg", prop: "assets/props/stargate.png", lore: "悬浮于金秋熔炉之上的远古青铜棱镜阵，曾折射星光驱动整颗机械星。" },
+            trophy: { modId: "weapon-meteor-hammer", shieldId: "runePurifier", name: "星陨齿轮圣印", lore: "攻克金秋机械星的战利品：陨石重锤炮与遗迹符文净蚀盾蓝图。" }
+          },
+          4: {
+            scenic: { name: "极光霜核圣殿", bg: "assets/shooter/space_bg_4.jpg", prop: "assets/props/golden_pavilion.png", lore: "永冻极光冰峰之巅的鎏金霜核圣殿，封存着舰队远征深空的曲速星图。" },
+            trophy: { modId: "weapon-cryo-beam", shieldId: null, partEmoji: "⚡", partName: "曲速能量环", lore: "跨越极地霜核试炼的巅峰战利品：极地霜冻炮与曲速核心珍藏。" }
+          }
+        };
+        const getPlanetWonderSpec = (pid) => PLANET_WONDERS[pid] || {
+          scenic: { name: "深空星门圣坛", bg: `assets/shooter/space_bg_${((pid - 1) % 4) + 1}.jpg`, prop: pid % 2 === 0 ? "assets/props/golden_pavilion.png" : "assets/props/stargate.png", lore: "漂浮在未知深空航道中的远古观测台，闪烁着跨星系的跃迁信号。" },
+          trophy: { modId: "weapon-plasma", shieldId: null, partEmoji: "🔫", partName: "离子炮芯", lore: "探索未知深空星域的远征纪念：拆解离子炮与深空核心战利品。" }
+        };
         const renderCodexDrawer = () => {
           const conqueredMap = journey.conqueredPlanets || {};
           const unlockedSet = new Set(journey.unlockedPlanets || [1]);
@@ -503,7 +526,7 @@
             planetNodes.push(
               `<button type="button" class="galaxy-planet-node ${statusCls}${selectedPid === pid ? " is-selected" : ""}" data-select-planet="${pid}" style="left:${xPct.toFixed(1)}%;top:${yPct.toFixed(1)}%;--p-col:${pSpec.color || "#38bdf8"}">` +
                 `<span class="planet-ring"></span>` +
-                `<span class="planet-orb-art">${isUnlocked ? `<img src="${bgArt}?v=cg-v45" alt="">` : "🔒"}</span>` +
+                `<span class="planet-orb-art">${isUnlocked ? `<img src="${bgArt}?v=cg-v46" alt="">` : "🔒"}</span>` +
                 (isConquered ? `<em class="planet-badge-crown">👑</em>` : isActive ? `<em class="planet-orbit-ship">🚀</em>` : "") +
                 `<small>${pSpec.emoji} ${pName}</small>` +
               `</button>`
@@ -524,10 +547,97 @@
           const sActive = selectedPid === activePid;
           const sCurFloor = Math.min(sProg.highestFloor || 1, sp.floors);
           const sPct = Math.round((sCurFloor / Math.max(1, sp.floors)) * 100);
-          const sGold = Object.values(sProg.floorLevels || {}).filter((v) => v >= 3).length;
           const sCleared = sProg.clearedBossFloors || [];
           const sBg = PLANET_BGS[((sp.season ?? (selectedPid - 1)) % 4 + 4) % 4];
-          const bossSp = speciesList[(selectedPid - 1) % Math.max(1, speciesList.length)] || { sprite: "boss_gravity", name: "星陨岩石精怪" };
+          const summitBoss = window.BATTLE_SCENE?.getBossForPlanetFloor?.(selectedPid, sp.floors)
+            || speciesList[(selectedPid - 1) % Math.max(1, speciesList.length)]
+            || { sprite: "boss_gravity", name: "星陨岩石精怪", type: "gravity", weak: "bio" };
+          const wSpec = getPlanetWonderSpec(selectedPid);
+          const trophyMod = (C.SHIP_MODULES || []).find((m) => m.id === wSpec.trophy.modId);
+          const trophyIconSm = trophyMod && window.SHIP_VISUALS?.renderModuleIcon
+            ? window.SHIP_VISUALS.renderModuleIcon(trophyMod, "md")
+            : (wSpec.trophy.partEmoji || "🏆");
+          const trophyIconLg = trophyMod && window.SHIP_VISUALS?.renderModuleIcon
+            ? window.SHIP_VISUALS.renderModuleIcon(trophyMod, "lg")
+            : (wSpec.trophy.partEmoji || "🏆");
+          const scenicUnlocked = sOpen;
+          const bossDefeated = sConq || sCleared.includes(sp.floors);
+          const bossUnlocked = bossDefeated || sCleared.length > 0;
+          const trophyUnlocked = sConq || sCleared.length >= 2;
+          const wonderCount = (scenicUnlocked ? 1 : 0) + (bossUnlocked ? 1 : 0) + (trophyUnlocked ? 1 : 0);
+          const elemMeta = C.ELEMENT_META || {};
+          const bossElem = elemMeta[summitBoss.type];
+          const weakElem = elemMeta[summitBoss.weak];
+          const shieldMeta = wSpec.trophy.shieldId ? window.BOSS_SPECIES?.SPECIES_SHIELDS?.[wSpec.trophy.shieldId] : null;
+          let wonderInspectorHtml = "";
+          if (selectedWonderKey === "scenic") {
+            wonderInspectorHtml =
+              `<div class="galaxy-wonder-inspector">` +
+                `<div class="wonder-inspector-frame">` +
+                  `<img class="wonder-ins-bg${scenicUnlocked ? "" : " is-locked"}" src="${wSpec.scenic.bg}?v=cg-v46" alt="">` +
+                  `<img class="wonder-ins-prop${scenicUnlocked ? "" : " is-locked"}" src="${wSpec.scenic.prop}?v=cg-v46" alt="">` +
+                `</div>` +
+                `<div class="wonder-inspector-copy">` +
+                  `<div class="wonder-inspector-head"><b>🏞️ ${t(wSpec.scenic.name)}</b><span class="perk-chip">${scenicUnlocked ? "✅ " + t("已发现") : "🔒 " + t("到达此星解锁")}</span></div>` +
+                  `<p>${t(wSpec.scenic.lore)}</p>` +
+                `</div>` +
+              `</div>`;
+          } else if (selectedWonderKey === "boss") {
+            const bossMetaLine = bossElem && weakElem
+              ? `${bossElem.icon || ""} ${t(bossElem.name)} · ⭐ ${t("弱点：{weak}", { weak: t(weakElem.name) })}`
+              : "";
+            wonderInspectorHtml =
+              `<div class="galaxy-wonder-inspector">` +
+                `<div class="wonder-inspector-frame is-boss-frame">` +
+                  `<img class="wonder-ins-bg" src="${sBg}?v=cg-v46" alt="">` +
+                  `<img class="wonder-ins-boss${bossUnlocked ? "" : " is-silhouette"}" src="assets/shooter/${summitBoss.sprite || "boss_gravity"}.png?v=cg-v46" alt="">` +
+                `</div>` +
+                `<div class="wonder-inspector-copy">` +
+                  `<div class="wonder-inspector-head"><b>👾 ${t(summitBoss.name)}</b><span class="perk-chip">${bossDefeated ? "🏆 " + t("已击破") : bossUnlocked ? "🔎 " + t("已交锋") : "🔒 " + t("待迎战")}</span></div>` +
+                  (bossMetaLine ? `<small>${bossMetaLine}</small>` : "") +
+                  `<p>${summitBoss.trait ? t(summitBoss.trait) : t("盘踞在「{planet}」第 {floor} 层之巅的镇守巨兽。", { planet: sName, floor: sp.floors })}</p>` +
+                `</div>` +
+              `</div>`;
+          } else if (selectedWonderKey === "trophy") {
+            const lootSub = [
+              trophyMod ? `${trophyMod.emoji} ${t(trophyMod.name)}` : "",
+              shieldMeta ? `${shieldMeta.emoji} ${t(shieldMeta.name)}` : wSpec.trophy.partName ? `${wSpec.trophy.partEmoji || "⚡"} ${t(wSpec.trophy.partName)}` : ""
+            ].filter(Boolean).join(" · ");
+            wonderInspectorHtml =
+              `<div class="galaxy-wonder-inspector">` +
+                `<div class="wonder-inspector-frame is-trophy-frame${trophyUnlocked ? "" : " is-locked"}">${trophyIconLg}</div>` +
+                `<div class="wonder-inspector-copy">` +
+                  `<div class="wonder-inspector-head"><b>🏆 ${t(wSpec.trophy.name)}</b><span class="perk-chip">${trophyUnlocked ? "✅ " + t("已收藏") : "🔒 " + t("击败星域首领收集")}</span></div>` +
+                  (lootSub ? `<small>${lootSub}</small>` : "") +
+                  `<p>${t(wSpec.trophy.lore)}</p>` +
+                `</div>` +
+              `</div>`;
+          }
+          const wondersGridHtml =
+            `<div class="galaxy-wonder-grid">` +
+              `<button type="button" class="galaxy-wonder-card${scenicUnlocked ? "" : " is-locked"}${selectedWonderKey === "scenic" ? " is-selected" : ""}" data-wonder-card="scenic">` +
+                `<div class="galaxy-wonder-thumb">` +
+                  `<img class="gw-scenic-bg" src="${wSpec.scenic.bg}?v=cg-v46" alt="">` +
+                  `<img class="gw-scenic-prop" src="${wSpec.scenic.prop}?v=cg-v46" alt="">` +
+                `</div>` +
+                `<small>🏞️ ${t("奇特景观")}</small>` +
+                `<b>${t(wSpec.scenic.name)}</b>` +
+              `</button>` +
+              `<button type="button" class="galaxy-wonder-card${bossUnlocked ? "" : " is-locked"}${selectedWonderKey === "boss" ? " is-selected" : ""}" data-wonder-card="boss">` +
+                `<div class="galaxy-wonder-thumb is-boss-thumb">` +
+                  `<img class="gw-boss-img${bossUnlocked ? "" : " is-silhouette"}" src="assets/shooter/${summitBoss.sprite || "boss_gravity"}.png?v=cg-v46" alt="">` +
+                `</div>` +
+                `<small>👾 ${t("镇守巨兽")}</small>` +
+                `<b>${t(summitBoss.name)}</b>` +
+              `</button>` +
+              `<button type="button" class="galaxy-wonder-card${trophyUnlocked ? "" : " is-locked"}${selectedWonderKey === "trophy" ? " is-selected" : ""}" data-wonder-card="trophy">` +
+                `<div class="galaxy-wonder-thumb is-trophy-thumb">${trophyIconSm}</div>` +
+                `<small>🏆 ${t("星球战利品")}</small>` +
+                `<b>${t(wSpec.trophy.name)}</b>` +
+              `</button>` +
+            `</div>` +
+            wonderInspectorHtml;
+
           let sActionBtn = '<span class="perk-chip">🔒 ' + t("解放上一颗星球后解锁") + '</span>';
           if (sActive) sActionBtn = '<button type="button" class="item-choice" data-jump-planet="' + selectedPid + '">🚀 ' + t("继续拓荒此星") + '</button>';
           else if (sConq) sActionBtn = '<button type="button" class="primary-button" data-jump-planet="' + selectedPid + '">🔭 ' + t("传送回顾此星") + '</button>';
@@ -540,20 +650,21 @@
             `</div>` +
             `<div class="galaxy-dossier-card" style="--p-col:${sp.color || "#38bdf8"}">` +
               `<div class="galaxy-dossier-banner">` +
-                `<img class="galaxy-banner-art" src="${sBg}?v=cg-v45" alt="">` +
+                `<img class="galaxy-banner-art" src="${sBg}?v=cg-v46" alt="">` +
                 `<div class="galaxy-banner-scrim"></div>` +
-                `<img class="galaxy-boss-thumb" src="assets/shooter/${bossSp.sprite || "boss_gravity"}.png?v=cg-v45" alt="">` +
+                `<img class="galaxy-boss-thumb" src="assets/shooter/${summitBoss.sprite || "boss_gravity"}.png?v=cg-v46" alt="">` +
                 `<div class="galaxy-banner-copy"><b>${sp.emoji} ${sName} · ${t("共 {n} 关", { n: sp.floors })}</b><small>${t(sp.desc)}</small></div>` +
                 `<span class="home-tier-badge">${t(sConq ? "已解放" : sActive ? "拓荒中" : sOpen ? "可启航" : "未解锁")}</span>` +
               `</div>` +
               `<div class="galaxy-dossier-prog"><div class="galaxy-prog-track"><i style="width:${sPct}%"></i></div><span>📍 ${t("进度 {cur}/{max}", { cur: sCurFloor, max: sp.floors })}</span></div>` +
               `<div class="perk-chip-row">` +
-                `<span class="perk-chip">👑 ${t("奇观 {n}", { n: sGold })}</span>` +
+                `<span class="perk-chip">👑 ${t("奇观 {cur}/3", { cur: wonderCount })}</span>` +
                 (sCleared.some((f) => f % 5 === 0 && f % 15 !== 0) ? `<span class="perk-chip">🟢 ${t("普通胜")}</span>` : "") +
                 (sCleared.some((f) => f % 15 === 0 && f % 30 !== 0) ? `<span class="perk-chip">🟠 ${t("困难胜")}</span>` : "") +
                 (sCleared.some((f) => f % 30 === 0) ? `<span class="perk-chip">🔴 ${t("超难胜")}</span>` : "") +
                 `<span class="perk-chip">✨ ${t(sp.bonusDesc)}${sConq ? " ✓" : ""}</span>` +
               `</div>` +
+              wondersGridHtml +
               `<div class="galaxy-dossier-actions">${sActionBtn}</div>` +
             `</div>`;
 
@@ -589,7 +700,18 @@
             btn.onclick = () => {
               sfx("click");
               selectedPid = Number(btn.dataset.selectPlanet);
+              selectedWonderKey = "";
               drawerEl.dataset.codexPid = String(selectedPid);
+              drawerEl.dataset.codexWonder = "";
+              renderCodexDrawer();
+            };
+          });
+          drawerEl.querySelectorAll("[data-wonder-card]").forEach((btn) => {
+            btn.onclick = () => {
+              sfx("click");
+              const wk = btn.dataset.wonderCard;
+              selectedWonderKey = selectedWonderKey === wk ? "" : wk;
+              drawerEl.dataset.codexWonder = selectedWonderKey;
               renderCodexDrawer();
             };
           });
@@ -638,7 +760,7 @@
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
               (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
             '</span>' +
-            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v45" draggable="false" alt=""></div>' +
+            '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v46" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
             '<small class="orchard-plot-clock" data-plot-id="' + plot.id + '">' + (st.mature ? t("点击收获") : timeLabel(st.remain)) + '</small>' +
           '</button>';

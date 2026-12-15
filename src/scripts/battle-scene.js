@@ -21,7 +21,7 @@ import {
   pickSafeWarpPoint,
   fireBossStolenWeapon,
   drawBossStolenPods
-} from "./shooter-weapons.js?v=cg-v45";
+} from "./shooter-weapons.js?v=cg-v46";
 import {
   SPECIES_BOSSES,
   SPECIES_SHIELDS,
@@ -37,7 +37,7 @@ import {
   shakeBreakSnare,
   shieldBreakSnare,
   drawPlayerSnare
-} from "./boss-species.js?v=cg-v45";
+} from "./boss-species.js?v=cg-v46";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
@@ -105,18 +105,18 @@ function getBossForPlanetFloor(planetId = 1, floor = 5) {
 
 function loadShooterSprites() {
   const manifest = {
-    player: "assets/shooter/player_ship.png?v=cg-v45",
-    drone: "assets/shooter/enemy_drone.png?v=cg-v45",
-    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v45",
-    boss_bio: "assets/shooter/boss_bio.png?v=cg-v45",
-    boss_magnetic: "assets/shooter/boss_magnetic.png?v=cg-v45",
-    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v45",
-    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v45",
-    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v45",
-    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v45",
-    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v45",
-    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v45",
-    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v45"
+    player: "assets/shooter/player_ship.png?v=cg-v46",
+    drone: "assets/shooter/enemy_drone.png?v=cg-v46",
+    cruiser: "assets/shooter/enemy_cruiser.png?v=cg-v46",
+    boss_bio: "assets/shooter/boss_bio.png?v=cg-v46",
+    boss_magnetic: "assets/shooter/boss_magnetic.png?v=cg-v46",
+    boss_gravity: "assets/shooter/boss_gravity.png?v=cg-v46",
+    boss_thermal: "assets/shooter/boss_thermal.png?v=cg-v46",
+    boss_cryo: "assets/shooter/boss_cryo.png?v=cg-v46",
+    bg_1: "assets/shooter/space_bg_1.jpg?v=cg-v46",
+    bg_2: "assets/shooter/space_bg_2.jpg?v=cg-v46",
+    bg_3: "assets/shooter/space_bg_3.jpg?v=cg-v46",
+    bg_4: "assets/shooter/space_bg_4.jpg?v=cg-v46"
   };
   const sprites = {};
   Object.entries(manifest).forEach(([key, src]) => {
@@ -149,6 +149,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   const bonusShield = homePerks?.bonusShield || 0;
   const overchargeAtk = buffs?.overchargeAtk || 0;
   if (buffs?.overchargeAtk) buffs.overchargeAtk = 0;
+  if (buffs?.starOvercharge) buffs.starOvercharge = false;
   const hasFruitPower = !!buffs?.fruitPower;
   if (buffs?.fruitPower) buffs.fruitPower = false;
   const bonusDamage = (homePerks?.bonusDamage || 0) + overchargeAtk + (hasFruitPower ? 4 : 0);

@@ -87,7 +87,7 @@ let journey = {
   decorStock: { flowerbed: 0, sakura: 1 },
   yardPlacements: createDefaultPlacements(),
   cards: { shield: 1, overdrive: 1, repair: 1 },
-  mashupBadges: [], buffs: { rollBonus: 0, flameShield: false, glitchGuard: false, frostArmor: false, fruitPower: false, bossShieldBreak: 0, challengeShield: 0, firstStrikeCrit: false, overchargeAtk: 0, pendingLeap: 0, doubleLootOnce: false, activeSpeciesShield: null }
+  mashupBadges: [], buffs: { rollBonus: 0, flameShield: false, glitchGuard: false, frostArmor: false, fruitPower: false, bossShieldBreak: 0, challengeShield: 0, firstStrikeCrit: false, starOvercharge: false, overchargeAtk: 0, pendingLeap: 0, doubleLootOnce: false, activeSpeciesShield: null }
 };
 let restView = null, forestView = null, regionView = null, mashupStage = null, salvageView = null, faultView = null, decorView = null, baseHubView = null;
 let remotePickerOpen = false;
@@ -246,6 +246,7 @@ function loadJourney() {
       journey.buffs.bossShieldBreak = Number.isFinite(data.buffs.bossShieldBreak) ? Math.max(0, Math.min(0.8, data.buffs.bossShieldBreak)) : 0;
       journey.buffs.challengeShield = Number.isInteger(data.buffs.challengeShield) ? Math.max(0, data.buffs.challengeShield) : 0;
       journey.buffs.firstStrikeCrit = !!data.buffs.firstStrikeCrit;
+      journey.buffs.starOvercharge = !!data.buffs.starOvercharge;
       journey.buffs.overchargeAtk = Number.isInteger(data.buffs.overchargeAtk) ? Math.max(0, data.buffs.overchargeAtk) : 0;
       journey.buffs.pendingLeap = Number.isInteger(data.buffs.pendingLeap) ? Math.max(0, data.buffs.pendingLeap) : 0;
       journey.buffs.doubleLootOnce = !!data.buffs.doubleLootOnce;

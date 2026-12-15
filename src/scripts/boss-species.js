@@ -1,4 +1,4 @@
-/* Five-Species Alien Boss Roster, Protective Shields, Counter-Hazard Risks, Signature Attacks & Shaped Projectiles (cg-v45). */
+/* Five-Species Alien Boss Roster, Protective Shields, Counter-Hazard Risks, Signature Attacks & Shaped Projectiles (cg-v46). */
 const t = (...a) => (window.t ? window.t(...a) : a[0]);
 
 export const SPECIES_BOSSES = [
@@ -612,13 +612,74 @@ export function renderShieldSectionHtml(speciesShields = {}, selectedShieldId = 
     const isWorn = activeShieldId === s.id;
     const isSel = selectedShieldId === s.id;
     return `<div class="shield-pill-wrap${isWorn ? " is-worn" : ""}${isSel ? " is-selected" : ""}">` +
-      `<button type="button" class="hangar-prep-chip shield-equip-btn${isWorn ? " is-active" : ""}" data-equip-shield="${s.id}" ${isWorn ? "disabled" : ""}>${s.emoji} ${tr(s.name)} ${isWorn ? "✓" + tr("已佩戴") : "×" + cnt}</button>` +
+      `<button type="button" class="hangar-prep-chip shield-equip-btn${isWorn ? " is-active" : ""}" data-equip-shield="${s.id}">${s.emoji} ${tr(s.name)} ${isWorn ? "✓" + tr("已佩戴·卸下") : "×" + cnt}</button>` +
       `<button type="button" class="shield-bang-btn" data-shield-info="${s.id}" aria-label="${tr("获取说明")}">❗</button>` +
     `</div>`;
   }).join("");
   const sel = selectedShieldId ? SPECIES_SHIELDS[selectedShieldId] : null;
   const infoCard = sel ? `<div class="shield-info-card"><b>${sel.emoji} ${tr(sel.name)}（${tr("{zone}探险掉落", { zone: tr(sel.zone) })}）</b><p>${tr(sel.desc)}</p><button type="button" class="locate-chip" data-go-shield="${sel.zone}">🧭 ${tr("去{zone}获取", { zone: tr(sel.zone) })}</button></div>` : "";
   return `<div class="ship-buff-row">${pills}</div>${infoCard}`;
+}
+
+export function togglePrepBuff(kind, ctx) {
+  const j = ctx.getJourney?.();
+  if (!j?.buffs) return null;
+  const sfx = ctx.sfx || (() => {});
+  if (kind === "fruit") {
+    if (j.buffs.fruitPower) {
+      j.buffs.fruitPower = false;
+      j.garden.fruits = (j.garden.fruits || 0) + 1;
+      sfx("click");
+      return { key: "↩️ 已取消果实增益，果实 ×1 已退回背包。" };
+    }
+    if ((j.garden?.fruits || 0) <= 0) return null;
+    j.garden.fruits--;
+    j.buffs.fruitPower = true;
+    sfx("victory");
+    return { key: "✅ 已食用果实：下战火力 +4 · 开局护盾 +6！" };
+  }
+  if (kind === "shield") {
+    if (j.buffs.glitchGuard) {
+      j.buffs.glitchGuard = false;
+      j.cards.shield = Math.min(5, (j.cards.shield || 0) + 1);
+      sfx("click");
+      return { key: "↩️ 已取消护盾卡，护盾卡 ×1 已退回。" };
+    }
+    if (!ctx.playTacticalCard?.("shield")) return null;
+    return { key: "✅ 护盾卡已激活：下战开局 +15 护盾 · 围攻减伤 70%！" };
+  }
+  const overActive = (j.buffs.overchargeAtk || 0) >= 5 && !!j.buffs.firstStrikeCrit;
+  if (kind === "overdrive") {
+    if (overActive) {
+      j.buffs.firstStrikeCrit = false;
+      j.buffs.overchargeAtk = j.buffs.starOvercharge ? 4 : 0;
+      j.cards.overdrive = Math.min(5, (j.cards.overdrive || 0) + 1);
+      sfx("click");
+      return { key: "↩️ 已取消过载卡，过载卡 ×1 已退回。" };
+    }
+    if (!ctx.playTacticalCard?.("overdrive")) return null;
+    return { key: "✅ 过载卡已激活：下战火力 +5 且首击 1.5 倍暴击！" };
+  }
+  if (kind === "starOvercharge") {
+    if (j.buffs.starOvercharge) {
+      j.buffs.starOvercharge = false;
+      ctx.addStars?.(4);
+      j.buffs.overchargeAtk = j.buffs.firstStrikeCrit ? 5 : 0;
+      sfx("click");
+      return { key: "↩️ 已取消星币超频，4★ 已全额退还。" };
+    }
+    if (overActive || (ctx.getStars?.() || 0) < 4) return null;
+    ctx.addStars?.(-4);
+    j.buffs.starOvercharge = true;
+    j.buffs.overchargeAtk = 4;
+    sfx("assemble");
+    return { key: "✅ 4★星币超频已开启：下战火力 +4！" };
+  }
+  if (kind === "repair") {
+    if (!ctx.playTacticalCard?.("repair")) return null;
+    return { key: j.islandIntegrity >= 100 ? "✅ 急修卡已转为补充 +3⚡ 体力！" : "✅ 急修卡生效：基地完好度 +20%！" };
+  }
+  return null;
 }
 
 export function renderPowerGuideHtml({ myPwr, bossPwr, boss, hull, engine, weapon, gadget, perks, buffs, slotLevels, elemMeta, tr = t }) {
@@ -638,4 +699,4 @@ export function renderPowerGuideHtml({ myPwr, bossPwr, boss, hull, engine, weapo
   </div>`;
 }
 
-window.BOSS_SPECIES = Object.freeze({ SPECIES_BOSSES, SPECIES_SHIELDS, SPECIES_SNARES, evaluateLoadoutRisk, renderShieldSectionHtml, renderPowerGuideHtml });
+window.BOSS_SPECIES = Object.freeze({ SPECIES_BOSSES, SPECIES_SHIELDS, SPECIES_SNARES, evaluateLoadoutRisk, renderShieldSectionHtml, togglePrepBuff, renderPowerGuideHtml });

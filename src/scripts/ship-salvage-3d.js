@@ -1,5 +1,5 @@
 /**
- * 2.5D Aerospace Cutaway Alien Ship Disassembly Puzzle (cg-v45).
+ * 2.5D Aerospace Cutaway Alien Ship Disassembly Puzzle (cg-v46).
  * Authentic mechanical engineering assemblies overlaid onto the symmetrical 3:4 spacecraft cutaway:
  * - Ordered High-Voltage Busbars (高压汇流排)
  * - Hydraulic Actuator Struts with Pressure Relief Valves (液压连杆泄压阀)
@@ -326,7 +326,7 @@ function mount({ container, shipIndex = 0, planetId = null, onResult }) {
       '</div>' +
       '<div class="sal25d-board" id="sal-board">' +
         '<div class="sal25d-ship" id="sal-ship">' +
-          '<img class="sal25d-chassis-img" src="assets/salvage/alien_ship_cutaway.jpg?v=cg-v45" draggable="false" alt="">' +
+          '<img class="sal25d-chassis-img" src="assets/salvage/alien_ship_cutaway.jpg?v=cg-v46" draggable="false" alt="">' +
           '<div class="sal25d-tier-tint" style="--hull-col:' + spec.hullColor + '"></div>' +
           '<svg class="sal25d-cables" id="sal-cables" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>' +
           '<div class="sal25d-cores" id="sal-cores"></div>' +
@@ -546,8 +546,8 @@ function mount({ container, shipIndex = 0, planetId = null, onResult }) {
     const mechBtns = [];
     spec.plates.forEach((p) => {
       if (removedPlates.has(p.id)) return;
-      if (p.gearLock) mechBtns.push(gearControlHtml(p.gearLock, unlockedGears.has(p.gearLock.id)));
-      if (p.hydraulic) mechBtns.push(hydraulicControlHtml(p.hydraulic, ventedHydraulics.has(p.hydraulic.id)));
+      if (p.gearLock && !unlockedGears.has(p.gearLock.id)) mechBtns.push(gearControlHtml(p.gearLock, false));
+      if (p.hydraulic && !ventedHydraulics.has(p.hydraulic.id)) mechBtns.push(hydraulicControlHtml(p.hydraulic, false));
     });
 
     const switchBtns = spec.conduits.map((c) => {
@@ -594,18 +594,24 @@ function mount({ container, shipIndex = 0, planetId = null, onResult }) {
       const powered = isPlatePowered(p);
       const hydLock = isHydLocked(p);
       const gearLock = isGearLocked(p);
+      const plateLocked = blocked || powered || hydLock || gearLock;
       const boltsLeft = getRemainingBolts(p);
-      const ready = !blocked && !powered && !hydLock && !gearLock && boltsLeft.length === 0;
-      const cls = ready ? "is-ready" : powered ? "is-powered" : (blocked || hydLock || gearLock) ? "is-blocked" : "is-bolted";
+      const ready = !plateLocked && boltsLeft.length === 0;
+      const actionable = !plateLocked && boltsLeft.length > 0;
+      const cls = ready ? "is-ready" : powered ? "is-powered" : plateLocked ? "is-blocked" : "is-bolted is-actionable";
       const lastIdx = flangeLastIdx.get(p.id);
       const boltsHtml = p.bolts.map((b) => {
         const st = boltState.get(b.id);
         if (!st || st.hp <= 0) return "";
         const isDiagTarget = p.isFlange && lastIdx != null && b.idx === (lastIdx + 2) % 4;
+        const bCls = plateLocked
+          ? "sal25d-bolt is-locked"
+          : "sal25d-bolt is-active " + (st.hp > 1 ? "is-hard" : "is-one") + (isDiagTarget ? " is-diag-next" : "");
+        const bLabel = plateLocked ? (st.hp > 1 ? "🔩" + st.hp : "🔩") : ("🔩" + st.hp);
         return (
-          `<button type="button" class="sal25d-bolt ${st.hp > 1 ? "is-hard" : ""} ${isDiagTarget ? "is-diag-next" : ""}" data-sal-bolt="${b.id}" ` +
-            `style="left:${b.x}%;top:${b.y}%" ${exploded ? "disabled" : ""} aria-label="${t("螺栓")}">` +
-            `${st.hp > 1 ? "🔩" + st.hp : "🔩"}` +
+          `<button type="button" class="${bCls}" data-sal-bolt="${b.id}" ` +
+            `style="left:${b.x}%;top:${b.y}%" ${exploded || plateLocked ? "disabled" : ""} aria-label="${t("螺栓")}">` +
+            bLabel +
           `</button>`
         );
       }).join("");
@@ -616,11 +622,11 @@ function mount({ container, shipIndex = 0, planetId = null, onResult }) {
       const statusTag = ready ? "🔓 " + t("点此掀开")
         : locks.length ? locks.join(" ")
         : blocked ? "🔒"
-        : `🔩×${boltsLeft.length}`;
+        : "⚡ " + t("拧螺栓 ×{n}", { n: boltsLeft.length });
       return (
         `<div class="sal25d-plate ${cls}" data-sal-plate="${p.id}" ` +
           `style="left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;z-index:${p.z}">` +
-          buildFairingSvg(p, ready ? "#4ade80" : powered ? "#facc15" : spec.hullColor, uid) +
+          buildFairingSvg(p, ready ? "#4ade80" : powered ? "#facc15" : actionable ? "#38bdf8" : spec.hullColor, uid) +
           `<button type="button" class="sal25d-plate-hit" data-sal-plate-hit="${p.id}" ${exploded ? "disabled" : ""}>` +
             `<b>${t(p.name)}</b>` +
             `<span>${statusTag}</span>` +

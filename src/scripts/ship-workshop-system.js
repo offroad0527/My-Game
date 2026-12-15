@@ -796,7 +796,9 @@
               : '<button type="button" class="item-choice" disabled>🔒 ' + t("击败首领夺回") + '</button>')
           : unlocked
             ? (active
-                ? '<button type="button" class="item-choice" disabled>' + t("已装配") + '</button>'
+                ? (m.slot === "外挂"
+                    ? '<button type="button" class="item-choice hangar-unequip-btn" data-unequip-slot="外挂">✕ ' + t("卸下") + '</button>'
+                    : '<button type="button" class="item-choice" disabled>' + t("已装配") + '</button>')
                 : '<button type="button" class="item-choice hangar-grab-btn" data-grab-equip="' + m.id + '">✋ ' + t("抓起安装") + '</button>')
             : '<button type="button" class="item-choice" data-goto-forge="' + m.id + '">🛠️ ' + t("前往工坊打造") + '</button>';
         const missingRow = (!unlocked || stolen) && m.cost ? window.HOME_SYSTEM?.renderMissingSourceChips(m.cost, 0, ctx) || "" : "";
@@ -905,16 +907,17 @@
               '</section>' +
             '</div>';
         } else if (activeDrawer === "prep") {
+          const starOc = !!journey.buffs.starOvercharge;
           drawerTitle = "🧪 " + t("战前补给与战术卡");
           drawerBody =
             (prepFeedback ? '<div class="hangar-prep-toast">' + t(prepFeedback.key, resolveParams(prepFeedback.params)) + '</div>' : "") +
-            '<p class="hangar-prep-hint">' + t("消耗家园果实、战术卡或星币为下场空战叠加开局增益，随时生效。") + '</p>' +
+            '<p class="hangar-prep-hint">' + t("消耗果实、战术卡或星币叠加开局增益；再次点击已激活项可取消并全额退还。") + '</p>' +
             '<div class="hangar-prep-bar">' +
-              '<button type="button" id="ship-eat-fruit" class="hangar-prep-chip ' + (journey.buffs.fruitPower ? "is-active" : "") + '" ' + (!journey.garden.fruits || journey.buffs.fruitPower ? "disabled" : "") + '>🍎 ' + (journey.buffs.fruitPower ? t("果实 ✓已生效") : t("吃果 ({n})", { n: journey.garden.fruits })) + '</button>' +
-              '<button type="button" class="hangar-prep-chip ' + (journey.buffs.glitchGuard ? "is-active" : "") + '" data-hangar-card="shield" ' + (shieldCardCount <= 0 || journey.buffs.glitchGuard ? "disabled" : "") + '>🛡️ ' + (journey.buffs.glitchGuard ? t("护盾卡 ✓已生效 ({n})", { n: shieldCardCount }) : t("护盾卡") + ' ×' + shieldCardCount) + '</button>' +
-              '<button type="button" class="hangar-prep-chip ' + (overdriveActive ? "is-active" : "") + '" data-hangar-card="overdrive" ' + (overdriveCardCount <= 0 || overdriveActive ? "disabled" : "") + '>⚡ ' + (overdriveActive ? t("过载卡 ✓已生效 ({n})", { n: overdriveCardCount }) : t("过载卡") + ' ×' + overdriveCardCount) + '</button>' +
+              '<button type="button" id="ship-eat-fruit" class="hangar-prep-chip ' + (journey.buffs.fruitPower ? "is-active" : "") + '" ' + (!journey.garden.fruits && !journey.buffs.fruitPower ? "disabled" : "") + '>🍎 ' + (journey.buffs.fruitPower ? t("果实 ✓·卸下") : t("吃果 ({n})", { n: journey.garden.fruits })) + '</button>' +
+              '<button type="button" class="hangar-prep-chip ' + (journey.buffs.glitchGuard ? "is-active" : "") + '" data-hangar-card="shield" ' + (shieldCardCount <= 0 && !journey.buffs.glitchGuard ? "disabled" : "") + '>🛡️ ' + (journey.buffs.glitchGuard ? t("护盾卡 ✓·卸下") : t("护盾卡") + ' ×' + shieldCardCount) + '</button>' +
+              '<button type="button" class="hangar-prep-chip ' + (overdriveActive ? "is-active" : "") + '" data-hangar-card="overdrive" ' + (overdriveCardCount <= 0 && !overdriveActive ? "disabled" : "") + '>⚡ ' + (overdriveActive ? t("过载卡 ✓·卸下") : t("过载卡") + ' ×' + overdriveCardCount) + '</button>' +
               '<button type="button" class="hangar-prep-chip" data-hangar-card="repair" ' + (repairCardCount <= 0 ? "disabled" : "") + '>🔧 ' + t("急修卡") + ' ×' + repairCardCount + '</button>' +
-              '<button type="button" id="ship-star-overcharge" class="hangar-prep-chip ' + (journey.buffs.overchargeAtk ? "is-active" : "") + '" ' + (getStars() < 4 || journey.buffs.overchargeAtk ? "disabled" : "") + '>✨ ' + t(journey.buffs.overchargeAtk ? "过载+4已开" : "4★火力+4") + '</button>' +
+              '<button type="button" id="ship-star-overcharge" class="hangar-prep-chip ' + (starOc || overdriveActive ? "is-active" : "") + '" ' + (!starOc && (overdriveActive || getStars() < 4) ? "disabled" : "") + '>✨ ' + t(starOc ? "过载+4·卸下" : overdriveActive ? "已由过载卡+5" : "4★火力+4") + '</button>' +
               (journey.islandIntegrity < 100 ? '<button type="button" id="ship-star-repair" class="hangar-prep-chip" ' + (getStars() < 4 ? "disabled" : "") + '>🏛️ ' + t("4★修岛 ({pct}%)", { pct: journey.islandIntegrity }) + '</button>' : "") +
             '</div>' +
             (window.BOSS_SPECIES?.renderShieldSectionHtml?.(journey.speciesShields || {}, selectedShieldInfo, t, journey.buffs.activeSpeciesShield || null) || "") +
@@ -989,7 +992,7 @@
       const pendingMod = pendingInstallId ? shipModules.find(m => m.id === pendingInstallId) : null;
       const shipMarkup = window.SHIP_VISUALS?.renderHangarShipMarkup
         ? window.SHIP_VISUALS.renderHangarShipMarkup({ loadout: shipLoadout, modules: shipModules, damaged: !!journey.shipDamaged, tempMashup: journey.tempMashup, highlightSlot: pendingMod?.slot || null, activeSpeciesShield: journey.buffs.activeSpeciesShield || null })
-        : '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v45" draggable="false" alt="">';
+        : '<img class="hangar25d-ship-img" src="assets/shooter/player_ship.png?v=cg-v46" draggable="false" alt="">';
       const floatingPieceHtml = pendingMod && !activeDrawer
         ? '<div class="hangar-floating-piece" id="hangar-floating-piece" data-floating-equip="' + pendingMod.id + '" title="' + t(pendingMod.name) + '">' +
             '<span class="hangar-floating-icon">' + iconHtml(pendingMod, "lg") + '</span>' +
@@ -1012,7 +1015,7 @@
       const pLabel = activePlanet.nameParams ? t(activePlanet.name, activePlanet.nameParams) : t(activePlanet.name);
       c.innerHTML =
         '<div class="hangar25d-shell" style="--ship-aura:' + (eqWeaponElem.color || "#38bdf8") + '">' +
-          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v45" draggable="false" alt="">' +
+          '<img class="hangar25d-bg" src="assets/hangar-bay-bg.jpg?v=cg-v46" draggable="false" alt="">' +
           '<div class="hangar25d-vignette"></div>' +
           '<header class="hangar25d-top">' +
             '<div class="hangar25d-boss-pill">' +
@@ -1021,11 +1024,18 @@
                 '<button type="button" class="hangar-pwr-pill ' + (myPwr >= bossPwr ? "is-strong" : "is-warn") + '" data-hangar-drawer="power">⚔️ ' + myPwr + '/' + bossPwr + ' ⓘ</button>' +
               '</div>' +
               '<small>' + (elemMeta[boss.type]?.icon || "🛸") + ' ' + elemName(boss.type) + ' · ⭐ ' + t("弱点：{weak}", { weak: elemName(boss.weak) }) + (risk?.species?.trait ? ' · ' + t(risk.species.trait) : '') + ' · ' + (floorsToBoss === 0 ? t("🎯 已抵近首领关") : t("距首领还差 {n} 层", { n: floorsToBoss })) + '</small>' +
-              (risk?.vulnerableSlots?.length && !risk?.protected
-                ? '<div class="hangar-risk-strip"><span>⚠️ ' + t("{mods} 会被克制，建议换装或", { mods: risk.vulnerableMods.map(m => t(m.name)).join(t("、")) }) + '</span><button type="button" class="locate-chip" data-go-shield="' + risk.species.exploreZone + '">' + risk.shieldMeta.emoji + ' ' + t("去{zone}拿{shield}", { zone: t(risk.species.exploreZone), shield: t(risk.shieldMeta.name) }) + '</button></div>'
-                : risk?.shieldMeta && risk.shieldCount > 0
-                  ? '<div class="hangar-risk-strip is-safe"><span>' + risk.shieldMeta.emoji + ' ' + t("已备「{shield} ×{n}」免疫首领特技", { shield: t(risk.shieldMeta.name), n: risk.shieldCount }) + '</span></div>'
-                  : '') +
+              ((() => {
+                const wornMatch = !!(risk?.shieldMeta && journey.buffs.activeSpeciesShield === risk.shieldMeta.id);
+                if (wornMatch) return '<div class="hangar-risk-strip is-safe"><span>' + risk.shieldMeta.emoji + ' ' + t("已佩戴「{shield}」免疫首领特技", { shield: t(risk.shieldMeta.name) }) + '</span></div>';
+                if (risk?.vulnerableSlots?.length && !risk?.protected) {
+                  const actBtn = risk.shieldCount > 0
+                    ? '<button type="button" class="locate-chip" data-hangar-drawer="prep">' + risk.shieldMeta.emoji + ' ' + t("背包有「{shield} ×{n}」· 点此佩戴", { shield: t(risk.shieldMeta.name), n: risk.shieldCount }) + '</button>'
+                    : '<button type="button" class="locate-chip" data-go-shield="' + risk.species.exploreZone + '">' + risk.shieldMeta.emoji + ' ' + t("去{zone}拿{shield}", { zone: t(risk.species.exploreZone), shield: t(risk.shieldMeta.name) }) + '</button>';
+                  return '<div class="hangar-risk-strip"><span>⚠️ ' + t("{mods} 会被克制，建议换装或", { mods: risk.vulnerableMods.map(m => t(m.name)).join(t("、")) }) + '</span>' + actBtn + '</div>';
+                }
+                if (risk?.shieldMeta && risk.shieldCount > 0) return '<div class="hangar-risk-strip is-safe"><span>' + risk.shieldMeta.emoji + ' ' + t("背包有「{shield} ×{n}」· 可在战前补给佩戴", { shield: t(risk.shieldMeta.name), n: risk.shieldCount }) + '</span></div>';
+                return '';
+              })()) +
             '</div>' +
             '<button type="button" id="hangar-close-btn" class="hud3d-ghost-btn">✕ ' + t(ctx.getReturnBaseTab?.() ? "返回基地" : "返回") + '</button>' +
           '</header>' +
@@ -1091,7 +1101,15 @@
       c.querySelectorAll("[data-equip-shield]").forEach(btn => btn.onclick = () => {
         const sid = btn.dataset.equipShield;
         const meta = window.BOSS_SPECIES?.SPECIES_SHIELDS?.[sid];
-        if (!meta || journey.buffs.activeSpeciesShield === sid) return;
+        if (!meta) return;
+        if (journey.buffs.activeSpeciesShield === sid) {
+          journey.buffs.activeSpeciesShield = null;
+          journey.speciesShields[sid] = Math.min(5, (journey.speciesShields[sid] || 0) + 1);
+          selectedShieldInfo = null;
+          prepFeedback = { key: "↩️ 已卸下「{name}」，已退回背包。", params: { name: t(meta.name) } };
+          sfx("click"); renderInventory(); saveGame(); drawShip();
+          return;
+        }
         const cnt = journey.speciesShields?.[sid] || 0;
         if (cnt <= 0) { sfx("click"); selectedShieldInfo = sid; drawShip(); return; }
         const prev = journey.buffs.activeSpeciesShield;
@@ -1101,6 +1119,12 @@
         selectedShieldInfo = null;
         prepFeedback = { key: "✅ 已佩戴「{name}」：下战开局护罩展开，专克物种免疫受克并挡 2 次禁锢！", params: { name: t(meta.name) } };
         sfx("victory"); renderInventory(); saveGame(); drawShip();
+      });
+      c.querySelectorAll("[data-unequip-slot]").forEach(btn => btn.onclick = () => {
+        const slot = btn.dataset.unequipSlot;
+        if (!slot || !shipLoadout[slot]) return;
+        shipLoadout[slot] = null;
+        sfx("click"); saveGame(); drawShip();
       });
       c.querySelectorAll("[data-power-go]").forEach(btn => btn.onclick = () => {
         sfx("click");
@@ -1148,17 +1172,13 @@
         pendingInstallId = null;
         drawShip();
       });
-      c.querySelectorAll("[data-hangar-card]").forEach(btn => btn.onclick = () => {
-        const cid = btn.dataset.hangarCard;
-        if (!ctx.playTacticalCard?.(cid)) return;
-        const msgMap = {
-          shield: "✅ 护盾卡已激活：下战开局 +15 护盾 · 围攻减伤 70%！",
-          overdrive: "✅ 过载卡已激活：下战火力 +5 且首击 1.5 倍暴击！",
-          repair: journey.islandIntegrity >= 100 ? "✅ 急修卡已转为补充 +3⚡ 体力！" : "✅ 急修卡生效：基地完好度 +20%！"
-        };
-        prepFeedback = { key: msgMap[cid] || "✅ 战术卡已生效！" };
-        drawShip();
-      });
+      const runPrep = (kind) => {
+        const fb = window.BOSS_SPECIES?.togglePrepBuff?.(kind, ctx);
+        if (!fb) return;
+        prepFeedback = fb;
+        renderInventory(); board(); ctx.tickJourney?.(); saveGame(); drawShip();
+      };
+      c.querySelectorAll("[data-hangar-card]").forEach(btn => btn.onclick = () => runPrep(btn.dataset.hangarCard));
       const installModule = (modId) => {
         const m = shipModules.find(x => x.id === modId);
         if (!m || !shipUnlocked.has(m.id)) return;
@@ -1279,18 +1299,8 @@
       $("hangar-open-workshop")?.addEventListener("click", () => {
         sfx("click"); card?.classList.remove("is-hangar-3d"); ctx.openWorkshopForModule?.(null);
       });
-      $("ship-eat-fruit")?.addEventListener("click", () => {
-        if (!journey.garden.fruits || journey.buffs.fruitPower) return;
-        sfx("victory"); journey.garden.fruits--; journey.buffs.fruitPower = true;
-        prepFeedback = { key: "✅ 已食用果实：下战火力 +4 · 开局护盾 +6！" };
-        board(); saveGame(); drawShip();
-      });
-      $("ship-star-overcharge")?.addEventListener("click", () => {
-        if (getStars() < 4 || journey.buffs.overchargeAtk) return;
-        sfx("assemble"); addStars(-4); journey.buffs.overchargeAtk = 4;
-        prepFeedback = { key: "✅ 4★星币超频已开启：下战火力 +4！" };
-        board(); saveGame(); drawShip();
-      });
+      $("ship-eat-fruit")?.addEventListener("click", () => runPrep("fruit"));
+      $("ship-star-overcharge")?.addEventListener("click", () => runPrep("starOvercharge"));
       $("ship-star-repair")?.addEventListener("click", () => {
         if (getStars() < 4 || journey.islandIntegrity >= 100) return;
         sfx("victory"); addStars(-4); journey.islandIntegrity = Math.min(100, journey.islandIntegrity + 25);

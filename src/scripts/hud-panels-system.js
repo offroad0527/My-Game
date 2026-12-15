@@ -575,6 +575,7 @@
       journey.buffs.bossShieldBreak = 0;
       journey.buffs.challengeShield = 0;
       journey.buffs.firstStrikeCrit = false;
+      journey.buffs.starOvercharge = false;
       journey.buffs.overchargeAtk = 0;
       journey.buffs.fruitPower = false;
       if (rescued) {
