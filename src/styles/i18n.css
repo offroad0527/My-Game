@@ -22,6 +22,9 @@ canvas,.island-3d-host,.island-webgl,.rest-3d{touch-action:none}
 .roll-copy #board-message,.roll-copy #dice-result{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 .board-controls .primary-button{max-width:138px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .quiz-source-text{display:inline-block;margin-top:7px;color:#4e6b5c;font-size:10px;font-weight:600}
+.base3d-dock{justify-content:flex-start}
+.base3d-dock .base3d-pill:first-child{margin-left:auto}
+.base3d-dock .base3d-pill:last-child{margin-right:auto}
 @media(max-width:760px){
   .app-shell{padding-bottom:8px}
   .game-stage{height:auto;min-height:0;padding:0}

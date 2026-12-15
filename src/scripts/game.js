@@ -882,7 +882,12 @@ function openHomeDecor3D(returnToHome = true) {
 
 function openBaseHub3D(initialTab = "command") {
   const locks = window.HUD_PANELS?.getFeatureLocks?.(journey, previewMode);
-  if (locks && !locks.base) { sfx("error"); setBoardMessage("🔒 第 3 关起开放星际基地与制造工坊！"); return; }
+  if (locks && !locks.base) {
+    if (!$("event-card").hidden) closeEventOverlay();
+    sfx("error");
+    setBoardMessage("🔒 第 3 关起开放星际基地与制造工坊！");
+    return;
+  }
   if (!window.BASE_HUB_3D && window.__SUBSCENES_READY__) {
     return window.__SUBSCENES_READY__.then(() => openBaseHub3D(initialTab));
   }
@@ -999,7 +1004,7 @@ function triggerInstantFloor(fSpec) {
     journey.buffs.bossShieldBreak = Math.min(0.75, (journey.buffs.bossShieldBreak || 0) + 0.30);
     sfx("shield");
     window.ISLAND_MAP?.playEffect?.("turret-beam", f);
-    window.ISLAND_MAP?.playFloorBurst?.(f, `⚡ 轰击敌舰! 护盾-30% +${gainStars}★`, "#38bdf8");
+    window.ISLAND_MAP?.playFloorBurst?.(f, t("⚡ 轰击敌舰! 护盾-30% +{stars}★", { stars: gainStars }), "#38bdf8");
     setBoardMessage("⚡ 轨道支援主炮齐射！已轰碎下场首领 30% 初始护盾，收获 +{stars} 星！", { floor: f, stars: gainStars });
   } else {
     const galMat = getGalaxyBonuses().mat || 0;
@@ -1242,6 +1247,10 @@ function open(k, floorOverride = null, openOpts = {}) {
   faultView?.dispose?.(); faultView = null;
   decorView?.dispose?.(); decorView = null;
   baseHubView?.dispose?.(); baseHubView = null;
+  if (k === "建筑格" || k === "家园") {
+    const locks = window.HUD_PANELS?.getFeatureLocks?.(journey, previewMode);
+    if (locks && !locks.base) { sfx("error"); setBoardMessage("🔒 第 3 关起开放星际基地与制造工坊！"); return; }
+  }
   $("event-card").hidden = false; $("event-card").dataset.kind = k;
   $("event-card").classList.remove("is-fullscreen-3d", "is-workshop-3d");
   $("event-content").innerHTML = "";

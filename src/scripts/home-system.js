@@ -158,7 +158,7 @@
           const cropFile = st.mature ? "crop_fruit.png" : pct >= 66 ? "crop_bloom.png" : pct >= 32 ? "crop_branch.png" : "crop_sprout.png";
           return '<button type="button" class="farm-plot ' + (st.mature ? "is-mature" : "is-growing") + '" ' + attrKey + '="' + plot.id + '" data-mode="' + (st.mature ? "harvest" : "fertilize") + '">' +
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
-              (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
+              (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? t("🌻 -3分") : '#' + (idx + 1)) +
             '</span>' +
             '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v48" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +
@@ -758,7 +758,7 @@
           const cropFile = st.mature ? "crop_fruit.png" : pct >= 66 ? "crop_bloom.png" : pct >= 32 ? "crop_branch.png" : "crop_sprout.png";
           return '<button type="button" class="farm-plot ' + (st.mature ? "is-mature" : "is-growing") + '" data-farm-plot="' + plot.id + '" data-mode="' + (st.mature ? "harvest" : "fertilize") + '">' +
             '<span class="farm-tag ' + (st.mature ? "is-ready" : journey.garden.flowers > 0 ? "is-fert" : "") + '">' +
-              (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? '🌻 -3分' : '#' + (idx + 1)) +
+              (st.mature ? '🍎 ' + t("采摘") : journey.garden.flowers > 0 ? t("🌻 -3分") : '#' + (idx + 1)) +
             '</span>' +
             '<div class="farm-soil-mound"><img class="farm-crop-img" src="assets/farm/' + cropFile + '?v=cg-v48" draggable="false" alt=""></div>' +
             '<i class="farm-prog"><b style="width:' + pct + '%"></b></i>' +

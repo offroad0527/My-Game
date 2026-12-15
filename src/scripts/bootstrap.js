@@ -2,7 +2,7 @@
  * Parallelized critical-path bootstrap: loads i18n, SDK, Three.js island diorama and core UI
  * concurrently for fast first paint, then preloads sub-scenes in the background.
  */
-import { initI18n, t, onLangChange } from "./i18n.js?v=cg-v48";
+import { initI18n, t, onLangChange } from "./i18n.js?v=cg-v51";
 import { initAudio, playClick } from "./audio-manager.js?v=cg-v48";
 import { initSdk, loadingStart, loadingStop, markBootFinished } from "./sdk-manager.js?v=cg-v50";
 import "../data/game-data.js?v=cg-v48";
@@ -28,7 +28,7 @@ initSdk().then((mode) => {
 
 await Promise.all([
   initI18n(),
-  import("./island-scene-25d.js?v=cg-v50").catch((error) => {
+  import("./island-scene-25d.js?v=cg-v51").catch((error) => {
     console.error("Island scene failed to load:", error);
     window.ISLAND_MAP = {
       stepDuration: 360,
@@ -43,7 +43,7 @@ await Promise.all([
     };
   }),
   import("./hud-panels-system.js?v=cg-v48"),
-  import("./home-system.js?v=cg-v48")
+  import("./home-system.js?v=cg-v51")
 ]);
 
 let subscenesPromise = null;
@@ -72,7 +72,7 @@ Object.defineProperty(window, "__SUBSCENES_READY__", {
   get: startSubscenes
 });
 
-await import("./game.js?v=cg-v48");
+await import("./game.js?v=cg-v51");
 
 const bootLoader = document.getElementById("boot-loader");
 if (bootLoader) bootLoader.hidden = true;
