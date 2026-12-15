@@ -18,9 +18,9 @@ const {
   TILE_DESCRIPTIONS: tileDescriptions,
   TILE_UPGRADES: tileUpgrades
 } = C;
-let pos = 0, stars = 0, bag = [], selected = null, challengeCount = 0, discoveries = new Set(), nextRollPenalty = 0, lap = 1, visitedZones = new Set(), codexTab = "works";
+let pos = 0, stars = 8, bag = [], selected = null, challengeCount = 0, discoveries = new Set(), nextRollPenalty = 0, lap = 1, visitedZones = new Set(), codexTab = "works";
 const zoneNames = kinds.map((_, index) => index < 5 ? "森林" : index < 10 ? "海岸" : "遗迹");
-const materials = { 木料: 0, 导线: 0, 齿轮: 0 };
+const materials = { 木料: 3, 导线: 2, 齿轮: 2 };
 const tools = { magnifier: 0, repairKit: 0 };
 const shipUnlocked = new Set(["hull-basic", "engine-basic", "weapon-basic"]);
 let shipLoadout = { 船体: "hull-basic", 引擎: "engine-basic", 武器: "weapon-basic", 外挂: null }, battleCount = 0;
@@ -896,6 +896,7 @@ function openBaseHub3D(initialTab = "command") {
     return;
   }
   const card = $("event-card");
+  journey.ftueBaseSeen = true;
   baseHubView?.dispose?.(); baseHubView = null;
   decorView?.dispose?.(); decorView = null;
   card.hidden = false;
@@ -1174,7 +1175,18 @@ function board() {
   });
   renderThreatBar();
   renderTacticalCards();
+  renderFtueCoach();
   syncHomeRipeBadge();
+}
+
+function renderFtueCoach() {
+  const dock = document.querySelector(".board-dock"); if (!dock) return;
+  let el = $("ftue-coach");
+  if (!el) { el = document.createElement("div"); el.id = "ftue-coach"; el.className = "ftue-coach"; dock.insertBefore(el, dock.querySelector(".board-controls") || null); }
+  const hf = Math.max(1, journey.highestFloor || 1);
+  if (hf === 1 && battleCount === 0 && !journey.ftueClimbDismissed) { el.textContent = "👆 " + t("拖动旋转浮岛 · 点击右侧按钮开启第 1 关首航！"); el.hidden = false; }
+  else if (hf >= 3 && (journey.homeLevel || 0) === 0 && !journey.ftueBaseSeen) { el.textContent = "🏛️ " + t("星际基地已解锁！点击下方「🏛️」打造武器与升级设施"); el.hidden = false; }
+  else el.hidden = true;
 }
 
 function formatTileUpgradeCost(u) {
@@ -1321,6 +1333,7 @@ function open(k, floorOverride = null, openOpts = {}) {
 $("ship-button").onclick = () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; returnBaseTab = null; sfx("click"); open("飞船工坊"); };
 $("roll-button").onclick = async () => {
   if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+  journey.ftueClimbDismissed = true; $("ftue-coach") && ($("ftue-coach").hidden = true);
   await climbFloor(journey.highestFloor || 1, { useTeleport: false });
 };
 $("tower-up-btn")?.addEventListener("click", () => { if (isMoving) return; sfx("click"); panTower(3); });

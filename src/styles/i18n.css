@@ -25,6 +25,10 @@ canvas,.island-3d-host,.island-webgl,.rest-3d{touch-action:none}
 .base3d-dock{justify-content:flex-start}
 .base3d-dock .base3d-pill:first-child{margin-left:auto}
 .base3d-dock .base3d-pill:last-child{margin-right:auto}
+.ftue-coach{pointer-events:none;align-self:center;padding:5px 12px;border-radius:999px;background:rgba(13,26,48,.92);border:1.5px solid #fbbf24;color:#fef3c7;font-size:11px;font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.45);text-align:center}
+.shooter-ftue{position:absolute;left:50%;bottom:124px;transform:translateX(-50%);z-index:12;max-width:calc(100% - 24px);padding:6px 12px;border-radius:999px;background:rgba(13,26,48,.88);border:1px solid #38bdf8;color:#e0f2fe;font-size:11px;font-weight:700;text-align:center;pointer-events:none;transition:opacity .3s ease}
+.hangar25d-repair-pill{border:1.5px solid #fb7185;border-radius:999px;background:rgba(127,29,29,.92);color:#fecdd3;padding:4px 11px;font:800 10.5px inherit;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.45)}
+.hangar25d-repair-ok{padding:3px 10px;border-radius:999px;background:rgba(6,78,59,.9);border:1px solid #4ade80;color:#d1fae5;font-size:10px;font-weight:700}
 @media(max-width:760px){
   .app-shell{padding-bottom:8px}
   .game-stage{height:auto;min-height:0;padding:0}

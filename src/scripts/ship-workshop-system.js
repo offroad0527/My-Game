@@ -649,7 +649,8 @@
       const flSp = C.getFloorEnemySpecies?.(planetId, floorNum) || { type: "bio", weak: "magnetic", skirmishName: "外星先遣无人机", eliteName: "铁幕护航巡洋舰" };
       const zoneMat = ({ 森林: "木料", 海岸: "导线", 遗迹: "齿轮" })[fSpec.zone] || "木料";
       const isElite = mode === "elite";
-      const scale = (1 + (planetId - 1) * 0.3) * (1 + (floorNum - 1) * 0.05);
+      const earlyMult = (planetId === 1 && floorNum <= 2) ? 0.55 : (planetId === 1 && floorNum <= 4) ? 0.75 : 1;
+      const scale = (1 + (planetId - 1) * 0.3) * (1 + (floorNum - 1) * 0.05) * earlyMult;
       return {
         name: isElite ? flSp.eliteName : flSp.skirmishName,
         combatMode: mode,
@@ -664,7 +665,7 @@
         zone: fSpec.zone,
         hp: Math.round((isElite ? 48 : 32) * scale),
         shield: Math.round((isElite ? 20 : 8) * scale),
-        attack: Math.round((isElite ? 14 : 11) * (1 + (planetId - 1) * 0.22) * (1 + (floorNum - 1) * 0.038)),
+        attack: Math.max(6, Math.round((isElite ? 14 : 11) * (1 + (planetId - 1) * 0.22) * (1 + (floorNum - 1) * 0.038) * earlyMult)),
         scale: isElite ? 1.02 : 0.92,
         rewardStars: isElite ? 4 + Math.floor(planetId / 2) : 2 + Math.floor(planetId / 2),
         rewardMat: zoneMat,
@@ -707,7 +708,7 @@
         onResult: (result) => {
           incBattleCount(); renderGuide();
           journey.tempMashup = null;
-          if (!result.won) journey.shipDamaged = true;
+          if (!result.won && !(activePid === 1 && floorNum <= 4)) journey.shipDamaged = true;
           if (result.won) {
             encWon = true;
             sdk?.happytime?.();
@@ -934,13 +935,15 @@
         } else if (activeDrawer === "power") {
           drawerTitle = "⚔️ " + t("战力提升指南");
           drawerBody = window.BOSS_SPECIES?.renderPowerGuideHtml?.({ myPwr, bossPwr, boss, hull: eqHull, engine: eqEngine, weapon: eqWeapon, gadget: eqGadget, perks, buffs: journey.buffs, slotLevels: slotLvs, elemMeta, tr: t }) || "";
-          drawerHtml =
-            '<div class="hangar25d-drawer-backdrop" id="hangar-drawer-backdrop">' +
-              '<section class="hangar25d-drawer" role="dialog" aria-label="' + drawerTitle + '">' +
-                '<div class="hangar25d-drawer-head"><b>' + drawerTitle + '</b><button type="button" id="hangar-drawer-close" class="hud3d-ghost-btn">✕</button></div>' +
-                '<div class="hangar25d-drawer-body">' + drawerBody + '</div>' +
-              '</section>' +
-            '</div>';
+          drawerHtml = '<div class="hangar25d-drawer-backdrop" id="hangar-drawer-backdrop"><section class="hangar25d-drawer" role="dialog" aria-label="' + drawerTitle + '"><div class="hangar25d-drawer-head"><b>' + drawerTitle + '</b><button type="button" id="hangar-drawer-close" class="hud3d-ghost-btn">✕</button></div><div class="hangar25d-drawer-body">' + drawerBody + '</div></section></div>';
+        } else if (activeDrawer === "repair") {
+          drawerTitle = t("🔧 战机维修中心");
+          drawerBody = (repairFeedback ? '<div class="hangar-prep-toast">' + t(repairFeedback.key, resolveParams(repairFeedback.params)) + '</div>' : "") + '<p class="hangar-prep-hint">' + t("战损会降低 20% 出战耐久，可消耗材料精修或直接免费应急整备恢复。") + '</p><div class="hangar-prep-bar">' +
+            '<button type="button" id="hangar-repair-basic" class="item-choice">🔧 ' + t("基础修（木×2 导×1 齿×1）") + '</button>' +
+            '<button type="button" id="hangar-repair-part" class="item-choice">💠 ' + t("精修（钛板/合金梁 ×1）") + '</button>' +
+            '<button type="button" id="hangar-repair-ad" class="item-choice">🎬 ' + t("广告免费精修") + '</button>' +
+            '<button type="button" id="hangar-repair-free" class="item-choice hangar-prep-chip is-active">🛠️ ' + t("免费应急整备（恢复基础耐久）") + '</button></div>';
+          drawerHtml = '<div class="hangar25d-drawer-backdrop" id="hangar-drawer-backdrop"><section class="hangar25d-drawer" role="dialog" aria-label="' + drawerTitle + '"><div class="hangar25d-drawer-head"><b>' + drawerTitle + '</b><button type="button" id="hangar-drawer-close" class="hud3d-ghost-btn">✕</button></div><div class="hangar25d-drawer-body">' + drawerBody + '</div></section></div>';
         } else {
           const slotDef = slotDefs.find(s => s.slot === activeDrawer) || slotDefs[0];
           const posCls = ({ 船体: "pos-hull", 引擎: "pos-engine", 武器: "pos-weapon", 外挂: "pos-gadget" })[activeDrawer] || "pos-hull";
@@ -1003,16 +1006,8 @@
         : "";
 
       const repairHtml = journey.shipDamaged
-        ? '<div class="hangar25d-repair-strip">' +
-            '<b>⚠️ ' + t("战机战损（出战耐久 -20%）") + '</b>' +
-            '<div class="hangar25d-repair-btns">' +
-              '<button type="button" id="hangar-repair-basic" class="item-choice">🔧 ' + t("基础修（木×2 导×1 齿×1）") + '</button>' +
-              '<button type="button" id="hangar-repair-part" class="item-choice">💠 ' + t("精修（钛板/合金梁 ×1）") + '</button>' +
-              '<button type="button" id="hangar-repair-ad" class="item-choice">🎬 ' + t("广告免费精修") + '</button>' +
-            '</div>' +
-            (repairFeedback ? '<small>' + t(repairFeedback.key, resolveParams(repairFeedback.params)) + '</small>' : "") +
-          '</div>'
-        : (repairFeedback ? '<div class="hangar25d-repair-strip is-ok"><b>' + t(repairFeedback.key, resolveParams(repairFeedback.params)) + '</b></div>' : "");
+        ? '<button type="button" class="hangar25d-repair-pill" data-hangar-drawer="repair">⚠️ ' + t("战机战损 (-20% 耐久) · 点击修复") + '</button>'
+        : (repairFeedback ? '<div class="hangar25d-repair-ok"><b>' + t(repairFeedback.key, resolveParams(repairFeedback.params)) + '</b></div>' : "");
 
       const pLabel = activePlanet.nameParams ? t(activePlanet.name, activePlanet.nameParams) : t(activePlanet.name);
       c.innerHTML =
@@ -1027,6 +1022,7 @@
               '</div>' +
               '<small>' + (elemMeta[boss.type]?.icon || "🛸") + ' ' + elemName(boss.type) + ' · ⭐ ' + t("弱点：{weak}", { weak: elemName(boss.weak) }) + (risk?.species?.trait ? ' · ' + t(risk.species.trait) : '') + ' · ' + (floorsToBoss === 0 ? t("🎯 已抵近首领关") : t("距首领还差 {n} 层", { n: floorsToBoss })) + '</small>' +
               ((() => {
+                if (!(window.HUD_PANELS?.getFeatureLocks?.(journey, ctx.getPreviewMode?.())?.base)) return '';
                 const wornMatch = !!(risk?.shieldMeta && journey.buffs.activeSpeciesShield === risk.shieldMeta.id);
                 if (wornMatch) return '<div class="hangar-risk-strip is-safe"><span>' + risk.shieldMeta.emoji + ' ' + t("已佩戴「{shield}」免疫首领特技", { shield: t(risk.shieldMeta.name) }) + '</span></div>';
                 if (risk?.vulnerableSlots?.length && !risk?.protected) {
@@ -1254,29 +1250,22 @@
       $("hangar-repair-basic")?.addEventListener("click", () => {
         const cost = { 木料: 2, 导线: 1, 齿轮: 1 };
         const enough = Object.entries(cost).every(([k, n]) => getResCount(k) >= n);
-        if (!enough) {
-          sfx("error");
-          repairFeedback = { key: "还缺：{missing}", params: { missing: formatMissingCost(cost) } };
-          drawShip();
-          return;
-        }
+        if (!enough) { sfx("error"); repairFeedback = { key: "还缺：{missing}", params: { missing: formatMissingCost(cost) } }; drawShip(); return; }
         spendResCost(cost);
-        journey.shipDamaged = false;
-        justInstalled = true;
+        journey.shipDamaged = false; activeDrawer = null; justInstalled = true;
         repairFeedback = { key: "✨ 焊接完成！战机已恢复满分耐久。" };
         sfx("victory"); renderInventory(); board(); saveGame(); drawShip();
       });
+      $("hangar-repair-free")?.addEventListener("click", () => {
+        journey.shipDamaged = false; activeDrawer = null; justInstalled = true;
+        repairFeedback = { key: "🛠️ 应急整备完成！战机已恢复可出战状态。" };
+        sfx("victory"); board(); saveGame(); drawShip();
+      });
       $("hangar-repair-part")?.addEventListener("click", () => {
         const pk = getResCount("titaniumPlate") > 0 ? "titaniumPlate" : getResCount("alloyBeam") > 0 ? "alloyBeam" : null;
-        if (!pk) {
-          sfx("error");
-          repairFeedback = { key: "缺少钛合金板或星际合金梁（打残骸或探索获取）。" };
-          drawShip();
-          return;
-        }
+        if (!pk) { sfx("error"); repairFeedback = { key: "缺少钛合金板或星际合金梁（打残骸或探索获取）。" }; drawShip(); return; }
         spendResCost({ [pk]: 1 });
-        journey.shipDamaged = false;
-        justInstalled = true;
+        journey.shipDamaged = false; activeDrawer = null; justInstalled = true;
         repairFeedback = { key: "✨ 合金精修完成！战机焕然一新。" };
         sfx("victory"); renderInventory(); board(); saveGame(); drawShip();
       });
@@ -1285,8 +1274,7 @@
         if (btn) btn.disabled = true;
         const res = await sdk?.requestRewardedAd?.();
         if (res?.rewarded) {
-          journey.shipDamaged = false;
-          justInstalled = true;
+          journey.shipDamaged = false; activeDrawer = null; justInstalled = true;
           repairFeedback = { key: "🎬 广告紧急焊接完成！战机已恢复满分耐久。" };
           sfx("victory"); sdk?.happytime?.(); saveGame(); drawShip();
         } else {
@@ -1350,7 +1338,7 @@
         onResult: result => {
           incBattleCount(); renderGuide();
           journey.tempMashup = null;
-          if (!result.won) journey.shipDamaged = true;
+          if (!result.won && !(activePid === 1 && floorNum <= 4)) journey.shipDamaged = true;
           if (result.won) {
             lastBattleWon = true;
             sdk?.happytime?.();

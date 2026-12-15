@@ -1,5 +1,5 @@
 /* 2.5D illustrated floating-mountain diorama for Planets 1-4 with unified props & color revival. */
-import { t, onLangChange } from "./i18n.js?v=cg-v51";
+import { t, onLangChange } from "./i18n.js?v=cg-v52";
 import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v48";
 
 const ART_WIDTH = 768;

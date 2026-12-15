@@ -187,6 +187,8 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   const ultProfile = GADGET_PROFILES[gadget?.id] || GADGET_PROFILES.default;
   const sprites = loadShooterSprites();
   const combatMode = enemy.combatMode || "boss";
+  const isStarterFloor = (enemy.planetId || 1) === 1 && (enemy.bossFloor || 99) <= 2 && combatMode !== "boss";
+  const isEarlyFloor = (enemy.planetId || 1) === 1 && (enemy.bossFloor || 99) <= 4 && combatMode !== "boss";
   const skyTheme = PLANET_SKY_THEMES[enemy.planetId || 1] || PLANET_SKY_THEMES[1];
   const shInit = initBattleSpeciesShield({ enemyType: enemy.type, loadout, modules, speciesShields, activeSpeciesShield, onConsumeShield, startShield, gadget });
   const { spInfo, initRisk } = shInit;
@@ -195,7 +197,11 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   const initShieldAdj = shInit.shieldAdj;
   const initShieldReserve = shInit.shieldReserve;
   const initShieldCharges = shInit.shieldCharges;
-  const initDebuff = shInit.debuff, initRateM = shInit.rateM, initDmgM = shInit.dmgM, initGadBlocked = shInit.gadBlocked, initSlow = shInit.slow;
+  const initDebuff = isStarterFloor ? null : shInit.debuff;
+  const initRateM = isStarterFloor ? 1 : shInit.rateM;
+  const initDmgM = isStarterFloor ? 1 : shInit.dmgM;
+  const initGadBlocked = isStarterFloor ? false : shInit.gadBlocked;
+  const initSlow = isStarterFloor ? 0 : shInit.slow;
 
   const hpFactor = combatMode === "elite" ? 14.0 : 23.5;
   const bossMaxHp = Math.max(460, Math.round(enemy.hp * hpFactor));
@@ -220,6 +226,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
         '<button type="button" class="shooter-retreat-btn" id="shooter-retreat">' + t("撤退") + '</button>' +
       '</header>' +
       '<div class="shooter-banner" id="shooter-banner"></div>' +
+      (battleNumber <= 2 ? '<div class="shooter-ftue" id="shooter-ftue">👆 ' + t("拖动屏幕移动战机 · 自动射击 · 能量满点右下角放绝技") + '</div>' : "") +
       '<div class="shooter-snare-alert" id="shooter-snare-alert" hidden>' +
         '<div class="snare-alert-title" id="snare-alert-title"></div><div class="snare-alert-sub" id="snare-alert-sub"></div>' +
         '<div class="snare-alert-actions"><button type="button" id="snare-tap-btn" class="snare-btn is-tap"></button><button type="button" id="snare-ult-btn" class="snare-btn is-ult" hidden></button><button type="button" id="snare-shield-btn" class="snare-btn is-shield" hidden></button></div>' +
@@ -359,11 +366,13 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     state.enemies.length = 0;
     const margin = 46;
     const span = viewW - margin * 2;
-    const wScale = 1 + ((enemy.planetId || 1) - 1) * 0.26 + ((enemy.wave || 1) - 1) * 0.22;
+    let wScale = 1 + ((enemy.planetId || 1) - 1) * 0.26 + ((enemy.wave || 1) - 1) * 0.22;
+    if (isStarterFloor) wScale *= 0.48;
+    else if (isEarlyFloor) wScale *= 0.72;
     if (waveNum === 1) {
       for (let i = 0; i < 3; i++) {
         const homeX = margin + (span * (i + 0.5)) / 3;
-        const isSwarm = i === 1;
+        const isSwarm = i === 1 && !isStarterFloor;
         state.enemies.push({
           kind: isSwarm ? "swarmer" : "drone",
           sprite: "drone",
@@ -377,17 +386,24 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
           flankVx: isSwarm ? 142 : 0,
           radius: 22,
           type: enemy.type,
-          shootCd: 0.8 + i * 0.25,
+          shootCd: isStarterFloor ? 1.45 + i * 0.45 : 0.8 + i * 0.25,
           phase: i * 1.4,
           hitFlash: 0,
           blinkState: "idle"
         });
       }
-      spawnTacticalEnemy(state, "shielder", viewW * 0.5, 224, wScale, enemy.type, enemy.attack);
-      spawnTacticalEnemy(state, "boomer", viewW * 0.78, 152, wScale, enemy.type, enemy.attack);
+      if (!isStarterFloor) {
+        spawnTacticalEnemy(state, "shielder", viewW * 0.5, 224, wScale, enemy.type, enemy.attack);
+        if (!isEarlyFloor) spawnTacticalEnemy(state, "boomer", viewW * 0.78, 152, wScale, enemy.type, enemy.attack);
+      }
       if (combatMode === "elite" || combatMode === "boss") {
         spawnAsteroidWave(2);
       }
+    } else if (isStarterFloor) {
+      [0.34, 0.66].forEach((xf, i) => {
+        state.enemies.push({ kind: "drone", sprite: "drone", hp: Math.round(130 * wScale), maxHp: Math.round(130 * wScale), shield: 0, x: viewW * xf, y: -48 - i * 18, homeX: viewW * xf, homeY: 128, radius: 22, type: enemy.type, shootCd: 1.35 + i * 0.4, phase: i * 1.6, hitFlash: 0, blinkState: "idle" });
+      });
+      state.enemies.push({ kind: "cruiser", sprite: "cruiser", hp: Math.round(150 * wScale), maxHp: Math.round(150 * wScale), shield: Math.round(25 * wScale), x: viewW * 0.5, y: -85, homeX: viewW * 0.5, homeY: 196, radius: 29, type: enemy.type, shootCd: 1.5, blinkState: "idle", phase: 0, hitFlash: 0 });
     } else {
       // Wave 2 introduces Shielder + Mine Bomber + Homing Boomerang Sniper + Flanking Swarmers
       spawnTacticalEnemy(state, "shielder", viewW * 0.5, 224, wScale, enemy.type, enemy.attack);
@@ -688,15 +704,17 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
 
   // Input handlers: 1-finger relative touch/mouse drag + keyboard
   let activePointerId = null;
-  let lastPtrX = 0;
-  let lastPtrY = 0;
+  let lastPtrX = 0, lastPtrY = 0, ptrDownX = 0, ptrDownY = 0;
   const keysDown = new Set();
+  const ftueEl = container.querySelector("#shooter-ftue");
 
   function onPointerDown(e) {
     if (ended || e.target.closest("button")) return;
     activePointerId = e.pointerId;
     lastPtrX = e.clientX;
     lastPtrY = e.clientY;
+    ptrDownX = e.clientX;
+    ptrDownY = e.clientY;
     canvas.setPointerCapture?.(e.pointerId);
   }
   function onPointerMove(e) {
@@ -706,6 +724,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     const dy = (e.clientY - lastPtrY) * 1.12 * sm;
     lastPtrX = e.clientX;
     lastPtrY = e.clientY;
+    if (ftueEl && !ftueEl.hidden && Math.hypot(e.clientX - ptrDownX, e.clientY - ptrDownY) > 12) ftueEl.hidden = true;
     state.player.x = Math.max(26, Math.min(viewW - 26, state.player.x + dx));
     state.player.y = Math.max(106, Math.min(viewH - 138, state.player.y + dy));
     if (state.snare) shakeBreakSnare(state, dx, { hitPlayer, addExplosion, addFloater, sfx, onConsumeShield });
@@ -836,6 +855,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   function updateSim(dt) {
     state.elapsed += dt;
     state.waveTimer += dt;
+    if (ftueEl && !ftueEl.hidden && state.elapsed >= 4.5) ftueEl.hidden = true;
     if (state.phaseBannerLeft > 0) state.phaseBannerLeft = Math.max(0, state.phaseBannerLeft - dt);
     if (state.shakeLeft > 0) state.shakeLeft = Math.max(0, state.shakeLeft - dt);
     if (state.overdriveLeft > 0) state.overdriveLeft = Math.max(0, state.overdriveLeft - dt);
