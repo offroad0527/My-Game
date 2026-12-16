@@ -1,5 +1,5 @@
 /* Fullscreen Interactive 2.5D Star Base Harbor: seamless illustrated diorama + clickable facilities & orbiting planet gems. */
-import { t } from "./i18n.js?v=cg-v53";
+import { t } from "./i18n.js?v=cg-v55";
 
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
 
@@ -45,6 +45,11 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
   const exitBtn = container.querySelector("#base3d-exit-btn");
 
   const ART_RATIO = 9 / 16;
+  const WIDE_RATIO = 16 / 9;
+  const WIDE_SPAN = 0.31;
+  const artEl = container.querySelector(".base25d-art");
+  let isWide = false;
+  const mapX = (nx) => (isWide ? 0.5 + (nx - 0.5) * WIDE_SPAN : nx);
   let stageW = 390;
   let stageH = 694;
   let activeTab = initialTab;
@@ -61,20 +66,33 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
 
   function layoutStage() {
     const w = Math.max(260, host.clientWidth || 390);
-    const h = Math.max(420, host.clientHeight || 844);
-    if (w / h < 0.72) {
+    const h = Math.max(240, host.clientHeight || 844);
+    const prevWide = isWide;
+    isWide = (w / h) >= 0.78;
+    if (!isWide) {
+      if (w / h < 0.72) {
+        stageW = Math.ceil(w + 2);
+        stageH = Math.round(stageW / ART_RATIO);
+      } else {
+        stageH = Math.round(h * 0.98);
+        stageW = Math.round(stageH * ART_RATIO);
+      }
+    } else if (w / h > WIDE_RATIO) {
       stageW = Math.ceil(w + 2);
-      stageH = Math.round(stageW / ART_RATIO);
+      stageH = Math.round(stageW / WIDE_RATIO);
     } else {
-      stageH = Math.round(h * 0.98);
-      stageW = Math.round(stageH * ART_RATIO);
+      stageH = Math.ceil(h + 2);
+      stageW = Math.round(stageH * WIDE_RATIO);
     }
+    const artUrl = (isWide ? "assets/base-starport-bg-wide.jpg" : "assets/base-starport-bg.jpg") + "?v=cg-v55";
+    if (artEl && !artEl.src.endsWith(artUrl)) artEl.src = artUrl;
     stage.style.width = `${stageW}px`;
     stage.style.height = `${stageH}px`;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.max(1, Math.round(stageW * dpr));
     canvas.height = Math.max(1, Math.round(stageH * dpr));
     fCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (prevWide !== isWide) renderNodes();
   }
 
   const LOCK_TIPS = {
@@ -104,7 +122,7 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
       const lvTag = locked ? "🔒" : (fac.usesLevel ? `Lv.${lv}/5` : (fac.id === "forge" && pods > 0) ? `🛸×${pods}` : (lv > 0 ? `Lv.${lv}` : ""));
       return (
         `<button type="button" class="base25d-fac-btn${isAct ? " is-active" : ""}${locked ? " is-fac-locked" : ""}" data-fac="${fac.id}" ` +
-          `style="left:${(fac.x * 100).toFixed(2)}%;top:${(fac.y * 100).toFixed(2)}%;z-index:${Math.round(fac.y * 100)}">` +
+          `style="left:${(mapX(fac.x) * 100).toFixed(2)}%;top:${(fac.y * 100).toFixed(2)}%;z-index:${Math.round(fac.y * 100)}">` +
           `<span class="base25d-fac-shadow"></span>` +
           `<img class="base25d-fac-img" src="${fac.file}?v=cg-v48" style="--fac-w:${fac.w}px;--fac-h:${fac.h}px" draggable="false" alt="">` +
           `<span class="base25d-fac-tag">${tFn(fac.label)}${lvTag ? `<em>${lvTag}</em>` : ""}</span>` +
@@ -115,7 +133,7 @@ export function mount({ container, ctx, initialTab = null, onClose }) {
     const orbsHtml = conqueredIds.map((pid, idx) => {
       const pSpec = C?.getPlanetSpec?.(pid) || { color: "#7dd3fc", icon: "🪐" };
       const ang = -Math.PI * 0.8 + (idx / Math.max(1, conqueredIds.length - 1 || 1)) * (Math.PI * 0.6);
-      const ox = 0.5 + Math.cos(ang) * 0.14;
+      const ox = mapX(0.5 + Math.cos(ang) * 0.14);
       const oy = 0.39 + Math.sin(ang) * 0.04;
       return `<button type="button" class="base25d-orbit-gem" data-fac="codex" title="${tFn("星球图鉴")}" ` +
         `style="left:${(ox * 100).toFixed(1)}%;top:${(oy * 100).toFixed(1)}%;background:${pSpec.color}cc;z-index:55">${pSpec.icon || "🪐"}</button>`;

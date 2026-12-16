@@ -627,6 +627,7 @@
     let activeDrawer = null; // null | "船体" | "引擎" | "武器" | "外挂" | "status" | "prep" | "power"
     let slotElemFilter = "all";
     let selectedShieldInfo = null;
+    let selectedModInfo = null;
     let pendingInstallId = null;
     let prepFeedback = null;
     let repairFeedback = null;
@@ -795,8 +796,6 @@
           : m.speed ? t("机动 {speed}", { speed: m.speed })
           : m.gadgetDesc ? t(m.gadgetDesc)
           : t("火力 {damage} · {kind}", { damage: m.damage, kind: t(elemMeta[m.type]?.name || "脉冲") });
-        const costText = m.cost ? formatCost(m.cost) : t("基础模块");
-        const hintLine = m.mashupHint ? t(m.mashupHint) : (m.hint ? t(m.hint) : "");
         const actionBtn = stolen
           ? (m.cost
               ? '<button type="button" class="primary-button" data-recraft-weapon="' + m.id + '" ' + (canAfford ? "" : "disabled") + '>🔨 ' + t("消耗材料重制") + '</button>'
@@ -808,10 +807,20 @@
                     : '<button type="button" class="item-choice" disabled>' + t("已装配") + '</button>')
                 : '<button type="button" class="item-choice hangar-grab-btn" data-grab-equip="' + m.id + '">✋ ' + t("抓起安装") + '</button>')
             : '<button type="button" class="item-choice" data-goto-forge="' + m.id + '">🛠️ ' + t("前往工坊打造") + '</button>';
+        if (!unlocked && !stolen) {
+          const openInfo = selectedModInfo === m.id;
+          const infoHtml = openInfo
+            ? '<div class="mod-info-card"><small>' + t("所需材料：{cost}", { cost: m.cost ? formatCost(m.cost) : t("基础模块") }) + '</small>' +
+              (m.cost ? window.HOME_SYSTEM?.renderMissingSourceChips(m.cost, 0, ctx) || "" : "") +
+              '<button type="button" class="item-choice" data-goto-forge="' + m.id + '">🛠️ ' + t("前往工坊打造") + '</button></div>'
+            : "";
+          return '<div class="ship-module-wrap"><div class="ship-module is-locked-mod"><div><b>' + iconHtml(m, "sm") + ' ' + t(m.name) + '</b><small>' + stat + '</small></div>' +
+            '<button type="button" class="mod-bang-btn" data-mod-info="' + m.id + '" aria-label="' + t("获取说明") + '">❗</button></div>' + infoHtml + '</div>';
+        }
         const missingRow = (!unlocked || stolen) && m.cost ? window.HOME_SYSTEM?.renderMissingSourceChips(m.cost, 0, ctx) || "" : "";
         const dragAttr = unlocked && !active && !stolen ? ' data-drag-equip="' + m.id + '"' : "";
         const stolenTag = stolen ? '<span class="hangar-stolen-tag">🛸 ' + t("已被敌舰缴获") + '</span>' : "";
-        return '<div class="ship-module ' + (active ? "is-equipped " : "") + (isCounterPick ? "is-counter-pick" : "") + '"' + dragAttr + '><div><b>' + iconHtml(m, "sm") + ' ' + t(m.name) + (isCounterPick ? ' <span class="counter-badge">⭐ ' + t("克制") + '</span>' : '') + stolenTag + '</b><small>' + stat + ' · ' + costText + (hintLine ? ' · ' + hintLine : '') + (stolen ? ' · ' + t("击败首领免费夺回，或直接重制新枪") : '') + '</small>' + missingRow + '</div>' + actionBtn + '</div>';
+        return '<div class="ship-module ' + (active ? "is-equipped " : "") + (isCounterPick ? "is-counter-pick" : "") + '"' + dragAttr + '><div><b>' + iconHtml(m, "sm") + ' ' + t(m.name) + (isCounterPick ? ' <span class="counter-badge">⭐ ' + t("克制") + '</span>' : '') + stolenTag + '</b><small>' + stat + (stolen ? ' · ' + t("击败首领免费夺回，或直接重制新枪") : '') + '</small>' + missingRow + '</div>' + actionBtn + '</div>';
       };
 
       const risk = window.BOSS_SPECIES?.evaluateLoadoutRisk?.(boss.type, shipLoadout, shipModules, journey.speciesShields || {});
@@ -1029,11 +1038,10 @@
                 if (wornMatch) return '<div class="hangar-risk-strip is-safe"><span>' + risk.shieldMeta.emoji + ' ' + t("已佩戴「{shield}」免疫首领特技", { shield: t(risk.shieldMeta.name) }) + '</span></div>';
                 if (risk?.vulnerableSlots?.length && !risk?.protected) {
                   const actBtn = risk.shieldCount > 0
-                    ? '<button type="button" class="locate-chip" data-hangar-drawer="prep">' + risk.shieldMeta.emoji + ' ' + t("背包有「{shield} ×{n}」· 点此佩戴", { shield: t(risk.shieldMeta.name), n: risk.shieldCount }) + '</button>'
-                    : '<button type="button" class="locate-chip" data-go-shield="' + risk.species.exploreZone + '">' + risk.shieldMeta.emoji + ' ' + t("去{zone}拿{shield}", { zone: t(risk.species.exploreZone), shield: t(risk.shieldMeta.name) }) + '</button>';
-                  return '<div class="hangar-risk-strip"><span>⚠️ ' + t("{mods} 会被克制，建议换装或", { mods: risk.vulnerableMods.map(m => t(m.name)).join(t("、")) }) + '</span>' + actBtn + '</div>';
+                    ? '<button type="button" class="locate-chip" data-hangar-drawer="prep">' + risk.shieldMeta.emoji + ' ' + t("佩戴防护盾") + '</button>'
+                    : '<button type="button" class="locate-chip" data-go-shield="' + risk.species.exploreZone + '" title="' + t("去{zone}拿{shield}", { zone: t(risk.species.exploreZone), shield: t(risk.shieldMeta.name) }) + '">❗ ' + t("获取防护盾") + '</button>';
+                  return '<div class="hangar-risk-strip"><span>⚠️ ' + t("部分装备受克") + '</span>' + actBtn + '</div>';
                 }
-                if (risk?.shieldMeta && risk.shieldCount > 0) return '<div class="hangar-risk-strip is-safe"><span>' + risk.shieldMeta.emoji + ' ' + t("背包有「{shield} ×{n}」· 可在战前补给佩戴", { shield: t(risk.shieldMeta.name), n: risk.shieldCount }) + '</span></div>';
                 return '';
               })()) +
             '</div>' +
@@ -1071,6 +1079,27 @@
       justInstalled = false;
 
       window.HOME_SYSTEM?.bindLocateButtons(c, ctx);
+      c.querySelectorAll("[data-locate-res]").forEach(btn => btn.onclick = () => {
+        sfx("click");
+        const key = btn.dataset.locateRes;
+        const zoneSrc = C.RESOURCE_SOURCES?.[key]?.exploreZone;
+        const canExplore = window.HUD_PANELS?.getFeatureLocks?.(journey, ctx.getPreviewMode?.())?.explore !== false;
+        if (zoneSrc && canExplore) {
+          card?.classList.remove("is-fullscreen-3d", "is-hangar-3d");
+          ctx.closeEventOverlay?.();
+          ctx.setActiveFloorNum?.(0);
+          window.TILE_EVENTS?.exploreRegion?.(ctx, zoneSrc);
+        } else {
+          card?.classList.remove("is-fullscreen-3d", "is-hangar-3d");
+          ctx.locateResource?.(key);
+        }
+      });
+      c.querySelectorAll("[data-mod-info]").forEach(btn => btn.onclick = (e) => {
+        e.stopPropagation();
+        sfx("click");
+        selectedModInfo = selectedModInfo === btn.dataset.modInfo ? null : btn.dataset.modInfo;
+        drawShip();
+      });
       $("hangar-close-btn")?.addEventListener("click", closeHangar);
       c.querySelectorAll("[data-hangar-drawer]").forEach(btn => btn.onclick = () => {
         const target = btn.dataset.hangarDrawer;
@@ -1341,7 +1370,7 @@
         onResult: result => {
           incBattleCount(); renderGuide();
           journey.tempMashup = null;
-          if (!result.won && !(activePid === 1 && floorNum <= 4)) journey.shipDamaged = true;
+          if (!result.won && !((ctx.getActivePlanet?.()?.id || 1) === 1 && (ctx.getActiveFloorNum?.() || 99) <= 4)) journey.shipDamaged = true;
           if (result.won) {
             lastBattleWon = true;
             sdk?.happytime?.();

@@ -5,7 +5,7 @@ import {
   fireWeaponVolley, spawnBossPattern, spawnTacticalEnemy, fireTempMashupAttack,
   updateTacticalSystems, drawTacticalSystems, drawBattleMisc, drawParticlesAndFloaters,
   drawSkyBackdrop, drawWarpPortals, pickSafeWarpPoint, fireBossStolenWeapon, drawBossStolenPods
-} from "./shooter-weapons.js?v=cg-v54";
+} from "./shooter-weapons.js?v=cg-v55";
 import {
   SPECIES_BOSSES,
   SPECIES_SHIELDS,
@@ -18,10 +18,9 @@ import {
   drawSpeciesHazards,
   drawShapedEnemyBullet,
   tapBreakSnare,
-  shakeBreakSnare,
   shieldBreakSnare,
   drawPlayerSnare
-} from "./boss-species.js?v=cg-v48";
+} from "./boss-species.js?v=cg-v55";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
@@ -126,7 +125,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   const enemy = enemyConfig || getBossForWave(1);
   const hull = modules.find((m) => m.id === loadout.船体) || modules.find((m) => m.slot === "船体");
   const engine = modules.find((m) => m.id === loadout.引擎) || modules.find((m) => m.slot === "引擎");
-  let weapon = modules.find((m) => m.id === loadout.武器) || modules.find((m) => m.slot === "武器");
+  let weapon = modules.find((m) => m.id === loadout.武器 && m.slot === "武器" && unlocked.includes(m.id)) || modules.find((m) => m.id === "weapon-basic");
   const gadget = loadout.外挂 ? modules.find((m) => m.id === loadout.外挂) : null;
 
   // Consume pre-battle buffs safely into real-time combat modifiers
@@ -163,11 +162,11 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     Math.round(maxPlayerShield * 0.52 + ((frostArmor ? 8 : 0) + (hasFruitPower ? 6 : 0) + challengeShield + glitchGuard) * SHIELD_SCALE * 0.5)
   );
 
-  const unlockedWeapons = modules.filter((m) => m.slot === "武器" && unlocked.includes(m.id));
   const lockedSet = new Set(enemy.lockedWeapons || []);
   if (lockedSet.has(weapon?.id)) {
-    weapon = unlockedWeapons.find((w) => !lockedSet.has(w.id)) || modules.find((m) => m.id === "weapon-basic") || weapon;
+    weapon = modules.find((m) => m.id === "weapon-basic");
   }
+  const unlockedWeapons = [weapon].filter(Boolean);
   const ultProfile = GADGET_PROFILES[gadget?.id] || GADGET_PROFILES.default;
   const sprites = loadShooterSprites();
   const combatMode = enemy.combatMode || "boss";
@@ -709,7 +708,6 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     if (ftueEl && !ftueEl.hidden && Math.hypot(e.clientX - ptrDownX, e.clientY - ptrDownY) > 12) ftueEl.hidden = true;
     state.player.x = Math.max(26, Math.min(viewW - 26, state.player.x + dx));
     state.player.y = Math.max(106, Math.min(viewH - 138, state.player.y + dy));
-    if (state.snare) shakeBreakSnare(state, dx, { hitPlayer, addExplosion, addFloater, sfx, onConsumeShield });
   }
   function onPointerUp(e) { if (e.pointerId === activePointerId) activePointerId = null; }
   function onPointerLeave() { mouseGoal = null; }
@@ -820,7 +818,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       if (sn) {
         const snMeta = SPECIES_SNARES[sn.type] || SPECIES_SNARES.bio;
         container.querySelector("#snare-alert-title").textContent = "⚠️ " + t(snMeta.title);
-        container.querySelector("#snare-alert-sub").textContent = t("移速大幅下降 · 快速晃动战机或点击挣脱 ({hp}/{max})", { hp: sn.hp, max: sn.maxHp });
+        container.querySelector("#snare-alert-sub").textContent = t("移速大幅下降 · 点击按钮挣脱 ({hp}/{max})", { hp: sn.hp, max: sn.maxHp });
         container.querySelector("#snare-tap-btn").textContent = `👋 ${t(snMeta.breakVerb)} (${sn.maxHp - sn.hp}/${sn.maxHp})`;
         const ultSnBtn = container.querySelector("#snare-ult-btn");
         ultSnBtn.hidden = !ready;
@@ -864,13 +862,11 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       const slowM = state.snare ? 0.34 : state.playerSlowLeft > 0 ? 0.62 : 1;
       p.x = Math.max(26, Math.min(viewW - 26, p.x + (kx / len) * p.speed * slowM * dt));
       p.y = Math.max(106, Math.min(viewH - 138, p.y + (ky / len) * p.speed * slowM * dt));
-      if (state.snare && kx) shakeBreakSnare(state, kx * p.speed * slowM * dt, { hitPlayer, addExplosion, addFloater, sfx, onConsumeShield });
     } else if (mouseGoal && !isTouchUi) {
       const gx = Math.max(26, Math.min(viewW - 26, mouseGoal.x)), gy = Math.max(106, Math.min(viewH - 138, mouseGoal.y));
       const k = (1 - Math.exp(-15 * dt)) * (state.snare ? 0.45 : state.playerSlowLeft > 0 ? 0.72 : 1);
       const dx = (gx - p.x) * k, dy = (gy - p.y) * k;
       p.x += dx; p.y += dy;
-      if (state.snare && Math.abs(dx) > 0.2) shakeBreakSnare(state, dx, { hitPlayer, addExplosion, addFloater, sfx, onConsumeShield });
     }
 
     // Parallax stars & clouds
@@ -1439,6 +1435,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     const dt = Math.min(0.05, Math.max(0.001, (now - prevMs) / 1000));
     prevMs = now;
     try {
+      if (tutorialPaused && !window.TUTORIAL_SPOTLIGHT?.isActive?.()) tutorialPaused = false;
       if (!ended && !tutorialPaused && !window.SDK_MANAGER?.isPaused?.()) { updateSim(dt); renderHudDynamic(); }
       drawFrame();
     } catch (err) { console.error("Battle frame error:", err); }

@@ -329,7 +329,7 @@
   }
 
   function locateResource(ctx, resKey) {
-    const { C, getJourney, getActivePlanet, getFloorSpec, getResName, closeEventOverlay, setBoardMessage } = ctx;
+    const { t, C, getJourney, getActivePlanet, getFloorSpec, getResName, closeEventOverlay, setBoardMessage } = ctx;
     const src = C.RESOURCE_SOURCES?.[resKey];
     if (!src) return;
     const journey = getJourney();
@@ -354,8 +354,8 @@
     window.ISLAND_MAP?.focusFloor?.(focusTarget);
     setBoardMessage("📍 已标出可获取「{item}」的楼层（{floors}）：{hint}", {
       item: getResName(resKey === "stars" ? "星币" : resKey),
-      floors: finalFloors.slice(0, 5).map((n) => "F" + n).join("、"),
-      hint: src.hint
+      floors: finalFloors.slice(0, 5).map((n) => "F" + n).join(", "),
+      hint: t(src.hint)
     });
   }
 
@@ -809,6 +809,7 @@
   }
 
   function showWelcomeGiftModal(ctx) {
+    const { t } = ctx;
     document.getElementById("welcome-gift-modal")?.remove();
     const wrap = document.createElement("div");
     wrap.id = "welcome-gift-modal";
@@ -839,6 +840,7 @@
   }
 
   function showResetConfirmModal(ctx) {
+    const { t } = ctx;
     document.getElementById("reset-confirm-modal")?.remove();
     const wrap = document.createElement("div");
     wrap.id = "reset-confirm-modal";
@@ -853,8 +855,11 @@
         '</div>' +
       '</div>';
     document.body.appendChild(wrap);
-    wrap.querySelector("#reset-cancel-btn").onclick = () => { sfx("click"); wrap.remove(); };
+    wrap.querySelector("#reset-cancel-btn").onclick = () => { wrap.remove(); ctx.sfx?.("click"); };
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
+    wrap.addEventListener("keydown", (event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); wrap.remove(); } });
     wrap.querySelector("#reset-confirm-btn").onclick = () => { wrap.remove(); ctx.performHardReset?.(); };
+    wrap.querySelector("#reset-cancel-btn").focus();
   }
 
   window.HUD_PANELS = Object.freeze({

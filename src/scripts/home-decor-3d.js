@@ -24,16 +24,16 @@ function cellKey(x, z) {
 }
 
 // Project grid (x in [-2.7..2.7], z in [-1.8..1.8] inside oval meadow) onto decor-courtyard-bg.jpg
-function projectGridToPct(x, z) {
+function projectGridToPct(x, z, decorWide) {
   const tZ = (z + 1.8) / 3.6;
   const depthScale = 0.90 + tZ * 0.22;
-  const px = 0.5 + (x / 3.6) * 0.34 * (0.94 + tZ * 0.14);
+  const px = 0.5 + (x / 3.6) * 0.34 * (0.94 + tZ * 0.14) * (decorWide ? 0.5 : 1);
   const py = 0.515 + (z / 2.7) * 0.145;
   return [Math.max(0.12, Math.min(0.88, px)), Math.max(0.32, Math.min(0.72, py)), depthScale];
 }
 
-function unprojectClientToGrid(clientX, clientY, stageRect) {
-  const xn = (clientX - stageRect.left) / Math.max(1, stageRect.width);
+function unprojectClientToGrid(clientX, clientY, stageRect, decorWide) {
+  const xn = 0.5 + ((clientX - stageRect.left) / Math.max(1, stageRect.width) - 0.5) / (decorWide ? 0.5 : 1);
   const yn = (clientY - stageRect.top) / Math.max(1, stageRect.height);
   const zRaw = ((yn - 0.515) / 0.145) * 2.7;
   const sz = snapCoord(zRaw, -1.8, 1.8);
@@ -113,20 +113,36 @@ function mount({
 
   let stageW = 390;
   let stageH = 694;
+  let decorWide = false;
   const petals = Array.from({ length: 18 }, (_, i) => ({
     x: (i * 0.19) % 1, y: (i * 0.23) % 1, s: 2.5 + (i % 3), vx: -0.012, vy: 0.025 + (i % 4) * 0.006, ph: i * 0.8
   }));
 
   function layoutStage() {
     const w = Math.max(260, host.clientWidth || 390);
-    const h = Math.max(420, host.clientHeight || 844);
+    const h = Math.max(240, host.clientHeight || 844);
     const ratio = 9 / 16;
-    if (w / h < 0.72) {
+    decorWide = (w / h) >= 0.78;
+    if (!decorWide) {
+      if (w / h < 0.72) {
+        stageW = Math.ceil(w + 2);
+        stageH = Math.round(stageW / ratio);
+      } else {
+        stageH = Math.round(h * 0.98);
+        stageW = Math.round(stageH * ratio);
+      }
+    } else if (w / h > 16 / 9) {
       stageW = Math.ceil(w + 2);
-      stageH = Math.round(stageW / ratio);
+      stageH = Math.round(stageW / (16 / 9));
     } else {
-      stageH = Math.round(h * 0.98);
-      stageW = Math.round(stageH * ratio);
+      stageH = Math.ceil(h + 2);
+      stageW = Math.round(stageH * (16 / 9));
+    }
+    const artEl = stage.querySelector(".decor25d-art");
+    const artUrl = (decorWide ? "assets/decor-courtyard-bg-wide.jpg" : "assets/decor-courtyard-bg.jpg") + "?v=cg-v55";
+    if (artEl && !artEl.src.endsWith(artUrl)) {
+      artEl.src = artUrl;
+      if (typeof renderCourtyard === "function" && nodesEl) renderCourtyard();
     }
     stage.style.width = `${stageW}px`;
     stage.style.height = `${stageH}px`;
@@ -183,7 +199,7 @@ function mount({
   }
 
   function emitPopup(x, z, text) {
-    const [px, py] = projectGridToPct(x, z);
+    const [px, py] = projectGridToPct(x, z, decorWide);
     const el = document.createElement("div");
     el.className = "map25d-popup";
     el.textContent = text;
@@ -195,7 +211,7 @@ function mount({
   }
 
   function renderCourtyard() {
-    const [hx, hy] = projectGridToPct(0, 0);
+    const [hx, hy] = projectGridToPct(0, 0, decorWide);
     const homeImg = (journey.homeLevel || 0) >= 4 ? "assets/base/core_spire.png" : "assets/props/home_cottage.png";
     const homeHtml =
       `<div class="decor25d-cottage" style="left:${(hx * 100).toFixed(1)}%;top:${((hy - 0.02) * 100).toFixed(1)}%;z-index:${Math.round(hy * 100)}">` +
@@ -205,7 +221,7 @@ function mount({
       `</div>`;
 
     const itemsHtml = journey.yardPlacements.map((p) => {
-      const [px, py, sc] = projectGridToPct(p.x, p.z);
+      const [px, py, sc] = projectGridToPct(p.x, p.z, decorWide);
       const isSel = p.uid === selectedUid;
       const flipX = Math.round(((p.rot || 0) / (Math.PI * 0.5)) % 2) !== 0 ? -1 : 1;
       const meta = yardDecors.find((d) => d.id === p.id);
@@ -246,7 +262,7 @@ function mount({
   }
 
   function updateDropRing(x, z, valid) {
-    const [px, py] = projectGridToPct(x, z);
+    const [px, py] = projectGridToPct(x, z, decorWide);
     ringEl.hidden = false;
     ringEl.style.left = `${(px * 100).toFixed(2)}%`;
     ringEl.style.top = `${(py * 100).toFixed(2)}%`;
@@ -386,7 +402,7 @@ function mount({
   function onPointerMove(e) {
     if (closed || !draggingUid) return;
     const rect = stage.getBoundingClientRect();
-    const { x, z } = unprojectClientToGrid(e.clientX, e.clientY, rect);
+    const { x, z } = unprojectClientToGrid(e.clientX, e.clientY, rect, decorWide);
     const item = journey.yardPlacements.find((p) => p.uid === draggingUid);
     if (!item) return;
     item.x = x;
@@ -395,7 +411,7 @@ function mount({
     updateDropRing(x, z, dragValid);
     const btn = nodesEl.querySelector(`.decor25d-piece[data-uid="${draggingUid}"]`);
     if (btn) {
-      const [px, py, sc] = projectGridToPct(x, z);
+      const [px, py, sc] = projectGridToPct(x, z, decorWide);
       btn.style.left = `${(px * 100).toFixed(2)}%`;
       btn.style.top = `${(py * 100).toFixed(2)}%`;
       btn.style.zIndex = String(Math.round(py * 100) + 1);
@@ -479,7 +495,7 @@ function mount({
       for (const z of GRID_ROWS) {
         for (const x of GRID_COLS) {
           if (!isInsideLawn(x, z) || isHouseFootprint(x, z) || occ.has(cellKey(x, z))) continue;
-          const [gx, gy] = projectGridToPct(x, z);
+          const [gx, gy] = projectGridToPct(x, z, decorWide);
           fCtx.fillStyle = "rgba(134, 239, 172, 0.45)";
           fCtx.strokeStyle = "rgba(74, 222, 128, 0.85)";
           fCtx.lineWidth = 1.4;

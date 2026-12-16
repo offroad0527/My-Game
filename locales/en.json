@@ -1740,7 +1740,7 @@
   "未知深空拓荒星域，完成全部星舰试炼即可扩充星际帝国版图。": "Uncharted deep-space frontier—clear all fleets to expand your star empire.",
   "未装配（去工坊打造解锁）": "Empty (Forge in Workshop)",
   "极光冰原深处的外星霜核要塞，包含普通、困难与超难旗舰完整试炼！": "Frozen alien citadel under auroras—features Normal, Hard, and Extreme Flagship trials!",
-  "极地霜核星": "Frostcore Planet",
+  "极地霜核星": "Polar Frost Core",
   "标准拓荒基地": "Frontier Outpost Base",
   "树苗 ×{saplings} · 种植位 {planted}/6 · 花卉 ×{flowers} · 果实 ×{fruits}": "Saplings ×{saplings} · Plots {planted}/6 · Blooms ×{flowers} · Fruit ×{fruits}",
   "武器制造工坊": "Armory Forge",
@@ -2623,7 +2623,6 @@
   "攻克金秋机械星的战利品：陨石重锤炮与遗迹符文净蚀盾蓝图。": "Trophy of Autumn Gear: Meteor Hammer Cannon & Rune Purifier Shield blueprints.",
   "极光霜核圣殿": "Aurora Frost Shrine",
   "永冻极光冰峰之巅的鎏金霜核圣殿，封存着舰队远征深空的曲速星图。": "Gilded shrine perched atop aurora peaks, guarding warp star-charts for deep space.",
-  "极地霜核星": "Polar Frost Core",
   "跨越极地霜核试炼的巅峰战利品：极地霜冻炮与曲速核心珍藏。": "Summit trophy of Polar Frost: Cryo Shatter Cannon & Warp Coil relic.",
   "深空星门圣坛": "Deep-Space Stargate Altar",
   "漂浮在未知深空航道中的远古观测台，闪烁着跨星系的跃迁信号。": "Ancient observatory drifting in uncharted lanes, pulsing cross-sector warp beacons.",
@@ -2707,5 +2706,10 @@
   "击毁敌机攒满 100% 能量后，按空格键 [Space] 或点此按钮清屏爆杀！": "At 100% energy, press [Space] or click this button to unleash a screen-clearing blast!",
   "操控战机丝滑走位": "Steer Your Fighter",
   "单指拖动屏幕任意位置走位躲避弹幕，战机会全程自动射击！": "Drag anywhere to steer and dodge incoming fire — auto-fire is always ON!",
-  "鼠标移入战场（或按 WASD / 方向键）控制走位，战机会自动射击！": "Move your mouse in the arena (or use WASD / Arrow keys) to dodge — auto-fire is ON!"
+  "鼠标移入战场（或按 WASD / 方向键）控制走位，战机会自动射击！": "Move your mouse in the arena (or use WASD / Arrow keys) to dodge — auto-fire is ON!",
+  "部分装备受克": "Some gear is countered",
+  "佩戴防护盾": "Equip Shield",
+  "获取防护盾": "Get Shield",
+  "所需材料：{cost}": "Needs: {cost}",
+  "移速大幅下降 · 点击按钮挣脱 ({hp}/{max})": "Slowed · Tap the button to break free ({hp}/{max})"
 }

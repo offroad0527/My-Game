@@ -119,16 +119,6 @@ export function tapBreakSnare(state, api) {
 }
 
 export function shakeBreakSnare(state, dx, api) {
-  const sn = state.snare;
-  if (!sn || Math.abs(dx) < 1.2) return false;
-  const dir = dx > 0 ? 1 : -1;
-  sn.shakeAccum = (sn.shakeAccum || 0) + Math.abs(dx);
-  if ((sn.lastDir && dir !== sn.lastDir && sn.shakeAccum >= 18) || sn.shakeAccum >= 46) {
-    sn.lastDir = dir;
-    sn.shakeAccum = 0;
-    return tapBreakSnare(state, api);
-  }
-  sn.lastDir = dir;
   return false;
 }
 
