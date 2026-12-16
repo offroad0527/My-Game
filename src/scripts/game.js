@@ -521,6 +521,7 @@ function onBossVictory(waveBoss) {
   const bFloor = waveBoss?.bossFloor || getNextBossFloorForPlanet(p.id);
   if (!Array.isArray(st.clearedBossFloors)) st.clearedBossFloors = [];
   if (!st.clearedBossFloors.includes(bFloor)) st.clearedBossFloors.push(bFloor);
+  markFloorCleared(bFloor, p.id);
   let conqueredPlanet = null;
   if (bFloor >= p.floors) {
     st.highestFloor = p.floors;
@@ -745,6 +746,7 @@ function advanceThreatAfterTurn() {
 function renderGoal() { window.HUD_PANELS?.renderGoal(getSystemCtx()); }
 
 function closeEventOverlay() {
+  window.FEATURE_PROGRESS?.leave();
   salvageView?.dispose?.(); salvageView = null;
   regionView?.dispose?.(); regionView = null;
   forestView?.dispose?.(); forestView = null;
@@ -830,7 +832,7 @@ function getSystemCtx() {
       journey.cards.shield = Math.min(5, (journey.cards.shield || 0) + 1);
       $("star-count").textContent = stars; sfx("victory"); renderInventory(); board(); saveGame();
     },
-    performHardReset: () => { isResetting = true; sdk?.removeCloudData ? sdk.removeCloudData(SAVE_KEY) : localStorage.removeItem(SAVE_KEY); location.reload(); }
+    performHardReset: () => { window.FEATURE_PROGRESS?.reset(); isResetting = true; sdk?.removeCloudData ? sdk.removeCloudData(SAVE_KEY) : localStorage.removeItem(SAVE_KEY); location.reload(); }
   };
 }
 
@@ -842,6 +844,7 @@ function openHomeDiceArcade() {
 }
 
 function openHomeDecor3D(returnToHome = true) {
+  if (!window.FEATURE_PROGRESS.require(getSystemCtx(), "plaza")) return;
   if (!window.HOME_DECOR_3D && window.__SUBSCENES_READY__) {
     return window.__SUBSCENES_READY__.then(() => openHomeDecor3D(returnToHome));
   }
@@ -889,6 +892,7 @@ function openHomeDecor3D(returnToHome = true) {
       }
     }
   });
+  window.FEATURE_PROGRESS.enter("plaza");
 }
 
 function openBaseHub3D(initialTab = "command") {
@@ -937,6 +941,7 @@ function openBaseHub3D(initialTab = "command") {
 }
 
 function openWorkshopForModule(moduleId = null) {
+  if (!window.FEATURE_PROGRESS.require(getSystemCtx(), "base")) return;
   if (!window.SHIP_WORKSHOP && window.__SUBSCENES_READY__) {
     return window.__SUBSCENES_READY__.then(() => openWorkshopForModule(moduleId));
   }
@@ -949,6 +954,7 @@ function showHome(_canBuild = true, homeFb = null, decorFb = null, orchardFb = n
 }
 
 function tickJourney() {
+  window.FEATURE_PROGRESS?.tick();
   if (sdk?.isPaused?.()) {
     $("roll-button").disabled = true;
     return;
@@ -1171,7 +1177,7 @@ function board() {
     highestFloor: st.highestFloor || 1,
     focusFloor: st.focusFloor ?? curF,
     floorLevels: st.floorLevels || {},
-    clearedFloors: st.clearedFloors || [],
+    clearedFloors: [...(st.clearedFloors || []), ...(st.clearedBossFloors || [])],
     baseUpgradesCount: getTotalBaseUpgrades(),
     getFloorSpec,
     teleportMode,
@@ -1224,13 +1230,14 @@ function finish(earnedStars = 0, opts = {}) {
   const skipped = !!opts.skipped;
   const floorNum = opts.floorNum ?? activeFloorNum;
   const cardKind = $("event-card")?.dataset.kind;
-  const isFloorEvent = cleared && floorNum > 0 && !["家园", "家园装扮", "飞船工坊", "幸运骰子", "急救", "悠闲格"].includes(cardKind);
+  const combatConfirmed = !isCombatFloor(getFloorSpec(floorNum)) || opts.combatWon === true;
+  const isFloorEvent = cleared && combatConfirmed && floorNum > 0 && !["家园", "家园装扮", "飞船工坊", "幸运骰子", "急救", "悠闲格"].includes(cardKind);
   let bonusStars = 0;
   if (isFloorEvent) {
     const p = getActivePlanet();
     const st = getPlanetState(p.id);
     const fSpec = getFloorSpec(floorNum, p.id);
-    if (!isCombatFloor(fSpec)) markFloorCleared(floorNum, p.id);
+    markFloorCleared(floorNum, p.id);
     if (floorNum >= (st.highestFloor || 1) && floorNum < p.floors && !fSpec.isBoss) {
       st.highestFloor = floorNum + 1;
       st.focusFloor = st.highestFloor;
@@ -1240,8 +1247,10 @@ function finish(earnedStars = 0, opts = {}) {
       syncActivePlanetMirrors();
     }
   }
-  $("finish-event").hidden = false;
-  if (isFloorEvent && !skipped) renderTileUpgradeBar(earnedStars);
+  if (!opts.deferUi) {
+    $("finish-event").hidden = false;
+    if (isFloorEvent && !skipped) renderTileUpgradeBar(earnedStars);
+  }
   sdk?.gameplayStop?.();
   board();
   saveGame();
@@ -1430,6 +1439,7 @@ $("finish-event").onclick = () => {
 
 loadGame(); loadJourney();
 window.TUTORIAL_SPOTLIGHT?.bind?.({ getJourney: () => journey, saveGame, isPreview: () => previewMode });
+window.FEATURE_PROGRESS.bind(getSystemCtx(), SAVE_KEY + "_feature_guides");
 $("star-count").textContent = stars;
 renderInventory(); board(); renderGuide(); setDie(journey.lastDie);
 {

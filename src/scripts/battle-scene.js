@@ -20,7 +20,7 @@ import {
   tapBreakSnare,
   shieldBreakSnare,
   drawPlayerSnare
-} from "./boss-species.js?v=cg-v55";
+} from "./boss-species.js?v=cg-v56";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);

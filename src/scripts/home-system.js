@@ -379,6 +379,8 @@
   }
 
   function renderBaseDrawer(drawerEl, tab, ctx, onRefresh3D, onCloseDrawer, onLaunchAction) {
+    if (["greenhouse", "explore", "codex"].includes(tab) && !window.FEATURE_PROGRESS.require(ctx, tab)) { drawerEl.hidden = true; return; }
+    window.FEATURE_PROGRESS.enter(tab);
     const {
       t, sfx, sdk, C, J, resolveParams, timeLabel,
       getJourney, getMaterials, getStars, addStars, spendResCost, getResCount,

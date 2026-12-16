@@ -1,6 +1,8 @@
 /* Modular Workshop (Mashup Lab & Tools) and Shipyard / Alien Boss Battle Hub. */
 (() => {
   function showWorkshop(ctx, applyEventHeader, descState, setDescState, opts = {}) {
+    if (!window.FEATURE_PROGRESS.require(ctx, "base")) return;
+    window.FEATURE_PROGRESS.enter("base");
     const {
       $, t, sfx, sdk, C, D, J, resolveParams,
       getJourney, getMaterials, getTools, getBag, getDiscoveries, getShipUnlocked, getShipLoadout,
@@ -678,6 +680,7 @@
     }
 
     function fightEncounter(mode) {
+      window.FEATURE_PROGRESS.leave();
       inBattle = true;
       sdk?.gameplayStart?.();
       card?.classList.remove("is-hangar-3d");
@@ -699,7 +702,7 @@
         onExit: () => {
           card?.classList.remove("is-fullscreen-3d", "is-hangar-3d");
           if (encWon) {
-            finish(encWonStars, { cleared: true, floorNum });
+            finish(encWonStars, { cleared: true, combatWon: true, floorNum });
             ctx.closeEventOverlay?.();
           } else {
             drawShip();
@@ -738,6 +741,7 @@
             result.rewardDetail = t("巡逻撤退不扣基地完好度；可前往工坊混搭更强武器或利用克制属性再挑战！");
             setBoardMessage("已从第 {floor} 关巡逻编队安全撤离，整备后可随时再战。", { floor: floorNum });
           }
+          if (result.won) finish(encWonStars, { cleared: true, combatWon: true, floorNum, deferUi: true });
           renderInventory(); saveGame();
         }
       });
@@ -756,6 +760,7 @@
         { slot: "外挂", icon: "🧪", cls: "slot-gadget" }
       ];
       const activePlanet = ctx.getActivePlanet?.() || { id: 1, name: "漂流樱云母星", floors: 15 };
+      const featureLocks = window.FEATURE_PROGRESS.getLocks(journey, ctx.getPreviewMode?.());
       const activeF = ctx.getActiveFloorNum?.() || 0;
       const boss = pendingEncounterMode ? buildEncounterConfig(pendingEncounterMode, activePlanet.id, Math.max(1, activeF)) : getCurrentBoss();
       const th = journey.threat;
@@ -802,9 +807,9 @@
               : '<button type="button" class="item-choice" disabled>🔒 ' + t("击败首领夺回") + '</button>')
           : unlocked
             ? (active
-                ? (m.slot === "外挂"
-                    ? '<button type="button" class="item-choice hangar-unequip-btn" data-unequip-slot="外挂">✕ ' + t("卸下") + '</button>'
-                    : '<button type="button" class="item-choice" disabled>' + t("已装配") + '</button>')
+                ? (m.slot === "外挂" || (m.slot === "武器" && m.id !== "weapon-basic")
+                    ? '<button type="button" class="item-choice hangar-unequip-btn" data-unequip-slot="' + m.slot + '">✕ ' + t("卸下") + '</button>'
+                    : '<span class="equipment-required-note">' + t(m.slot === "武器" ? "基础武器常驻，可替换" : "必需装备，可替换，不能留空") + '</span>')
                 : '<button type="button" class="item-choice hangar-grab-btn" data-grab-equip="' + m.id + '">✋ ' + t("抓起安装") + '</button>')
             : '<button type="button" class="item-choice" data-goto-forge="' + m.id + '">🛠️ ' + t("前往工坊打造") + '</button>';
         if (!unlocked && !stolen) {
@@ -934,7 +939,8 @@
               '<button type="button" id="ship-star-overcharge" class="hangar-prep-chip ' + (starOc || overdriveActive ? "is-active" : "") + '" ' + (!starOc && (overdriveActive || getStars() < 4) ? "disabled" : "") + '>✨ ' + t(starOc ? "过载+4·卸下" : overdriveActive ? "已由过载卡+5" : "4★火力+4") + '</button>' +
               (journey.islandIntegrity < 100 ? '<button type="button" id="ship-star-repair" class="hangar-prep-chip" ' + (getStars() < 4 ? "disabled" : "") + '>🏛️ ' + t("4★修岛 ({pct}%)", { pct: journey.islandIntegrity }) + '</button>' : "") +
             '</div>' +
-            (window.BOSS_SPECIES?.renderShieldSectionHtml?.(journey.speciesShields || {}, selectedShieldInfo, t, journey.buffs.activeSpeciesShield || null) || "") +
+            (!featureLocks.cards ? '<small>🔒 ' + t("策略卡：击败第 5 关首领后开放") + '</small>' : '') +
+            (window.BOSS_SPECIES?.renderShieldSectionHtml?.(journey.speciesShields || {}, selectedShieldInfo, t, journey.buffs.activeSpeciesShield || null, featureLocks.explore) || "") +
             (activeBuffChips.length ? '<div class="ship-buff-row">' + activeBuffChips.join("") + '</div>' : "");
           drawerHtml =
             '<div class="hangar25d-drawer-backdrop" id="hangar-drawer-backdrop">' +
@@ -1037,6 +1043,7 @@
                 const wornMatch = !!(risk?.shieldMeta && journey.buffs.activeSpeciesShield === risk.shieldMeta.id);
                 if (wornMatch) return '<div class="hangar-risk-strip is-safe"><span>' + risk.shieldMeta.emoji + ' ' + t("已佩戴「{shield}」免疫首领特技", { shield: t(risk.shieldMeta.name) }) + '</span></div>';
                 if (risk?.vulnerableSlots?.length && !risk?.protected) {
+                  if (!window.FEATURE_PROGRESS.getLocks(journey, ctx.getPreviewMode?.()).explore && risk.shieldCount <= 0) return '<div class="hangar-risk-strip is-safe"><span>' + t("护盾来源：{zone}探险 · 击败第 5 关首领后开放。护盾不是必需品，可换装或走位应对。", { zone: t(risk.species.exploreZone) }) + '</span></div>';
                   const actBtn = risk.shieldCount > 0
                     ? '<button type="button" class="locate-chip" data-hangar-drawer="prep">' + risk.shieldMeta.emoji + ' ' + t("佩戴防护盾") + '</button>'
                     : '<button type="button" class="locate-chip" data-go-shield="' + risk.species.exploreZone + '" title="' + t("去{zone}拿{shield}", { zone: t(risk.species.exploreZone), shield: t(risk.shieldMeta.name) }) + '">❗ ' + t("获取防护盾") + '</button>';
@@ -1151,8 +1158,11 @@
       });
       c.querySelectorAll("[data-unequip-slot]").forEach(btn => btn.onclick = () => {
         const slot = btn.dataset.unequipSlot;
-        if (!slot || !shipLoadout[slot]) return;
-        shipLoadout[slot] = null;
+        if (!["外挂", "武器"].includes(slot) || !shipLoadout[slot] || shipLoadout[slot] === "weapon-basic") return;
+        const removed = shipModules.find(mod => mod.id === shipLoadout[slot]);
+        shipLoadout[slot] = slot === "武器" ? "weapon-basic" : null;
+        prepFeedback = { key: slot === "武器" ? "已卸下「{name}」，改用基础脉冲发射器。" : "↩️ 已卸下「{name}」，已退回背包。", params: { name: t(removed?.name || "") } };
+        activeDrawer = "prep";
         sfx("click"); saveGame(); drawShip();
       });
       c.querySelectorAll("[data-power-go]").forEach(btn => btn.onclick = () => {
@@ -1184,6 +1194,7 @@
         justInstalled = true; sfx("victory"); renderInventory(); board(); saveGame(); drawShip();
       });
       c.querySelectorAll("[data-go-shield]").forEach(btn => btn.onclick = () => {
+        if (!window.FEATURE_PROGRESS.require(ctx, "explore")) return;
         sfx("click");
         card?.classList.remove("is-fullscreen-3d", "is-hangar-3d");
         ctx.closeEventOverlay?.();
@@ -1207,7 +1218,7 @@
         prepFeedback = fb;
         renderInventory(); board(); ctx.tickJourney?.(); saveGame(); drawShip();
       };
-      c.querySelectorAll("[data-hangar-card]").forEach(btn => btn.onclick = () => runPrep(btn.dataset.hangarCard));
+      c.querySelectorAll("[data-hangar-card]").forEach(btn => { btn.disabled ||= !featureLocks.cards; btn.onclick = () => runPrep(btn.dataset.hangarCard); });
       const installModule = (modId) => {
         const m = shipModules.find(x => x.id === modId);
         if (!m || !shipUnlocked.has(m.id)) return;
@@ -1315,6 +1326,7 @@
         }
       });
       c.querySelectorAll("[data-goto-forge]").forEach(btn => btn.onclick = () => {
+        if (!window.FEATURE_PROGRESS.require(ctx, "base")) return;
         sfx("click"); card?.classList.remove("is-hangar-3d"); ctx.openWorkshopForModule?.(btn.dataset.gotoForge);
       });
       $("hangar-open-workshop")?.addEventListener("click", () => {
@@ -1333,6 +1345,7 @@
     }
 
     function fight() {
+      window.FEATURE_PROGRESS.leave();
       inBattle = true;
       sdk?.gameplayStart?.();
       card?.classList.remove("is-hangar-3d");
@@ -1492,7 +1505,8 @@
       if (inBattle) applyEventHeader();
       else drawShip();
     });
-    drawShip(); finish();
+    drawShip();
+    sdk?.gameplayStop?.();
   }
 
   window.SHIP_WORKSHOP = Object.freeze({ showWorkshop, showShipyard });

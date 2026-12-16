@@ -1,5 +1,5 @@
 /* 2.5D illustrated floating-mountain diorama for Planets 1-4 with unified props & color revival. */
-import { t, onLangChange } from "./i18n.js?v=cg-v55";
+import { t, onLangChange } from "./i18n.js?v=cg-v56";
 import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v48";
 
 const ART_WIDTH = 768;
@@ -400,8 +400,9 @@ export function createSakura25DMap(container) {
     if (pavilionBtn) { const l = t("云顶樱花金凉亭"); pavilionBtn.title = l; pavilionBtn.setAttribute("aria-label", l); }
     floorPieces.forEach(({ btn, spec }, f) => {
       const kLabel = t(spec.kind || "补给岛");
-      btn.title = `${f} · ${kLabel}`;
-      btn.setAttribute("aria-label", `${f} ${kLabel}`);
+      const status = t(btn.classList.contains("is-locked") ? "未解锁" : btn.classList.contains("is-cleared-once") ? "已通关" : btn.classList.contains("is-current") ? "已到达，尚未通关" : "已解锁，尚未通关");
+      btn.title = `${f} · ${kLabel} · ${status}`;
+      btn.setAttribute("aria-label", btn.title);
     });
   }
 
@@ -493,8 +494,7 @@ export function createSakura25DMap(container) {
       const isLocked = f > clampedHighest;
       const isFrontier = f === clampedHighest;
       const isCurrent = f === curFloor;
-      const isCombat = !!(spec.isBoss || spec.kind === "敌机巡逻" || spec.kind === "精英护航");
-      const isClearedOnce = !isLocked && !isCombat && clearedSet.has(f);
+      const isClearedOnce = !isLocked && clearedSet.has(f);
       const sig = `${isLocked ? 1 : 0}|${isClearedOnce ? 1 : 0}|${spec.kind}|${spec.bossTier || ""}|${spec.isPlanetFinale ? 1 : 0}`;
       if (piece.artSig !== sig) {
         piece.artSig = sig;

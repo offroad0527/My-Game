@@ -82,19 +82,7 @@
   }
 
   function getFeatureLocks(journey, previewMode = false) {
-    const highest = Math.max(1, journey?.highestFloor || 1);
-    const hasConquered = Object.keys(journey?.conqueredPlanets || {}).length > 0;
-    const wins = journey?.threat?.wins || 0;
-    const all = !!previewMode || hasConquered;
-    return {
-      base: all || highest >= 3 || (journey?.homeLevel || 0) >= 1,
-      cards: all || wins >= 1 || highest >= 6,
-      greenhouse: all || wins >= 1 || highest >= 6,
-      explore: all || wins >= 1 || highest >= 6,
-      arcade: all || highest >= 8,
-      plaza: all || highest >= 10 || (journey?.homeLevel || 0) >= 2,
-      codex: all || highest >= 10 || (journey?.homeLevel || 0) >= 2
-    };
+    return window.FEATURE_PROGRESS.getLocks(journey, previewMode);
   }
 
   function renderProfileAccountBadge(ctx) {
@@ -289,6 +277,8 @@
   }
 
   function playTacticalCard(ctx, cardId) {
+    if (!window.FEATURE_PROGRESS.require(ctx, "cards")) return false;
+    window.FEATURE_PROGRESS.enter("cards");
     const { sfx, J, getJourney, setBoardMessage, tickJourney, saveGame } = ctx;
     const journey = getJourney();
     if (!journey.cards) journey.cards = {};
@@ -412,6 +402,8 @@
       if (locks.cards) {
         $("pill-teleport-wing").onclick = () => {
           if (sdk?.isPaused?.() || getIsMoving() || !$("event-card").hidden || journey.restUntil > Date.now()) return;
+          if (!window.FEATURE_PROGRESS.require(ctx, "cards")) return;
+          window.FEATURE_PROGRESS.enter("cards");
           sfx("click");
           const nextOpen = !(getRemotePickerOpen() || getTeleportMode());
           setRemotePickerOpen(nextOpen);
@@ -817,12 +809,13 @@
     wrap.innerHTML =
       '<div class="cg-modal-card" role="dialog" aria-modal="true">' +
         '<h3>🚀 ' + t("欢迎来到飞船工坊！") + '</h3>' +
-        '<p class="cg-modal-sub">' + t("外星舰队封锁了漂流浮岛！逐层攀登采集资源、在基地混搭克制武装，整备战机击退外星首领。") + '</p>' +
+        '<p class="cg-modal-sub">' + t("外星舰队盯上了你的漂流浮岛，而你的家当，只有一间工坊和一堆旧零件。别急，破烂也能造飞船！") + '</p>' +
         '<div class="cg-road-steps">' +
-          '<div><b>1. ' + t("第 1 关·森林启程") + '</b><small>' + t("先采集首批星核植物与基础材料，熟悉浮岛探索。") + '</small></div>' +
-          '<div><b>2. ' + t("第 2 关·停机坪整备与首战") + '</b><small>' + t("每次迎战前先在停机坪查看弱点与整备战机，再出击空战！") + '</small></div>' +
-          '<div><b>3. ' + t("第 3 关·解锁星际基地") + '</b><small>' + t("开放制造工坊与设施升级，混搭神器挑战每 5 层守门首领。") + '</small></div>' +
+          '<div><b>1. ' + t("探索找宝贝") + '</b><small>' + t("在森林、海岸和遗迹收集材料，拆旧物、解机关，寻找稀奇古怪的配件。") + '</small></div>' +
+          '<div><b>2. ' + t("工坊造装备") + '</b><small>' + t("把材料做成船体、引擎和武器，试试意想不到的混搭。") + '</small></div>' +
+          '<div><b>3. ' + t("出战守护家园") + '</b><small>' + t("击退沿途敌机和守关首领，让浮岛逐渐恢复生机，开启新的星球。") + '</small></div>' +
         '</div>' +
+        '<p class="cg-modal-sub">🎯 ' + t("眼前目标：完成森林探索，带回第一批物资。") + '</p>' +
         '<div class="welcome-gift-box"><b>🎁 ' + t("新人首航补给礼包") + '</b><div class="welcome-gift-grid">' +
           '<span class="welcome-gift-chip">✦ +12 ' + t("星币") + '</span>' +
           '<span class="welcome-gift-chip">🪵 ' + t("木料") + ' ×4</span>' +

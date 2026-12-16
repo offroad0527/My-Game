@@ -214,6 +214,8 @@
   }
 
   function exploreRegion(ctx, forcedZone = null) {
+    if (!window.FEATURE_PROGRESS.require(ctx, "explore")) return;
+    window.FEATURE_PROGRESS.enter("explore");
     const {
       $, t, sfx, sdk, D, J, resolveParams, getPos, zoneAt, getJourney, getMaterials, getBag,
       addStars, addGuideRegion, grantTacticalCard, renderInventory, renderGuide, tickJourney,
@@ -489,6 +491,7 @@
   }
 
   function showExploreHub(ctx) {
+    if (!window.FEATURE_PROGRESS.require(ctx, "explore")) return;
     const { $, t, sfx, getUnlockStage, setActiveEventRefresh } = ctx;
     const c = $("event-content");
     const renderExploreHub = () => {
@@ -1043,6 +1046,8 @@
   }
 
   function showHomeDiceArcade(ctx) {
+    if (!window.FEATURE_PROGRESS.require(ctx, "arcade")) return;
+    window.FEATURE_PROGRESS.enter("arcade");
     const {
       $, t, sfx, sdk, resolveParams, getJourney, getStars, addStars,
       renderInventory, renderTacticalCards, board, saveGame,

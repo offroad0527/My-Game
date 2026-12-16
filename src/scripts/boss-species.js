@@ -596,7 +596,7 @@ export function drawPlayerSnare(ctx, state, elapsed) {
   ctx.restore();
 }
 
-export function renderShieldSectionHtml(speciesShields = {}, selectedShieldId = null, tr = t, activeShieldId = null) {
+export function renderShieldSectionHtml(speciesShields = {}, selectedShieldId = null, tr = t, activeShieldId = null, canExplore = false) {
   const pills = Object.values(SPECIES_SHIELDS).map((s) => {
     const cnt = speciesShields?.[s.id] || 0;
     const isWorn = activeShieldId === s.id;
@@ -607,7 +607,8 @@ export function renderShieldSectionHtml(speciesShields = {}, selectedShieldId = 
     `</div>`;
   }).join("");
   const sel = selectedShieldId ? SPECIES_SHIELDS[selectedShieldId] : null;
-  const infoCard = sel ? `<div class="shield-info-card"><b>${sel.emoji} ${tr(sel.name)}（${tr("{zone}探险掉落", { zone: tr(sel.zone) })}）</b><p>${tr(sel.desc)}</p><button type="button" class="locate-chip" data-go-shield="${sel.zone}">🧭 ${tr("去{zone}获取", { zone: tr(sel.zone) })}</button></div>` : "";
+  const source = canExplore ? `<button type="button" class="locate-chip" data-go-shield="${sel?.zone}">🧭 ${tr("去{zone}获取", { zone: tr(sel?.zone || "") })}</button>` : `<small>🔒 ${tr("击败第 5 关首领后开放")} · ${tr("护盾不是必需品，可换装或走位应对。")}</small>`;
+  const infoCard = sel ? `<div class="shield-info-card"><b>${sel.emoji} ${tr(sel.name)}（${tr("{zone}探险掉落", { zone: tr(sel.zone) })}）</b><p>${tr(sel.desc)}</p>${source}</div>` : "";
   return `<div class="ship-buff-row">${pills}</div>${infoCard}`;
 }
 
