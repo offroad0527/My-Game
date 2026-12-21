@@ -1,5 +1,5 @@
 /* Fullscreen Interactive 2.5D Star Base Harbor: seamless illustrated diorama + clickable facilities & orbiting planet gems. */
-import { t } from "./i18n.js?v=cg-v58";
+import { t } from "./i18n.js?v=cg-v60";
 
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
 

@@ -141,6 +141,16 @@
     }
     if (legacyParts.length || stolen.length > 1) { save(); ctx.saveGame(); } else save();
     document.querySelector('#review-combat-guide')?.addEventListener('click', () => modal(t("战斗机制手册"), Object.values(LESSONS).map(lesson => t(lesson.title) + '：' + t(lesson.text)).join('\n\n'), [["下场重新演示", () => { data.lessons = {}; Object.values(data.encounters).forEach(entry => { delete entry.intelSeen; }); save(); }], ["知道了", null]]));
+    document.querySelector('#feedback-email-btn')?.addEventListener('click', () => {
+      const email = "offroad0527@outlook.com";
+      ctx.sfx?.("click");
+      const showFallback = () => modal(t("意见反馈"), t("欢迎发送建议或 Bug 至反馈邮箱：{email}", { email }), [["知道了", null]]);
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(email).then(() => toast(t("已复制反馈邮箱：{email}", { email })), showFallback);
+      } else {
+        showFallback();
+      }
+    });
   }
 
   function launchFloor1Ambush({ container, ctx, onDone }) {

@@ -2825,5 +2825,8 @@
   "⚡ 物资够了！立即撤离": "⚡ Enough loot! Extract Now",
   "物资够了！立即撤离": "Enough loot! Extract Now",
   "首批物资已齐！点击这里撤离，体验林地边缘 10 秒爽射迎击！": "First supplies ready! Tap here to extract into a 10-second scout drone intercept!",
-  "玩法说明在这里！随时点击查看攻略、战斗手册或重放新手引导": "How to Play is right here! Check tips, the combat guide, or replay the tutorial anytime."
+  "玩法说明在这里！随时点击查看攻略、战斗手册或重放新手引导": "How to Play is right here! Check tips, the combat guide, or replay the tutorial anytime.",
+  "意见反馈": "Feedback",
+  "已复制反馈邮箱：{email}": "Feedback email copied: {email}",
+  "欢迎发送建议或 Bug 至反馈邮箱：{email}": "Send feedback or bug reports to: {email}"
 }
