@@ -228,7 +228,7 @@ function loadJourney() {
     journey.goalId = typeof data.goalId === "string" ? data.goalId : "home";
     journey.avoidRareNext = !!data.avoidRareNext;
     journey.restPetted = !!data.restPetted;
-    journey.campaignCleared = !!data.campaignCleared;
+    journey.campaignCleared = !!data.campaignCleared; journey.floor1AmbushDone = !!data.floor1AmbushDone;
     journey.mashupBadges = Array.isArray(data.mashupBadges) ? [...new Set(data.mashupBadges.filter(x => typeof x === "string"))] : [];
     shipModules.forEach(m => { if (m.mashupId && journey.mashupBadges.includes(m.mashupId)) shipUnlocked.add(m.id); });
     window.MASHUP_DATA?.hydrateJourney?.(journey, data);

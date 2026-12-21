@@ -114,16 +114,14 @@ export function loadingStart() {
 
 export function loadingStop() {
   bootFinished = true;
-  if (loadingStopped) return;
+  if (loadingStopped || sdkMode !== "live") return;
   loadingStopped = true;
   try {
-    if (sdkMode === "live") {
-      if (!loadingStarted) {
-        getCrazyGamesSdk()?.game?.loadingStart?.();
-        loadingStarted = true;
-      }
-      getCrazyGamesSdk()?.game?.loadingStop?.();
+    if (!loadingStarted) {
+      getCrazyGamesSdk()?.game?.loadingStart?.();
+      loadingStarted = true;
     }
+    getCrazyGamesSdk()?.game?.loadingStop?.();
   } catch (error) {
     console.warn("loadingStop error:", error);
   }

@@ -164,7 +164,7 @@
         window.TUTORIAL_SPOTLIGHT?.advanceTo?.(2);
         toast(t("击退侦察无人机！额外获 +2 星、混搭材料 ×1 与战舰残骸 ×1。"));
       }
-      ctx.renderInventory?.(); ctx.saveGame?.(); onDone?.(won);
+      ctx.renderInventory?.(); ctx.saveGame?.(); container.innerHTML = ""; onDone?.(won);
     };
     const card = document.getElementById("event-card");
     if (card) card.classList.remove("is-fullscreen-3d");

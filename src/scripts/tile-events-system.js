@@ -213,7 +213,7 @@
             ctx,
             onDone: () => {
               journey.floor1AmbushDone = true;
-              saveGame(); renderInventory(); board(); finish(bonusStars);
+              saveGame(); renderInventory(); board(); finish(bonusStars); ctx.closeEventOverlay?.();
             }
           });
           return;
