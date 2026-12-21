@@ -19,8 +19,13 @@
     const state = normalizeEnergy(saved, now);
     if (!state.value) return { ok: false, state };
     if (state.value === CAP) state.updatedAt = now;
-    state.value--; state.rolls++;
+    state.value--;
     return { ok: true, state };
+  }
+  function recordDailyAction(saved, now = Date.now()) {
+    const state = normalizeEnergy(saved, now);
+    state.rolls++;
+    return state;
   }
   function addEnergy(saved, amount, now = Date.now()) {
     const state = normalizeEnergy(saved, now);
@@ -39,5 +44,5 @@
     for (let index = 0; index < weights.length; index++) { draw -= weights[index]; if (draw < 0) return index + 1; }
     return 6;
   }
-  window.JOURNEY_RULES = Object.freeze({ CAP, RECOVERY_MS, REST_MS, dayKey, normalizeEnergy, spendEnergy, addEnergy, remaining, landingWeight, chooseDie });
+  window.JOURNEY_RULES = Object.freeze({ CAP, RECOVERY_MS, REST_MS, dayKey, normalizeEnergy, spendEnergy, recordDailyAction, addEnergy, remaining, landingWeight, chooseDie });
 })();

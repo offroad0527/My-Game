@@ -1113,17 +1113,51 @@ export function drawBattleMisc(ctx, viewH, state, viewW = 390) {
   });
   state.playerBullets.forEach((b) => drawPlayerBullet(ctx, b));
   state.asteroids.forEach((ast) => {
+    const r = ast.radius;
     ctx.save();
-    ctx.translate(ast.x, ast.y); ctx.rotate(ast.rot);
-    ctx.fillStyle = ast.hitFlash > 0 ? "#cbd5e1" : "#64748b";
-    ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2;
+    ctx.translate(ast.x, ast.y);
+    ctx.rotate(ast.rot);
+    // Sculpted 9-vertex rugged asteroid silhouette
     ctx.beginPath();
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2, rr = ast.radius * (i % 2 === 0 ? 1.0 : 0.78);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      const rr = r * (0.82 + 0.22 * Math.abs(Math.sin(i * 2.3 + r)));
       if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
       else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
     }
-    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    ctx.closePath();
+    const rockGrad = ctx.createRadialGradient(-r * 0.32, -r * 0.32, r * 0.14, 0, 0, r * 1.12);
+    if (ast.hitFlash > 0) {
+      rockGrad.addColorStop(0, "#f8fafc");
+      rockGrad.addColorStop(0.55, "#cbd5e1");
+      rockGrad.addColorStop(1, "#475569");
+    } else {
+      rockGrad.addColorStop(0, "#94a3b8");
+      rockGrad.addColorStop(0.55, "#475569");
+      rockGrad.addColorStop(1, "#1e293b");
+    }
+    ctx.fillStyle = rockGrad;
+    ctx.fill();
+    ctx.strokeStyle = ast.hitFlash > 0 ? "#fde047" : "#64748b";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    // Crater dimples
+    ctx.fillStyle = "rgba(15, 23, 42, 0.48)";
+    ctx.beginPath(); ctx.ellipse(-r * 0.24, -r * 0.12, r * 0.22, r * 0.16, 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(r * 0.26, r * 0.24, r * 0.16, r * 0.12, -0.5, 0, Math.PI * 2); ctx.fill();
+    // Glowing crystal ore veins (signals destructible reward drop)
+    const veinCol = Math.round(r) % 2 === 0 ? "#38bdf8" : "#fbbf24";
+    ctx.save();
+    ctx.strokeStyle = veinCol;
+    ctx.shadowColor = veinCol;
+    ctx.shadowBlur = 7;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.35, r * 0.22); ctx.lineTo(-r * 0.04, 0); ctx.lineTo(r * 0.38, -r * 0.26);
+    ctx.moveTo(-r * 0.04, 0); ctx.lineTo(r * 0.12, r * 0.32);
+    ctx.stroke();
+    ctx.restore();
+    ctx.restore();
   });
 }
 

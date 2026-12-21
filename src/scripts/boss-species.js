@@ -404,12 +404,58 @@ export function drawSpeciesHazards(ctx, state, elapsed) {
   }
   state.hazardPools.forEach((pl) => {
     const isLava = pl.kind === "lava";
+    const rx = pl.r, ry = pl.r * 0.58;
+    const drawBlob = (scaleX, scaleY) => {
+      ctx.beginPath();
+      for (let i = 0; i <= 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        const wob = 1 + Math.sin(a * 3 + elapsed * 2.2 + pl.x) * 0.11 + Math.cos(a * 5 - elapsed * 1.7 + pl.y * 0.05) * 0.06;
+        const px = Math.cos(a) * rx * scaleX * wob;
+        const py = Math.sin(a) * ry * scaleY * wob;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
     ctx.save();
-    ctx.fillStyle = isLava ? "rgba(249, 115, 22, 0.28)" : "rgba(74, 222, 128, 0.25)";
-    ctx.strokeStyle = isLava ? "#fb923c" : "#4ade80"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(pl.x, pl.y, pl.r, pl.r * 0.56, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = isLava ? "#fde047" : "#a3e635";
-    ctx.beginPath(); ctx.arc(pl.x + Math.sin(elapsed * 5 + pl.x) * 14, pl.y - 3, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(pl.x, pl.y);
+    // Soft outer pulsing hazard aura
+    drawBlob(1.16 + Math.sin(elapsed * 4 + pl.x) * 0.04, 1.16 + Math.sin(elapsed * 4 + pl.x) * 0.04);
+    ctx.fillStyle = isLava ? "rgba(249, 115, 22, 0.14)" : "rgba(74, 222, 128, 0.15)";
+    ctx.fill();
+    // Main organic pool with radial depth gradient
+    drawBlob(1, 1);
+    const pg = ctx.createRadialGradient(-rx * 0.12, -ry * 0.14, rx * 0.1, 0, 0, rx * 1.12);
+    if (isLava) {
+      pg.addColorStop(0, "rgba(254, 240, 138, 0.85)");
+      pg.addColorStop(0.45, "rgba(249, 115, 22, 0.72)");
+      pg.addColorStop(1, "rgba(124, 45, 18, 0.82)");
+    } else {
+      pg.addColorStop(0, "rgba(190, 242, 100, 0.80)");
+      pg.addColorStop(0.5, "rgba(34, 197, 94, 0.62)");
+      pg.addColorStop(1, "rgba(6, 78, 59, 0.80)");
+    }
+    ctx.fillStyle = pg;
+    ctx.fill();
+    ctx.strokeStyle = isLava ? "#fdba74" : "#86efac";
+    ctx.shadowColor = isLava ? "#f97316" : "#22c55e";
+    ctx.shadowBlur = 9;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    // Animated expanding/popping bubbles & rising sparks
+    for (let k = 0; k < 4; k++) {
+      const ph = (elapsed * 1.25 + k * 0.27 + pl.x * 0.01) % 1;
+      const bx = Math.sin(k * 2.1 + pl.x * 0.2) * rx * 0.56;
+      const by = Math.cos(k * 1.7 + pl.y * 0.15) * ry * 0.42 - ph * 8;
+      const br = 2.2 + ph * 5.2;
+      ctx.globalAlpha = 1 - ph * 0.85;
+      ctx.strokeStyle = isLava ? "#fef08a" : "#d9f99d";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = isLava ? "#fde047" : "#bef264";
+      ctx.beginPath(); ctx.arc(bx - br * 0.25, by - br * 0.25, Math.max(1, br * 0.22), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     ctx.restore();
   });
   state.electricTethers.forEach((et) => {

@@ -5,7 +5,7 @@ import {
   fireWeaponVolley, spawnBossPattern, spawnTacticalEnemy, fireTempMashupAttack,
   updateTacticalSystems, drawTacticalSystems, drawBattleMisc, drawParticlesAndFloaters,
   drawSkyBackdrop, drawWarpPortals, pickSafeWarpPoint, fireBossStolenWeapon, drawBossStolenPods
-} from "./shooter-weapons.js?v=cg-v57";
+} from "./shooter-weapons.js?v=cg-v58";
 import {
   SPECIES_BOSSES,
   SPECIES_SHIELDS,
@@ -20,7 +20,7 @@ import {
   tapBreakSnare,
   shieldBreakSnare,
   drawPlayerSnare
-} from "./boss-species.js?v=cg-v56";
+} from "./boss-species.js?v=cg-v58";
 
 const t = (...args) => (window.t ? window.t(...args) : args[0]);
 const sfx = (name) => window.AUDIO_MANAGER?.play?.(name);
@@ -291,7 +291,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       maxHp: maxPlayerHp,
       shield: initShieldAdj,
       maxShield: maxPlayerShieldEff,
-      energy: Math.min(45, 25 + Math.round(bonusEnergy * 0.4)),
+      energy: enemy.isIntroMicro ? 72 : Math.min(45, 25 + Math.round(bonusEnergy * 0.4)),
       invulnLeft: 0.55,
       hitFlash: 0,
       speed: 280 + engine.speed * 22
@@ -355,7 +355,9 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     let wScale = 1 + ((enemy.planetId || 1) - 1) * 0.26 + ((enemy.wave || 1) - 1) * 0.22;
     if (isStarterFloor) wScale *= 0.48;
     else if (isEarlyFloor) wScale *= 0.72;
-    if (waveNum === 1) {
+    if (waveNum === 1 && enemy.isIntroMicro) {
+      for (let i = 0; i < 4; i++) { const hx = margin + (span * (i + 0.5)) / 4; state.enemies.push({ kind: "drone", sprite: "drone", hp: 42, maxHp: 42, shield: 0, x: hx, y: -40 - i * 16, homeX: hx, homeY: 138 + (i % 2) * 32, flankVx: 0, radius: 22, type: enemy.type, shootCd: 1.9 + i * 0.5, phase: i * 1.4, hitFlash: 0, blinkState: "idle" }); }
+    } else if (waveNum === 1) {
       for (let i = 0; i < 3; i++) {
         const homeX = margin + (span * (i + 0.5)) / 3;
         const isSwarm = i === 1 && !isStarterFloor;
@@ -1019,6 +1021,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
 
     // Wave transition
     if (state.phase === 1 && state.enemies.length === 0) {
+      if (enemy.isIntroMicro) { finishCombat(true); return; }
       state.phase = 2;
       state.phaseBannerText = t("⚠ 第二波精英突防 · 敌军火力升级！");
       state.phaseBannerLeft = 2.2;

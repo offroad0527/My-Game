@@ -143,6 +143,26 @@
     positionSpotlight();
   }
 
+  let guideCueTimer = 0;
+  function pointToGuide() {
+    document.getElementById("tut-guide-cue")?.remove();
+    clearTimeout(guideCueTimer);
+    const el = document.querySelector(".hud-guide summary") || document.querySelector(".hud-guide");
+    if (!el || !el.isConnected) return;
+    el.classList.add("tut-guide-highlight");
+    const r = el.getBoundingClientRect();
+    const cue = document.createElement("div");
+    cue.id = "tut-guide-cue";
+    cue.className = "tut-guide-cue";
+    cue.textContent = "🧭 " + t("玩法说明在这里！随时点击查看攻略、战斗手册或重放新手引导");
+    cue.style.left = `${Math.max(10, Math.min((window.innerWidth || 390) - 246, Math.round(r.left)))}px`;
+    cue.style.top = `${Math.max(10, Math.min((window.innerHeight || 720) - 80, Math.round(r.bottom + 8)))}px`;
+    document.body.appendChild(cue);
+    const clear = () => { el.classList.remove("tut-guide-highlight"); cue.remove(); clearTimeout(guideCueTimer); window.removeEventListener("pointerdown", clear); };
+    setTimeout(() => window.addEventListener("pointerdown", clear, { once: true }), 120);
+    guideCueTimer = setTimeout(clear, 4200);
+  }
+
   function skipAll() {
     const j = getJourney?.();
     if (j) {
@@ -151,6 +171,7 @@
       saveGame?.();
     }
     removeOverlay();
+    pointToGuide();
   }
 
   function advanceTo(step) {
@@ -163,7 +184,18 @@
     if (step >= 7) {
       j.tutDone = true;
       saveGame?.();
+      setTimeout(pointToGuide, 260);
     }
+  }
+
+  function replayTutorial() {
+    const j = getJourney?.();
+    if (!j) return;
+    j.tutDone = false;
+    j.tutStep = 0;
+    resetRuntimeFlags();
+    saveGame?.();
+    onIslandState({ highestFloor: j.highestFloor || 1, eventOpen: false });
   }
 
   function bind(opts = {}) {
@@ -197,12 +229,9 @@
         body: t("首关物资到手！点击高亮按钮进入第 2 关，在停机坪整备战机！")
       });
     } else if (highestFloor >= 3 && step < 7) {
-      const homeTarget = document.querySelector("#pill-home-shortcut:not([hidden])")
-        ? "#pill-home-shortcut"
-        : "#tower-home-btn";
       showSpotlight({
         id: "island_base",
-        target: homeTarget,
+        target: "#tower-home-btn",
         mode: "click",
         stepLabel: "7 / 7",
         title: "🏛️ " + t("星际基地已解锁！"),
@@ -249,8 +278,8 @@
     }, 120);
   }
 
-  function onForestLooted() {
-    if (!canRun() || forestLootPrompted) return;
+  function onForestLooted(fastReady = false) {
+    if (!canRun() || (forestLootPrompted && !fastReady)) return;
     const j = getJourney();
     if ((j.tutStep || 0) > 1) return;
     forestLootPrompted = true;
@@ -258,13 +287,13 @@
       const leave = document.querySelector("#forest-leave");
       if (!canRun() || !leave) return;
       showSpotlight({
-        id: "forest_leave",
+        id: fastReady ? "forest_leave_fast" : "forest_leave",
         target: leave,
         mode: "click",
         stepLabel: "2 / 7",
-        title: "🏝️ " + t("随时带回收获返回"),
-        body: t("采集成功！点击这里立即带走物资回岛（也可点继续采满 5 格）。"),
-        secondaryLabel: "继续采集",
+        title: fastReady ? "⚡ " + t("物资够了！立即撤离") : "🏝️ " + t("随时带回收获返回"),
+        body: t(fastReady ? "首批物资已齐！点击这里撤离，体验林地边缘 10 秒爽射迎击！" : "采集成功！点击这里立即带走物资回岛（也可点继续采满 5 格）。"),
+        secondaryLabel: fastReady ? "" : "继续采集",
         onSecondary: () => { removeOverlay(); }
       });
     }, 150);
@@ -397,6 +426,8 @@
     dismiss: removeOverlay,
     skipAll,
     advanceTo,
+    replayTutorial,
+    pointToGuide,
     resetRuntimeFlags,
     onIslandState,
     onForestPrep,

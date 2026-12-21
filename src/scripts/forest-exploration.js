@@ -65,7 +65,7 @@ function buildTreeMarkup(seasonIdx, mystery) {
   );
 }
 
-function mount({ container, run, save, onResult, onEscape, returnLabel = "返回浮岛" }) {
+function mount({ container, run, save, onResult, onEscape, returnLabel = "返回浮岛", isFloor1Intro = false }) {
   let closed = false;
   let rafId = 0;
   let freezeTimer = 0;
@@ -283,7 +283,11 @@ function mount({ container, run, save, onResult, onEscape, returnLabel = "返回
         gearBtn.hidden = true;
       }
     }
-    if (leaveBtn) leaveBtn.textContent = t(run.season === 3 ? "安全撤离" : returnLabel);
+    if (leaveBtn) {
+      const readyFast = isFloor1Intro && run.loot >= 2;
+      leaveBtn.textContent = t(readyFast ? "⚡ 物资够了！立即撤离" : run.season === 3 ? "安全撤离" : returnLabel);
+      leaveBtn.classList.toggle("is-ready-pulse", readyFast);
+    }
     if (warmthFillEl) warmthFillEl.style.width = `${Math.max(0, Math.min(100, run.warmth ?? 100))}%`;
     wrap.dataset.warmth = String(Math.max(0, Math.round(run.warmth ?? 100)));
     wrap.dataset.loot = String(run.loot);
@@ -322,7 +326,8 @@ function mount({ container, run, save, onResult, onEscape, returnLabel = "返回
     }
     persist();
     updateHudDom();
-    if (run.loot >= 1) window.TUTORIAL_SPOTLIGHT?.onForestLooted?.();
+    if (isFloor1Intro && run.loot >= 2) window.TUTORIAL_SPOTLIGHT?.onForestLooted?.(true);
+    else if (run.loot >= 1) window.TUTORIAL_SPOTLIGHT?.onForestLooted?.();
   }
 
   function pickDrop(drop, isAuto = false) {
@@ -340,7 +345,8 @@ function mount({ container, run, save, onResult, onEscape, returnLabel = "返回
     renderEntitiesDom();
     persist();
     updateHudDom();
-    if (run.loot >= 1) window.TUTORIAL_SPOTLIGHT?.onForestLooted?.();
+    if (isFloor1Intro && run.loot >= 2) window.TUTORIAL_SPOTLIGHT?.onForestLooted?.(true);
+    else if (run.loot >= 1) window.TUTORIAL_SPOTLIGHT?.onForestLooted?.();
   }
 
   function interactTree(tr, now) {
@@ -387,7 +393,8 @@ function mount({ container, run, save, onResult, onEscape, returnLabel = "返回
       renderEntitiesDom();
       persist();
       updateHudDom();
-      if (run.loot >= 1) window.TUTORIAL_SPOTLIGHT?.onForestLooted?.();
+      if (isFloor1Intro && run.loot >= 2) window.TUTORIAL_SPOTLIGHT?.onForestLooted?.(true);
+    else if (run.loot >= 1) window.TUTORIAL_SPOTLIGHT?.onForestLooted?.();
     }
   }
 

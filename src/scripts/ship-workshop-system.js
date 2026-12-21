@@ -44,10 +44,7 @@
         if (firstTime) {
           journey.mashupBadges.push(egg.id);
           discoveries.add(egg.id);
-          if (mod) {
-            shipUnlocked.add(mod.id);
-            unlockedEquip = mod;
-          }
+          if (mod) { shipUnlocked.add(mod.id); journey.newGearIds = [...new Set([...(journey.newGearIds || []), mod.id])]; unlockedEquip = mod; }
           if (egg.buff === "flameShield") journey.buffs.flameShield = true;
           else if (egg.buff === "leap") { addStars(3); grantTacticalCard("overdrive"); }
           else if (egg.buff === "jumpBoost") { grantTacticalCard("shield"); grantTacticalCard("overdrive"); journey.energy = J.addEnergy(journey.energy, 3); }
@@ -103,13 +100,8 @@
           const combo = bItem && aPart ? (bItem.emoji + " " + t(bItem.name) + " + " + aPart.emoji + " " + t(aPart.name)) : "";
           const modMatch = shipModules.find(m => m.mashupId === e.id);
           const badgeIcon = yes && modMatch && window.SHIP_VISUALS?.renderModuleIcon ? window.SHIP_VISUALS.renderModuleIcon(modMatch, "sm") : (yes ? e.emoji : "❓");
-          return '<div class="badge-wall-card ' + (yes ? "is-unlocked" : "is-locked") + '">' +
-            '<div class="badge-wall-head"><span>' + badgeIcon + '</span><b>' + t(yes ? e.badge : "神秘彩蛋勋章") + '</b></div>' +
-            '<small>' + (yes ? t(e.name) : t("在工坊混搭台尝试新组合解锁")) + '</small>' +
-            (yes
-              ? '<div class="badge-wall-recipe">' + combo + '</div><p>' + t(e.desc) + '</p>'
-              : '<div class="badge-wall-recipe">🔒 ' + (bItem ? bItem.emoji + " " + t(bItem.name) + " + ?" : "?") + '</div>') +
-          '</div>';
+          const slotTag = yes && modMatch ? '<div class="badge-slot-pill">' + (modMatch.slot === "武器" ? "🔫 " + t("主武器") : "🧪 " + t("外挂")) + '</div><button type="button" class="item-choice" data-badge-equip="' + modMatch.id + '" style="margin-top:4px">🚀 ' + t("去停机坪装配") + '</button>' : "";
+          return '<div class="badge-wall-card ' + (yes ? "is-unlocked" : "is-locked") + '"><div class="badge-wall-head"><span>' + badgeIcon + '</span><b>' + t(yes ? e.badge : "神秘彩蛋勋章") + '</b></div><small>' + (yes ? t(e.name) : t("在工坊混搭台尝试新组合解锁")) + '</small>' + (yes ? '<div class="badge-wall-recipe">' + combo + '</div><p>' + t(e.desc) + '</p>' + slotTag : '<div class="badge-wall-recipe">🔒 ' + (bItem ? bItem.emoji + " " + t(bItem.name) + " + ?" : "?") + '</div>') + '</div>';
         }).join("");
         return '<section class="mashup-lab">' +
           '<div class="mashup-lab-head">' +
@@ -479,7 +471,7 @@
             setTimeout(() => {
               forgingId = null;
               spendResCost(mod.cost);
-              shipUnlocked.add(mod.id);
+              shipUnlocked.add(mod.id); journey.newGearIds = [...new Set([...(journey.newGearIds || []), mod.id])];
               if (recraftLocked) {
                 if (!Array.isArray(journey.threat.recraftedWeapons)) journey.threat.recraftedWeapons = [];
                 journey.threat.recraftedWeapons.push(mod.id);
@@ -526,7 +518,7 @@
         saveGame();
         renderWorkshop();
         $("mashup-result")?.scrollIntoView?.({ block: "nearest" });
-        window.PLAY_EXPERIENCE.reveal(mashupResult, ctx, () => { showBadgeWall = true; renderWorkshop(); }, () => { getMashupStage()?.dispose?.(); setMashupStage(null); ctx.open("飞船工坊", 0); });
+        window.PLAY_EXPERIENCE.reveal(mashupResult, ctx, () => { showBadgeWall = true; renderWorkshop(); }, (mod) => { if (mod?.id) window.__HANGAR_FOCUS_MOD__ = mod.id; getMashupStage()?.dispose?.(); setMashupStage(null); ctx.open("飞船工坊", 0); });
       });
       body.querySelectorAll("[data-go-explore]").forEach((btn) => {
         btn.onclick = () => {
@@ -549,11 +541,8 @@
         showBadgeWall = true;
         renderWorkshop();
       });
-      $("workshop-badges-back")?.addEventListener("click", () => {
-        sfx("click");
-        showBadgeWall = false;
-        renderWorkshop();
-      });
+      $("workshop-badges-back")?.addEventListener("click", () => { sfx("click"); showBadgeWall = false; renderWorkshop(); });
+      body.querySelectorAll("[data-badge-equip]").forEach(btn => { btn.onclick = () => { sfx("click"); window.__HANGAR_FOCUS_MOD__ = btn.dataset.badgeEquip; getMashupStage()?.dispose?.(); setMashupStage(null); ctx.open("飞船工坊", 0); }; });
 
       body.querySelectorAll("[data-star-buy]").forEach((btn) => {
         btn.onclick = () => {
@@ -626,7 +615,7 @@
     setDescState({ key: "点击悬浮战舰或四周标签，查看状态并配置出击模块！" });
     setFinishLabelKey("返回星图");
     let inBattle = false;
-    let activeDrawer = null; // null | "船体" | "引擎" | "武器" | "外挂" | "status" | "prep" | "power"
+    let activeDrawer = (() => { const fmId = window.__HANGAR_FOCUS_MOD__; if (fmId) { window.__HANGAR_FOCUS_MOD__ = null; const fm = shipModules.find(x => x.id === fmId); if (fm) return fm.slot; } return null; })(); // null | "船体" | "引擎" | "武器" | "外挂" | "status" | "prep" | "power"
     let slotElemFilter = "all";
     let selectedShieldInfo = null;
     let selectedModInfo = null;
@@ -840,13 +829,8 @@
           : (slot === "武器" || slot === "外挂") && (eqMod?.type === boss.weak || elemMeta[eqMod?.type]?.counters === boss.type)
             ? '<span class="hangar-node-tag">⭐ ' + t("克制") + '</span>'
             : (eqMod ? '<span class="hangar-node-ok">Lv.' + (slotLvs[slot] || 1) + '</span>' : '<span class="hangar-node-empty">' + t("待配") + '</span>');
-        return '<button type="button" class="hangar25d-label ' + cls + (isSelected ? " is-selected" : "") + (isRisk ? " is-risk-warn" : "") + '" data-hangar-drawer="' + slot + '">' +
-          '<div class="hangar-node-top"><span>' + icon + ' ' + t(slot) + '</span>' + badgeHtml + '</div>' +
-          '<div class="hangar-node-body">' +
-            '<span class="hangar-node-emoji">' + (eqMod ? iconHtml(eqMod, "md") : "❔") + '</span>' +
-            '<b>' + (eqMod ? t(eqMod.name) : t("未装配")) + '</b>' +
-          '</div>' +
-        '</button>';
+        const isNewSlot = (journey.newGearIds || []).some(id => shipModules.find(m => m.id === id)?.slot === slot);
+        return '<button type="button" class="hangar25d-label ' + cls + (isSelected ? " is-selected" : "") + (isRisk ? " is-risk-warn" : "") + '" data-hangar-drawer="' + slot + '"><div class="hangar-node-top"><span>' + icon + ' ' + t(slot) + (isNewSlot ? '<em class="hangar-new-pip">NEW</em>' : '') + '</span>' + badgeHtml + '</div><div class="hangar-node-body"><span class="hangar-node-emoji">' + (eqMod ? iconHtml(eqMod, "md") : "❔") + '</span><b>' + (eqMod ? t(eqMod.name) : t("未装配")) + '</b></div></button>';
       }).join("");
 
       const rewardPreview = boss.rewardPart
@@ -1074,9 +1058,7 @@
           '<footer class="hangar25d-dock">' +
             '<button type="button" id="hangar-prep-btn" class="hangar25d-dock-btn' + (activeDrawer === "prep" ? " is-selected" : "") + '" data-hangar-drawer="prep">🧪 ' + t("战前补给") + (activeBuffChips.length ? ' <em class="hangar25d-dot">' + activeBuffChips.length + '</em>' : '') + '</button>' +
             '<button type="button" id="hangar-open-workshop" class="hangar25d-dock-btn">🛠️ ' + t("工坊") + '</button>' +
-            (!isBattlePrep ? '<button id="start-battle" class="primary-button">' + t("返回地图") + '</button>' : canFightNow
-              ? '<button id="start-battle" class="primary-button">⚔️ ' + t("出击迎战") + '</button>'
-              : '<button id="start-battle" class="primary-button" disabled>🔒 ' + t("第{floor}关迎战", { floor: bossFloor }) + '</button>') +
+            (!isBattlePrep ? '<button id="start-battle" class="primary-button">' + t("返回地图") + '</button>' : canFightNow ? '<button id="start-battle" class="primary-button">⚔️ ' + t(pendingEncounterMode && !journey.buffs?.pendingTeleportBattle ? "发射迎战 · ⚡1" : !pendingEncounterMode ? "挑战首领 · 免费" : "发射迎战 · 免费") + '</button>' : '<button id="start-battle" class="primary-button" disabled>🔒 ' + t("第{floor}关迎战", { floor: bossFloor }) + '</button>') +
           '</footer>' +
           drawerHtml +
         '</div>';
@@ -1125,7 +1107,7 @@
         sfx("click");
         pendingInstallId = null;
         if (target !== "prep") prepFeedback = null;
-        if (activeDrawer !== target) slotElemFilter = "all";
+        if (activeDrawer !== target) { slotElemFilter = "all"; if (journey.newGearIds?.length) journey.newGearIds = journey.newGearIds.filter(id => shipModules.find(m => m.id === id)?.slot !== target); }
         activeDrawer = activeDrawer === target ? null : target;
         drawShip();
       });
@@ -1234,6 +1216,7 @@
         if (!m || !shipUnlocked.has(m.id)) return;
         sfx("assemble");
         shipLoadout[m.slot] = m.id;
+        if (journey.newGearIds?.length) journey.newGearIds = journey.newGearIds.filter(id => id !== m.id);
         pendingInstallId = null;
         activeDrawer = null;
         justInstalled = true;
@@ -1351,7 +1334,7 @@
         prepFeedback = { key: "✅ 已修复基地完好度至 {pct}%！", params: { pct: journey.islandIntegrity } };
         board(); saveGame(); drawShip();
       });
-      $("start-battle").onclick = () => { if (!isBattlePrep) { closeHangar(); return; } if (!canFightNow) return; window.TUTORIAL_SPOTLIGHT?.advanceTo?.(4); window.TUTORIAL_SPOTLIGHT?.dismiss?.(); sfx("click"); if (pendingEncounterMode) fightEncounter(pendingEncounterMode); else fight(); };
+      $("start-battle").onclick = () => { if (!isBattlePrep) { closeHangar(); return; } if (!canFightNow) return; if (pendingEncounterMode) { if (!ctx.consumeBattleEnergy?.()) return; } else ctx.recordDailyAction?.(); window.TUTORIAL_SPOTLIGHT?.advanceTo?.(4); window.TUTORIAL_SPOTLIGHT?.dismiss?.(); sfx("click"); if (pendingEncounterMode) fightEncounter(pendingEncounterMode); else fight(); };
       window.TUTORIAL_SPOTLIGHT?.onHangarDraw?.({ activeDrawer, hasStartBtn: !!canFightNow, onCloseDrawer: () => { activeDrawer = null; prepFeedback = null; drawShip(); }, onRefresh: drawShip });
     }
 

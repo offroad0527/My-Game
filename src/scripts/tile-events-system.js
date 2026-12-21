@@ -148,11 +148,13 @@
       saveGame();
     }
     getForestView()?.dispose?.();
+    const isFloor1Intro = (ctx.getActivePlanet?.()?.id || 1) === 1 && (ctx.getActiveFloorNum?.() || 0) === 1 && !journey.floor1AmbushDone;
     const fv = window.FOREST_EXPLORATION.mount({
       container: $("event-content"),
       run: journey.forestRun,
       save: saveGame,
       returnLabel: backLabel(),
+      isFloor1Intro,
       onSeasonChange: (nextS) => {
         journey.forestSeason = nextS;
         saveGame();
@@ -205,6 +207,17 @@
           }
           return;
         }
+        if (isFloor1Intro && result.success && result.loot) {
+          window.PLAY_EXPERIENCE.launchFloor1Ambush({
+            container: $("event-content"),
+            ctx,
+            onDone: () => {
+              journey.floor1AmbushDone = true;
+              saveGame(); renderInventory(); board(); finish(bonusStars);
+            }
+          });
+          return;
+        }
         forestResult = result;
         refreshForestHeader();
         finish(bonusStars);
@@ -251,6 +264,7 @@
         tickJourney();
         return;
       }
+      journey.energy = J.recordDailyAction(journey.energy);
       sfx("click");
       saveGame(); tickJourney();
       phase = "active";
@@ -359,6 +373,7 @@
         $("start-region").onclick = () => {
           const spent = J.spendEnergy(journey.energy); journey.energy = spent.state;
           if (!spent.ok) { sfx("error"); statusState = { key: "体力不足，可在补给站恢复或兑换。" }; $("region-status").textContent = t(statusState.key); tickJourney(); return; }
+          journey.energy = J.recordDailyAction(journey.energy);
           sfx("click");
           saveGame(); tickJourney();
           if (zone === "森林") {

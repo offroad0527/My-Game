@@ -86,12 +86,14 @@
     if (permanent && !result.firstTime) { toast(t("彩蛋再次完成，额外奖励已收下！")); return; }
     const module = result.unlockedEquip;
     const name = permanent ? t(result.egg.name) : t("{adj}{item}", { adj: t(result.part.adj), item: t(result.item.name) });
+    const slotName = module ? (module.slot === "武器" ? "主武器槽" : "外挂槽") : "";
     const text = permanent
-      ? t(module ? "获得勋章「{badge}」！配方已永久记录。装备尚未装配，可前往停机坪选择；勋章墙可查看配方与收藏。" : "获得勋章「{badge}」！配方已永久记录，奖励已领取，可在勋章墙查看收藏。", { badge: t(result.egg.badge) })
+      ? t(module ? "获得勋章「{badge}」！已永久收录至停机坪【{slot}】，点击「去停机坪装配」即可一键查看并换装。" : "获得勋章「{badge}」！配方已永久记录，奖励已领取，可在勋章墙查看收藏。", { badge: t(result.egg.badge), slot: t(slotName) })
       : t("临时副炮「{name}」已挂载，下场战斗自动助战一次。这不是永久装备，也不会占用主武器槽。", { name });
     const visual = module ? window.SHIP_VISUALS?.renderModuleIcon?.(module, 'lg') || module.emoji : result.item.emoji + result.part.emoji;
+    const hangBtn = module ? ["去停机坪装配", () => onHangar?.(module)] : ["去停机坪查看", () => onHangar?.(null)];
     modal((permanent ? '🎉 ' + t("隐藏彩蛋首次解锁！") : '✨ ' + t("奇葩发明诞生！")) + ' · ' + name, text,
-      [["去停机坪查看", onHangar], ["查看勋章墙", onWall], ["继续混搭", null]], visual);
+      [hangBtn, ["查看勋章墙", onWall], ["继续混搭", null]], visual);
   }
 
   function battleLessons({ container, canvas, state, enemy, onPause, onResume }) {
@@ -141,7 +143,58 @@
     document.querySelector('#review-combat-guide')?.addEventListener('click', () => modal(t("战斗机制手册"), Object.values(LESSONS).map(lesson => t(lesson.title) + '：' + t(lesson.text)).join('\n\n'), [["下场重新演示", () => { data.lessons = {}; Object.values(data.encounters).forEach(entry => { delete entry.intelSeen; }); save(); }], ["知道了", null]]));
   }
 
+  function launchFloor1Ambush({ container, ctx, onDone }) {
+    const finishAll = (won = false) => {
+      const journey = ctx.getJourney();
+      journey.floor1AmbushDone = true;
+      if (won) {
+        ctx.addStars?.(2);
+        window.MASHUP_DATA?.grantDrop?.(journey, "森林");
+        window.MASHUP_DATA?.addWreckagePods?.(journey, 1);
+        window.TUTORIAL_SPOTLIGHT?.advanceTo?.(2);
+        toast(t("击退侦察无人机！额外获 +2 星、混搭材料 ×1 与战舰残骸 ×1。"));
+      }
+      ctx.renderInventory?.(); ctx.saveGame?.(); onDone?.(won);
+    };
+    const card = document.getElementById("event-card");
+    if (card) card.classList.remove("is-fullscreen-3d");
+    const finishBtn = document.getElementById("finish-event");
+    if (finishBtn) finishBtn.hidden = true;
+    container.innerHTML =
+      '<div class="result3d-backdrop"><div class="result3d-sheet">' +
+        '<div class="forest-season-badge">⚠️ ' + t("撤离警报") + '</div>' +
+        '<h3>' + t("外星侦察无人机群偷袭林地边缘！") + '</h3>' +
+        '<p>' + t("已为你装上临时过载火力，升空 10 秒爽快清场，立即掉下首份混搭材料与残骸舱！") + '</p>' +
+        '<div class="experience-actions" style="justify-content:center">' +
+          '<button type="button" id="ambush-launch" class="primary-button">🚀 ' + t("升空迎击（10 秒爽射体验）") + '</button>' +
+          '<button type="button" id="ambush-skip" class="hud3d-ghost-btn">' + t("直接回岛") + '</button>' +
+        '</div>' +
+      '</div></div>';
+    container.querySelector("#ambush-skip").onclick = () => finishAll(false);
+    container.querySelector("#ambush-launch").onclick = () => {
+      const ready = window.BATTLE_SCENE ? Promise.resolve() : (window.__SUBSCENES_READY__ || Promise.resolve());
+      ready.then(() => {
+        if (!window.BATTLE_SCENE) { finishAll(false); return; }
+        if (card) card.classList.add("is-fullscreen-3d");
+        let won = false;
+        window.BATTLE_SCENE.mount({
+          container,
+          modules: ctx.C.SHIP_MODULES,
+          loadout: ctx.getShipLoadout(),
+          unlocked: [...ctx.getShipUnlocked()],
+          battleNumber: 0,
+          buffs: { overchargeAtk: 6 },
+          enemyConfig: { name: "先遣侦察无人机群", type: "pulse", weak: "pulse", hp: 24, shield: 0, attack: 3, combatMode: "skirmish", isIntroMicro: true, rewardStars: 2, planetId: 1, bossFloor: 1 },
+          homePerks: ctx.getHomePerks?.(),
+          shipDamaged: false,
+          onResult: (res) => { won = !!res?.won; },
+          onExit: () => { if (card) card.classList.remove("is-fullscreen-3d"); finishAll(won); }
+        });
+      });
+    };
+  }
+
   function reset() { document.getElementById('experience-modal')?.remove(); try { localStorage.removeItem(storageKey); } catch {} }
   function mapHint() { if (!context || data.lessons.mapPan) return; data.lessons.mapPan = true; save(); toast(t("上下拖动浏览浮岛，点关卡查看详情；电脑也可用方向键浏览。")); }
-  window.PLAY_EXPERIENCE = Object.freeze({ bind, reset, profile, record, defeat, victory, supply, assistance, reveal, toast, battleLessons, mapHint });
+  window.PLAY_EXPERIENCE = Object.freeze({ bind, reset, profile, record, defeat, victory, supply, assistance, reveal, toast, battleLessons, mapHint, launchFloor1Ambush });
 })();

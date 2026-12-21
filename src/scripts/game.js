@@ -562,14 +562,8 @@ function getHomePerks() {
 }
 
 function getCurrentBoss() {
-  const p = getActivePlanet();
-  const bossFloor = getNextBossFloorForPlanet(p.id);
-  const base = window.BATTLE_SCENE?.getBossForPlanetFloor
-    ? window.BATTLE_SCENE.getBossForPlanetFloor(p.id, bossFloor)
-    : (() => {
-        const w = Math.ceil(bossFloor / 5), b = FALLBACK_BOSSES[(p.id + w - 2) % FALLBACK_BOSSES.length], ps = 1 + (p.id - 1) * 0.32, fs = 1 + Math.max(0, bossFloor - 5) * 0.055;
-        return { ...b, hp: Math.round(b.hp * ps * fs), shield: Math.round(b.shield * ps * fs), attack: Math.round(b.attack * (1 + (p.id - 1) * 0.18) * (1 + Math.max(0, bossFloor - 5) * 0.025)), wave: w, bossFloor, difficulty: "normal", difficultyLabel: "普通星舰", difficultyIcon: "🟢", rewardParts: 1 };
-      })();
+  const p = getActivePlanet(), bossFloor = getNextBossFloorForPlanet(p.id);
+  const base = window.BATTLE_SCENE?.getBossForPlanetFloor ? window.BATTLE_SCENE.getBossForPlanetFloor(p.id, bossFloor) : (() => { const w = Math.ceil(bossFloor / 5), b = FALLBACK_BOSSES[(p.id + w - 2) % FALLBACK_BOSSES.length], ps = 1 + (p.id - 1) * 0.32, fs = 1 + Math.max(0, bossFloor - 5) * 0.055; return { ...b, hp: Math.round(b.hp * ps * fs), shield: Math.round(b.shield * ps * fs), attack: Math.round(b.attack * (1 + (p.id - 1) * 0.18) * (1 + Math.max(0, bossFloor - 5) * 0.025)), wave: w, bossFloor, difficulty: "normal", difficultyLabel: "普通星舰", difficultyIcon: "🟢", rewardParts: 1 }; })();
   return window.PLAY_EXPERIENCE.profile({ ...base, alienParts: [], stolenWeapons: [] });
 }
 
@@ -811,7 +805,8 @@ function getSystemCtx() {
     advanceThreatAfterTurn, playTacticalCard, playShieldCard, open,
     setActiveEventRefresh: (fn) => { activeEventRefresh = fn; }, refreshCurrentEvent: () => activeEventRefresh?.(), setPendingIslandEffect: (fx) => { pendingIslandEffect = fx; },
     locateResource, setBoardMessage, getIdleBoardHint, showIslandCrash, runLeap,
-    setMashupStage: (s) => { mashupStage = s; }, getMashupStage: () => mashupStage,
+    setMashupStage: (s) => { mashupStage = s; }, getMashupStage: () => mashupStage, recordDailyAction: () => { journey.energy = J.recordDailyAction(journey.energy); if (getHomePerks().fastWake && journey.energy.rolls % 3 === 0) journey.energy = J.addEnergy(journey.energy, 1); tickJourney(); saveGame(); },
+    consumeBattleEnergy: () => { if (journey.buffs?.pendingTeleportBattle) { journey.buffs.pendingTeleportBattle = false; journey.energy = J.recordDailyAction(journey.energy); tickJourney(); return true; } const sp = J.spendEnergy(journey.energy); journey.energy = sp.state; if (!sp.ok) { sfx("error"); energyPanel(); $("energy-dialog").showModal(); tickJourney(); return false; } journey.energy = J.recordDailyAction(journey.energy); if (getHomePerks().fastWake && journey.energy.rolls % 3 === 0) journey.energy = J.addEnergy(journey.energy, 1); tickJourney(); saveGame(); return true; },
     getRestView: () => restView, setRestView: (v) => { restView = v; },
     getForestView: () => forestView, setForestView: (v) => { forestView = v; },
     getRegionView: () => regionView, setRegionView: (v) => { regionView = v; },
@@ -1057,18 +1052,22 @@ async function climbFloor(floorNum, { useTeleport = false } = {}) {
     setBoardMessage("✅ 第 {floor} 层已通过！如需继续采集材料，可前往基地「野外探险」或重战战斗层。", { floor: f });
     return;
   }
+  journey.buffs.pendingTeleportBattle = !!(useTeleport && isCombatFloor(fSpec));
   if (useTeleport) {
     if ((journey.teleportTickets || 0) <= 0 || f > (st.highestFloor || 1)) { sfx("error"); return; }
     journey.teleportTickets--;
     if (isCombatFloor(fSpec)) journey.buffs.doubleLootOnce = true;
-    teleportMode = false;
-    remotePickerOpen = false;
-    sfx("shield");
+    teleportMode = false; remotePickerOpen = false; sfx("shield");
   } else {
     if (f > (st.highestFloor || 1)) return;
-    if (!fSpec.isBoss) {
+    const deferEnergy = !fSpec.isBoss && isCombatFloor(fSpec);
+    if (deferEnergy) {
+      journey.energy = J.normalizeEnergy(journey.energy);
+      if (journey.energy.value < 1) { sfx("error"); sdk?.gameplayStop?.(); energyPanel(); $("energy-dialog").showModal(); tickJourney(); return; }
+    } else if (!fSpec.isBoss) {
       const spent = J.spendEnergy(journey.energy); journey.energy = spent.state;
       if (!spent.ok) { sfx("error"); sdk?.gameplayStop?.(); energyPanel(); $("energy-dialog").showModal(); tickJourney(); return; }
+      journey.energy = J.recordDailyAction(journey.energy);
       if (getHomePerks().fastWake && journey.energy.rolls % 3 === 0) journey.energy = J.addEnergy(journey.energy, 1);
     }
     sfx("step");
