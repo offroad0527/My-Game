@@ -570,16 +570,7 @@ function getCurrentBoss() {
         const w = Math.ceil(bossFloor / 5), b = FALLBACK_BOSSES[(p.id + w - 2) % FALLBACK_BOSSES.length], ps = 1 + (p.id - 1) * 0.32, fs = 1 + Math.max(0, bossFloor - 5) * 0.055;
         return { ...b, hp: Math.round(b.hp * ps * fs), shield: Math.round(b.shield * ps * fs), attack: Math.round(b.attack * (1 + (p.id - 1) * 0.18) * (1 + Math.max(0, bossFloor - 5) * 0.025)), wave: w, bossFloor, difficulty: "normal", difficultyLabel: "普通星舰", difficultyIcon: "🟢", rewardParts: 1 };
       })();
-  const alienParts = [...(journey.threat?.alienParts || [])];
-  const bonus = getAlienPartBonus();
-  return {
-    ...base,
-    hp: base.hp + bonus.hp,
-    shield: base.shield + bonus.shield,
-    attack: base.attack + bonus.atk,
-    alienParts,
-    stolenWeapons: [...(journey.threat?.stolenWeapons || [])]
-  };
+  return window.PLAY_EXPERIENCE.profile({ ...base, alienParts: [], stolenWeapons: [] });
 }
 
 function grantAlienVictoryPart() {
@@ -692,16 +683,16 @@ const getUnlockStage = () => {
   return 1;
 };
 
-function getPlayerCombatPower() {
+function getPlayerCombatPower(targetBoss = getCurrentBoss()) {
   const hull = shipModules.find(m => m.id === shipLoadout.船体) || shipModules[0];
   const engine = shipModules.find(m => m.id === shipLoadout.引擎) || shipModules[3];
   const weapon = shipModules.find(m => m.id === shipLoadout.武器) || shipModules[6];
   const gadget = shipLoadout.外挂 ? shipModules.find(m => m.id === shipLoadout.外挂) : null;
-  const boss = getCurrentBoss();
+  const boss = targetBoss || {};
   const em = C.ELEMENT_META || {};
-  const wCounters = weapon.type === boss.weak || em[weapon.type]?.counters === boss.type;
-  const wWeak = em[boss.type]?.counters === weapon.type;
-  const gCounters = gadget && (gadget.type === boss.weak || em[gadget.type]?.counters === boss.type);
+  const wCounters = !!boss.type && (weapon.type === boss.weak || em[weapon.type]?.counters === boss.type);
+  const wWeak = !!boss.type && em[boss.type]?.counters === weapon.type;
+  const gCounters = !!boss.type && gadget && (gadget.type === boss.weak || em[gadget.type]?.counters === boss.type);
   const perks = getHomePerks(), b = journey.buffs || {};
   const weaponAtk = (weapon.damage + perks.bonusDamage + (b.overchargeAtk || 0) + (b.fruitPower ? 4 : 0)) * (wCounters ? 1.5 : wWeak ? 0.65 : 1);
   return Math.round(
@@ -818,7 +809,7 @@ function getSystemCtx() {
     grantTacticalCard, renderInventory, renderGuide, renderCodex, renderTacticalCards, board, tickJourney, saveGame,
     finish, closeEventOverlay, returnToOrigin, getReturnBaseTab: () => returnBaseTab, setReturnBaseTab: (tab) => { returnBaseTab = tab || null; },
     advanceThreatAfterTurn, playTacticalCard, playShieldCard, open,
-    setActiveEventRefresh: (fn) => { activeEventRefresh = fn; }, setPendingIslandEffect: (fx) => { pendingIslandEffect = fx; },
+    setActiveEventRefresh: (fn) => { activeEventRefresh = fn; }, refreshCurrentEvent: () => activeEventRefresh?.(), setPendingIslandEffect: (fx) => { pendingIslandEffect = fx; },
     locateResource, setBoardMessage, getIdleBoardHint, showIslandCrash, runLeap,
     setMashupStage: (s) => { mashupStage = s; }, getMashupStage: () => mashupStage,
     getRestView: () => restView, setRestView: (v) => { restView = v; },
@@ -832,7 +823,7 @@ function getSystemCtx() {
       journey.cards.shield = Math.min(5, (journey.cards.shield || 0) + 1);
       $("star-count").textContent = stars; sfx("victory"); renderInventory(); board(); saveGame();
     },
-    performHardReset: () => { window.FEATURE_PROGRESS?.reset(); isResetting = true; sdk?.removeCloudData ? sdk.removeCloudData(SAVE_KEY) : localStorage.removeItem(SAVE_KEY); location.reload(); }
+    performHardReset: () => { window.FEATURE_PROGRESS?.reset(); window.PLAY_EXPERIENCE?.reset(); isResetting = true; sdk?.removeCloudData ? sdk.removeCloudData(SAVE_KEY) : localStorage.removeItem(SAVE_KEY); location.reload(); }
   };
 }
 
@@ -1356,8 +1347,6 @@ $("roll-button").onclick = async () => {
   journey.ftueClimbDismissed = true; $("ftue-coach") && ($("ftue-coach").hidden = true);
   await climbFloor(journey.highestFloor || 1, { useTeleport: false });
 };
-$("tower-up-btn")?.addEventListener("click", () => { if (isMoving) return; sfx("click"); panTower(3); });
-$("tower-down-btn")?.addEventListener("click", () => { if (isMoving) return; sfx("click"); panTower(-3); });
 $("tower-home-btn")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; window.TUTORIAL_SPOTLIGHT?.advanceTo?.(7); window.TUTORIAL_SPOTLIGHT?.dismiss?.(); sfx("click"); open("家园"); });
 $("home-button")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden) return; sfx("click"); open("家园"); });
 $("explore-button")?.addEventListener("click", () => { if (sdk?.isPaused?.() || isMoving || !$("event-card").hidden || journey.restUntil > Date.now()) return; returnBaseTab = null; sfx("click"); sdk?.gameplayStart?.(); exploreRegion(); });
@@ -1440,6 +1429,7 @@ $("finish-event").onclick = () => {
 loadGame(); loadJourney();
 window.TUTORIAL_SPOTLIGHT?.bind?.({ getJourney: () => journey, saveGame, isPreview: () => previewMode });
 window.FEATURE_PROGRESS.bind(getSystemCtx(), SAVE_KEY + "_feature_guides");
+window.PLAY_EXPERIENCE.bind(getSystemCtx(), SAVE_KEY + "_play_experience");
 $("star-count").textContent = stars;
 renderInventory(); board(); renderGuide(); setDie(journey.lastDie);
 {

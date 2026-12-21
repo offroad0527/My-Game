@@ -5,7 +5,7 @@ import {
   fireWeaponVolley, spawnBossPattern, spawnTacticalEnemy, fireTempMashupAttack,
   updateTacticalSystems, drawTacticalSystems, drawBattleMisc, drawParticlesAndFloaters,
   drawSkyBackdrop, drawWarpPortals, pickSafeWarpPoint, fireBossStolenWeapon, drawBossStolenPods
-} from "./shooter-weapons.js?v=cg-v55";
+} from "./shooter-weapons.js?v=cg-v57";
 import {
   SPECIES_BOSSES,
   SPECIES_SHIELDS,
@@ -251,6 +251,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   let ended = false;
   let resultSent = false;
   let tutorialPaused = false;
+  let lessons = null;
   let rafId = 0;
 
   // Game simulation state
@@ -393,7 +394,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
       // Wave 2 introduces Shielder + Mine Bomber + Homing Boomerang Sniper + Flanking Swarmers
       spawnTacticalEnemy(state, "shielder", viewW * 0.5, 224, wScale, enemy.type, enemy.attack);
       spawnTacticalEnemy(state, "bomber", viewW * 0.22, 146, wScale, enemy.type, enemy.attack);
-      spawnTacticalEnemy(state, "boomer", viewW * 0.78, 146, wScale, enemy.type, enemy.attack);
+      if (!isEarlyFloor || (enemy.bossFloor || 99) >= 4) spawnTacticalEnemy(state, "boomer", viewW * 0.78, 146, wScale, enemy.type, enemy.attack);
       // Wave 2 introduces Warp-Blink Snipers + Flanking Swarmers + Shielded Cruisers
       [0.18, 0.82].forEach((xf, i) => {
         state.enemies.push({
@@ -611,7 +612,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   }
 
   function triggerUltimate() {
-    if (ended) return;
+    if (ended || tutorialPaused || lessons?.paused) return;
     const canFreeGadget = state.gadgetFreeCharge && gadget;
     if (!canFreeGadget && state.player.energy < 100) return;
     if (canFreeGadget) {
@@ -685,14 +686,15 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   // Input handlers: 1-finger relative touch/mouse drag + keyboard
   let activePointerId = null, lastPtrX = 0, lastPtrY = 0, ptrDownX = 0, ptrDownY = 0, mouseGoal = null, mouseDist = 0, lastMousePt = null;
   const keysDown = new Set(), ftueEl = container.querySelector("#shooter-ftue");
+  lessons = window.PLAY_EXPERIENCE.battleLessons({ container, canvas, state, enemy, onPause: () => { keysDown.clear(); mouseGoal = null; activePointerId = null; }, onResume: () => { prevMs = performance.now(); } });
 
   function onPointerDown(e) {
-    if (ended || e.target.closest("button") || e.pointerType === "mouse") return;
+    if (ended || tutorialPaused || lessons.paused || e.target.closest("button") || e.pointerType === "mouse") return;
     activePointerId = e.pointerId; lastPtrX = e.clientX; lastPtrY = e.clientY; ptrDownX = e.clientX; ptrDownY = e.clientY;
     canvas.setPointerCapture?.(e.pointerId);
   }
   function onPointerMove(e) {
-    if (ended) return;
+    if (ended || tutorialPaused || lessons.paused) return;
     if (e.pointerType === "mouse") {
       const rect = canvas.getBoundingClientRect();
       mouseGoal = { x: e.clientX - rect.left, y: e.clientY - rect.top };
@@ -712,7 +714,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   function onPointerUp(e) { if (e.pointerId === activePointerId) activePointerId = null; }
   function onPointerLeave() { mouseGoal = null; }
   function onKeyDown(e) {
-    if (!active || ended) return;
+    if (!active || ended || tutorialPaused || lessons.paused) return;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault();
     keysDown.add(e.key.toLowerCase());
     if (e.key === " " || e.key.toLowerCase() === "e") triggerUltimate();
@@ -1436,7 +1438,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
     prevMs = now;
     try {
       if (tutorialPaused && !window.TUTORIAL_SPOTLIGHT?.isActive?.()) tutorialPaused = false;
-      if (!ended && !tutorialPaused && !window.SDK_MANAGER?.isPaused?.()) { updateSim(dt); renderHudDynamic(); }
+      if (!ended && !tutorialPaused && !window.SDK_MANAGER?.isPaused?.()) { lessons.check(); if (!lessons.paused) { updateSim(dt); renderHudDynamic(); } }
       drawFrame();
     } catch (err) { console.error("Battle frame error:", err); }
   }
@@ -1444,6 +1446,7 @@ function mount({ container, modules, loadout, unlocked, battleNumber, buffs = nu
   function exit() {
     if (!active) return;
     active = false;
+    lessons.dispose();
     window.TUTORIAL_SPOTLIGHT?.dismiss?.();
     cancelAnimationFrame(rafId);
     ro.disconnect();

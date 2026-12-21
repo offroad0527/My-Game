@@ -277,7 +277,7 @@
   }
 
   function playTacticalCard(ctx, cardId) {
-    if (!window.FEATURE_PROGRESS.require(ctx, "cards")) return false;
+    if (!(ctx.getJourney().cards?.[cardId] > 0) && !window.FEATURE_PROGRESS.require(ctx, "cards")) return false;
     window.FEATURE_PROGRESS.enter("cards");
     const { sfx, J, getJourney, setBoardMessage, tickJourney, saveGame } = ctx;
     const journey = getJourney();

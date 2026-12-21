@@ -888,15 +888,36 @@ export function updateTacticalSystems(state, dt, viewW, viewH, foeTimeScale, api
 function drawPlayerHoloBarrier(ctx, wall) {
   const halfW = wall.halfW;
   const timeRatio = Math.max(0, Math.min(1, wall.life / Math.max(0.1, wall.maxLife || 5)));
+  const low = wall.hits <= 1;
   ctx.save();
   ctx.translate(wall.x, wall.y);
   ctx.beginPath();
-  ctx.ellipse(0, 0, halfW, 9, 0, Math.PI, 0, true);
-  ctx.fillStyle = "rgba(56, 189, 248, 0.28)";
+  ctx.ellipse(0, 0, halfW, 11, 0, Math.PI, 0, true);
+  const screenGlow = ctx.createLinearGradient(0, -13, 0, 11);
+  screenGlow.addColorStop(0, low ? "rgba(253, 224, 71, 0.36)" : "rgba(56, 189, 248, 0.42)");
+  screenGlow.addColorStop(1, "rgba(14, 165, 233, 0.08)");
+  ctx.fillStyle = screenGlow;
   ctx.fill();
-  ctx.lineWidth = 2.8;
-  ctx.strokeStyle = wall.hits <= 1 ? "#fde047" : "#38bdf8";
+  ctx.lineWidth = 2.4;
+  ctx.shadowColor = low ? "#fde047" : "#38bdf8";
+  ctx.shadowBlur = 9;
+  ctx.strokeStyle = low ? "#fef08a" : "#7dd3fc";
   ctx.stroke();
+  ctx.shadowBlur = 0;
+  // Hexagonal honeycomb lattice matching enemy shield screen
+  ctx.lineWidth = 0.85;
+  ctx.strokeStyle = low ? "rgba(254, 240, 138, 0.65)" : "rgba(186, 230, 253, 0.68)";
+  for (let segment = -2; segment <= 2; segment++) {
+    const center = segment * halfW * 0.3;
+    ctx.beginPath();
+    for (let corner = 0; corner <= 6; corner++) {
+      const angle = corner * Math.PI / 3;
+      const pointX = center + Math.cos(angle) * 6;
+      const pointY = -1 + Math.sin(angle) * 4.5;
+      if (!corner) ctx.moveTo(pointX, pointY); else ctx.lineTo(pointX, pointY);
+    }
+    ctx.stroke();
+  }
   // Time remaining thin bar along arc
   ctx.lineWidth = 1.8;
   ctx.strokeStyle = "#e0f2fe";
@@ -910,7 +931,7 @@ function drawPlayerHoloBarrier(ctx, wall) {
     const px = (i - (maxH - 1) * 0.5) * 14;
     ctx.fillStyle = i < wall.hits ? "#fde047" : "rgba(148,163,184,0.3)";
     ctx.beginPath();
-    ctx.moveTo(px, -14); ctx.lineTo(px + 4, -10); ctx.lineTo(px, -6); ctx.lineTo(px - 4, -10);
+    ctx.moveTo(px, -16); ctx.lineTo(px + 4, -12); ctx.lineTo(px, -8); ctx.lineTo(px - 4, -12);
     ctx.closePath(); ctx.fill();
   }
   ctx.restore();
@@ -935,11 +956,25 @@ function drawNutWall(ctx, x, y, halfW, ratio) {
   ctx.translate(x, y);
   ctx.beginPath();
   ctx.ellipse(0, 0, halfW, 11, 0, Math.PI, 0, false);
-  ctx.fillStyle = "rgba(244, 63, 94, 0.34)";
+  const screenGlow = ctx.createLinearGradient(0, -13, 0, 13);
+  screenGlow.addColorStop(0, "rgba(167,139,250,.06)"); screenGlow.addColorStop(1, "rgba(56,189,248,.38)");
+  ctx.fillStyle = screenGlow;
   ctx.fill();
-  ctx.lineWidth = 3.2;
-  ctx.strokeStyle = ratio > 0.35 ? "#f43f5e" : "#fb923c";
+  ctx.lineWidth = 2.2;
+  ctx.shadowColor = ratio > 0.35 ? "#a78bfa" : "#fb923c"; ctx.shadowBlur = 9;
+  ctx.strokeStyle = ratio > 0.35 ? "#c4b5fd" : "#fb923c";
   ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = .8; ctx.strokeStyle = "rgba(125,211,252,.65)";
+  for (let segment = -2; segment <= 2; segment++) {
+    const center = segment * halfW * .3;
+    ctx.beginPath();
+    for (let corner = 0; corner <= 6; corner++) {
+      const angle = corner * Math.PI / 3, pointX = center + Math.cos(angle) * 6, pointY = Math.sin(angle) * 5;
+      if (!corner) ctx.moveTo(pointX, pointY); else ctx.lineTo(pointX, pointY);
+    }
+    ctx.stroke();
+  }
   if (ratio < 0.68) {
     ctx.strokeStyle = "#fef08a";
     ctx.lineWidth = 1.6;
@@ -1120,7 +1155,7 @@ export function fireBossStolenWeapon(boss, state, { addFloater, sfx }) {
   if (!list?.length) return;
   const wpnId = list[(boss.stolenIdx = (boss.stolenIdx || 0) + 1) % list.length];
   const px = state.player.x, py = state.player.y;
-  const dmg = Math.min(32, Math.max(16, Math.round((boss.bulletDamage || 20) * 1.05)));
+  const dmg = Math.max(0.5, (boss.bulletDamage || 20) * 0.025);
   const aim = Math.atan2(py - boss.y, px - boss.x);
   addFloater(boss.x, boss.y + boss.radius + 14, "🛸 " + t("缴获武装反击!"), "#fda4af");
   sfx?.("error");

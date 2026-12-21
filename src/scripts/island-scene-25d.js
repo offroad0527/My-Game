@@ -1,5 +1,5 @@
 /* 2.5D illustrated floating-mountain diorama for Planets 1-4 with unified props & color revival. */
-import { t, onLangChange } from "./i18n.js?v=cg-v56";
+import { t, onLangChange } from "./i18n.js?v=cg-v57";
 import { renderStageStructureHtml, renderLandmarkHtml, renderExplorerHtml } from "./map25d-structures.js?v=cg-v48";
 
 const ART_WIDTH = 768;
@@ -834,6 +834,7 @@ export function createSakura25DMap(container) {
   let lastPinchDist = 0;
 
   host.addEventListener("pointerdown", (e) => {
+    if (!e.target.closest('button')) host.focus({ preventScroll: true });
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 1) {
       dragMoved = false;
@@ -883,6 +884,13 @@ export function createSakura25DMap(container) {
   };
   host.addEventListener("pointerup", endPointer);
   host.addEventListener("pointercancel", endPointer);
+  host.tabIndex = 0;
+  host.addEventListener('keydown', event => {
+    if (event.target !== host || !['ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
+    event.preventDefault();
+    if (event.key === 'Home') resetCamera();
+    else [panGoalX, panGoalY] = clampPan(panGoalX, panGoalY + (event.key === 'ArrowUp' ? 100 : -100), zoomGoal);
+  });
 
   host.addEventListener("wheel", (e) => {
     e.preventDefault();

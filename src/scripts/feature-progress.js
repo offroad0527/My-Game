@@ -102,6 +102,7 @@
     wasOnMap = onMap;
     decorate();
     if (document.querySelector('#welcome-gift-modal, #reset-confirm-modal, dialog[open]') || window.TUTORIAL_SPOTLIGHT?.isActive?.()) return;
+    if (onMap) window.PLAY_EXPERIENCE?.mapHint();
     if (panel) {
       if (panelState.mode === 'guide') document.querySelector(FEATURES[panelState.feature].target)?.classList.add('feature-guide-focus');
       return;

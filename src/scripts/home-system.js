@@ -74,8 +74,9 @@
           const src = sources[k];
           rows.push(
             '<div class="missing-source-row">' +
-              '<span>❌ ' + t(getResName(k)) + ' ' + cur + '/' + need + (src ? ' · ' + t("来源：{hint}", { hint: t(src.hint) }) : '') + '</span>' +
+              '<details><summary>❌ ' + t(getResName(k)) + ' ' + cur + '/' + need + '</summary><p>' + (src ? t("来源：{hint}", { hint: t(src.exploreZone && !window.FEATURE_PROGRESS.getLocks(ctx.getJourney(), ctx.getPreviewMode?.()).explore ? "探险尚未开放，可领取有限应急补给或用基础武器重试。" : src.hint) }) : '') + '</p>' +
               (src ? '<button type="button" class="locate-chip" data-locate-res="' + k + '">📍 ' + t("地图定位") + '</button>' : '') +
+              (["木料", "导线", "齿轮"].includes(k) ? '<button type="button" class="item-choice" data-emergency-resource>' + t("领取应急补给") + '</button>' : '') + '</details>' +
             '</div>'
           );
         }
@@ -94,6 +95,7 @@
   }
 
   function bindLocateButtons(root, ctx) {
+    root.querySelectorAll('[data-emergency-resource]').forEach(button => { button.onclick = () => { window.PLAY_EXPERIENCE.supply(ctx); ctx.refreshCurrentEvent?.(); }; });
     root.querySelectorAll("[data-locate-res]").forEach((btn) => {
       btn.onclick = () => {
         ctx.sfx("click");

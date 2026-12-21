@@ -9,8 +9,8 @@
     <link rel="stylesheet" href="src/styles/main.css?v=cg-v48">
     <link rel="stylesheet" href="src/styles/journey.css?v=cg-v48">
     <link rel="stylesheet" href="src/styles/rest-scenes.css?v=cg-v48">
-    <link rel="stylesheet" href="src/styles/i18n.css?v=cg-v56">
-    <link rel="preload" href="locales/en.json?v=cg-v56" as="fetch" crossorigin>
+    <link rel="stylesheet" href="src/styles/i18n.css?v=cg-v57">
+    <link rel="preload" href="locales/en.json?v=cg-v57" as="fetch" crossorigin>
     <script type="importmap">
       {
         "imports": {
@@ -19,20 +19,21 @@
         }
       }
     </script>
-    <link rel="modulepreload" href="src/scripts/i18n.js?v=cg-v56">
+    <link rel="modulepreload" href="src/scripts/i18n.js?v=cg-v57">
     <link rel="modulepreload" href="src/scripts/map25d-structures.js?v=cg-v48">
-    <link rel="modulepreload" href="src/scripts/island-scene-25d.js?v=cg-v56">
-    <link rel="modulepreload" href="src/scripts/hud-panels-system.js?v=cg-v56">
-    <link rel="modulepreload" href="src/scripts/home-system.js?v=cg-v56">
-    <link rel="modulepreload" href="src/scripts/feature-progress.js?v=cg-v56">
+    <link rel="modulepreload" href="src/scripts/island-scene-25d.js?v=cg-v57">
+    <link rel="modulepreload" href="src/scripts/hud-panels-system.js?v=cg-v57">
+    <link rel="modulepreload" href="src/scripts/home-system.js?v=cg-v57">
+    <link rel="modulepreload" href="src/scripts/feature-progress.js?v=cg-v57">
+    <link rel="modulepreload" href="src/scripts/play-experience.js?v=cg-v57">
     <link rel="modulepreload" href="src/scripts/game-catalog.js?v=cg-v53">
     <link rel="modulepreload" href="src/scripts/ship-visuals.js?v=cg-v48">
     <link rel="modulepreload" href="src/scripts/boss-species.js?v=cg-v56">
-    <link rel="modulepreload" href="src/scripts/shooter-weapons.js?v=cg-v55">
+    <link rel="modulepreload" href="src/scripts/shooter-weapons.js?v=cg-v57">
     <link rel="modulepreload" href="src/scripts/tutorial-spotlight.js?v=cg-v56">
-    <link rel="modulepreload" href="src/scripts/game.js?v=cg-v56">
+    <link rel="modulepreload" href="src/scripts/game.js?v=cg-v57">
     <script id="cg-sdk-script" src="https://sdk.crazygames.com/crazygames-sdk-v3.js" async></script>
-    <script type="module" src="src/scripts/bootstrap.js?v=cg-v56"></script>
+    <script type="module" src="src/scripts/bootstrap.js?v=cg-v57"></script>
   </head>
   <body>
     <main class="app-shell">
@@ -51,6 +52,7 @@
           <details class="hud-card hud-settings">
             <summary><span class="hud-icon">⚙️</span><span class="hud-label" data-i18n>设置</span></summary>
             <div class="hud-actions">
+              <button id="review-combat-guide" class="hud-button" type="button" data-i18n>战斗机制手册</button>
               <div class="player-details settings-account-box"></div>
               <button id="bgm-toggle" class="hud-button" type="button" aria-pressed="true">🎵 <span data-i18n>背景音乐：开</span></button>
               <button id="reset-button" class="hud-reset">↻ <span data-i18n>重置本机进度</span></button>
@@ -74,8 +76,6 @@
             <div class="board-controls">
               <div class="roll-copy"><span id="board-message" data-i18n>攀登无尽云塔</span><small id="dice-result" aria-live="polite" data-i18n>最高第 1 层 · 下个首领第 5 层</small></div>
               <div class="tower-nav-btns" aria-label="云塔视角导航" data-i18n-aria>
-                <button type="button" id="tower-up-btn" class="tower-nav-btn" title="向上浏览云层" data-i18n-title>⬆️</button>
-                <button type="button" id="tower-down-btn" class="tower-nav-btn" title="向下浏览云层" data-i18n-title>⬇️</button>
                 <button type="button" id="tower-home-btn" class="tower-nav-btn" title="进入星际基地" data-i18n-title>🏛️</button>
               </div>
               <button id="roll-button" class="primary-button" data-i18n>🚀 攀登第 1 层 · ⚡1</button>
