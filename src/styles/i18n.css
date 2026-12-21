@@ -209,3 +209,4 @@ canvas,.island-3d-host,.island-webgl,.rest-3d{touch-action:none}
 .guide-action-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
 .guide-action-row .hud-button{font-size:11px;padding:6px 6px}
 .is-ready-pulse{animation:tutPulse 1.2s ease-in-out infinite!important}
+.cg-ads-disabled .cg-ad-only,.cg-ads-disabled #watch-ad-energy,.cg-ads-disabled #ad-teleport-wing,.cg-ads-disabled #crash-ad-rescue,.cg-ads-disabled #event-double-stars,.cg-ads-disabled #hangar-repair-ad,.cg-ads-disabled #flow-ad-hint,.cg-ads-disabled #m3-ad-moves,.cg-ads-disabled #d3-ad-gift{display:none!important}

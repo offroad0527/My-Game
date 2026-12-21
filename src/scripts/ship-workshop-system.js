@@ -1312,6 +1312,9 @@
           journey.shipDamaged = false; activeDrawer = null; justInstalled = true;
           repairFeedback = { key: "🎬 广告紧急焊接完成！战机已恢复满分耐久。" };
           sfx("victory"); sdk?.happytime?.(); saveGame(); drawShip();
+        } else if (res?.disabled) {
+          repairFeedback = { key: "当前试玩阶段暂未开放广告，请直接使用免费应急修补或材料修复。" };
+          drawShip();
         } else {
           if (btn) btn.disabled = false;
           repairFeedback = { key: "广告未完成，战机尚未修复。" };

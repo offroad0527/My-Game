@@ -2828,5 +2828,8 @@
   "玩法说明在这里！随时点击查看攻略、战斗手册或重放新手引导": "How to Play is right here! Check tips, the combat guide, or replay the tutorial anytime.",
   "意见反馈": "Feedback",
   "已复制反馈邮箱：{email}": "Feedback email copied: {email}",
-  "欢迎发送建议或 Bug 至反馈邮箱：{email}": "Send feedback or bug reports to: {email}"
+  "欢迎发送建议或 Bug 至反馈邮箱：{email}": "Send feedback or bug reports to: {email}",
+  "当前试玩阶段暂未开放广告，请使用果实、星币或每日任务补给。": "Ads are disabled in this preview — use fruit, Stars, or daily tasks instead.",
+  "当前试玩阶段暂未开放广告，请使用免费或材料方式！": "Ads are disabled in this preview — use the free or material option!",
+  "当前试玩阶段暂未开放广告，请直接使用免费应急修补或材料修复。": "Ads are disabled in this preview — use Free Emergency Patch or materials to repair."
 }

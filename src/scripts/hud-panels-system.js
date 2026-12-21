@@ -17,7 +17,7 @@
       '<div class="energy-total">⚡ <b>' + energy.value + '</b><span>/ ' + J.CAP + '</span></div>' +
       '<p>' + t("每天首次进入补满30体力。未满时每5分钟恢复1点，离线也会恢复。") + '</p>' +
       '<p id="recovery-clock"></p>' +
-      '<section class="supply-option"><b>' + t("🎬 补给空投") + '</b><small>' + t("观看一段短视频，立即补充 5 点体力（不会超过上限 30）。") + '</small><button id="watch-ad-energy" class="item-choice" ' + (!adRoom ? "disabled" : "") + '>' + (adRoom ? t("🎬 观看广告领取 5 体力") : t("体力已满")) + '</button><small id="ad-energy-status">' + (adStatusKey ? t(adStatusKey) : "") + '</small></section>' +
+      '<section class="supply-option cg-ad-only"><b>' + t("🎬 补给空投") + '</b><small>' + t("观看一段短视频，立即补充 5 点体力（不会超过上限 30）。") + '</small><button id="watch-ad-energy" class="item-choice" ' + (!adRoom ? "disabled" : "") + '>' + (adRoom ? t("🎬 观看广告领取 5 体力") : t("体力已满")) + '</button><small id="ad-energy-status">' + (adStatusKey ? t(adStatusKey) : "") + '</small></section>' +
       '<section class="supply-option"><b>' + t("🍎 秋季果实补给") + '</b><small>' + t("库存果实 ×{fruits}，食用 1 颗可恢复 2 点体力。", { fruits: journey.garden.fruits }) + '</small><button id="eat-fruit-energy" class="item-choice" ' + (!journey.garden.fruits || !fruitGain ? "disabled" : "") + '>' + (!journey.garden.fruits ? t("暂无果实（森林探索或温室种植获取）") : !fruitGain ? t("体力已满") : t("吃 1 颗果实 · +{gain} 体力", { gain: fruitGain })) + '</button></section>' +
       '<section class="supply-option"><b>' + t("✦ 星币兑换") + '</b><small>' + t("沿用背包中的星星余额，目前有 {stars}。每1星币兑换1体力。", { stars }) + '</small><button id="buy-energy" class="item-choice" ' + (!amount || stars < amount ? "disabled" : "") + '>' + (amount ? t("用 {amount} 星币换 {amount} 体力", { amount }) : t("体力已满")) + '</button></section>' +
       [{ id: "walk-5", goal: 5, reward: 3 }, { id: "walk-10", goal: 10, reward: 5 }].map((task) => {
@@ -52,6 +52,8 @@
         saveGame();
         energyPanel(ctx, "已领取 +5 体力！");
         tickJourney();
+      } else if (result?.disabled) {
+        energyPanel(ctx, "当前试玩阶段暂未开放广告，请使用果实、星币或每日任务补给。");
       } else {
         btn.disabled = journey.energy.value >= J.CAP;
         if (statusEl) statusEl.textContent = t("广告未完成，暂未获得体力。");
@@ -282,6 +284,9 @@
         sfx("victory"); sdk?.happytime?.();
         saveGame();
         board();
+      } else if (res?.disabled) {
+        window.PLAY_EXPERIENCE?.toast?.(t("当前试玩阶段暂未开放广告，请使用免费或材料方式！"));
+        renderRemotePicker(ctx);
       } else if (btn) {
         btn.disabled = false;
       }
@@ -534,6 +539,9 @@
           if (res?.rewarded) {
             sfx("victory"); sdk?.happytime?.();
             finalizeRecovery(true);
+          } else if (res?.disabled) {
+            window.PLAY_EXPERIENCE?.toast?.(t("当前试玩阶段暂未开放广告，请使用免费或材料方式！"));
+            renderCrash();
           } else {
             btn.disabled = false;
           }
@@ -561,12 +569,12 @@
     const floorNum = getActiveFloorNum ? getActiveFloorNum() : 0;
     if (!card || card.hidden) return;
     card.querySelectorAll(".tile-upgrade-bar").forEach((el) => el.remove());
-    if (floorNum < 1 || earnedStars <= 0) return;
+    if (floorNum < 1 || earnedStars <= 0 || sdk?.areAdsEnabled?.() === false) return;
     const k = card.dataset.kind;
     if (!k || k === "回退格" || k === "飞船工坊" || k === "家园" || k === "家园装扮" || k === "悠闲格" || k === "急救" || k === "幸运骰子") return;
 
     const bar = document.createElement("div");
-    bar.className = "tile-upgrade-bar";
+    bar.className = "tile-upgrade-bar cg-ad-only";
     let doubled = false;
     const rebuild = () => {
       bar.innerHTML = doubled

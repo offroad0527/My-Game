@@ -8,12 +8,23 @@ let bootFinished = false;
 let loadingStarted = false;
 let loadingStopped = false;
 let gameplayActive = false;
+let gameplayReady = false;
 let paused = false;
 let adInFlight = false;
+let adsDisabled = false;
 let wasGameplayActiveBeforeAd = false;
 const bootTimeMs = Date.now();
 let lastAdTimeMs = 0;
 let cachedUser = null;
+
+function markAdsDisabled() {
+  adsDisabled = true;
+  if (typeof document !== "undefined") document.documentElement.classList.add("cg-ads-disabled");
+}
+
+export function areAdsEnabled() {
+  return !adsDisabled;
+}
 
 function getCrazyGamesSdk() {
   return window.CrazyGames?.SDK || null;
@@ -58,6 +69,11 @@ export async function initSdk() {
         ]);
         initialized = true;
         sdkMode = "live";
+        if (sdk.environment === "disabled" || sdk.game?.settings?.disableAds) markAdsDisabled();
+        try {
+          const ab = sdk.ad?.hasAdblock?.();
+          if (ab && typeof ab.then === "function") ab.then((b) => { if (b) markAdsDisabled(); }).catch(() => {});
+        } catch {}
         if (sdk.user?.getUser) {
           sdk.user.getUser().then((u) => {
             cachedUser = u || null;
@@ -79,6 +95,7 @@ export async function initSdk() {
             try { sdk.game?.loadingStop?.(); } catch {}
             loadingStopped = true;
           }
+          if (gameplayReady && !gameplayActive && !paused) gameplayStart();
         }
         return sdkMode;
       } catch (error) {
@@ -128,7 +145,8 @@ export function loadingStop() {
 }
 
 export function gameplayStart() {
-  if (paused || gameplayActive) return;
+  gameplayReady = true;
+  if (paused || gameplayActive || sdkMode !== "live") return;
   gameplayActive = true;
   try {
     getCrazyGamesSdk()?.game?.gameplayStart?.();
@@ -156,6 +174,9 @@ export function happytime() {
 }
 
 function runAdRequest(kind) {
+  if (adsDisabled) {
+    return Promise.resolve({ rewarded: false, disabled: true, mode: sdkMode });
+  }
   if (adInFlight) {
     return Promise.resolve({ rewarded: false, busy: true });
   }
@@ -194,9 +215,12 @@ function runAdRequest(kind) {
         sdk.ad.requestAd(kind, {
           adStarted: handleAdStarted,
           adFinished: () => finishAd(true),
-          adError: (error) => {
-            console.warn(`${kind} ad error:`, error);
-            finishAd(false, { error });
+          adError: (error, errorData) => {
+            const code = String(errorData?.code || error?.code || errorData?.reason || error || "");
+            const isDisabled = /adsDisabled|adblock/i.test(code);
+            if (isDisabled) markAdsDisabled();
+            console.warn(`${kind} ad error:`, error, errorData || "");
+            finishAd(false, { error, disabled: isDisabled });
           }
         });
         return;
@@ -330,6 +354,7 @@ window.SDK_MANAGER = {
   happytime,
   requestRewardedAd,
   requestMidgameAd,
+  areAdsEnabled,
   saveCloudData,
   loadCloudData,
   removeCloudData,
