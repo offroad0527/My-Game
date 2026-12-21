@@ -124,6 +124,10 @@ canvas,.island-3d-host,.island-webgl,.rest-3d{touch-action:none}
 @media(min-width:761px){
   .map-panel .board{max-width:none;width:100%;height:100%}
   .board-controls .primary-button{max-width:none;padding:9px 14px;flex-shrink:0;overflow:visible;text-overflow:clip}
+  .hud-settings,.hud-ship-button{flex:0 0 auto}
+  .hud-guide[open],.hud-inventory[open]{flex:0 1 auto;min-height:120px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(49,94,73,.35) transparent}
+  .hud-guide[open]::-webkit-scrollbar,.hud-inventory[open]::-webkit-scrollbar{width:5px}
+  .hud-guide[open]::-webkit-scrollbar-thumb,.hud-inventory[open]::-webkit-scrollbar-thumb{background:rgba(49,94,73,.35);border-radius:999px}
 }
 .hangar25d-drawer-body,.hangar-elem-tabs,.base3d-drawer,.event-panel{scrollbar-width:thin;scrollbar-color:rgba(125,211,252,.38) transparent}
 .hangar25d-drawer-body::-webkit-scrollbar,.base3d-drawer::-webkit-scrollbar,.event-panel::-webkit-scrollbar{width:5px;height:5px}
