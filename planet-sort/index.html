@@ -6,18 +6,56 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <title>星碎归位 · Planet Sort</title>
+    <title>星控消消乐 · Planet Jam</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
-  <body>
-    <div class="app-shell">
-      <!-- 顶部信息栏 -->
+  <body data-theme="easy">
+    <!-- 视图一：通天星河航线（选关主页） -->
+    <div id="home-view" class="view home-view">
+      <header class="home-header">
+        <div class="brand-group">
+          <div class="brand-title">星控消消乐</div>
+          <div class="brand-sub">Planet Jam</div>
+        </div>
+        <div class="home-actions">
+          <button id="btn-codex" class="pill-btn" type="button" title="星球图鉴">
+            <span>🪐</span>
+            <span id="codex-count">0/9</span>
+          </button>
+          <button id="btn-home-sound" class="icon-btn" type="button" title="音效开关" aria-label="音效开关">
+            🔊
+          </button>
+        </div>
+      </header>
+
+      <nav class="difficulty-tabs" aria-label="选择难度">
+        <button class="diff-tab active" type="button" data-mode="easy">简单</button>
+        <button class="diff-tab" type="button" data-mode="medium">中等</button>
+        <button class="diff-tab" type="button" data-mode="hard">困难</button>
+      </nav>
+
+      <div id="route-desc" class="route-desc">3~4 种星球 · 轻松解压入门</div>
+
+      <div id="route-scroll" class="route-scroll">
+        <div id="route-canvas" class="route-canvas"></div>
+      </div>
+
+      <div class="home-footer">
+        <button id="btn-start-current" class="start-cta" type="button">
+          🚀 开始第 1 关
+        </button>
+      </div>
+    </div>
+
+    <!-- 视图二：局内游玩页面 -->
+    <div id="play-view" class="view play-view hidden">
       <header class="top-bar">
         <div class="top-row">
+          <button id="btn-back-home" class="back-btn" type="button" title="返回航线">← 航线</button>
           <div class="level-info">
-            <span id="level-title" class="level-title">Level 1</span>
-            <span id="difficulty-badge" class="badge badge-easy">简单</span>
+            <span id="level-title" class="level-title">简单 · 第 1 关</span>
             <span id="progress-text" class="progress-text">0/10</span>
+            <span id="timer-text" class="timer-text">00:00</span>
           </div>
           <div class="top-actions">
             <button id="btn-restart" class="icon-btn" type="button" title="重玩本关" aria-label="重玩本关">
@@ -28,15 +66,9 @@
             </button>
           </div>
         </div>
-        <nav class="mode-bar" aria-label="模式与难度切换">
-          <button class="mode-btn active" type="button" data-mode="campaign">闯关</button>
-          <button class="mode-btn" type="button" data-mode="easy">简单</button>
-          <button class="mode-btn" type="button" data-mode="medium">中等</button>
-          <button class="mode-btn" type="button" data-mode="hard">困难</button>
-        </nav>
       </header>
 
-      <!-- 核心一体化高清 Canvas（目标星球区 + 5排碎片队列 + 临时收纳区 + 飞行/粒子） -->
+      <!-- 核心一体化高清 Canvas -->
       <main class="stage-wrap">
         <canvas id="game-canvas"></canvas>
       </main>
@@ -61,17 +93,46 @@
       </footer>
     </div>
 
+    <!-- 顶部不打断新发现横幅 -->
+    <div id="discovery-banner" class="discovery-banner" aria-live="polite"></div>
+
     <!-- 轻量 Toast 提示 -->
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <!-- 胜利弹窗 -->
+    <!-- 首次发现新星球特写展示卡 -->
+    <div id="discovery-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="disc-title">
+      <div class="modal-card discovery-card">
+        <div class="discovery-kicker">✨ 发现新星球 ✨</div>
+        <div class="discovery-canvas-wrap">
+          <canvas id="discovery-canvas" width="160" height="160"></canvas>
+        </div>
+        <h2 id="disc-title" class="modal-title">火星</h2>
+        <div id="disc-en" class="disc-en">Mars</div>
+        <p id="disc-desc" class="modal-desc"></p>
+        <button id="btn-disc-ok" class="primary-btn" type="button">收入图鉴并继续</button>
+      </div>
+    </div>
+
+    <!-- 星球图鉴弹窗 -->
+    <div id="codex-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="codex-title">
+      <div class="modal-card codex-card">
+        <h2 id="codex-title" class="modal-title">🪐 星球图鉴</h2>
+        <p id="codex-subtitle" class="modal-desc">已点亮 0 / 9 颗经典天体</p>
+        <div id="codex-grid" class="codex-grid"></div>
+        <button id="btn-codex-close" class="secondary-btn" type="button">关闭</button>
+      </div>
+    </div>
+
+    <!-- 胜利结算弹窗 -->
     <div id="win-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="win-title">
       <div class="modal-card">
         <div class="modal-emoji">✨🪐✨</div>
         <h2 id="win-title" class="modal-title">星图归位成功！</h2>
-        <p id="win-summary" class="modal-desc">本关目标星球已全部合成完毕</p>
+        <p id="win-summary" class="modal-desc">已完成本关全部目标星球</p>
+        <div id="win-planets" class="win-planets"></div>
         <div class="modal-actions">
           <button id="btn-next-level" class="primary-btn" type="button">进入下一关</button>
+          <button id="btn-win-home" class="accent-btn" type="button">返回通天航线</button>
           <button id="btn-win-replay" class="secondary-btn" type="button">再玩一次</button>
         </div>
       </div>

@@ -1,18 +1,33 @@
 :root {
   color-scheme: dark;
   --bg-deep: #06091b;
-  --bg-nebula-1: rgba(74, 46, 152, 0.34);
-  --bg-nebula-2: rgba(24, 122, 184, 0.28);
-  --panel: rgba(16, 23, 52, 0.72);
-  --panel-border: rgba(138, 182, 255, 0.22);
-  --text-main: #eef4ff;
-  --text-muted: rgba(200, 216, 255, 0.7);
+  --bg-nebula-1: rgba(34, 118, 214, 0.36);
+  --bg-nebula-2: rgba(42, 198, 212, 0.24);
+  --panel: rgba(14, 21, 50, 0.76);
+  --panel-border: rgba(138, 186, 255, 0.24);
+  --text-main: #f0f5ff;
+  --text-muted: rgba(202, 218, 255, 0.72);
   --accent: #58c9ff;
   --gold: #ffd464;
-  --easy: #4de09d;
-  --medium: #ffd059;
-  --hard: #ff6b81;
-  --fun: #c58bff;
+}
+
+/* 三档难度切换动态星云主题 */
+body[data-theme='easy'] {
+  --bg-nebula-1: rgba(34, 118, 214, 0.38);
+  --bg-nebula-2: rgba(42, 198, 212, 0.24);
+  --accent: #58d5ff;
+}
+
+body[data-theme='medium'] {
+  --bg-nebula-1: rgba(134, 58, 214, 0.38);
+  --bg-nebula-2: rgba(232, 168, 52, 0.22);
+  --accent: #ffd066;
+}
+
+body[data-theme='hard'] {
+  --bg-nebula-1: rgba(196, 46, 86, 0.4);
+  --bg-nebula-2: rgba(102, 34, 168, 0.3);
+  --accent: #ff7e96;
 }
 
 * {
@@ -30,14 +45,15 @@ body {
   font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   color: var(--text-main);
   background:
-    radial-gradient(circle at 18% 12%, var(--bg-nebula-1), transparent 46%),
-    radial-gradient(circle at 84% 82%, var(--bg-nebula-2), transparent 50%),
-    linear-gradient(180deg, #0b102b 0%, var(--bg-deep) 55%, #040613 100%);
+    radial-gradient(circle at 18% 12%, var(--bg-nebula-1), transparent 48%),
+    radial-gradient(circle at 84% 82%, var(--bg-nebula-2), transparent 52%),
+    linear-gradient(180deg, #0b102b 0%, var(--bg-deep) 56%, #040613 100%);
+  transition: background 0.35s ease;
   user-select: none;
   touch-action: manipulation;
 }
 
-.app-shell {
+.view {
   width: 100%;
   max-width: 720px;
   height: 100dvh;
@@ -49,20 +65,292 @@ body {
     max(10px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ============ 视图一：通天星河航线（选关主页） ============ */
+.home-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 4px 2px;
+}
+
+.brand-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.brand-title {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  background: linear-gradient(90deg, #ffffff, #a6e3ff, #ffd685);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.brand-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.8px;
+}
+
+.home-actions {
+  display: flex;
+  align-items: center;
   gap: 6px;
 }
 
-/* 顶部信息栏 */
+.pill-btn {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(155, 212, 255, 0.34);
+  background: rgba(24, 34, 72, 0.72);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.difficulty-tabs {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+}
+
+.diff-tab {
+  height: 34px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.diff-tab.active {
+  background: linear-gradient(135deg, rgba(88, 201, 255, 0.34), rgba(143, 71, 255, 0.38));
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(88, 201, 255, 0.25);
+}
+
+body[data-theme='medium'] .diff-tab.active {
+  background: linear-gradient(135deg, rgba(255, 208, 89, 0.35), rgba(168, 72, 255, 0.38));
+}
+
+body[data-theme='hard'] .diff-tab.active {
+  background: linear-gradient(135deg, rgba(255, 102, 134, 0.38), rgba(146, 52, 224, 0.4));
+}
+
+.route-desc {
+  flex: 0 0 auto;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: -2px;
+}
+
+.route-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border-radius: 20px;
+  border: 1px solid var(--panel-border);
+  background:
+    radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.08) 1px, transparent 1.5px) 0 0 / 48px 48px,
+    radial-gradient(circle at 75% 65%, rgba(180, 220, 255, 0.08) 1px, transparent 1.5px) 0 0 / 64px 64px,
+    rgba(8, 12, 30, 0.56);
+  position: relative;
+  scroll-behavior: smooth;
+}
+
+.route-canvas {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.route-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.route-peak {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(24, 34, 72, 0.78);
+  border: 1px solid rgba(155, 212, 255, 0.28);
+  color: rgba(210, 228, 255, 0.8);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.route-node-wrap {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.route-node {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: radial-gradient(circle at 32% 30%, var(--node-base, #6cc4ff), var(--node-mid, #2c6fe0) 52%, var(--node-dark, #0d225e));
+  box-shadow: 0 0 18px var(--node-glow, rgba(88, 196, 255, 0.45)), inset -6px -8px 14px rgba(0, 0, 0, 0.35);
+  transition: transform 0.14s ease;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.route-node:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.route-node.current {
+  width: 68px;
+  height: 68px;
+  font-size: 22px;
+  border-color: #ffffff;
+  animation: pulseNode 1.8s ease-in-out infinite;
+}
+
+.route-node.locked {
+  width: 48px;
+  height: 48px;
+  background: radial-gradient(circle at 35% 32%, #2a3358, #141932);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+  color: rgba(200, 212, 240, 0.42);
+  cursor: not-allowed;
+}
+
+.lock-glyph {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.lock-num {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.route-ship {
+  position: absolute;
+  top: -18px;
+  right: -22px;
+  font-size: 22px;
+  animation: bobShip 2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.route-time,
+.route-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.route-time {
+  background: rgba(12, 18, 42, 0.85);
+  color: #bce4ff;
+  border: 1px solid rgba(130, 200, 255, 0.3);
+}
+
+.route-tag {
+  background: linear-gradient(135deg, #ffe285, #ffaa32);
+  color: #211300;
+}
+
+@keyframes pulseNode {
+  0%, 100% {
+    box-shadow: 0 0 18px var(--node-glow), 0 0 0 0 rgba(255, 255, 255, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 28px var(--node-glow), 0 0 0 10px rgba(255, 255, 255, 0);
+  }
+}
+
+@keyframes bobShip {
+  0%, 100% { transform: translateY(0) rotate(-12deg); }
+  50% { transform: translateY(-5px) rotate(-6deg); }
+}
+
+.home-footer {
+  flex: 0 0 auto;
+  padding-top: 2px;
+}
+
+.start-cta {
+  width: 100%;
+  height: 50px;
+  border-radius: 16px;
+  border: none;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #3ecfff, #7b5cff);
+  box-shadow: 0 8px 24px rgba(68, 152, 255, 0.38);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.start-cta:active {
+  transform: scale(0.97);
+}
+
+/* ============ 视图二：局内游玩页面 ============ */
 .top-bar {
   flex: 0 0 auto;
   background: var(--panel);
   border: 1px solid var(--panel-border);
-  border-radius: 16px;
-  padding: 8px 10px 7px;
+  border-radius: 14px;
+  padding: 6px 8px;
   backdrop-filter: blur(10px);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 .top-row {
@@ -72,114 +360,71 @@ body {
   gap: 8px;
 }
 
+.back-btn {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(150, 206, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 .level-info {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .level-title {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 800;
-  letter-spacing: 0.3px;
   white-space: nowrap;
 }
 
-.badge {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
-  line-height: 1.4;
-}
-
-.badge-easy {
-  background: rgba(77, 224, 157, 0.18);
-  color: var(--easy);
-  border: 1px solid rgba(77, 224, 157, 0.45);
-}
-
-.badge-medium {
-  background: rgba(255, 208, 89, 0.18);
-  color: var(--medium);
-  border: 1px solid rgba(255, 208, 89, 0.45);
-}
-
-.badge-hard {
-  background: rgba(255, 107, 129, 0.2);
-  color: var(--hard);
-  border: 1px solid rgba(255, 107, 129, 0.5);
-}
-
-.badge-fun {
-  background: rgba(197, 139, 255, 0.2);
-  color: var(--fun);
-  border: 1px solid rgba(197, 139, 255, 0.5);
-}
-
-.progress-text {
+.progress-text,
+.timer-text {
   font-size: 12px;
   font-weight: 700;
   color: var(--text-muted);
   white-space: nowrap;
 }
 
+.timer-text {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .icon-btn {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.08);
   color: var(--text-main);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1;
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: transform 0.12s ease, background 0.15s ease;
-}
-
-.icon-btn:hover {
-  background: rgba(255, 255, 255, 0.15);
+  transition: transform 0.12s ease;
 }
 
 .icon-btn:active {
   transform: scale(0.92);
 }
 
-.mode-bar {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
-}
-
-.mode-btn {
-  height: 26px;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.mode-btn.active {
-  background: linear-gradient(135deg, rgba(88, 201, 255, 0.34), rgba(143, 71, 255, 0.34));
-  color: #ffffff;
-  border-color: rgba(140, 214, 255, 0.6);
-  box-shadow: 0 0 10px rgba(88, 201, 255, 0.25);
-}
-
-/* 中央 Canvas 舞台 */
 .stage-wrap {
   position: relative;
   flex: 1 1 auto;
@@ -195,7 +440,6 @@ body {
   height: 100%;
 }
 
-/* 底部 3 个激励道具栏 */
 .booster-bar {
   flex: 0 0 auto;
   display: grid;
@@ -205,7 +449,7 @@ body {
 
 .booster-btn {
   position: relative;
-  height: 52px;
+  height: 50px;
   border-radius: 14px;
   border: 1px solid rgba(155, 202, 255, 0.28);
   background: linear-gradient(180deg, rgba(36, 52, 108, 0.85), rgba(18, 26, 58, 0.92));
@@ -217,11 +461,7 @@ body {
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.15s ease, opacity 0.15s ease;
-}
-
-.booster-btn:hover {
-  border-color: rgba(130, 210, 255, 0.65);
+  transition: transform 0.12s ease, opacity 0.15s ease;
 }
 
 .booster-btn:active {
@@ -229,7 +469,7 @@ body {
 }
 
 .booster-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.42;
   cursor: not-allowed;
 }
 
@@ -247,26 +487,51 @@ body {
   background: linear-gradient(135deg, #ffe285, #ffb732);
   padding: 1px 5px;
   border-radius: 6px;
-  letter-spacing: 0.4px;
+}
+
+/* 新发现横幅（不打断操作） */
+.discovery-banner {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%) translateY(-80px);
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(52, 74, 152, 0.96), rgba(128, 52, 178, 0.96));
+  border: 1px solid rgba(255, 224, 130, 0.65);
+  color: #fff8df;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 0.28s ease, opacity 0.25s ease;
+  z-index: 60;
+  white-space: nowrap;
+}
+
+.discovery-banner.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
 }
 
 /* Toast */
 .toast {
   position: fixed;
   left: 50%;
-  top: 86px;
+  top: 66px;
   transform: translateX(-50%) translateY(-10px);
-  padding: 8px 16px;
+  padding: 7px 15px;
   border-radius: 999px;
   background: rgba(12, 18, 44, 0.92);
   border: 1px solid rgba(130, 210, 255, 0.45);
   color: #ffffff;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.2s ease, transform 0.2s ease;
-  z-index: 40;
+  z-index: 45;
   white-space: nowrap;
 }
 
@@ -279,31 +544,27 @@ body {
 .modal {
   position: fixed;
   inset: 0;
-  background: rgba(4, 7, 22, 0.72);
-  backdrop-filter: blur(6px);
+  background: rgba(4, 7, 22, 0.74);
+  backdrop-filter: blur(7px);
   display: grid;
   place-items: center;
-  padding: 20px;
+  padding: 18px;
   z-index: 50;
 }
 
-.modal.hidden {
-  display: none;
-}
-
 .modal-card {
-  width: min(340px, 100%);
-  background: linear-gradient(180deg, rgba(28, 38, 86, 0.96), rgba(14, 20, 48, 0.98));
+  width: min(350px, 100%);
+  background: linear-gradient(180deg, rgba(28, 38, 86, 0.97), rgba(14, 20, 48, 0.99));
   border: 1px solid rgba(140, 200, 255, 0.38);
   border-radius: 22px;
-  padding: 22px 20px 18px;
+  padding: 20px 18px 16px;
   text-align: center;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.58);
 }
 
 .modal-emoji {
-  font-size: 36px;
-  margin-bottom: 6px;
+  font-size: 34px;
+  margin-bottom: 4px;
 }
 
 .modal-title {
@@ -313,10 +574,103 @@ body {
 }
 
 .modal-desc {
-  margin: 0 0 16px;
+  margin: 0 0 14px;
   font-size: 13px;
   line-height: 1.5;
   color: var(--text-muted);
+}
+
+.discovery-kicker {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--gold);
+  letter-spacing: 0.8px;
+  margin-bottom: 6px;
+}
+
+.discovery-canvas-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 2px 0 8px;
+}
+
+.disc-en {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  margin: -4px 0 8px;
+  letter-spacing: 0.8px;
+}
+
+/* 图鉴网格 */
+.codex-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.codex-item {
+  padding: 10px 6px;
+  border-radius: 14px;
+  background: rgba(12, 18, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.codex-item.locked {
+  opacity: 0.52;
+}
+
+.codex-orb {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, var(--orb-base), var(--orb-mid) 58%, var(--orb-dark));
+  box-shadow: 0 0 12px var(--orb-glow);
+}
+
+.codex-item.locked .codex-orb {
+  background: radial-gradient(circle at 35% 35%, #2e3758, #14182e);
+  box-shadow: none;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+}
+
+.codex-name {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* 通关结算合成星球墙 */
+.win-planets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: -4px 0 14px;
+}
+
+.win-planet-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.win-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
 }
 
 .modal-actions {
@@ -335,7 +689,7 @@ body {
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.12s ease, opacity 0.15s ease;
+  transition: transform 0.12s ease;
 }
 
 .primary-btn:active,
@@ -360,31 +714,12 @@ body {
   color: var(--text-main);
 }
 
-.hidden {
-  display: none !important;
-}
-
-/* 横屏紧凑优化 */
 @media (orientation: landscape) and (max-height: 540px) {
-  .app-shell {
+  .view {
     max-width: 780px;
     padding-top: 4px;
     padding-bottom: 4px;
     gap: 4px;
-  }
-  .top-bar {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    padding: 5px 10px;
-  }
-  .mode-bar {
-    width: 240px;
-  }
-  .booster-bar {
-    max-width: 480px;
-    align-self: center;
-    width: 100%;
   }
   .booster-btn {
     height: 40px;

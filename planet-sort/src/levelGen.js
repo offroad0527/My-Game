@@ -1,16 +1,18 @@
 // @ts-check
 /**
- * 逆向关卡生成与防死局校验模块
- * - 支持 campaign（线性推关 + 第 11 关起锯齿循环）与 easy / medium / hard（数独式三档无限关卡）
- * - 所有关卡均满足 totalShards = targetPlanets * 3，彻底避免无法整除导致死局
- * - 使用逆向生成法 + 确定性模拟求解器 verifySolvable() 验证在初始 4 临时格 + 2 目标槽下 100% 可通关
+ * 逆向关卡生成与防死局校验模块（星控消消乐 · Planet Jam）
+ * - 统一 3 档难度：easy（简单）/ medium（中等）/ hard（困难）
+ *   - 简单：第 1~3 关固定 3 种星球，第 4 关起允许 3~4 种微波动
+ *   - 中等：5~6 种星球
+ *   - 困难：7~9 种星球
+ * - 所有关卡恒满足 totalShards = targetPlanets * 3，并通过 verifySolvable() 逆向验证 100% 可解
  */
 
 import { PLANETS } from './planets.js';
 
 /**
  * @typedef {import('./planets.js').PlanetId} PlanetId
- * @typedef {'campaign' | 'easy' | 'medium' | 'hard'} GameMode
+ * @typedef {'easy' | 'medium' | 'hard'} GameMode
  * @typedef {{
  *   mode: GameMode;
  *   level: number;
@@ -19,7 +21,7 @@ import { PLANETS } from './planets.js';
  *   planetTypes: number;
  *   batchSize: number;
  *   mixStrength: number;
- *   difficultyLabel: '简单' | '中等' | '困难' | '爽关';
+ *   difficultyLabel: '简单' | '中等' | '困难';
  *   seed: number;
  * }} LevelConfig
  * @typedef {{
@@ -70,158 +72,65 @@ function shuffleInPlace(arr, rng) {
 }
 
 /**
- * 计算模式 + 关卡号对应的配置参数
- * 保证每列深度接近目标排数且 totalShards = targetPlanets * 3
+ * 计算 3 档难度 + 关卡号对应的配置参数
  * @param {GameMode} mode
  * @param {number} level 从 1 开始
  * @returns {LevelConfig}
  */
 export function getLevelConfig(mode, level) {
   const safeLevel = Math.max(1, Math.floor(level));
-  const modeOffset = mode === 'campaign' ? 101 : mode === 'easy' ? 2003 : mode === 'medium' ? 5009 : 9013;
+  const modeOffset = mode === 'easy' ? 1009 : mode === 'medium' ? 5009 : 9013;
   const seed = (safeLevel * 2654435761 + modeOffset) >>> 0;
 
   if (mode === 'easy') {
-    const rows = 6 + ((safeLevel - 1) % 4); // 6~9 排
+    const planetTypes = safeLevel <= 3 ? 3 : safeLevel % 2 === 0 ? 4 : 3;
     const cols = 5;
+    const rows = safeLevel <= 2 ? 6 : 6 + ((safeLevel - 1) % 3);
     const targetPlanets = Math.max(10, Math.round((cols * rows) / 3));
     return {
       mode,
       level: safeLevel,
       cols,
       targetPlanets,
-      planetTypes: rows <= 7 ? 4 : 5,
+      planetTypes,
       batchSize: 2,
-      mixStrength: 0.25,
+      mixStrength: safeLevel <= 2 ? 0.12 : 0.18 + ((safeLevel - 1) % 3) * 0.03,
       difficultyLabel: '简单',
       seed,
     };
   }
 
   if (mode === 'medium') {
-    const rows = 11 + ((safeLevel - 1) % 4); // 11~14 排
-    const cols = 6;
+    const planetTypes = safeLevel % 2 === 1 ? 5 : 6;
+    const cols = safeLevel <= 3 ? 5 : 6;
+    const rows = 10 + ((safeLevel - 1) % 4);
     const targetPlanets = Math.round((cols * rows) / 3);
     return {
       mode,
       level: safeLevel,
       cols,
-      targetPlanets,
-      planetTypes: rows <= 12 ? 6 : 7,
-      batchSize: 3,
-      mixStrength: 0.45,
-      difficultyLabel: '中等',
-      seed,
-    };
-  }
-
-  if (mode === 'hard') {
-    const rows = 15 + ((safeLevel - 1) % 4); // 15~18 排
-    const cols = 7;
-    const targetPlanets = Math.round((cols * rows) / 3);
-    return {
-      mode,
-      level: safeLevel,
-      cols,
-      targetPlanets,
-      planetTypes: rows <= 16 ? 8 : 9,
-      batchSize: 4,
-      mixStrength: 0.6,
-      difficultyLabel: '困难',
-      seed,
-    };
-  }
-
-  // campaign 模式：严格对齐方案第 3 节难度曲线
-  if (safeLevel <= 2) {
-    // 第 1~2 关：5 串 × 6 排 = 30 碎片 = 10 颗星，4 种
-    return {
-      mode,
-      level: safeLevel,
-      cols: 5,
-      targetPlanets: 10,
-      planetTypes: 4,
-      batchSize: 2,
-      mixStrength: 0.12,
-      difficultyLabel: '简单',
-      seed,
-    };
-  }
-  if (safeLevel <= 5) {
-    // 第 3~5 关：5 串 × 9~10 排 ≈ 48 碎片 = 16 颗星，5 种
-    return {
-      mode,
-      level: safeLevel,
-      cols: 5,
-      targetPlanets: 16,
-      planetTypes: 5,
-      batchSize: 2,
-      mixStrength: safeLevel === 3 ? 0.25 : 0.35,
-      difficultyLabel: safeLevel <= 3 ? '简单' : '中等',
-      seed,
-    };
-  }
-  if (safeLevel <= 10) {
-    // 第 6~10 关：6 串 × 12~15 排 = 72~90 碎片 = 24~30 颗星，6~7 种
-    const step = safeLevel - 6; // 0..4
-    const targetPlanets = [24, 24, 26, 28, 30][step];
-    const planetTypes = step <= 2 ? 6 : 7;
-    return {
-      mode,
-      level: safeLevel,
-      cols: 6,
       targetPlanets,
       planetTypes,
       batchSize: 3,
-      mixStrength: 0.42 + step * 0.04,
+      mixStrength: 0.38 + ((safeLevel - 1) % 4) * 0.03,
       difficultyLabel: '中等',
       seed,
     };
   }
 
-  // 第 11 关+：锯齿循环（2 关常规 + 1 关高难 + 1 关解压爽关）
-  const cycleIdx = (safeLevel - 11) % 4;
-  if (cycleIdx === 0 || cycleIdx === 1) {
-    const rows = cycleIdx === 0 ? 16 : 18;
-    const cols = 6;
-    return {
-      mode,
-      level: safeLevel,
-      cols,
-      targetPlanets: Math.round((cols * rows) / 3),
-      planetTypes: cycleIdx === 0 ? 7 : 8,
-      batchSize: 3,
-      mixStrength: 0.52,
-      difficultyLabel: '中等',
-      seed,
-    };
-  }
-  if (cycleIdx === 2) {
-    const tierBonus = Math.min(2, Math.floor((safeLevel - 11) / 8));
-    const rows = 18 + tierBonus; // 18~20 排
-    const cols = 7;
-    return {
-      mode,
-      level: safeLevel,
-      cols,
-      targetPlanets: Math.round((cols * rows) / 3),
-      planetTypes: Math.min(9, 8 + tierBonus),
-      batchSize: 4,
-      mixStrength: 0.62,
-      difficultyLabel: '困难',
-      seed,
-    };
-  }
-  // 解压爽关
+  const planetTypes = 7 + ((safeLevel - 1) % 3);
+  const cols = safeLevel <= 2 ? 6 : 7;
+  const rows = 14 + ((safeLevel - 1) % 5);
+  const targetPlanets = Math.round((cols * rows) / 3);
   return {
     mode,
     level: safeLevel,
-    cols: 6,
-    targetPlanets: 30, // 6 串 × 15 排
-    planetTypes: 6,
-    batchSize: 2,
-    mixStrength: 0.22,
-    difficultyLabel: '爽关',
+    cols,
+    targetPlanets,
+    planetTypes,
+    batchSize: 4,
+    mixStrength: 0.52 + ((safeLevel - 1) % 4) * 0.03,
+    difficultyLabel: '困难',
     seed,
   };
 }
@@ -254,7 +163,6 @@ function buildTargetQueue(palette, count, rng) {
 }
 
 /**
- * 计算各列均匀目标高度（总和严格等于 total，相邻高度差 <= 1）
  * @param {number} total
  * @param {number} cols
  * @param {() => number} rng
@@ -266,15 +174,12 @@ function computeColumnCaps(total, cols, rng) {
   const caps = new Array(cols).fill(base);
   const indices = Array.from({ length: cols }, (_, i) => i);
   shuffleInPlace(indices, rng);
-  for (let i = 0; i < rem; i++) {
-    caps[indices[i]]++;
-  }
+  for (let i = 0; i < rem; i++) caps[indices[i]]++;
   return caps;
 }
 
 /**
- * 快速确定性求解器：模拟仅使用初始临时格数量与目标槽数能否清空整个棋盘
- * 策略：优先取走直接命中顶部目标的碎片；其次优先挖掘能暴露目标碎片的较浅列，否则投入空闲临时格。
+ * 快速确定性求解器：模拟仅使用初始 4 个临时格 + 2 个目标槽能否清空整个棋盘
  * @param {RawShard[][]} rawColumns
  * @param {PlanetId[]} rawTargetQueue
  * @param {number} trayCap
@@ -299,7 +204,6 @@ export function verifySolvable(rawColumns, rawTargetQueue, trayCap = 4, targetSl
           changed = true;
         }
       }
-      // 自动从临时格补位
       for (let ti = tray.length - 1; ti >= 0; ti--) {
         const pid = tray[ti];
         const slot = targets.find((t) => t && t.planetId === pid && t.count < 3);
@@ -307,10 +211,7 @@ export function verifySolvable(rawColumns, rawTargetQueue, trayCap = 4, targetSl
           slot.count++;
           tray.splice(ti, 1);
           changed = true;
-          if (slot.count >= 3) {
-            const idx = targets.indexOf(slot);
-            targets[idx] = null;
-          }
+          if (slot.count >= 3) targets[targets.indexOf(slot)] = null;
         }
       }
     }
@@ -340,26 +241,20 @@ export function verifySolvable(rawColumns, rawTargetQueue, trayCap = 4, targetSl
     const remaining = cols.reduce((sum, col) => sum + col.length, 0);
     if (remaining === 0 && tray.length === 0) return true;
 
-    // 1. 直接命中顶部目标的列
     const directCol = cols.findIndex((col) => col.length > 0 && isTargetNeeded(col[0]));
     if (directCol !== -1) {
       takeFromCol(directCol);
       continue;
     }
 
-    // 2. 没有直接命中 -> 必须放进临时格
-    if (tray.length >= trayCap) {
-      return false;
-    }
+    if (tray.length >= trayCap) return false;
 
-    // 选择最优挖潜列：寻找距离顶端最近的目标碎片所在列
     let bestCol = -1;
     let bestScore = Infinity;
     for (let c = 0; c < cols.length; c++) {
       if (cols[c].length === 0) continue;
       let dist = cols[c].findIndex((pid) => isTargetNeeded(pid));
       if (dist === -1) dist = 999;
-      // 同距离偏好更长的列，避免过早耗尽短列选择面
       const score = dist * 100 - cols[c].length;
       if (score < bestScore) {
         bestScore = score;
@@ -373,7 +268,6 @@ export function verifySolvable(rawColumns, rawTargetQueue, trayCap = 4, targetSl
 }
 
 /**
- * 逆向放置单个尝试方案
  * @param {LevelConfig} config
  * @param {PlanetId[]} targetQueue
  * @param {number} mixStrength
@@ -388,7 +282,6 @@ function buildColumnsAttempt(config, targetQueue, mixStrength, rng) {
   const columns = Array.from({ length: cols }, () => []);
   let nextId = 1;
 
-  // 按目标先后切分成批次
   /** @type {RawShard[][]} */
   const batches = [];
   for (let i = 0; i < targetQueue.length; i += batchSize) {
@@ -404,7 +297,6 @@ function buildColumnsAttempt(config, targetQueue, mixStrength, rng) {
     batches.push(group);
   }
 
-  // 受控跨批微混洗：仅允许相邻批次交换少量碎片，形成“临时格腾挪”趣味而不埋死关键碎片
   if (mixStrength > 0 && batches.length > 1) {
     for (let b = 0; b < batches.length - 1; b++) {
       const swaps = Math.round(Math.min(batches[b].length, batches[b + 1].length) * mixStrength * 0.45);
@@ -418,18 +310,14 @@ function buildColumnsAttempt(config, targetQueue, mixStrength, rng) {
     }
   }
 
-  // 从最底端 (index 0) 向上均匀压入各列；尽量避免同批同色全部堆入同一列
   for (const batch of batches) {
     for (const shard of batch) {
       let bestCol = -1;
       let bestPenalty = Infinity;
       for (let c = 0; c < cols; c++) {
         if (columns[c].length >= caps[c]) continue;
-        // 偏好当前较浅的列，同时惩罚“同一列顶部已有相同星球碎片”
         const heightPenalty = columns[c].length * 3.0;
-        const recentSame = columns[c]
-          .slice(-2)
-          .filter((s) => s.planetId === shard.planetId).length;
+        const recentSame = columns[c].slice(-2).filter((s) => s.planetId === shard.planetId).length;
         const samePenalty = recentSame * 3.5;
         const noise = rng() * 2.2;
         const penalty = heightPenalty + samePenalty + noise;
@@ -438,12 +326,8 @@ function buildColumnsAttempt(config, targetQueue, mixStrength, rng) {
           bestCol = c;
         }
       }
-      if (bestCol === -1) {
-        bestCol = columns.findIndex((col, idx) => col.length < caps[idx]);
-      }
-      if (bestCol !== -1) {
-        columns[bestCol].push(shard);
-      }
+      if (bestCol === -1) bestCol = columns.findIndex((col, idx) => col.length < caps[idx]);
+      if (bestCol !== -1) columns[bestCol].push(shard);
     }
   }
 
@@ -451,7 +335,7 @@ function buildColumnsAttempt(config, targetQueue, mixStrength, rng) {
 }
 
 /**
- * 生成一个完整关卡并保证可通过初始 4 格 + 2 目标槽解开
+ * 生成完整关卡并保证可通过初始 4 格 + 2 目标槽解开
  * @param {GameMode} mode
  * @param {number} level
  * @returns {GeneratedLevel}
@@ -460,12 +344,13 @@ export function generateLevel(mode, level) {
   const config = getLevelConfig(mode, level);
   const rng = createRng(config.seed);
 
-  // 选取本关星球种类（前几关固定高对比经典色，后续随关卡略微轮换保持新鲜）
   const baseIds = PLANETS.map((p) => p.id);
   /** @type {PlanetId[]} */
   let palette;
-  if (mode === 'campaign' && config.level <= 5) {
-    palette = baseIds.slice(0, config.planetTypes);
+  if (mode === 'easy' && config.level <= 3) {
+    palette = ['mars', 'earth', 'saturn'];
+  } else if (mode === 'easy' && config.planetTypes === 4) {
+    palette = ['mars', 'earth', 'saturn', 'moon'];
   } else {
     const pool = baseIds.slice();
     shuffleInPlace(pool, rng);
@@ -474,7 +359,6 @@ export function generateLevel(mode, level) {
 
   const targetQueue = buildTargetQueue(palette, config.targetPlanets, rng);
 
-  // 最多尝试 15 次，随失败次数逐步降低跨批混洗强度；第 15 次直出 0 混洗保底
   let columns = buildColumnsAttempt(config, targetQueue, config.mixStrength, rng);
   let solvable = verifySolvable(columns, targetQueue, 4, 2);
 
@@ -489,11 +373,11 @@ export function generateLevel(mode, level) {
 }
 
 /**
- * “重排”道具算法：打乱队列中所有剩余碎片位置，严格保持总数与每列当前高度不变，
- * 并尽量让最底端露出至少 1~2 块命中当前顶部目标的碎片以带来爽感。
+ * “重排”道具算法：打乱剩余碎片位置，严格保持总数与各列高度不变，
+ * 并确保最底端至少露出 1~2 块命中当前目标的碎片。
  * @template {{ planetId: PlanetId }} T
  * @param {T[][]} columns
- * @param {PlanetId[]} activeTargetIds 当前顶部已解锁未满的目标星球 ID 列表
+ * @param {PlanetId[]} activeTargetIds
  * @param {() => number} [rng]
  * @returns {T[][]}
  */
@@ -508,7 +392,6 @@ export function shuffleRemainingShards(columns, activeTargetIds, rng = Math.rand
   /** @type {T[][]} */
   const result = heights.map((h) => flat.splice(0, h));
 
-  // 友好策略：若最底端 1 排没有任何命中当前目标的碎片，则随机挑 1~2 块匹配碎片换到底端
   const needed = new Set(activeTargetIds);
   const nonEmptyCols = result
     .map((col, idx) => ({ idx, len: col.length }))
@@ -520,9 +403,7 @@ export function shuffleRemainingShards(columns, activeTargetIds, rng = Math.rand
     const matches = [];
     for (let c = 0; c < result.length; c++) {
       for (let r = 1; r < result[c].length; r++) {
-        if (needed.has(result[c][r].planetId)) {
-          matches.push({ c, r });
-        }
+        if (needed.has(result[c][r].planetId)) matches.push({ c, r });
       }
     }
     shuffleInPlace(matches, rng);
