@@ -157,3 +157,32 @@ export function playFail() {
   playTone(392, 330, 0.22, 'sawtooth', 0.06, 0);
   playTone(311.13, 246.94, 0.34, 'sawtooth', 0.06, 0.18);
 }
+
+/** 光体星球七彩激光大招 */
+export function playPrismNova() {
+  const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+  chord.forEach((f, i) => {
+    playTone(f * 0.96, f * 1.12, 0.34, 'triangle', 0.11, i * 0.04);
+  });
+}
+
+/** 黑洞时空裂隙（低沉下潜共振） */
+export function playBlackHoleRift() {
+  playTone(185, 58, 0.46, 'sawtooth', 0.08, 0);
+  playTone(124, 46, 0.5, 'sine', 0.12, 0.05);
+}
+
+/** 临时收纳格 3 连隐藏熔炼 */
+export function playTrayFuse() {
+  const notes = [587.33, 739.99, 880, 1174.66];
+  notes.forEach((f, i) => {
+    playTone(f, f * 1.05, 0.26, 'triangle', 0.12, i * 0.038);
+  });
+}
+
+/** 星际跃迁（Fever）充能满触发 */
+export function playHyperDrive() {
+  playTone(330, 880, 0.3, 'sawtooth', 0.06, 0);
+  playTone(440, 1320, 0.32, 'triangle', 0.11, 0.05);
+  playTone(880, 1760, 0.26, 'sine', 0.08, 0.12);
+}

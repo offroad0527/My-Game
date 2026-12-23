@@ -7,6 +7,8 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <title>星控消消乐 · Planet Jam</title>
+    <link rel="icon" type="image/jpeg" href="./assets/icon.jpg" />
+    <link rel="apple-touch-icon" href="./assets/icon.jpg" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body data-theme="easy">
@@ -14,13 +16,16 @@
     <div id="home-view" class="view home-view">
       <header class="home-header">
         <div class="brand-group">
-          <div class="brand-title">星控消消乐</div>
-          <div class="brand-sub">Planet Jam</div>
+          <img class="brand-icon" src="./assets/icon.jpg" alt="星控消消乐" />
+          <div class="brand-text">
+            <div class="brand-title">星控消消乐</div>
+            <div class="brand-sub">Planet Jam</div>
+          </div>
         </div>
         <div class="home-actions">
           <button id="btn-codex" class="pill-btn" type="button" title="星球图鉴">
             <span>🪐</span>
-            <span id="codex-count">0/9</span>
+            <span id="codex-count">0/10</span>
           </button>
           <button id="btn-home-sound" class="icon-btn" type="button" title="音效开关" aria-label="音效开关">
             🔊
@@ -117,7 +122,7 @@
     <div id="codex-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="codex-title">
       <div class="modal-card codex-card">
         <h2 id="codex-title" class="modal-title">🪐 星球图鉴</h2>
-        <p id="codex-subtitle" class="modal-desc">已点亮 0 / 9 颗经典天体</p>
+        <p id="codex-subtitle" class="modal-desc">已点亮 0 / 10 颗经典天体</p>
         <div id="codex-grid" class="codex-grid"></div>
         <button id="btn-codex-close" class="secondary-btn" type="button">关闭</button>
       </div>

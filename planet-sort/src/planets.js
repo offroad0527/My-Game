@@ -7,7 +7,7 @@
  */
 
 /**
- * @typedef {'mars' | 'earth' | 'saturn' | 'jupiter' | 'neptune' | 'moon' | 'sun' | 'uranus' | 'blackhole'} PlanetId
+ * @typedef {'mars' | 'earth' | 'saturn' | 'jupiter' | 'neptune' | 'moon' | 'sun' | 'uranus' | 'blackhole' | 'prism'} PlanetId
  * @typedef {{
  *   id: PlanetId;
  *   name: string;
@@ -23,6 +23,7 @@
  *   ringColor2?: string;
  *   tilt?: number;
  *   spinRate: number;
+ *   special?: 'blackhole' | 'prism';
  * }} PlanetDef
  */
 
@@ -141,7 +142,7 @@ export const PLANETS = [
     id: 'blackhole',
     name: '黑洞',
     enName: 'Black Hole',
-    desc: '连光线也无法逃逸的奇点天体，紫金吸积盘疯狂旋卷。',
+    desc: '连光线也无法逃逸的奇点天体，合成后会撕开时空裂隙吐出 1 组额外星碎！',
     base: '#c78cff',
     mid: '#6a26c9',
     dark: '#070210',
@@ -152,6 +153,24 @@ export const PLANETS = [
     ringColor2: 'rgba(168, 92, 255, 0.72)',
     tilt: -0.22,
     spinRate: 0.24,
+    special: 'blackhole',
+  },
+  {
+    id: 'prism',
+    name: '光体星球',
+    enName: 'Prism Nova',
+    desc: '七彩极光凝聚的传奇光体，合成瞬间爆发彩虹射线随机净化整组星碎！',
+    base: '#fff8d6',
+    mid: '#5ce6ff',
+    dark: '#6c3bff',
+    glow: 'rgba(255, 140, 232, 0.88)',
+    accent: '#ffffff',
+    rim: '#ffe999',
+    ringColor: 'rgba(255, 214, 102, 0.82)',
+    ringColor2: 'rgba(102, 245, 255, 0.82)',
+    tilt: 0.28,
+    spinRate: 0.28,
+    special: 'prism',
   },
 ];
 
@@ -464,6 +483,39 @@ export function getPlanetTextureStrip(planetId) {
       }
       break;
     }
+    case 'prism': {
+      // 无缝循环七彩极光棱镜纹理
+      const rainbow = tctx.createLinearGradient(0, 0, tileW, 0);
+      rainbow.addColorStop(0.0, '#ff5ea8');
+      rainbow.addColorStop(0.16, '#ffb84d');
+      rainbow.addColorStop(0.33, '#fff066');
+      rainbow.addColorStop(0.5, '#59ffa4');
+      rainbow.addColorStop(0.67, '#4fd8ff');
+      rainbow.addColorStop(0.84, '#9a66ff');
+      rainbow.addColorStop(1.0, '#ff5ea8');
+      tctx.fillStyle = rainbow;
+      tctx.fillRect(0, 0, tileW, h);
+      // 柔和斜向极光亮带
+      for (let i = 0; i < 12; i++) {
+        drawWrappedEllipse(
+          tctx,
+          tileW,
+          rand() * tileW,
+          h * (0.15 + rand() * 0.7),
+          16 + rand() * 20,
+          4 + rand() * 5,
+          -0.32,
+          i % 2 === 0 ? 'rgba(255, 255, 255, 0.56)' : 'rgba(255, 255, 210, 0.34)',
+        );
+      }
+      // 菱形晶芒高光点
+      for (let i = 0; i < 10; i++) {
+        const px = rand() * tileW;
+        const py = h * (0.18 + rand() * 0.64);
+        drawWrappedEllipse(tctx, tileW, px, py, 3.2, 3.2, 0, '#ffffff');
+      }
+      break;
+    }
   }
 
   ctx.drawImage(tile, 0, 0);
@@ -586,7 +638,13 @@ export function drawSpinningPlanet(ctx, planetId, cx, cy, r, spinPhase, alpha = 
   ctx.globalAlpha = alpha;
 
   const halo = ctx.createRadialGradient(cx, cy, r * 0.55, cx, cy, r * 1.46);
-  halo.addColorStop(0, def.glow);
+  if (planetId === 'prism') {
+    const hue = ((spinPhase * 95) % 360 + 360) % 360;
+    halo.addColorStop(0, `hsla(${hue.toFixed(0)}, 100%, 74%, 0.85)`);
+    halo.addColorStop(0.55, `hsla(${((hue + 110) % 360).toFixed(0)}, 100%, 66%, 0.38)`);
+  } else {
+    halo.addColorStop(0, def.glow);
+  }
   halo.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = halo;
   ctx.beginPath();
@@ -611,6 +669,24 @@ export function drawSpinningPlanet(ctx, planetId, cx, cy, r, spinPhase, alpha = 
   ctx.globalAlpha = alpha;
 
   paintRingHalf(ctx, def, cx, cy, r, 'front');
+
+  if (planetId === 'prism') {
+    // 十字流光星芒
+    const sparkR = r * (0.42 + 0.14 * Math.sin(spinPhase * 5.2));
+    const sx = cx - r * 0.34;
+    const sy = cy - r * 0.32;
+    ctx.save();
+    ctx.strokeStyle = '#ffffff';
+    ctx.globalAlpha = alpha * 0.9;
+    ctx.lineWidth = Math.max(1.5, r * 0.06);
+    ctx.beginPath();
+    ctx.moveTo(sx - sparkR, sy);
+    ctx.lineTo(sx + sparkR, sy);
+    ctx.moveTo(sx, sy - sparkR);
+    ctx.lineTo(sx, sy + sparkR);
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -664,13 +740,30 @@ export function drawSpinningShard(ctx, planetId, variant, cx, cy, r, spinPhase, 
 
   ctx.save();
 
-  const halo = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 1.02);
-  halo.addColorStop(0, def.glow);
+  const halo = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 1.06);
+  if (planetId === 'prism') {
+    const hue = ((spinPhase * 110) % 360 + 360) % 360;
+    halo.addColorStop(0, `hsla(${hue.toFixed(0)}, 100%, 72%, 0.85)`);
+  } else {
+    halo.addColorStop(0, def.glow);
+  }
   halo.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.arc(cx, cy, r * 1.02, 0, Math.PI * 2);
+  ctx.arc(cx, cy, r * 1.06, 0, Math.PI * 2);
   ctx.fill();
+
+  if (planetId === 'blackhole' && brightness > 0.5) {
+    // 紫黑引力波脉冲环提示高危特殊星
+    const wave = (spinPhase * 0.9) % 1;
+    ctx.save();
+    ctx.strokeStyle = `rgba(216, 128, 255, ${(0.55 * (1 - wave) * brightness).toFixed(3)})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * (0.48 + wave * 0.56), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   ctx.save();
   traceFullShardPath(ctx, sphereX, sphereY, r, v, false);

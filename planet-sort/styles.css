@@ -83,8 +83,24 @@ body {
 
 .brand-group {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: 9px;
+}
+
+.brand-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 218, 130, 0.55);
+  box-shadow: 0 0 14px rgba(255, 166, 72, 0.4);
+  flex: 0 0 auto;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
 }
 
 .brand-title {
@@ -179,11 +195,74 @@ body[data-theme='hard'] .diff-tab.active {
   border-radius: 20px;
   border: 1px solid var(--panel-border);
   background:
-    radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.08) 1px, transparent 1.5px) 0 0 / 48px 48px,
-    radial-gradient(circle at 75% 65%, rgba(180, 220, 255, 0.08) 1px, transparent 1.5px) 0 0 / 64px 64px,
-    rgba(8, 12, 30, 0.56);
+    radial-gradient(circle at 22% 18%, rgba(88, 152, 255, 0.14), transparent 46%),
+    radial-gradient(circle at 78% 72%, rgba(168, 92, 255, 0.14), transparent 48%),
+    linear-gradient(180deg, rgba(6, 10, 28, 0.92), rgba(10, 14, 38, 0.88));
   position: relative;
   scroll-behavior: smooth;
+}
+
+.sector-banner {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(20, 32, 72, 0.15), rgba(44, 68, 138, 0.72), rgba(20, 32, 72, 0.15));
+  border-top: 1px solid rgba(155, 212, 255, 0.25);
+  border-bottom: 1px solid rgba(155, 212, 255, 0.25);
+  color: rgba(210, 232, 255, 0.82);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.route-orbit {
+  position: absolute;
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(255, 234, 150, 0.65);
+  animation: spinOrbit 9s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes spinOrbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.node-orb-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.node-num {
+  position: relative;
+  z-index: 2;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.95);
+}
+
+.route-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  line-height: 1.1;
+}
+
+.route-stars {
+  font-size: 10px;
+  color: #ffd866;
+  text-shadow: 0 0 6px rgba(255, 200, 60, 0.6);
+  letter-spacing: 1px;
 }
 
 .route-canvas {
@@ -225,22 +304,22 @@ body[data-theme='hard'] .diff-tab.active {
 }
 
 .route-node {
-  width: 56px;
-  height: 56px;
+  position: relative;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.28);
+  border: none;
+  padding: 0;
+  background: transparent;
   color: #ffffff;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 900;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  background: radial-gradient(circle at 32% 30%, var(--node-base, #6cc4ff), var(--node-mid, #2c6fe0) 52%, var(--node-dark, #0d225e));
-  box-shadow: 0 0 18px var(--node-glow, rgba(88, 196, 255, 0.45)), inset -6px -8px 14px rgba(0, 0, 0, 0.35);
   transition: transform 0.14s ease;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 
 .route-node:active:not(:disabled) {
@@ -248,20 +327,17 @@ body[data-theme='hard'] .diff-tab.active {
 }
 
 .route-node.current {
-  width: 68px;
-  height: 68px;
-  font-size: 22px;
-  border-color: #ffffff;
-  animation: pulseNode 1.8s ease-in-out infinite;
+  width: 74px;
+  height: 74px;
+  font-size: 21px;
 }
 
 .route-node.locked {
-  width: 48px;
-  height: 48px;
-  background: radial-gradient(circle at 35% 32%, #2a3358, #141932);
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: none;
-  color: rgba(200, 212, 240, 0.42);
+  width: 46px;
+  height: 46px;
+  border: 1.5px solid rgba(180, 205, 255, 0.2);
+  background: radial-gradient(circle at 35% 32%, #2a355c, #12172f);
+  color: rgba(200, 212, 240, 0.48);
   cursor: not-allowed;
 }
 
@@ -608,6 +684,28 @@ body[data-theme='hard'] .diff-tab.active {
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin-bottom: 14px;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.codex-badge {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-top: -2px;
+}
+
+.codex-badge.prism {
+  background: linear-gradient(90deg, #ff6eb8, #ffe066, #58e2ff);
+  color: #161028;
+}
+
+.codex-badge.blackhole {
+  background: rgba(168, 92, 255, 0.34);
+  color: #ecd0ff;
+  border: 1px solid rgba(200, 128, 255, 0.5);
 }
 
 .codex-item {

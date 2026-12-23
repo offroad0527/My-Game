@@ -10,6 +10,9 @@
 
 import { PLANETS } from './planets.js';
 
+/** @type {Array<import('./planets.js').PlanetId>} 普通星球池（不含特殊光暗双星） */
+export const NORMAL_PLANET_IDS = PLANETS.filter((p) => !p.special).map((p) => p.id);
+
 /**
  * @typedef {import('./planets.js').PlanetId} PlanetId
  * @typedef {'easy' | 'medium' | 'hard'} GameMode
@@ -344,7 +347,6 @@ export function generateLevel(mode, level) {
   const config = getLevelConfig(mode, level);
   const rng = createRng(config.seed);
 
-  const baseIds = PLANETS.map((p) => p.id);
   /** @type {PlanetId[]} */
   let palette;
   if (mode === 'easy' && config.level <= 3) {
@@ -352,12 +354,44 @@ export function generateLevel(mode, level) {
   } else if (mode === 'easy' && config.planetTypes === 4) {
     palette = ['mars', 'earth', 'saturn', 'moon'];
   } else {
-    const pool = baseIds.slice();
+    const pool = NORMAL_PLANET_IDS.slice();
     shuffleInPlace(pool, rng);
-    palette = pool.slice(0, config.planetTypes);
+    palette = pool.slice(0, Math.min(NORMAL_PLANET_IDS.length, config.planetTypes));
   }
 
   const targetQueue = buildTargetQueue(palette, config.targetPlanets, rng);
+
+  // 编排光暗双星特色星球（严格放在中后段，避免开局前 2 颗就遇黑洞）
+  let prismCount = 0;
+  let bhCount = 0;
+  if (mode === 'easy') {
+    prismCount = config.level >= 3 ? 1 : 0;
+    bhCount = config.level >= 5 && config.level % 2 === 1 ? 1 : 0;
+  } else if (mode === 'medium') {
+    prismCount = 1;
+    bhCount = 1;
+  } else {
+    prismCount = config.targetPlanets >= 36 ? 2 : 1;
+    bhCount = config.targetPlanets >= 36 ? 2 : 1;
+  }
+
+  /** @type {number[]} */
+  const candidateSlots = [];
+  for (let i = 2; i < targetQueue.length - 1; i++) {
+    candidateSlots.push(i);
+  }
+  shuffleInPlace(candidateSlots, rng);
+  let cursor = 0;
+  for (let i = 0; i < prismCount && cursor < candidateSlots.length; i++, cursor++) {
+    targetQueue[candidateSlots[cursor]] = 'prism';
+  }
+  for (let i = 0; i < bhCount && cursor < candidateSlots.length; i++, cursor++) {
+    targetQueue[candidateSlots[cursor]] = 'blackhole';
+  }
+
+  // 把实际出现的特殊星也纳入 palette 便于展示统计
+  if (prismCount > 0 && !palette.includes('prism')) palette.push('prism');
+  if (bhCount > 0 && !palette.includes('blackhole')) palette.push('blackhole');
 
   let columns = buildColumnsAttempt(config, targetQueue, config.mixStrength, rng);
   let solvable = verifySolvable(columns, targetQueue, 4, 2);

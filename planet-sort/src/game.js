@@ -1,9 +1,11 @@
 // @ts-check
 /**
- * 星控消消乐（Planet Jam）核心引擎与一体化高清 Canvas 渲染器
- * - 统一绘制：顶部目标星球槽 / 中部 5 排自转球面碎片队列 / 底部临时收纳格 / 飞行弧线 / 爆发粒子
- * - 修复队列下落方向：row=0 在底端，上方行移除后 dropOffset += 1，视觉上丝滑从上往下掉落补位
- * - 真实左右自转：碎片轮廓稳定不风车打转，内部纹理横向平滑滚动
+ * 星控消消乐（Planet Jam）核心引擎与一体化高清 Canvas 渲染器 v0.3
+ * - 移除队列顶部 +N 数字，改为柔和深空淡出遮罩
+ * - 光体星球（prism）：合成时发射七彩激光无视遮挡随机净化 1~2 组普通星碎
+ * - 黑洞（blackhole）：合成时撕开时空裂隙额外吐出 1 组（3 块）星碎并追加目标 +1
+ * - 临时收纳格 3 连隐藏熔炼：同种碎片凑齐 3 块自动原地合体腾空 3 格
+ * - 连续直击 4 次触发星际跃迁（Fever）：引力光束直接吸出 1 块急需碎片
  */
 
 import * as audio from './audio.js';
@@ -14,7 +16,11 @@ import {
   drawTargetPlanet,
   PLANET_MAP,
 } from './planets.js';
-import { generateLevel, shuffleRemainingShards } from './levelGen.js';
+import {
+  generateLevel,
+  NORMAL_PLANET_IDS,
+  shuffleRemainingShards,
+} from './levelGen.js';
 
 /**
  * @typedef {import('./planets.js').PlanetId} PlanetId
@@ -57,11 +63,19 @@ import { generateLevel, shuffleRemainingShards } from './levelGen.js';
  *   ctrlY: number;
  *   elapsed: number;
  *   duration: number;
- *   kind: 'toTarget' | 'toTray' | 'autoFill' | 'magnet';
+ *   kind: 'toTarget' | 'toTray' | 'autoFill' | 'magnet' | 'fever';
  *   targetSlotIdx?: number;
  *   traySlotIdx?: number;
  *   onArrive: () => void;
  * }} FlightAnim
+ * @typedef {{
+ *   x1: number; y1: number; x2: number; y2: number;
+ *   color: string; life: number; maxLife: number; width: number;
+ * }} BeamFx
+ * @typedef {{
+ *   x: number; y: number; r: number; maxR: number;
+ *   color: string; life: number; maxLife: number;
+ * }} ShockwaveFx
  * @typedef {{
  *   x: number;
  *   y: number;
@@ -86,7 +100,9 @@ import { generateLevel, shuffleRemainingShards } from './levelGen.js';
  *   targetQueue: PlanetId[];
  *   tray: Array<{ locked: boolean; item: ShardItem | null }>;
  *   completedPlanets: number;
+ *   totalPlanets: number;
  *   chainCount: number;
+ *   feverCharge: number;
  *   mergedCounts: Record<string, number>;
  * }} Snapshot
  * @typedef {{
@@ -108,7 +124,8 @@ import { generateLevel, shuffleRemainingShards } from './levelGen.js';
  *   onHudChange?: (hud: HudSnapshot) => void;
  *   onWin?: (hud: HudSnapshot) => void;
  *   onDeadlock?: (hud: HudSnapshot) => void;
- *   onPlanetMerged?: (planetId: PlanetId, chain: number) => void;
+ *   onPlanetMerged?: (planetId: PlanetId, chain: number, source?: 'normal' | 'trayFuse' | 'prism') => void;
+ *   onSpecialEvent?: (type: 'prism' | 'blackhole' | 'trayFuse' | 'fever', detail: string) => void;
  *   onToast?: (msg: string) => void;
  * }} GameCallbacks
  */
@@ -118,6 +135,7 @@ const MAX_HISTORY = 30;
 const MERGE_DURATION = 0.44;
 const REFILL_DELAY = 0.28;
 const FLIGHT_DURATION = 0.24;
+const FEVER_MAX = 4;
 
 /** @param {number} t */
 function easeOutCubic(t) {
@@ -130,7 +148,6 @@ function easeInOutQuad(t) {
 }
 
 /**
- * 绘制圆角矩形路径
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} x
  * @param {number} y
@@ -150,7 +167,6 @@ function roundRectPath(ctx, x, y, w, h, r) {
 }
 
 /**
- * 绘制简洁锁头图标
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} cx
  * @param {number} cy
@@ -199,6 +215,9 @@ export class PlanetSortGame {
     this.level = 1;
     /** @type {LevelConfig | null} */
     this.config = null;
+    /** @type {PlanetId[]} */
+    this.normalPalette = ['mars', 'earth', 'saturn'];
+    this.nextShardUid = 1000;
 
     /** @type {ShardItem[][]} */
     this.columns = [];
@@ -211,6 +230,10 @@ export class PlanetSortGame {
 
     /** @type {FlightAnim[]} */
     this.flights = [];
+    /** @type {BeamFx[]} */
+    this.beams = [];
+    /** @type {ShockwaveFx[]} */
+    this.shockwaves = [];
     /** @type {Particle[]} */
     this.particles = [];
     /** @type {FloatingText[]} */
@@ -229,6 +252,8 @@ export class PlanetSortGame {
     /** @type {Record<string, number>} */
     this.mergedCounts = {};
     this.chainCount = 0;
+    this.feverCharge = 0;
+    this.feverFlashTimer = 0;
     this.autoFillCooldown = 0;
     this.deadlockCheckPending = false;
     this.fireworkTimer = 0;
@@ -237,11 +262,11 @@ export class PlanetSortGame {
     this.active = false;
 
     /** @type {Array<{ x: number; y: number; r: number; a: number; sp: number }>} */
-    this.stars = Array.from({ length: 76 }, () => ({
+    this.stars = Array.from({ length: 80 }, () => ({
       x: Math.random(),
       y: Math.random(),
       r: 0.6 + Math.random() * 1.6,
-      a: 0.22 + Math.random() * 0.7,
+      a: 0.22 + Math.random() * 0.72,
       sp: 0.6 + Math.random() * 1.6,
     }));
 
@@ -256,30 +281,18 @@ export class PlanetSortGame {
     this.startLoop();
   }
 
-  /**
-   * 激活 / 暂停画布逻辑（切换回通天航线主页时调用）
-   * @param {boolean} flag
-   */
+  /** @param {boolean} flag */
   setActive(flag) {
     this.active = flag;
-    if (flag) {
-      this.resize();
-    } else {
-      sdk.gameplayStop();
-    }
+    if (flag) this.resize();
+    else sdk.gameplayStop();
   }
 
-  /**
-   * 临时暂停操作与计时（例如首次发现新星球特写展示卡期间）
-   * @param {boolean} flag
-   */
+  /** @param {boolean} flag */
   setPaused(flag) {
     this.paused = flag;
   }
 
-  /**
-   * 统一计算三大区域布局（为顶部 0/3 文字与光环留出充足间距）
-   */
   getLayout() {
     const w = this.width;
     const h = this.height;
@@ -287,15 +300,14 @@ export class PlanetSortGame {
     const padX = Math.max(10, Math.min(24, w * 0.032));
     const innerW = w - padX * 2;
 
-    // 顶部目标区：星球略上移 + 文字独立贴底，彻底避免与光环重叠
-    const targetZoneH = Math.max(104, Math.min(138, h * 0.2));
-    const targetY = Math.max(6, h * 0.012);
+    const targetZoneH = Math.max(98, Math.min(130, h * 0.19));
+    const targetY = Math.max(6, h * 0.01);
     const targetGap = Math.max(8, innerW * 0.028);
     const targetW = Math.min(150, (innerW - targetGap * 2) / 3);
     const targetTotalW = targetW * 3 + targetGap * 2;
     const targetStartX = (w - targetTotalW) / 2;
     const targetH = targetZoneH - 6;
-    const targetRadius = Math.max(18, Math.min(29, Math.min(targetW * 0.25, targetH * 0.27)));
+    const targetRadius = Math.max(17, Math.min(28, Math.min(targetW * 0.24, targetH * 0.26)));
 
     const targetRects = [0, 1, 2].map((i) => ({
       x: targetStartX + i * (targetW + targetGap),
@@ -303,11 +315,14 @@ export class PlanetSortGame {
       w: targetW,
       h: targetH,
       cx: targetStartX + i * (targetW + targetGap) + targetW / 2,
-      cy: targetY + targetH * 0.4,
+      cy: targetY + targetH * 0.39,
       r: targetRadius,
     }));
 
-    // 底部临时收纳区
+    // 纤细 4 段式星际跃迁充能条
+    const feverBarY = targetY + targetZoneH + 3;
+    const feverBarH = 14;
+
     const trayZoneH = Math.max(76, Math.min(104, h * 0.155));
     const trayY = h - trayZoneH - Math.max(6, h * 0.012);
     const trayGap = Math.max(6, innerW * 0.018);
@@ -325,19 +340,16 @@ export class PlanetSortGame {
       cy: traySlotY + traySlotSize / 2,
     }));
 
-    // 中部 5 排星球碎片队列区（row 0 在最下方，row 越大越靠上）
-    const queueTop = targetY + targetZoneH + Math.max(8, h * 0.015);
-    const queueBottom = trayY - Math.max(8, h * 0.015);
-    const queueH = Math.max(210, queueBottom - queueTop);
+    const queueTop = feverBarY + feverBarH + 6;
+    const queueBottom = trayY - Math.max(8, h * 0.014);
+    const queueH = Math.max(200, queueBottom - queueTop);
     const colGap = Math.max(6, Math.min(14, innerW * 0.02));
     const cellW = Math.min(92, (innerW - colGap * (colCount - 1)) / colCount);
     const cellH = Math.min(cellW * 1.04, queueH / VISIBLE_ROWS);
     const actualColTotalW = cellW * colCount + colGap * (colCount - 1);
     const queueStartX = (w - actualColTotalW) / 2;
     const bottomRowCenterY = queueBottom - cellH * 0.52;
-    const rowStepY = (queueH - cellH * 0.14) / VISIBLE_ROWS;
-
-    // 饱满 1/3 球面碎片半径（对应完整球半径）
+    const rowStepY = (queueH - cellH * 0.12) / VISIBLE_ROWS;
     const shardRadius = Math.max(20, Math.min(cellW, cellH) * 0.44);
 
     const getCellCenter = (/** @type {number} */ col, /** @type {number} */ row) => ({
@@ -347,6 +359,12 @@ export class PlanetSortGame {
 
     return {
       targetRects,
+      feverBar: {
+        x: targetStartX,
+        y: feverBarY,
+        w: targetTotalW,
+        h: feverBarH,
+      },
       trayRects,
       trayPanel: {
         x: trayStartX - 10,
@@ -378,7 +396,6 @@ export class PlanetSortGame {
     this._onPointerLeave = () => {
       this.hoverCell = null;
     };
-
     window.addEventListener('resize', this._onResize);
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
     this.canvas.addEventListener('pointermove', this._onPointerMove);
@@ -411,7 +428,6 @@ export class PlanetSortGame {
   }
 
   /**
-   * 加载指定难度与关卡
    * @param {GameMode} mode
    * @param {number} level
    */
@@ -420,19 +436,25 @@ export class PlanetSortGame {
     this.level = Math.max(1, Math.floor(level));
     const gen = generateLevel(this.mode, this.level);
     this.config = gen.config;
+    this.normalPalette = gen.palette.filter((pid) => !PLANET_MAP[pid]?.special);
+    if (this.normalPalette.length === 0) this.normalPalette = NORMAL_PLANET_IDS.slice(0, 3);
 
+    let maxId = 1;
     this.columns = gen.columns.map((col, ci) =>
-      col.map((raw, ri) => ({
-        id: raw.id,
-        planetId: raw.planetId,
-        variant: raw.variant,
-        spinOffset: (raw.id * 1.37 + ci * 0.8 + ri * 0.5) % 10,
-        spinMul: 0.88 + ((raw.id * 5) % 7) * 0.05,
-        // 正向 dropOffset：初始开局从上方顺滑往下落入
-        dropOffset: Math.min(2.2, 0.55 + ri * 0.14),
-        shakeTime: 0,
-      })),
+      col.map((raw, ri) => {
+        if (raw.id > maxId) maxId = raw.id;
+        return {
+          id: raw.id,
+          planetId: raw.planetId,
+          variant: raw.variant,
+          spinOffset: (raw.id * 1.37 + ci * 0.8 + ri * 0.5) % 10,
+          spinMul: 0.88 + ((raw.id * 5) % 7) * 0.05,
+          dropOffset: Math.min(2.2, 0.55 + ri * 0.14),
+          shakeTime: 0,
+        };
+      }),
     );
+    this.nextShardUid = maxId + 100;
 
     this.targetQueue = gen.targetQueue.slice();
     this.totalPlanets = this.targetQueue.length;
@@ -442,9 +464,13 @@ export class PlanetSortGame {
     this.lastDisplayedSec = 0;
     this.mergedCounts = {};
     this.chainCount = 0;
+    this.feverCharge = 0;
+    this.feverFlashTimer = 0;
     this.status = 'playing';
     this.paused = false;
     this.flights = [];
+    this.beams = [];
+    this.shockwaves = [];
     this.particles = [];
     this.floatingTexts = [];
     this.history = [];
@@ -531,17 +557,16 @@ export class PlanetSortGame {
         item: s.item ? { ...s.item } : null,
       })),
       completedPlanets: this.completedPlanets,
+      totalPlanets: this.totalPlanets,
       chainCount: this.chainCount,
+      feverCharge: this.feverCharge,
       mergedCounts: { ...this.mergedCounts },
     };
     this.history.push(snap);
     if (this.history.length > MAX_HISTORY) this.history.shift();
   }
 
-  /**
-   * @param {PlanetId} planetId
-   * @returns {number}
-   */
+  /** @param {PlanetId} planetId */
   findMatchingTargetIndex(planetId) {
     let bestIdx = -1;
     let bestCount = -1;
@@ -599,7 +624,6 @@ export class PlanetSortGame {
         return;
       }
     }
-
     this.hoverCell = null;
     this.canvas.style.cursor = 'default';
   }
@@ -670,7 +694,6 @@ export class PlanetSortGame {
     const layout = this.getLayout();
     const start = layout.getCellCenter(colIndex, 0);
 
-    // 移除最底端碎片，上方所有碎片 dropOffset += 1（从原来偏上位置丝滑往下掉落！）
     col.shift();
     for (let r = 0; r < col.length; r++) {
       col[r].dropOffset += 1;
@@ -693,7 +716,16 @@ export class PlanetSortGame {
         undefined,
         () => this.onShardArriveTarget(targetIdx, shard.variant),
       );
+
+      // 连续直击充能：满 4 格触发「星际跃迁」
+      this.feverCharge++;
+      if (this.feverCharge >= FEVER_MAX) {
+        this.feverCharge = 0;
+        this.triggerHyperDrive();
+      }
     } else if (trayIdx !== -1) {
+      // 落入临时收纳格：重置连续直击充能
+      this.feverCharge = 0;
       const slot = this.tray[trayIdx];
       slot.item = { ...shard, dropOffset: 0, shakeTime: 0 };
       const dst = layout.trayRects[trayIdx];
@@ -719,12 +751,336 @@ export class PlanetSortGame {
   }
 
   /**
+   * 特色 D：连续直击 4 次触发「星际跃迁（Fever）」引力直吸 1 块急需碎片
+   */
+  triggerHyperDrive() {
+    this.feverFlashTimer = 1.4;
+    const layout = this.getLayout();
+
+    // 优先找已填入较多但未满的活跃目标槽
+    let targetIdx = -1;
+    let bestCount = -1;
+    for (let i = 0; i < this.targets.length; i++) {
+      const t = this.targets[i];
+      if (!t.locked && !t.merging && t.planetId && t.logicalCount < 3) {
+        if (t.logicalCount > bestCount) {
+          bestCount = t.logicalCount;
+          targetIdx = i;
+        }
+      }
+    }
+    if (targetIdx === -1) return;
+
+    const slot = this.targets[targetIdx];
+    const pid = /** @type {PlanetId} */ (slot.planetId);
+    const dst = layout.targetRects[targetIdx];
+
+    // 从队列由浅入深找 1 块匹配碎片直接引力吸出
+    for (let r = 0; r < 40; r++) {
+      for (let c = 0; c < this.columns.length; c++) {
+        const col = this.columns[c];
+        if (r >= col.length || col[r].planetId !== pid) continue;
+        const [item] = col.splice(r, 1);
+        for (let k = r; k < col.length; k++) col[k].dropOffset += 1;
+        slot.logicalCount++;
+        const src = layout.getCellCenter(c, Math.min(VISIBLE_ROWS - 1, r));
+        this.beams.push({
+          x1: dst.cx,
+          y1: dst.cy,
+          x2: src.x,
+          y2: src.y,
+          color: '#ffe066',
+          life: 0,
+          maxLife: 0.42,
+          width: 4.5,
+        });
+        this.launchFlight(
+          item,
+          src.x,
+          src.y,
+          dst.cx,
+          dst.cy,
+          'fever',
+          targetIdx,
+          undefined,
+          () => this.onShardArriveTarget(targetIdx, item.variant),
+        );
+        audio.playHyperDrive();
+        this.floatingTexts.push({
+          x: this.width / 2,
+          y: layout.feverBar.y - 6,
+          text: '⚡ 星际跃迁！引力直吸！',
+          color: '#ffe066',
+          life: 0,
+          maxLife: 1.25,
+        });
+        this.callbacks.onSpecialEvent?.('fever', '连续直击 4 次 · 引力直吸 1 块碎片');
+        return;
+      }
+    }
+  }
+
+  /**
+   * 特色 A-1：光体星球大招 — 七彩激光随机净化 1~2 组普通星碎（严格 3 块守恒）
+   * @param {number} originX
+   * @param {number} originY
+   */
+  triggerPrismNova(originX, originY) {
+    const layout = this.getLayout();
+    const clearGoal = this.mode === 'hard' ? 2 : 1;
+    const rainbow = ['#ff5ea8', '#ffb84d', '#fff066', '#59ffa4', '#4fd8ff', '#a26bff'];
+    /** @type {string[]} */
+    const clearedNames = [];
+
+    for (let round = 0; round < clearGoal; round++) {
+      // 优先挑选未来 targetQueue 中的普通星球，避免打乱活跃槽正在飞行的动画
+      const normalIndices = this.targetQueue
+        .map((pid, idx) => ({ pid, idx }))
+        .filter((x) => !PLANET_MAP[x.pid]?.special);
+
+      if (normalIndices.length > 0) {
+        const pick = normalIndices[Math.floor(Math.random() * normalIndices.length)];
+        const pid = pick.pid;
+        this.targetQueue.splice(pick.idx, 1);
+
+        let need = 3;
+        // 先从临时格清除
+        for (let ti = 0; ti < this.tray.length && need > 0; ti++) {
+          const ts = this.tray[ti];
+          if (!ts.locked && ts.item && ts.item.planetId === pid) {
+            if (this.flights.some((f) => f.kind === 'toTray' && f.traySlotIdx === ti)) continue;
+            const tr = layout.trayRects[ti];
+            ts.item = null;
+            need--;
+            this.beams.push({
+              x1: originX,
+              y1: originY,
+              x2: tr.cx,
+              y2: tr.cy,
+              color: rainbow[(need + round) % rainbow.length],
+              life: 0,
+              maxLife: 0.48,
+              width: 5.5,
+            });
+            this.spawnBurst(tr.cx, tr.cy, rainbow[need % rainbow.length], 14, 150);
+          }
+        }
+        // 再从队列无视遮挡清除剩余块
+        for (let guard = 0; guard < 12 && need > 0; guard++) {
+          let found = false;
+          for (let c = 0; c < this.columns.length && need > 0; c++) {
+            const col = this.columns[c];
+            const mr = col.findIndex((s) => s.planetId === pid);
+            if (mr === -1) continue;
+            col.splice(mr, 1);
+            for (let k = mr; k < col.length; k++) col[k].dropOffset += 1;
+            need--;
+            found = true;
+            const pos = layout.getCellCenter(c, Math.min(VISIBLE_ROWS - 1, mr));
+            this.beams.push({
+              x1: originX,
+              y1: originY,
+              x2: pos.x,
+              y2: pos.y,
+              color: rainbow[(c + need + round) % rainbow.length],
+              life: 0,
+              maxLife: 0.48,
+              width: 5.5,
+            });
+            this.spawnBurst(pos.x, pos.y, rainbow[(c + round) % rainbow.length], 16, 170);
+          }
+          if (!found) break;
+        }
+
+        if (need === 0) {
+          this.completedPlanets++;
+          this.mergedCounts[pid] = (this.mergedCounts[pid] || 0) + 1;
+          clearedNames.push(PLANET_MAP[pid]?.name ?? pid);
+        } else {
+          // 理论上不会发生；若存在未落定飞行块则把目标放回队列保底守恒
+          this.targetQueue.push(pid);
+        }
+      }
+    }
+
+    this.shockwaves.push({
+      x: originX,
+      y: originY,
+      r: 14,
+      maxR: this.width * 0.72,
+      color: '#ff96f0',
+      life: 0,
+      maxLife: 0.56,
+    });
+    audio.playPrismNova();
+
+    if (clearedNames.length > 0) {
+      const msg = `🌈 光体净化：${clearedNames.join('、')}！`;
+      this.floatingTexts.push({
+        x: this.width / 2,
+        y: originY + 52,
+        text: msg,
+        color: '#fff4a8',
+        life: 0,
+        maxLife: 1.4,
+      });
+      this.callbacks.onSpecialEvent?.('prism', `彩虹激光已净化 ${clearedNames.join('、')}（各 3 块）`);
+    }
+    this.emitHud();
+  }
+
+  /**
+   * 特色 A-2：黑洞时空裂隙 — 额外吐出 1 组（3 块）普通碎片并追加目标 +1（3 块守恒）
+   * @param {number} originX
+   * @param {number} originY
+   */
+  triggerBlackHoleRift(originX, originY) {
+    const layout = this.getLayout();
+    const spawnPid =
+      this.normalPalette[Math.floor(Math.random() * this.normalPalette.length)] ?? 'mars';
+
+    this.targetQueue.push(spawnPid);
+    this.totalPlanets++;
+
+    // 选择当前最矮的 3 列，从深空顶部吐入 3 块新碎片
+    const order = this.columns
+      .map((col, idx) => ({ idx, len: col.length }))
+      .sort((a, b) => a.len - b.len);
+
+    for (let v = 0; v < 3; v++) {
+      const dstCol = order[v % order.length].idx;
+      const newShard = {
+        id: this.nextShardUid++,
+        planetId: spawnPid,
+        variant: /** @type {0 | 1 | 2} */ (v),
+        spinOffset: Math.random() * 6,
+        spinMul: 0.9 + Math.random() * 0.25,
+        dropOffset: 1.8,
+        shakeTime: 0,
+      };
+      this.columns[dstCol].push(newShard);
+      const topPos = layout.getCellCenter(dstCol, Math.min(VISIBLE_ROWS - 1, this.columns[dstCol].length - 1));
+      this.beams.push({
+        x1: originX,
+        y1: originY,
+        x2: topPos.x,
+        y2: layout.queueArea.y + 8,
+        color: '#c87aff',
+        life: 0,
+        maxLife: 0.5,
+        width: 5,
+      });
+      this.spawnBurst(topPos.x, layout.queueArea.y + 18, '#c87aff', 14, 150);
+    }
+
+    this.shockwaves.push({
+      x: originX,
+      y: originY,
+      r: 12,
+      maxR: this.width * 0.65,
+      color: '#b46bff',
+      life: 0,
+      maxLife: 0.6,
+    });
+    audio.playBlackHoleRift();
+
+    const sName = PLANET_MAP[spawnPid]?.name ?? spawnPid;
+    this.floatingTexts.push({
+      x: this.width / 2,
+      y: originY + 52,
+      text: `🟣 黑洞裂隙！+${sName} ×3`,
+      color: '#e6b8ff',
+      life: 0,
+      maxLife: 1.45,
+    });
+    this.callbacks.onSpecialEvent?.('blackhole', `时空裂隙吐出 3 块${sName}碎片，目标 +1`);
+    this.emitHud();
+  }
+
+  /**
+   * 特色 B：临时收纳格「3 连隐藏熔炼」
+   * 当临时格中静态停放了 3 块同种碎片且未来目标队列存在对应星球时，原地合体腾空 3 格！
+   * @returns {boolean}
+   */
+  tryTrayTripleFuse() {
+    if (this.status !== 'playing' || this.paused) return false;
+    const layout = this.getLayout();
+
+    /** @type {Map<PlanetId, number[]>} */
+    const groups = new Map();
+    for (let ti = 0; ti < this.tray.length; ti++) {
+      const slot = this.tray[ti];
+      if (slot.locked || !slot.item) continue;
+      if (this.flights.some((f) => f.kind === 'toTray' && f.traySlotIdx === ti)) continue;
+      const list = groups.get(slot.item.planetId) ?? [];
+      list.push(ti);
+      groups.set(slot.item.planetId, list);
+    }
+
+    for (const [pid, indices] of groups.entries()) {
+      if (indices.length < 3) continue;
+      const qIdx = this.targetQueue.indexOf(pid);
+      if (qIdx === -1) continue;
+
+      const use = indices.slice(0, 3);
+      this.targetQueue.splice(qIdx, 1);
+
+      let sumX = 0;
+      let sumY = 0;
+      for (const ti of use) {
+        this.tray[ti].item = null;
+        sumX += layout.trayRects[ti].cx;
+        sumY += layout.trayRects[ti].cy;
+      }
+      const cx = sumX / 3;
+      const cy = sumY / 3;
+      const def = PLANET_MAP[pid];
+
+      this.completedPlanets++;
+      this.mergedCounts[pid] = (this.mergedCounts[pid] || 0) + 1;
+      this.chainCount = Math.max(1, this.chainCount + 1);
+
+      audio.playTrayFuse();
+      this.shockwaves.push({
+        x: cx,
+        y: cy,
+        r: 10,
+        maxR: 135,
+        color: '#ffe066',
+        life: 0,
+        maxLife: 0.48,
+      });
+      this.spawnBurst(cx, cy, '#ffe066', 24, 180);
+      this.spawnBurst(cx, cy, def.base, 18, 160);
+      this.floatingTexts.push({
+        x: cx,
+        y: cy - 34,
+        text: `💥 隐藏熔炼！${def.name} 归位！`,
+        color: '#ffe066',
+        life: 0,
+        maxLife: 1.35,
+      });
+      this.callbacks.onSpecialEvent?.('trayFuse', `临时格 3 连熔炼 ${def.name}，腾空 3 格！`);
+      this.callbacks.onPlanetMerged?.(pid, this.chainCount, 'trayFuse');
+
+      // 如果熔炼的刚好是特殊星，同样触发对应特效！
+      if (pid === 'prism') this.triggerPrismNova(cx, cy);
+      else if (pid === 'blackhole') this.triggerBlackHoleRift(cx, cy);
+
+      this.deadlockCheckPending = true;
+      this.emitHud();
+      return true;
+    }
+    return false;
+  }
+
+  /**
    * @param {ShardItem} shard
    * @param {number} startX
    * @param {number} startY
    * @param {number} endX
    * @param {number} endY
-   * @param {'toTarget' | 'toTray' | 'autoFill' | 'magnet'} kind
+   * @param {'toTarget' | 'toTray' | 'autoFill' | 'magnet' | 'fever'} kind
    * @param {number | undefined} targetSlotIdx
    * @param {number | undefined} traySlotIdx
    * @param {() => void} onArrive
@@ -748,7 +1104,7 @@ export class PlanetSortGame {
       ctrlX,
       ctrlY,
       elapsed: 0,
-      duration: kind === 'magnet' ? 0.34 : FLIGHT_DURATION,
+      duration: kind === 'magnet' || kind === 'fever' ? 0.34 : FLIGHT_DURATION,
       kind,
       targetSlotIdx,
       traySlotIdx,
@@ -791,8 +1147,14 @@ export class PlanetSortGame {
         life: 0,
         maxLife: 1.05,
       });
-      // 通知上层触发新星球横幅与全生涯首次解锁特写卡
-      this.callbacks.onPlanetMerged?.(mergedId, this.chainCount);
+
+      this.callbacks.onPlanetMerged?.(mergedId, this.chainCount, 'normal');
+
+      if (mergedId === 'prism') {
+        this.triggerPrismNova(rect.cx, rect.cy);
+      } else if (mergedId === 'blackhole') {
+        this.triggerBlackHoleRift(rect.cx, rect.cy);
+      }
     }
 
     this.deadlockCheckPending = true;
@@ -864,6 +1226,9 @@ export class PlanetSortGame {
 
     if (this.findFreeTrayIndex() !== -1) return;
 
+    // 判死前再确认一次是否有 3 连隐藏熔炼
+    if (this.tryTrayTripleFuse()) return;
+
     const hasDirectMove = this.columns.some(
       (col) => col.length > 0 && this.findMatchingTargetIndex(col[0].planetId) !== -1,
     );
@@ -911,16 +1276,13 @@ export class PlanetSortGame {
       this.callbacks.onToast?.('广告未完成，请稍后再试');
       return false;
     }
-
     const slot = this.targets[lockedIdx];
     slot.locked = false;
     this.fillEmptyTargetsImmediate();
     audio.playUnlock();
-
     const rect = this.getLayout().targetRects[lockedIdx];
     this.spawnBurst(rect.cx, rect.cy, '#7df5b0', 18, 130);
     this.callbacks.onToast?.('已解锁第 3 目标槽！');
-
     if (this.status === 'deadlock') {
       this.status = 'playing';
       sdk.gameplayStart();
@@ -938,7 +1300,6 @@ export class PlanetSortGame {
         ? preferredIdx
         : this.tray.findIndex((s) => s.locked);
     if (idx === -1 || this.busyAd) return false;
-
     this.busyAd = true;
     const ok = await sdk.requestAd('rewarded', '解锁额外收纳格');
     this.busyAd = false;
@@ -946,14 +1307,11 @@ export class PlanetSortGame {
       this.callbacks.onToast?.('广告未完成，请稍后再试');
       return false;
     }
-
     this.tray[idx].locked = false;
     audio.playUnlock();
-
     const rect = this.getLayout().trayRects[idx];
     this.spawnBurst(rect.cx, rect.cy, '#ffd666', 16, 120);
     this.callbacks.onToast?.('已解锁额外收纳格！');
-
     if (this.status === 'deadlock') {
       this.status = 'playing';
       sdk.gameplayStart();
@@ -988,7 +1346,6 @@ export class PlanetSortGame {
       this.callbacks.onToast?.('广告未完成，请稍后再试');
       return false;
     }
-
     if (this.status === 'deadlock') {
       this.status = 'playing';
       sdk.gameplayStart();
@@ -1032,10 +1389,7 @@ export class PlanetSortGame {
         const matchRow = col.findIndex((s) => s.planetId === pid);
         if (matchRow === -1) continue;
         const [item] = col.splice(matchRow, 1);
-        // 修复下落方向：被吸走碎片上方的碎片平滑往下落（+1）
-        for (let k = matchRow; k < col.length; k++) {
-          col[k].dropOffset += 1;
-        }
+        for (let k = matchRow; k < col.length; k++) col[k].dropOffset += 1;
         slot.logicalCount++;
         need--;
         const src = layout.getCellCenter(c, Math.min(VISIBLE_ROWS - 1, matchRow));
@@ -1065,7 +1419,6 @@ export class PlanetSortGame {
       this.callbacks.onToast?.('剩余碎片已无需重排');
       return false;
     }
-
     this.busyAd = true;
     const ok = await sdk.requestAd('rewarded', '重排星碎队列');
     this.busyAd = false;
@@ -1082,11 +1435,9 @@ export class PlanetSortGame {
     this.columns = shuffleRemainingShards(this.columns, activeIds);
     for (const col of this.columns) {
       for (let r = 0; r < col.length; r++) {
-        // 正向偏移：重排后从上方平滑落入新槽位
         col[r].dropOffset = Math.min(2.0, 0.55 + r * 0.16);
       }
     }
-
     audio.playBooster();
     this.callbacks.onToast?.('队列已重新洗牌！');
     this.deadlockCheckPending = true;
@@ -1100,7 +1451,6 @@ export class PlanetSortGame {
       this.callbacks.onToast?.('没有可撤回的步骤');
       return false;
     }
-
     this.busyAd = true;
     const ok = await sdk.requestAd('rewarded', '撤回上一步');
     this.busyAd = false;
@@ -1131,7 +1481,9 @@ export class PlanetSortGame {
       item: s.item ? { ...s.item } : null,
     }));
     this.completedPlanets = snap.completedPlanets;
+    this.totalPlanets = snap.totalPlanets;
     this.chainCount = snap.chainCount;
+    this.feverCharge = snap.feverCharge;
     this.mergedCounts = { ...snap.mergedCounts };
     this.deadlockCheckPending = true;
 
@@ -1158,11 +1510,7 @@ export class PlanetSortGame {
   /** @param {number} dt */
   update(dt) {
     this.time += dt;
-
-    // 暂停展示新星球卡片时，仅保留星球轻微自转与烟花粒子，冻结计时与飞行
-    if (this.paused) {
-      return;
-    }
+    if (this.paused) return;
 
     if (this.status === 'playing') {
       this.elapsedSeconds += dt;
@@ -1173,21 +1521,18 @@ export class PlanetSortGame {
       }
     }
 
-    // 1. 队列掉落插值（从上方平滑落到新槽位）与抖动衰减
+    if (this.feverFlashTimer > 0) {
+      this.feverFlashTimer = Math.max(0, this.feverFlashTimer - dt);
+    }
+
     for (const col of this.columns) {
       for (const s of col) {
-        if (Math.abs(s.dropOffset) > 0.003) {
-          s.dropOffset *= Math.pow(0.00035, dt);
-        } else {
-          s.dropOffset = 0;
-        }
-        if (s.shakeTime > 0) {
-          s.shakeTime = Math.max(0, s.shakeTime - dt);
-        }
+        if (Math.abs(s.dropOffset) > 0.003) s.dropOffset *= Math.pow(0.00035, dt);
+        else s.dropOffset = 0;
+        if (s.shakeTime > 0) s.shakeTime = Math.max(0, s.shakeTime - dt);
       }
     }
 
-    // 2. 飞行动画推进
     for (let i = this.flights.length - 1; i >= 0; i--) {
       const f = this.flights[i];
       f.elapsed += dt;
@@ -1197,7 +1542,6 @@ export class PlanetSortGame {
       }
     }
 
-    // 3. 目标槽合体与 0.28s 滑入
     for (const slot of this.targets) {
       if (slot.enterProgress < 1) {
         slot.enterProgress = Math.min(1, slot.enterProgress + dt * 3.6);
@@ -1232,14 +1576,31 @@ export class PlanetSortGame {
       }
     }
 
-    // 4. 自动补位检查
+    // 优先检查临时格 3 连隐藏熔炼，再执行自动补位连锁
     if (this.autoFillCooldown > 0) {
       this.autoFillCooldown -= dt;
     } else if (this.tryAutoFillFromTray()) {
       this.autoFillCooldown = 0.085;
+    } else if (this.tryTrayTripleFuse()) {
+      this.autoFillCooldown = 0.14;
     }
 
-    // 5. 粒子与飘字
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      const b = this.beams[i];
+      b.life += dt;
+      if (b.life >= b.maxLife) this.beams.splice(i, 1);
+    }
+
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      sw.life += dt;
+      if (sw.life >= sw.maxLife) {
+        this.shockwaves.splice(i, 1);
+        continue;
+      }
+      sw.r = sw.maxR * easeOutCubic(sw.life / sw.maxLife);
+    }
+
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life += dt;
@@ -1252,16 +1613,14 @@ export class PlanetSortGame {
       p.vx *= 0.94;
       p.vy = p.vy * 0.94 + 35 * dt;
     }
+
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
       const ft = this.floatingTexts[i];
       ft.life += dt;
       ft.y -= 36 * dt;
-      if (ft.life >= ft.maxLife) {
-        this.floatingTexts.splice(i, 1);
-      }
+      if (ft.life >= ft.maxLife) this.floatingTexts.splice(i, 1);
     }
 
-    // 6. 胜利烟花
     if (this.status === 'won') {
       this.fireworkTimer -= dt;
       if (this.fireworkTimer <= 0) {
@@ -1291,8 +1650,10 @@ export class PlanetSortGame {
     this.renderStarfield(ctx);
     const layout = this.getLayout();
     this.renderTargetZone(ctx, layout);
+    this.renderFeverBar(ctx, layout);
     this.renderQueueZone(ctx, layout);
     this.renderTrayZone(ctx, layout);
+    this.renderEffects(ctx);
     this.renderFlights(ctx, layout);
     this.renderParticles(ctx);
     this.renderFloatingTexts(ctx);
@@ -1303,12 +1664,24 @@ export class PlanetSortGame {
   /** @param {CanvasRenderingContext2D} ctx */
   renderStarfield(ctx) {
     ctx.clearRect(0, 0, this.width, this.height);
+    const warp = this.feverFlashTimer > 0;
     for (const st of this.stars) {
       const alpha = st.a * (0.55 + 0.45 * Math.sin(this.time * st.sp + st.x * 20));
-      ctx.fillStyle = `rgba(222, 238, 255, ${alpha.toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(st.x * this.width, st.y * this.height, st.r, 0, Math.PI * 2);
-      ctx.fill();
+      const sx = st.x * this.width;
+      const sy = st.y * this.height;
+      if (warp) {
+        ctx.strokeStyle = `rgba(255, 232, 148, ${(alpha * 0.8).toFixed(3)})`;
+        ctx.lineWidth = st.r * 1.1;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - 16);
+        ctx.lineTo(sx, sy + 20);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = `rgba(222, 238, 255, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -1335,23 +1708,29 @@ export class PlanetSortGame {
       ctx.fillStyle = grad;
       ctx.fill();
 
+      const isPrism = slot.planetId === 'prism';
+      const isBH = slot.planetId === 'blackhole';
       ctx.strokeStyle = slot.locked
         ? 'rgba(255, 210, 120, 0.36)'
-        : slot.planetId
-          ? 'rgba(130, 200, 255, 0.42)'
-          : 'rgba(255,255,255,0.14)';
-      ctx.lineWidth = slot.locked ? 1.5 : 1.3;
+        : isPrism
+          ? 'rgba(255, 216, 120, 0.85)'
+          : isBH
+            ? 'rgba(200, 118, 255, 0.8)'
+            : slot.planetId
+              ? 'rgba(130, 200, 255, 0.42)'
+              : 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = slot.locked || isPrism || isBH ? 1.6 : 1.3;
       if (slot.locked) ctx.setLineDash([5, 4]);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
 
       if (slot.locked) {
-        drawLockIcon(ctx, r.cx, r.cy + 2, Math.min(26, r.h * 0.25), '#ffd573');
+        drawLockIcon(ctx, r.cx, r.cy + 2, Math.min(25, r.h * 0.24), '#ffd573');
         ctx.fillStyle = 'rgba(255, 225, 145, 0.9)';
         ctx.font = '600 11px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('广告解锁', r.cx, r.y + r.h - 10);
+        ctx.fillText('广告解锁', r.cx, r.y + r.h - 9);
         continue;
       }
 
@@ -1359,7 +1738,7 @@ export class PlanetSortGame {
         ctx.fillStyle = 'rgba(200, 215, 255, 0.38)';
         ctx.font = '500 11px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(this.targetQueue.length > 0 ? '即将出现' : '已全部完成', r.cx, r.cy + 10);
+        ctx.fillText(this.targetQueue.length > 0 ? '即将出现' : '已全部完成', r.cx, r.cy + 8);
         continue;
       }
 
@@ -1383,13 +1762,53 @@ export class PlanetSortGame {
         drawTargetPlanet(ctx, slot.planetId, 0, 0, r.r, slot.filledVariants, this.time + i * 1.1, pulse * 0.3);
         ctx.restore();
 
-        // 名称 + 计数放在光环下方独立区域，彻底避免重叠
+        const tag = isPrism ? '🌈 ' : isBH ? '🟣 ' : '';
         ctx.fillStyle = def.accent;
         ctx.font = '700 11px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`${def.name} · ${slot.visualCount}/3`, r.cx, r.y + r.h - 9);
+        ctx.fillText(`${tag}${def.name} · ${slot.visualCount}/3`, r.cx, r.y + r.h - 8);
       }
     }
+  }
+
+  /**
+   * 纤细 4 段式「⚡ 星际跃迁」能量充能条
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {ReturnType<PlanetSortGame['getLayout']>} layout
+   */
+  renderFeverBar(ctx, layout) {
+    const fb = layout.feverBar;
+    const labelW = 66;
+    ctx.save();
+    ctx.fillStyle = this.feverFlashTimer > 0 ? '#ffe066' : 'rgba(186, 214, 255, 0.72)';
+    ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('⚡ 跃迁充能', fb.x + 2, fb.y + 10);
+
+    const trackX = fb.x + labelW;
+    const trackW = fb.w - labelW;
+    const gap = 5;
+    const segW = (trackW - gap * (FEVER_MAX - 1)) / FEVER_MAX;
+    for (let i = 0; i < FEVER_MAX; i++) {
+      const x = trackX + i * (segW + gap);
+      const y = fb.y + 3;
+      const h = 7;
+      roundRectPath(ctx, x, y, segW, h, 4);
+      const filled = this.feverFlashTimer > 0 || i < this.feverCharge;
+      if (filled) {
+        const g = ctx.createLinearGradient(x, y, x + segW, y);
+        g.addColorStop(0, '#ffe066');
+        g.addColorStop(1, '#58e2ff');
+        ctx.fillStyle = g;
+        ctx.shadowColor = '#ffe066';
+        ctx.shadowBlur = this.feverFlashTimer > 0 ? 12 : 6;
+      } else {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.shadowBlur = 0;
+      }
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   /**
@@ -1403,7 +1822,7 @@ export class PlanetSortGame {
       const colX = q.startX + c * (q.colW + q.colGap);
       roundRectPath(ctx, colX, q.y, q.colW, q.h, 16);
       const colGrad = ctx.createLinearGradient(0, q.y, 0, q.y + q.h);
-      colGrad.addColorStop(0, 'rgba(18, 28, 66, 0.08)');
+      colGrad.addColorStop(0, 'rgba(18, 28, 66, 0.06)');
       colGrad.addColorStop(0.75, 'rgba(26, 40, 92, 0.28)');
       colGrad.addColorStop(1, 'rgba(66, 118, 210, 0.26)');
       ctx.fillStyle = colGrad;
@@ -1437,7 +1856,7 @@ export class PlanetSortGame {
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(q.x - 16, q.y - 8, q.w + 32, q.h + 24);
+    ctx.rect(q.x - 16, q.y - 4, q.w + 32, q.h + 20);
     ctx.clip();
 
     for (let c = 0; c < this.columns.length; c++) {
@@ -1476,19 +1895,15 @@ export class PlanetSortGame {
         );
         ctx.restore();
       }
-
-      const hiddenCount = col.length - VISIBLE_ROWS;
-      if (hiddenCount > 0) {
-        const colCenterX = q.startX + c * (q.colW + q.colGap) + q.colW / 2;
-        ctx.fillStyle = 'rgba(20, 30, 68, 0.82)';
-        roundRectPath(ctx, colCenterX - 18, q.y + 4, 36, 17, 9);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(186, 218, 255, 0.9)';
-        ctx.font = '600 10px system-ui, -apple-system, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`+${hiddenCount}`, colCenterX, q.y + 16);
-      }
     }
+
+    // 顶部柔和深空淡出渐变遮罩（替代原来的 +N 数字，保留悬念与沉浸感）
+    const fadeH = 26;
+    const topFade = ctx.createLinearGradient(0, q.y - 2, 0, q.y + fadeH);
+    topFade.addColorStop(0, 'rgba(6, 10, 28, 0.72)');
+    topFade.addColorStop(1, 'rgba(6, 10, 28, 0)');
+    ctx.fillStyle = topFade;
+    ctx.fillRect(q.x - 16, q.y - 4, q.w + 32, fadeH + 2);
 
     ctx.restore();
   }
@@ -1510,7 +1925,7 @@ export class PlanetSortGame {
     ctx.fillStyle = 'rgba(190, 215, 255, 0.72)';
     ctx.font = '600 10px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('临时收纳区', p.x + 12, p.y + 14);
+    ctx.fillText('临时收纳区 · 同色凑 3 隐藏熔炼', p.x + 12, p.y + 14);
     ctx.restore();
 
     for (let i = 0; i < 6; i++) {
@@ -1558,6 +1973,36 @@ export class PlanetSortGame {
     }
   }
 
+  /** 绘制激光束与时空冲击波特效 @param {CanvasRenderingContext2D} ctx */
+  renderEffects(ctx) {
+    for (const sw of this.shockwaves) {
+      const alpha = Math.max(0, 1 - sw.life / sw.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = Math.max(1.5, 5.5 * alpha);
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    for (const b of this.beams) {
+      const alpha = Math.max(0, 1 - b.life / b.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = b.width * (0.4 + alpha * 0.8);
+      ctx.lineCap = 'round';
+      ctx.shadowColor = b.color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   /**
    * @param {CanvasRenderingContext2D} ctx
    * @param {ReturnType<PlanetSortGame['getLayout']>} layout
@@ -1568,7 +2013,10 @@ export class PlanetSortGame {
       const inv = 1 - t;
       const x = inv * inv * f.startX + 2 * inv * t * f.ctrlX + t * t * f.endX;
       const y = inv * inv * f.startY + 2 * inv * t * f.ctrlY + t * t * f.endY;
-      const scale = f.kind === 'magnet' ? 1.08 + Math.sin(t * Math.PI) * 0.25 : 1 + Math.sin(t * Math.PI) * 0.14;
+      const scale =
+        f.kind === 'magnet' || f.kind === 'fever'
+          ? 1.08 + Math.sin(t * Math.PI) * 0.25
+          : 1 + Math.sin(t * Math.PI) * 0.14;
       drawSpinningShard(
         ctx,
         f.planetId,
@@ -1604,7 +2052,7 @@ export class PlanetSortGame {
       ctx.globalAlpha = alpha;
       ctx.font = '800 15px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
-      ctx.shadowColor = 'rgba(0,0,0,0.68)';
+      ctx.shadowColor = 'rgba(0,0,0,0.72)';
       ctx.shadowBlur = 8;
       ctx.fillStyle = ft.color;
       ctx.fillText(ft.text, ft.x, ft.y);

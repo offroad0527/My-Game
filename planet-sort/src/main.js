@@ -251,6 +251,17 @@ function openCodex() {
 
     item.appendChild(orb);
     item.appendChild(name);
+    if (unlocked && p.special === 'prism') {
+      const tag = document.createElement('span');
+      tag.className = 'codex-badge prism';
+      tag.textContent = '彩虹大招';
+      item.appendChild(tag);
+    } else if (unlocked && p.special === 'blackhole') {
+      const tag = document.createElement('span');
+      tag.className = 'codex-badge blackhole';
+      tag.textContent = '时空裂隙';
+      item.appendChild(tag);
+    }
     codexGridEl.appendChild(item);
   }
   codexModal.classList.remove('hidden');
@@ -271,7 +282,12 @@ function updateHud(hud) {
 const game = new PlanetSortGame(canvas, {
   onHudChange: updateHud,
   onToast: showToast,
-  onPlanetMerged: (planetId, chain) => {
+  onSpecialEvent: (type, detail) => {
+    const icon =
+      type === 'prism' ? '🌈' : type === 'blackhole' ? '🟣' : type === 'trayFuse' ? '💥' : '⚡';
+    showBanner(`${icon} ${detail}`);
+  },
+  onPlanetMerged: (planetId, chain, source) => {
     const def = PLANET_MAP[planetId];
     if (!def) return;
     const isCareerFirst = !save.discovered.includes(planetId);
@@ -281,8 +297,9 @@ const game = new PlanetSortGame(canvas, {
       updateCodexBadge();
       showBanner(`✨ 新发现星球：${def.name} (${def.enName})`);
       discoveryQueue.push(planetId);
-      // 稍等合体爆发播完再弹出特写展示卡
       window.setTimeout(() => showNextDiscovery(), 460);
+    } else if (source === 'trayFuse') {
+      showBanner(`💥 隐藏熔炼！${def.name} 提前归位`);
     } else if (!levelMergedSeen.has(planetId)) {
       levelMergedSeen.add(planetId);
       showBanner(`🪐 已合成 ${def.name}！`);
