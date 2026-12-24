@@ -147,6 +147,10 @@ export async function initSdk() {
   return sdkMode;
 }
 
+export function markBootFinished() {
+  bootFinished = true;
+}
+
 export function loadingStart() {
   // Yandex Games SDK v2 uses LoadingAPI.ready() when the game becomes interactive.
 }
