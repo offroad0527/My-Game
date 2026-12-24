@@ -41,7 +41,7 @@ function saveLang(lang) {
 }
 
 function detectLang() {
-  return readQueryLang() || readSavedLang() || FALLBACK_LANG;
+  return readQueryLang() || readSavedLang() || normalizeLang(window.SDK_MANAGER?.getPlatformLang?.()) || FALLBACK_LANG;
 }
 
 async function loadDictionary(lang) {

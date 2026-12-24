@@ -2,9 +2,9 @@
  * Parallelized critical-path bootstrap: loads i18n, SDK, Three.js island diorama and core UI
  * concurrently for fast first paint, then preloads sub-scenes in the background.
  */
-import { initI18n, t, onLangChange } from "./i18n.js?v=cg-v62";
+import { initI18n, t, onLangChange } from "./i18n.js?v=yg-v1";
 import { initAudio, playClick } from "./audio-manager.js?v=cg-v53";
-import { initSdk, loadingStart, loadingStop, gameplayStart, markBootFinished } from "./sdk-manager.js?v=cg-v62";
+import { initSdk, loadingStart, loadingStop, gameplayStart, markBootFinished } from "./sdk-manager.js?v=yg-v1";
 import "../data/game-data.js?v=cg-v48";
 import "../data/mashup-recipes.js?v=cg-v58";
 import "./game-catalog.js?v=cg-v53";
@@ -24,14 +24,10 @@ function renderFallback(container) {
   container.textContent = t("浮空岛场景暂时无法加载，请检查网络后刷新页面。");
 }
 
-// Kick off CrazyGames SDK non-blocking in background so slow CDNs never stall boot
-initSdk().then((mode) => {
-  if (!bootFinished && mode === "live") loadingStart();
-});
-
+// Initialize Yandex Games SDK before resolving platform language & cloud save cache
 await Promise.all([
-  initI18n(),
-  import("./island-scene-25d.js?v=cg-v62").catch((error) => {
+  initSdk().then(() => initI18n()),
+  import("./island-scene-25d.js?v=yg-v1").catch((error) => {
     console.error("Island scene failed to load:", error);
     window.ISLAND_MAP = {
       stepDuration: 360,
@@ -61,7 +57,7 @@ function startSubscenes() {
       import("./coast-exploration.js?v=cg-v48"),
       import("./region-exploration.js?v=cg-v48"),
       import("./battle-scene.js?v=cg-v58"),
-      import("./base-hub-3d.js?v=cg-v62"),
+      import("./base-hub-3d.js?v=yg-v1"),
       import("./home-decor-3d.js?v=cg-v55"),
       import("./ship-workshop-system.js?v=cg-v62"),
       import("./tile-events-system.js?v=cg-v61")
